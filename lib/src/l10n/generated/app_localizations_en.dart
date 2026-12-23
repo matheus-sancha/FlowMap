@@ -656,7 +656,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get summaryOperatorHoursHelp =>
-      'Counted in operator-hours, because operators set the pace here: each open hour counts once per person on shift, and a changeover takes the whole crew.';
+      'Counted in operator-hours where operators set the pace: there, each open hour counts once per person on shift, and a changeover takes the whole crew.';
 
   @override
   String summaryPaceSetter(String name, String available) {

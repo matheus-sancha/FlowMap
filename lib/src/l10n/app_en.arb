@@ -292,7 +292,7 @@
       }
     }
   },
-  "summaryOperatorHoursHelp": "Counted in operator-hours, because operators set the pace here: each open hour counts once per person on shift, and a changeover takes the whole crew.",
+  "summaryOperatorHoursHelp": "Counted in operator-hours where operators set the pace: there, each open hour counts once per person on shift, and a changeover takes the whole crew.",
   "summaryPaceSetter": "Measured at {name}, the busiest workcenter, which has {available} available this period.",
   "@summaryPaceSetter": {
     "placeholders": {

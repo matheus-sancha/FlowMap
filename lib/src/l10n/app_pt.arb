@@ -268,7 +268,7 @@
       }
     }
   },
-  "summaryOperatorHoursHelp": "Em horas-operador, porque aqui os operadores ditam o ritmo: cada hora aberta conta uma vez por pessoa no turno, e um setup ocupa a equipe inteira.",
+  "summaryOperatorHoursHelp": "Em horas-operador onde os operadores ditam o ritmo: ali, cada hora aberta conta uma vez por pessoa no turno, e um setup ocupa a equipe inteira.",
   "summaryPaceSetter": "Medido em {name}, o centro de trabalho mais carregado, que tem {available} disponíveis neste período.",
   "@summaryPaceSetter": {
     "placeholders": {

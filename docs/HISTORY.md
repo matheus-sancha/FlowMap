@@ -79,8 +79,11 @@ its chart read higher at those workcenters by the changeover × the crew less on
 no date changes. Runs stored before it keep what they have (§7.10), and no marker tells the two apart.
 The Summary's figures for the same workcenters move on the day it lands, with no run needed: it had
 been weighing one operator's work against the workcenter's clock times its units, and now weighs it
-against the crew. So its occupation falls where the crew is larger than *Orders at once* and rises
-where it is smaller: one person at a bench that runs two orders at once reads twice what it did.
+against the crew. For work alone, its occupation falls where the crew is larger than *Orders at once*
+and rises where it is smaller: one person at a bench that runs two orders at once reads twice what it
+did. A setup changes that where *Orders at once* is above 1, because its hours used to be spread over
+the units and no longer are: with a crew no larger any setup raises the figure, and with a larger one
+it still rises if setups are long next to the work.
 
 ---
 

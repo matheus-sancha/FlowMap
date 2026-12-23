@@ -1293,7 +1293,7 @@ abstract class AppLocalizations {
   /// No description provided for @summaryOperatorHoursHelp.
   ///
   /// In en, this message translates to:
-  /// **'Counted in operator-hours, because operators set the pace here: each open hour counts once per person on shift, and a changeover takes the whole crew.'**
+  /// **'Counted in operator-hours where operators set the pace: there, each open hour counts once per person on shift, and a changeover takes the whole crew.'**
   String get summaryOperatorHoursHelp;
 
   /// No description provided for @summaryPaceSetter.

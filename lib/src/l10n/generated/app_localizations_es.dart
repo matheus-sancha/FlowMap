@@ -665,7 +665,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get summaryOperatorHoursHelp =>
-      'En horas-operario, porque aquí los operarios marcan el ritmo: cada hora abierta cuenta una vez por persona en el turno, y un cambio ocupa a todo el equipo.';
+      'En horas-operario donde los operarios marcan el ritmo: ahí, cada hora abierta cuenta una vez por persona en el turno, y un cambio ocupa a todo el equipo.';
 
   @override
   String summaryPaceSetter(String name, String available) {
