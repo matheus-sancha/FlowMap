@@ -1918,6 +1918,15 @@ capacity. A month's capacity is stored as an instant and matched to its column b
 a run opened further east than it was made keeps it. Opened further west, each instant falls in the
 month before, and the capacity still reads one month early.
 
+**A sort is by a month, not by a position** ([#94](https://github.com/matheus-sancha/FlowMap/issues/94)).
+The period and the granularity (§12.8) both move the columns, so the grid remembers the month it was
+sorted by and finds its column again. It used to remember the column's number, and narrowing the
+period either sorted by a different month without saying so or read past the last column and drew
+nothing. When the sorted month is not a column, no heading carries the arrow and the rows are in
+their default order, worst first; the sort comes back with the month. A quarter, a semester or a year
+is another column even where it starts on the same day as the sorted month, so changing the
+granularity never moves the sort onto one.
+
 A workcenter with **no schedule in any project is left out entirely**: it is
 *unmodelled*, not idle, and a row of zeroes would invent a machine nobody has
 said anything about. On the live plant that is 24 of 42 workcenters; 18 are
