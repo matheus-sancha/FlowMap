@@ -37,7 +37,7 @@
 /// down rather than the reason to fix it first.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'horizontal_scroll.dart';
 

@@ -8,7 +8,7 @@ import 'package:flowmap/src/features/flow/application/flow_view.dart';
 import 'package:flowmap/src/features/flow/application/takt_balance.dart';
 import 'package:flowmap/src/features/flow/presentation/flow_node_editor.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // `Override` lives in flutter_riverpod's `misc` library, not its main one.
 import 'package:flutter_riverpod/misc.dart' show Override;

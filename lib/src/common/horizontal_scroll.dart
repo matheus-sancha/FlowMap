@@ -20,7 +20,7 @@
 /// reached.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class HorizontalScroll extends StatefulWidget {
   const HorizontalScroll({super.key, required this.child, this.controller});

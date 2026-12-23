@@ -1,6 +1,6 @@
 import 'package:flowmap/src/features/projects/presentation/project_workspace_screen.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// What the last run says, until it is dismissed (DESIGN.md §12.1).

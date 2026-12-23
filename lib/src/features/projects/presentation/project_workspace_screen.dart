@@ -3,7 +3,7 @@ import '../../documents/data/documents_directory.dart';
 import '../../../data/database/database_providers.dart';
 import '../../documents/presentation/document_menu.dart';
 import '../../documents/presentation/templates_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 

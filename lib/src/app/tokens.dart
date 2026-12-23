@@ -31,7 +31,7 @@
 /// automatically; nobody chose them, and they were carrying meaning.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Spacing — an 8-dp rhythm, with 4 for tight pairs.
 ///

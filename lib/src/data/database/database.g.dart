@@ -19699,7 +19699,7 @@ class $$ShiftPatternsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$ShiftPatternsTable, ShiftPattern>(table),
                   $$ShiftPatternsTableReferences(db, table, e),
                 ),
               )
@@ -19716,10 +19716,11 @@ class $$ShiftPatternsTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (patternShiftsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           ShiftPattern,
                           $ShiftPatternsTable,
-                          PatternShift
+                          PatternShift,
+                          $PatternShiftsTable
                         >(
                           currentTable: table,
                           referencedTable: $$ShiftPatternsTableReferences
@@ -19730,17 +19731,16 @@ class $$ShiftPatternsTableTableManager
                                 table,
                                 p0,
                               ).patternShiftsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.patternId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'pattern_id',
                           typedResults: items,
                         ),
                       if (projectsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           ShiftPattern,
                           $ShiftPatternsTable,
-                          Project
+                          Project,
+                          $ProjectsTable
                         >(
                           currentTable: table,
                           referencedTable: $$ShiftPatternsTableReferences
@@ -19751,10 +19751,8 @@ class $$ShiftPatternsTableTableManager
                                 table,
                                 p0,
                               ).projectsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.shiftPatternId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'shift_pattern_id',
                           typedResults: items,
                         ),
                     ];
@@ -20079,7 +20077,7 @@ class $$PatternShiftsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$PatternShiftsTable, PatternShift>(table),
                   $$PatternShiftsTableReferences(db, table, e),
                 ),
               )
@@ -20644,8 +20642,10 @@ class $$PlantsTableTableManager
               ),
           withReferenceMapper: (p0) => p0
               .map(
-                (e) =>
-                    (e.readTable(table), $$PlantsTableReferences(db, table, e)),
+                (e) => (
+                  e.readTable<$PlantsTable, Plant>(table),
+                  $$PlantsTableReferences(db, table, e),
+                ),
               )
               .toList(),
           prefetchHooksCallback:
@@ -20667,10 +20667,11 @@ class $$PlantsTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (productionCellsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Plant,
                           $PlantsTable,
-                          ProductionCell
+                          ProductionCell,
+                          $ProductionCellsTable
                         >(
                           currentTable: table,
                           referencedTable: $$PlantsTableReferences
@@ -20681,17 +20682,16 @@ class $$PlantsTableTableManager
                                 table,
                                 p0,
                               ).productionCellsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.plantId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'plant_id',
                           typedResults: items,
                         ),
                       if (workcentersRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Plant,
                           $PlantsTable,
-                          Workcenter
+                          Workcenter,
+                          $WorkcentersTable
                         >(
                           currentTable: table,
                           referencedTable: $$PlantsTableReferences
@@ -20702,17 +20702,16 @@ class $$PlantsTableTableManager
                                 table,
                                 p0,
                               ).workcentersRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.plantId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'plant_id',
                           typedResults: items,
                         ),
                       if (workcenterPoolsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Plant,
                           $PlantsTable,
-                          WorkcenterPool
+                          WorkcenterPool,
+                          $WorkcenterPoolsTable
                         >(
                           currentTable: table,
                           referencedTable: $$PlantsTableReferences
@@ -20723,14 +20722,17 @@ class $$PlantsTableTableManager
                                 table,
                                 p0,
                               ).workcenterPoolsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.plantId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'plant_id',
                           typedResults: items,
                         ),
                       if (projectsRefs)
-                        await $_getPrefetchedData<Plant, $PlantsTable, Project>(
+                        await $_getPrefetchedDataByColumns<
+                          Plant,
+                          $PlantsTable,
+                          Project,
+                          $ProjectsTable
+                        >(
                           currentTable: table,
                           referencedTable: $$PlantsTableReferences
                               ._projectsRefsTable(db),
@@ -20740,10 +20742,8 @@ class $$PlantsTableTableManager
                                 table,
                                 p0,
                               ).projectsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.plantId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'plant_id',
                           typedResults: items,
                         ),
                     ];
@@ -21215,7 +21215,7 @@ class $$ProductionCellsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$ProductionCellsTable, ProductionCell>(table),
                   $$ProductionCellsTableReferences(db, table, e),
                 ),
               )
@@ -21269,10 +21269,11 @@ class $$ProductionCellsTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (productionLinesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           ProductionCell,
                           $ProductionCellsTable,
-                          ProductionLine
+                          ProductionLine,
+                          $ProductionLinesTable
                         >(
                           currentTable: table,
                           referencedTable: $$ProductionCellsTableReferences
@@ -21283,17 +21284,16 @@ class $$ProductionCellsTableTableManager
                                 table,
                                 p0,
                               ).productionLinesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.cellId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'cell_id',
                           typedResults: items,
                         ),
                       if (studiesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           ProductionCell,
                           $ProductionCellsTable,
-                          Study
+                          Study,
+                          $StudiesTable
                         >(
                           currentTable: table,
                           referencedTable: $$ProductionCellsTableReferences
@@ -21304,10 +21304,8 @@ class $$ProductionCellsTableTableManager
                                 table,
                                 p0,
                               ).studiesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.productionCellId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'production_cell_id',
                           typedResults: items,
                         ),
                     ];
@@ -21848,7 +21846,7 @@ class $$ProductionLinesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$ProductionLinesTable, ProductionLine>(table),
                   $$ProductionLinesTableReferences(db, table, e),
                 ),
               )
@@ -21904,10 +21902,11 @@ class $$ProductionLinesTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (workcenterLinesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           ProductionLine,
                           $ProductionLinesTable,
-                          WorkcenterLine
+                          WorkcenterLine,
+                          $WorkcenterLinesTable
                         >(
                           currentTable: table,
                           referencedTable: $$ProductionLinesTableReferences
@@ -21918,17 +21917,16 @@ class $$ProductionLinesTableTableManager
                                 table,
                                 p0,
                               ).workcenterLinesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.lineId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'line_id',
                           typedResults: items,
                         ),
                       if (taktPeriodsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           ProductionLine,
                           $ProductionLinesTable,
-                          TaktPeriod
+                          TaktPeriod,
+                          $TaktPeriodsTable
                         >(
                           currentTable: table,
                           referencedTable: $$ProductionLinesTableReferences
@@ -21939,17 +21937,16 @@ class $$ProductionLinesTableTableManager
                                 table,
                                 p0,
                               ).taktPeriodsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.productionLineId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'production_line_id',
                           typedResults: items,
                         ),
                       if (studiesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           ProductionLine,
                           $ProductionLinesTable,
-                          Study
+                          Study,
+                          $StudiesTable
                         >(
                           currentTable: table,
                           referencedTable: $$ProductionLinesTableReferences
@@ -21960,10 +21957,8 @@ class $$ProductionLinesTableTableManager
                                 table,
                                 p0,
                               ).studiesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.productionLineId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'production_line_id',
                           typedResults: items,
                         ),
                     ];
@@ -22291,7 +22286,7 @@ class $$WorkcenterTypesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$WorkcenterTypesTable, WorkcenterType>(table),
                   $$WorkcenterTypesTableReferences(db, table, e),
                 ),
               )
@@ -22304,10 +22299,11 @@ class $$WorkcenterTypesTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (workcentersRefs)
-                    await $_getPrefetchedData<
+                    await $_getPrefetchedDataByColumns<
                       WorkcenterType,
                       $WorkcenterTypesTable,
-                      Workcenter
+                      Workcenter,
+                      $WorkcentersTable
                     >(
                       currentTable: table,
                       referencedTable: $$WorkcenterTypesTableReferences
@@ -22318,8 +22314,8 @@ class $$WorkcenterTypesTableTableManager
                             table,
                             p0,
                           ).workcentersRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.typeId == item.id),
+                      currentColumn: 'id',
+                      referencedColumn: 'type_id',
                       typedResults: items,
                     ),
                 ];
@@ -23053,7 +23049,7 @@ class $$WorkcentersTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$WorkcentersTable, Workcenter>(table),
                   $$WorkcentersTableReferences(db, table, e),
                 ),
               )
@@ -23128,10 +23124,11 @@ class $$WorkcentersTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (workcenterLinesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Workcenter,
                           $WorkcentersTable,
-                          WorkcenterLine
+                          WorkcenterLine,
+                          $WorkcenterLinesTable
                         >(
                           currentTable: table,
                           referencedTable: $$WorkcentersTableReferences
@@ -23142,17 +23139,16 @@ class $$WorkcentersTableTableManager
                                 table,
                                 p0,
                               ).workcenterLinesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.workcenterId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'workcenter_id',
                           typedResults: items,
                         ),
                       if (workcenterPoolMembersRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Workcenter,
                           $WorkcentersTable,
-                          WorkcenterPoolMember
+                          WorkcenterPoolMember,
+                          $WorkcenterPoolMembersTable
                         >(
                           currentTable: table,
                           referencedTable: $$WorkcentersTableReferences
@@ -23163,17 +23159,16 @@ class $$WorkcentersTableTableManager
                                 table,
                                 p0,
                               ).workcenterPoolMembersRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.workcenterId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'workcenter_id',
                           typedResults: items,
                         ),
                       if (workcenterSchedulePeriodsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Workcenter,
                           $WorkcentersTable,
-                          WorkcenterSchedulePeriod
+                          WorkcenterSchedulePeriod,
+                          $WorkcenterSchedulePeriodsTable
                         >(
                           currentTable: table,
                           referencedTable: $$WorkcentersTableReferences
@@ -23184,17 +23179,16 @@ class $$WorkcentersTableTableManager
                                 table,
                                 p0,
                               ).workcenterSchedulePeriodsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.workcenterId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'workcenter_id',
                           typedResults: items,
                         ),
                       if (flowNodesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Workcenter,
                           $WorkcentersTable,
-                          FlowNode
+                          FlowNode,
+                          $FlowNodesTable
                         >(
                           currentTable: table,
                           referencedTable: $$WorkcentersTableReferences
@@ -23205,10 +23199,8 @@ class $$WorkcentersTableTableManager
                                 table,
                                 p0,
                               ).flowNodesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.workcenterId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'workcenter_id',
                           typedResults: items,
                         ),
                     ];
@@ -23537,7 +23529,7 @@ class $$WorkcenterLinesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$WorkcenterLinesTable, WorkcenterLine>(table),
                   $$WorkcenterLinesTableReferences(db, table, e),
                 ),
               )
@@ -24067,7 +24059,7 @@ class $$WorkcenterPoolsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$WorkcenterPoolsTable, WorkcenterPool>(table),
                   $$WorkcenterPoolsTableReferences(db, table, e),
                 ),
               )
@@ -24121,10 +24113,11 @@ class $$WorkcenterPoolsTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (workcenterPoolMembersRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           WorkcenterPool,
                           $WorkcenterPoolsTable,
-                          WorkcenterPoolMember
+                          WorkcenterPoolMember,
+                          $WorkcenterPoolMembersTable
                         >(
                           currentTable: table,
                           referencedTable: $$WorkcenterPoolsTableReferences
@@ -24135,17 +24128,16 @@ class $$WorkcenterPoolsTableTableManager
                                 table,
                                 p0,
                               ).workcenterPoolMembersRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.poolId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'pool_id',
                           typedResults: items,
                         ),
                       if (flowNodesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           WorkcenterPool,
                           $WorkcenterPoolsTable,
-                          FlowNode
+                          FlowNode,
+                          $FlowNodesTable
                         >(
                           currentTable: table,
                           referencedTable: $$WorkcenterPoolsTableReferences
@@ -24156,10 +24148,8 @@ class $$WorkcenterPoolsTableTableManager
                                 table,
                                 p0,
                               ).flowNodesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.poolId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'pool_id',
                           typedResults: items,
                         ),
                     ];
@@ -24498,7 +24488,10 @@ class $$WorkcenterPoolMembersTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<
+                    $WorkcenterPoolMembersTable,
+                    WorkcenterPoolMember
+                  >(table),
                   $$WorkcenterPoolMembersTableReferences(db, table, e),
                 ),
               )
@@ -24717,7 +24710,16 @@ class $$AppSettingsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$AppSettingsTable, AppSetting>(table),
+                  BaseReferences<_$AppDatabase, $AppSettingsTable, AppSetting>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -25575,7 +25577,7 @@ class $$ProjectsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$ProjectsTable, Project>(table),
                   $$ProjectsTableReferences(db, table, e),
                 ),
               )
@@ -25648,10 +25650,11 @@ class $$ProjectsTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (calendarExceptionsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Project,
                           $ProjectsTable,
-                          CalendarException
+                          CalendarException,
+                          $CalendarExceptionsTable
                         >(
                           currentTable: table,
                           referencedTable: $$ProjectsTableReferences
@@ -25662,17 +25665,16 @@ class $$ProjectsTableTableManager
                                 table,
                                 p0,
                               ).calendarExceptionsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.projectId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'project_id',
                           typedResults: items,
                         ),
                       if (taktPeriodsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Project,
                           $ProjectsTable,
-                          TaktPeriod
+                          TaktPeriod,
+                          $TaktPeriodsTable
                         >(
                           currentTable: table,
                           referencedTable: $$ProjectsTableReferences
@@ -25683,17 +25685,16 @@ class $$ProjectsTableTableManager
                                 table,
                                 p0,
                               ).taktPeriodsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.projectId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'project_id',
                           typedResults: items,
                         ),
                       if (workcenterSchedulePeriodsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Project,
                           $ProjectsTable,
-                          WorkcenterSchedulePeriod
+                          WorkcenterSchedulePeriod,
+                          $WorkcenterSchedulePeriodsTable
                         >(
                           currentTable: table,
                           referencedTable: $$ProjectsTableReferences
@@ -25704,17 +25705,16 @@ class $$ProjectsTableTableManager
                                 table,
                                 p0,
                               ).workcenterSchedulePeriodsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.projectId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'project_id',
                           typedResults: items,
                         ),
                       if (projectQueuesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Project,
                           $ProjectsTable,
-                          ProjectQueue
+                          ProjectQueue,
+                          $ProjectQueuesTable
                         >(
                           currentTable: table,
                           referencedTable: $$ProjectsTableReferences
@@ -25725,17 +25725,16 @@ class $$ProjectsTableTableManager
                                 table,
                                 p0,
                               ).projectQueuesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.projectId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'project_id',
                           typedResults: items,
                         ),
                       if (studiesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Project,
                           $ProjectsTable,
-                          Study
+                          Study,
+                          $StudiesTable
                         >(
                           currentTable: table,
                           referencedTable: $$ProjectsTableReferences
@@ -25746,10 +25745,8 @@ class $$ProjectsTableTableManager
                                 table,
                                 p0,
                               ).studiesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.projectId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'project_id',
                           typedResults: items,
                         ),
                     ];
@@ -26137,7 +26134,9 @@ class $$CalendarExceptionsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$CalendarExceptionsTable, CalendarException>(
+                    table,
+                  ),
                   $$CalendarExceptionsTableReferences(db, table, e),
                 ),
               )
@@ -26607,7 +26606,7 @@ class $$TaktPeriodsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$TaktPeriodsTable, TaktPeriod>(table),
                   $$TaktPeriodsTableReferences(db, table, e),
                 ),
               )
@@ -27139,7 +27138,10 @@ class $$WorkcenterSchedulePeriodsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<
+                    $WorkcenterSchedulePeriodsTable,
+                    WorkcenterSchedulePeriod
+                  >(table),
                   $$WorkcenterSchedulePeriodsTableReferences(db, table, e),
                 ),
               )
@@ -27579,7 +27581,7 @@ class $$ProjectQueuesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$ProjectQueuesTable, ProjectQueue>(table),
                   $$ProjectQueuesTableReferences(db, table, e),
                 ),
               )
@@ -28549,7 +28551,7 @@ class $$StudiesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$StudiesTable, Study>(table),
                   $$StudiesTableReferences(db, table, e),
                 ),
               )
@@ -28633,10 +28635,11 @@ class $$StudiesTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (flowNodesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Study,
                           $StudiesTable,
-                          FlowNode
+                          FlowNode,
+                          $FlowNodesTable
                         >(
                           currentTable: table,
                           referencedTable: $$StudiesTableReferences
@@ -28647,17 +28650,16 @@ class $$StudiesTableTableManager
                                 table,
                                 p0,
                               ).flowNodesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.studyId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'study_id',
                           typedResults: items,
                         ),
                       if (flowAnnotationsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Study,
                           $StudiesTable,
-                          FlowAnnotation
+                          FlowAnnotation,
+                          $FlowAnnotationsTable
                         >(
                           currentTable: table,
                           referencedTable: $$StudiesTableReferences
@@ -28668,17 +28670,16 @@ class $$StudiesTableTableManager
                                 table,
                                 p0,
                               ).flowAnnotationsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.studyId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'study_id',
                           typedResults: items,
                         ),
                       if (demandPartsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Study,
                           $StudiesTable,
-                          DemandPart
+                          DemandPart,
+                          $DemandPartsTable
                         >(
                           currentTable: table,
                           referencedTable: $$StudiesTableReferences
@@ -28689,17 +28690,16 @@ class $$StudiesTableTableManager
                                 table,
                                 p0,
                               ).demandPartsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.studyId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'study_id',
                           typedResults: items,
                         ),
                       if (demandOrdersRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Study,
                           $StudiesTable,
-                          DemandOrder
+                          DemandOrder,
+                          $DemandOrdersTable
                         >(
                           currentTable: table,
                           referencedTable: $$StudiesTableReferences
@@ -28710,10 +28710,8 @@ class $$StudiesTableTableManager
                                 table,
                                 p0,
                               ).demandOrdersRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.studyId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'study_id',
                           typedResults: items,
                         ),
                     ];
@@ -29640,7 +29638,7 @@ class $$FlowNodesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$FlowNodesTable, FlowNode>(table),
                   $$FlowNodesTableReferences(db, table, e),
                 ),
               )
@@ -29718,10 +29716,11 @@ class $$FlowNodesTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (partProcessTimesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           FlowNode,
                           $FlowNodesTable,
-                          PartProcessTime
+                          PartProcessTime,
+                          $PartProcessTimesTable
                         >(
                           currentTable: table,
                           referencedTable: $$FlowNodesTableReferences
@@ -29732,10 +29731,8 @@ class $$FlowNodesTableTableManager
                                 table,
                                 p0,
                               ).partProcessTimesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.nodeId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'node_id',
                           typedResults: items,
                         ),
                     ];
@@ -30083,7 +30080,7 @@ class $$FlowAnnotationsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$FlowAnnotationsTable, FlowAnnotation>(table),
                   $$FlowAnnotationsTableReferences(db, table, e),
                 ),
               )
@@ -30567,7 +30564,7 @@ class $$DemandPartsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$DemandPartsTable, DemandPart>(table),
                   $$DemandPartsTableReferences(db, table, e),
                 ),
               )
@@ -30621,10 +30618,11 @@ class $$DemandPartsTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (partProcessTimesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           DemandPart,
                           $DemandPartsTable,
-                          PartProcessTime
+                          PartProcessTime,
+                          $PartProcessTimesTable
                         >(
                           currentTable: table,
                           referencedTable: $$DemandPartsTableReferences
@@ -30635,17 +30633,16 @@ class $$DemandPartsTableTableManager
                                 table,
                                 p0,
                               ).partProcessTimesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.partId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'part_id',
                           typedResults: items,
                         ),
                       if (demandOrdersRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           DemandPart,
                           $DemandPartsTable,
-                          DemandOrder
+                          DemandOrder,
+                          $DemandOrdersTable
                         >(
                           currentTable: table,
                           referencedTable: $$DemandPartsTableReferences
@@ -30656,10 +30653,8 @@ class $$DemandPartsTableTableManager
                                 table,
                                 p0,
                               ).demandOrdersRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.partId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'part_id',
                           typedResults: items,
                         ),
                     ];
@@ -30983,7 +30978,7 @@ class $$PartProcessTimesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$PartProcessTimesTable, PartProcessTime>(table),
                   $$PartProcessTimesTableReferences(db, table, e),
                 ),
               )
@@ -31510,7 +31505,7 @@ class $$DemandOrdersTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$DemandOrdersTable, DemandOrder>(table),
                   $$DemandOrdersTableReferences(db, table, e),
                 ),
               )
@@ -32499,7 +32494,7 @@ class $$SimulationRunsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$SimulationRunsTable, SimulationRun>(table),
                   $$SimulationRunsTableReferences(db, table, e),
                 ),
               )
@@ -32533,10 +32528,11 @@ class $$SimulationRunsTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (simulationRunStudiesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           SimulationRun,
                           $SimulationRunsTable,
-                          SimulationRunStudy
+                          SimulationRunStudy,
+                          $SimulationRunStudiesTable
                         >(
                           currentTable: table,
                           referencedTable: $$SimulationRunsTableReferences
@@ -32547,17 +32543,16 @@ class $$SimulationRunsTableTableManager
                                 table,
                                 p0,
                               ).simulationRunStudiesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.runId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'run_id',
                           typedResults: items,
                         ),
                       if (simulationRunOrdersRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           SimulationRun,
                           $SimulationRunsTable,
-                          SimulationRunOrder
+                          SimulationRunOrder,
+                          $SimulationRunOrdersTable
                         >(
                           currentTable: table,
                           referencedTable: $$SimulationRunsTableReferences
@@ -32568,17 +32563,16 @@ class $$SimulationRunsTableTableManager
                                 table,
                                 p0,
                               ).simulationRunOrdersRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.runId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'run_id',
                           typedResults: items,
                         ),
                       if (simulationRunStepsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           SimulationRun,
                           $SimulationRunsTable,
-                          SimulationRunStep
+                          SimulationRunStep,
+                          $SimulationRunStepsTable
                         >(
                           currentTable: table,
                           referencedTable: $$SimulationRunsTableReferences
@@ -32589,17 +32583,16 @@ class $$SimulationRunsTableTableManager
                                 table,
                                 p0,
                               ).simulationRunStepsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.runId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'run_id',
                           typedResults: items,
                         ),
                       if (simulationRunEmptySlotsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           SimulationRun,
                           $SimulationRunsTable,
-                          SimulationRunEmptySlot
+                          SimulationRunEmptySlot,
+                          $SimulationRunEmptySlotsTable
                         >(
                           currentTable: table,
                           referencedTable: $$SimulationRunsTableReferences
@@ -32610,17 +32603,16 @@ class $$SimulationRunsTableTableManager
                                 table,
                                 p0,
                               ).simulationRunEmptySlotsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.runId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'run_id',
                           typedResults: items,
                         ),
                       if (simulationRunWorkcentersRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           SimulationRun,
                           $SimulationRunsTable,
-                          SimulationRunWorkcenter
+                          SimulationRunWorkcenter,
+                          $SimulationRunWorkcentersTable
                         >(
                           currentTable: table,
                           referencedTable: $$SimulationRunsTableReferences
@@ -32631,17 +32623,16 @@ class $$SimulationRunsTableTableManager
                                 table,
                                 p0,
                               ).simulationRunWorkcentersRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.runId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'run_id',
                           typedResults: items,
                         ),
                       if (simulationRunLanesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           SimulationRun,
                           $SimulationRunsTable,
-                          SimulationRunLane
+                          SimulationRunLane,
+                          $SimulationRunLanesTable
                         >(
                           currentTable: table,
                           referencedTable: $$SimulationRunsTableReferences
@@ -32652,17 +32643,16 @@ class $$SimulationRunsTableTableManager
                                 table,
                                 p0,
                               ).simulationRunLanesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.runId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'run_id',
                           typedResults: items,
                         ),
                       if (simulationRunLaneVisitsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           SimulationRun,
                           $SimulationRunsTable,
-                          SimulationRunLaneVisit
+                          SimulationRunLaneVisit,
+                          $SimulationRunLaneVisitsTable
                         >(
                           currentTable: table,
                           referencedTable: $$SimulationRunsTableReferences
@@ -32673,17 +32663,16 @@ class $$SimulationRunsTableTableManager
                                 table,
                                 p0,
                               ).simulationRunLaneVisitsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.runId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'run_id',
                           typedResults: items,
                         ),
                       if (simulationRunWorkcenterMonthsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           SimulationRun,
                           $SimulationRunsTable,
-                          SimulationRunWorkcenterMonth
+                          SimulationRunWorkcenterMonth,
+                          $SimulationRunWorkcenterMonthsTable
                         >(
                           currentTable: table,
                           referencedTable: $$SimulationRunsTableReferences
@@ -32694,10 +32683,8 @@ class $$SimulationRunsTableTableManager
                                 table,
                                 p0,
                               ).simulationRunWorkcenterMonthsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.runId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'run_id',
                           typedResults: items,
                         ),
                     ];
@@ -33209,7 +33196,9 @@ class $$SimulationRunStudiesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$SimulationRunStudiesTable, SimulationRunStudy>(
+                    table,
+                  ),
                   $$SimulationRunStudiesTableReferences(db, table, e),
                 ),
               )
@@ -33785,7 +33774,9 @@ class $$SimulationRunOrdersTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$SimulationRunOrdersTable, SimulationRunOrder>(
+                    table,
+                  ),
                   $$SimulationRunOrdersTableReferences(db, table, e),
                 ),
               )
@@ -34309,7 +34300,9 @@ class $$SimulationRunStepsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$SimulationRunStepsTable, SimulationRunStep>(
+                    table,
+                  ),
                   $$SimulationRunStepsTableReferences(db, table, e),
                 ),
               )
@@ -34629,7 +34622,10 @@ class $$SimulationRunEmptySlotsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<
+                    $SimulationRunEmptySlotsTable,
+                    SimulationRunEmptySlot
+                  >(table),
                   $$SimulationRunEmptySlotsTableReferences(db, table, e),
                 ),
               )
@@ -35130,7 +35126,10 @@ class $$SimulationRunWorkcentersTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<
+                    $SimulationRunWorkcentersTable,
+                    SimulationRunWorkcenter
+                  >(table),
                   $$SimulationRunWorkcentersTableReferences(db, table, e),
                 ),
               )
@@ -35501,7 +35500,9 @@ class $$SimulationRunLanesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$SimulationRunLanesTable, SimulationRunLane>(
+                    table,
+                  ),
                   $$SimulationRunLanesTableReferences(db, table, e),
                 ),
               )
@@ -35880,7 +35881,10 @@ class $$SimulationRunLaneVisitsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<
+                    $SimulationRunLaneVisitsTable,
+                    SimulationRunLaneVisit
+                  >(table),
                   $$SimulationRunLaneVisitsTableReferences(db, table, e),
                 ),
               )
@@ -36209,7 +36213,10 @@ class $$SimulationRunWorkcenterMonthsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<
+                    $SimulationRunWorkcenterMonthsTable,
+                    SimulationRunWorkcenterMonth
+                  >(table),
                   $$SimulationRunWorkcenterMonthsTableReferences(db, table, e),
                 ),
               )

@@ -3,7 +3,7 @@ import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/features/resources/data/resources_repository.dart';
 import 'package:flowmap/src/features/resources/presentation/workcenter_editor.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Every dialog that takes a name has to enable Save as the name is typed.

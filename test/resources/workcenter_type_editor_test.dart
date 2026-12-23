@@ -2,7 +2,7 @@ import 'package:flowmap/src/common/workcenter_icons.dart';
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/resources/presentation/workcenter_type_editor.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Mounting tests for the workcenter type editor (DESIGN.md §16.4).
