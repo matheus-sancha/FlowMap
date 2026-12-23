@@ -4158,7 +4158,8 @@ not in the engine at all:
 - Memoising it — verified against each day's real `[midnight, next midnight)` range, so a 23- or
   25-hour daylight-saving day is still exactly one day — and memoising a day's shift windows on the
   immutable calendar took the same run to **2.8 s**, with no behaviour change and all 91 calendar
-  tests still passing.
+  tests still passing. An instant given in UTC is on the **local** day that holds it: a first lookup
+  used to read the UTC fields and a repeated one the cached local day, so the two could differ.
 - Routing `_nextDay`/`_previousDay` through the same cache was tried and **made it worse** (4.4 s):
   the previous-day lookup lands in a different cache slot and thrashes it. Reverted.
 

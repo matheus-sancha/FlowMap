@@ -170,7 +170,8 @@ Map<DateTime, ResolvedCalendarException> resolveExceptions(
   };
 }
 
-/// Strips the time of day, keeping the local calendar date.
+/// Strips the time of day, keeping the local calendar date. A UTC [t] is on the
+/// local day that holds the instant, not on the day its own fields spell.
 ///
 /// Built from components rather than by subtracting a Duration: shift times are
 /// wall-clock readings, and component construction is what keeps a day boundary
@@ -198,7 +199,8 @@ DateTime dateOnly(DateTime t) {
     return cached.day;
   }
 
-  final day = DateTime(t.year, t.month, t.day);
+  final local = t.isUtc ? t.toLocal() : t;
+  final day = DateTime(local.year, local.month, local.day);
   final next = DateTime(day.year, day.month, day.day + 1);
   _dayCache[slot] = _CachedDay(
     day: day,
