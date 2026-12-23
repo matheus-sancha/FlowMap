@@ -146,7 +146,8 @@ class SimulationRunner extends _$SimulationRunner {
         '${assembled.studies.length} studies, ${result.orders.length} orders, '
             '${result.steps.length} steps in '
             '${DateTime.now().difference(started).inMilliseconds} ms'
-            '${result.abort == null ? '' : ' — aborted: ${result.abort!.name}'}',
+            '${result.abort == null ? '' : ' — aborted: ${result.abort!.name}'}'
+            '${result.completed ? '' : ' — ${result.undelivered.length} undelivered'}',
       );
 
       final id = await runs.saveRun(

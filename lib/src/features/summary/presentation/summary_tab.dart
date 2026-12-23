@@ -171,6 +171,11 @@ class _OccupationTable extends StatelessWidget {
           _ => target.operatorsNeeded ?? 0,
         },
         cellAt: (target, column) {
+          // The hours of an operator-paced row are operator-hours (§7.5), which
+          // no other row's are, so its tooltips say so.
+          String inItsUnit(String help) => target.labourPaced
+              ? '$help\n${l10n.summaryOperatorHoursHelp}'
+              : help;
           return switch (column) {
             0 => Row(
               // Without this the Row fills the column and the centring around
@@ -217,19 +222,28 @@ class _OccupationTable extends StatelessWidget {
             ),
             1 => Tooltip(
               // §15: every derived figure expands to show its inputs.
-              message: l10n.summaryRequiredHelp(
-                _hours(target.work),
-                '${target.changeovers}',
-                _hours(target.changeoverTime),
+              message: inItsUnit(
+                l10n.summaryRequiredHelp(
+                  _hours(target.work),
+                  '${target.changeovers}',
+                  _hours(target.changeoverTime),
+                ),
               ),
               child: Text(_hours(target.required)),
             ),
-            2 => Text(_hours(target.availableProductive)),
+            2 => target.labourPaced
+                ? Tooltip(
+                    message: l10n.summaryOperatorHoursHelp,
+                    child: Text(_hours(target.availableProductive)),
+                  )
+                : Text(_hours(target.availableProductive)),
             3 => Tooltip(
-              message: l10n.summaryOccupationHelp(
-                _percent(target.occupation),
-                _hours(target.required),
-                _hours(target.availableProductive),
+              message: inItsUnit(
+                l10n.summaryOccupationHelp(
+                  _percent(target.occupation),
+                  _hours(target.required),
+                  _hours(target.availableProductive),
+                ),
               ),
               child: Text(
                 _percent(target.occupation),
@@ -281,10 +295,13 @@ class _DemandTaktCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              l10n.summaryPaceSetter(
-                view.paceSetterTitle,
-                format(view.available),
-              ),
+              [
+                l10n.summaryPaceSetter(
+                  view.paceSetterTitle,
+                  format(view.available),
+                ),
+                if (view.paceSetterLabourPaced) l10n.summaryPaceSetterClock,
+              ].join(' '),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.outline,
               ),

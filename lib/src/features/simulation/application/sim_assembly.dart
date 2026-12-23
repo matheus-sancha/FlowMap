@@ -13,11 +13,13 @@ import '../../demand/application/demand_table.dart';
 import '../../flow/application/flow_view.dart' show flowStepTitle;
 import '../../flow/application/takt_balance.dart';
 import '../../schedules/application/takt_schedule.dart';
+import 'engine.dart' show RunPlan;
 import 'sim_model.dart';
 
 /// Why a study cannot be run.
 enum SimAssemblyProblem {
-  /// No takt covers the study's start, so there is no release cadence (§7.2).
+  /// No takt covers the study's start and none begins after it in time, so it
+  /// would open nothing (§7.2).
   noTakt,
 
   /// The sequence is empty; there is nothing to release.
@@ -107,23 +109,36 @@ class SimRunInput {
   bool get canRun =>
       studies.isNotEmpty && readiness.every((study) => study.isReady);
 
-  /// This input with every study that would start **past its line's last takt
-  /// period** blocked, given where each one starts (§7.2, §11.1).
+  /// This input with every study blocked that would open nothing, because **no
+  /// takt covers its own start in [plan] and none begins in time** (§7.2).
   ///
-  /// The takt is not carried forward, so such a study opens no order at all. It
-  /// is asked here rather than in [assembleSimStudy] because the start comes out
-  /// of the assembled study: a need date past the last period is fine while the
+  /// It is asked here rather than in [assembleSimStudy] because the start comes
+  /// out of the assembled study: a need date no period covers is fine while the
   /// orders for it open inside one.
   ///
-  /// [start] is the run's own, which is where the engine puts a study
-  /// [startByStudy] does not name.
-  SimRunInput blockingEndedCadences({
-    required DateTime start,
-    required Map<String, DateTime> startByStudy,
-  }) {
+  /// A plan with no start is a run that opens nothing, so no period begins in
+  /// time for it. The need date is then the only day there is to ask about.
+  SimRunInput blockingEndedCadences(RunPlan plan) {
+    bool opensNothing(SimStudy study) {
+      final start = plan.start;
+      final first = study.orders.first;
+      if (start == null) {
+        return study.cadenceIsOverAt(first.needDate, guard: first.needDate);
+      }
+      var from = plan.startByStudy[study.id];
+      if (from == null) {
+        // The run's own start is where the engine puts a study it cannot cost,
+        // and such a start has not been held back to the first order's material
+        // as a study's own is.
+        final material = first.materialDate;
+        from = material != null && material.isAfter(start) ? material : start;
+      }
+      return study.cadenceIsOverAt(from, guard: plan.guardFrom(start));
+    }
+
     final ended = {
       for (final study in studies)
-        if (study.cadenceIsOverAt(startByStudy[study.id] ?? start)) study.id,
+        if (opensNothing(study)) study.id,
     };
     if (ended.isEmpty) return this;
     return SimRunInput(
@@ -197,7 +212,7 @@ class SimResourceContext {
   /// uncapped FIFO, which is what every lane was before it could say otherwise.
   final Map<String, SimQueue> queues;
 
-  /// `open × availability` for each workcenter, read at the run's start.
+  /// `open × availability` for each workcenter, read at the study's first slot.
   ///
   /// **Work content, never a cadence.** A takt in days means productive days of
   /// a workcenter (§6.1), so the balance cap and the flow equivalent resolve
@@ -222,6 +237,9 @@ class SimResourceContext {
   /// Carried beside the productive day rather than derived from it, because
   /// dividing by an availability the context does not hold is how the two came
   /// to be confused in the first place.
+  ///
+  /// Read at the study's first slot, or at the first day after it that is
+  /// staffed: slots spaced by an empty day would all fall together.
   final Map<String, Duration> openPerWorkingDay;
 
   /// Fraction of work redone at each workcenter (§4.4), by workcenter id.
@@ -237,6 +255,10 @@ class SimResourceContext {
 ///
 /// Returns null when it cannot be run; [problems] then says why, so the
 /// readiness panel can name the reason rather than the run failing silently.
+///
+/// [asOf] is this study's own start (§7.8), and it decides which takt the study
+/// states as its first. Until a plan has found that start it is the first need
+/// date, and the study is assembled again once one has.
 SimStudy? assembleSimStudy({
   required Study study,
   required List<FlowNode> nodes,
@@ -255,10 +277,10 @@ SimStudy? assembleSimStudy({
     return null;
   }
 
-  // Past the last period this answers with the last one, which is provisional:
-  // [asOf] may be a need date whose orders open well inside the schedule.
-  // `SimRunInput.blockingEndedCadences` judges the real start.
-  final takt = taktSchedule.taktOn(asOf);
+  // Only a line with no takt at all is refused here. Where [asOf] is outside
+  // every period this still answers with one, and whether the study opens
+  // anything is `SimRunInput.blockingEndedCadences`' question.
+  final takt = taktSchedule.firstTaktFrom(asOf);
   if (takt == null) {
     report(SimAssemblyProblem.noTakt);
     return null;
@@ -402,6 +424,9 @@ SimStudy? assembleSimStudy({
     return null;
   }
 
+  Duration slotGap(TaktPeriodSpec takt) =>
+      _slotGap(takt, resources.openPerWorkingDay[paceSetter]);
+
   return SimStudy(
     id: study.id,
     name: study.name,
@@ -446,15 +471,13 @@ SimStudy? assembleSimStudy({
     // §6.1's equivalent, §9.8's balance cap, a setup given in days. What a
     // workcenter can do in a takt is derated by availability; when the next slot
     // opens is not.
-    releaseInterval: takt.equivalentAt(
-      resources.openPerWorkingDay[paceSetter] ?? Duration.zero,
-    ),
+    releaseInterval: slotGap(takt),
     // **The whole cadence, not just the one in force at the start** (§7.9).
     // Resolved here for the same reason the single interval was: the engine is
     // handed durations rather than a schedule to interpret.
     //
-    // Against *one* working day — the pace setter's at [asOf] — rather than
-    // re-reading its staffing period by period. That axis is unchanged by this
+    // Against *one* working day — the pace setter's at the study's first slot —
+    // rather than re-reading its staffing period by period. That axis is unchanged by this
     // round: the day has always been resolved once, and a workcenter whose
     // staffing changes mid-run already reports one figure here.
     taktPeriods: [
@@ -470,27 +493,42 @@ SimStudy? assembleSimStudy({
           ),
           value: period.value,
           unit: period.unit,
-          interval: period.equivalentAt(
-            resources.openPerWorkingDay[paceSetter] ?? Duration.zero,
-          ),
+          interval: slotGap(period),
         ),
     ],
     releaseCalendarId: paceSetter,
     // The takt as it was typed, beside the interval it resolves to (§7.7.2) —
     // **the one this study first releases at**, since §7.9 made the takt the
-    // order's rather than the run's. [asOf] is the study's start on the second
-    // assembly pass, which is where its first slot falls.
+    // order's rather than the run's.
     taktValue: takt.value,
     taktUnit: takt.unit,
     // And when it stops being that figure — the boundary the run crosses now
     // rather than one it ignores (§7.7.3, §7.9).
-    nextTaktChange: taktSchedule.changeAfter(asOf)?.at,
+    // Asked from the first slot, which a start outside every period waits for.
+    nextTaktChange:
+        taktSchedule.changeAfter(taktSchedule.firstSlotFrom(asOf))?.at,
     paceSetterNodeId: paceNode!.id,
     // Calendar days, which is what the column stores and what every surface
     // showing it says (§7.8, §17.4).
     startBuffer: Duration(days: study.startBufferDays),
     wipCap: study.wipCap,
   );
+}
+
+/// The gap between release slots at [takt], for a pace setter open [openPerDay]
+/// on its working day (§7.2).
+///
+/// **Never zero, because the engine's clock is moved on by nothing else** while
+/// an order waits for its material: slots booked at one instant would keep the
+/// run there for ever, short of the guard that stops it (§7.8). A pace setter
+/// nobody staffs puts its slots on the wall clock, so its day is a calendar one;
+/// and a takt under a second is one, the smallest the engine counts.
+Duration _slotGap(TaktPeriodSpec takt, Duration? openPerDay) {
+  final day = openPerDay == null || openPerDay == Duration.zero
+      ? const Duration(days: 1)
+      : openPerDay;
+  final gap = takt.equivalentAt(day);
+  return gap > Duration.zero ? gap : const Duration(seconds: 1);
 }
 
 /// The share each step of each balance group takes, as

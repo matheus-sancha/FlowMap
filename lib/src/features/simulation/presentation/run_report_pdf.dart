@@ -82,8 +82,8 @@ class RunReportChart {
     required this.hoursUnit,
   });
 
-  /// Label, demand and capacity per month, in order.
-  final List<({String label, int demand, int capacity})> months;
+  /// Label, demand, capacity and whether the month is over it, in order.
+  final List<({String label, int demand, int capacity, bool over})> months;
   final ChartScale scale;
   final String legendDemand;
   final String legendCapacity;
@@ -239,6 +239,7 @@ RunReport runReportFor({
                   label: monthLabel.format(month.month),
                   demand: month.total.inSeconds,
                   capacity: month.capacity.inSeconds,
+                  over: month.isOverloaded,
                 ),
             ],
             scale: chartScaleFor(graph, locale),
@@ -446,12 +447,7 @@ pw.Widget _chart(RunReportChart chart) {
                           if (month.demand > 0) {
                             pen
                               ..rect(Rect.fromLTRB(left, top, right, floor))
-                              ..fill(
-                                month.capacity > 0 &&
-                                        month.demand > month.capacity
-                                    ? over
-                                    : barColor,
-                              );
+                              ..fill(month.over ? over : barColor);
                           }
                           final line = scale.y(height, month.capacity);
                           pen.line(

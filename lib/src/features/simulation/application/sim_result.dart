@@ -44,7 +44,9 @@ class SimOrderStep {
   /// (§7.6).
   final bool changeoverIncurred;
 
-  /// What that changeover cost, in seconds of the workcenter's open time.
+  /// What that changeover cost, in seconds of the workcenter's open time — once
+  /// per person on the crew at an operator-paced workcenter, which it holds
+  /// whole (§7.5). The same unit as [processSeconds], so the two add.
   ///
   /// Null only on a run read back from before v17 — a fresh run always states
   /// it, including as zero. That is the distinction the column exists to keep:
@@ -52,7 +54,8 @@ class SimOrderStep {
   final int? changeoverSeconds;
 
   /// What the **work** cost here, in seconds of the workcenter's open clock —
-  /// changeover excluded (§7.4).
+  /// changeover excluded (§7.4). In operator time at an operator-paced
+  /// workcenter: what the crew spent between them (§7.5).
   ///
   /// [occupied] is the same work laid on the calendar and is therefore longer
   /// by whatever closed time it crossed; this is the figure that says what the
@@ -226,11 +229,12 @@ class SimLane {
   /// **Recovery-only. Do not read this for behaviour** (§16.20).
   ///
   /// v19 made a queue belong to a *target*, so a lane feeding a workcenter two
-  /// studies both step on is one row and this holds whichever study was written
-  /// last — on the newest stored run, eight of ten lanes carry one study's id
-  /// and two carry the other's. `filterRun` and the hover card each asked it
-  /// anyway and each got a wrong answer (§7.5); lanes are kept by the steps that
-  /// name them now, and a stay takes its study from the step.
+  /// studies both step on is one row and this holds one of them: the first to
+  /// name the target, and on a run stored before #66 the last — on one of
+  /// those, eight of ten lanes carry one study's id and two carry the other's.
+  /// `filterRun` and the hover card each asked it anyway and each got a wrong
+  /// answer (§7.5); lanes are kept by the steps that name them now, and a stay
+  /// takes its study from the step.
   ///
   /// Kept rather than dropped because widening or removing a `NOT NULL` column
   /// rebuilds the table (§16.11), and because it is part of the only way back to
@@ -305,7 +309,7 @@ enum SimAbortReason {
   nothingToRun,
 }
 
-/// A completed run.
+/// A run that has ended — [completed] says whether it finished its work.
 class SimRunResult {
   const SimRunResult({
     required this.start,
@@ -418,7 +422,15 @@ class SimRunResult {
 
   final SimAbortReason? abort;
 
-  bool get completed => abort == null;
+  /// Whether the run did everything it was asked: nothing stopped it **and**
+  /// every order came out (§7.8).
+  ///
+  /// A run can also just run dry. A line whose takt schedule ends opens nothing
+  /// more, and an order waiting at a workcenter that never opens again has no
+  /// event left to move it — so the queue empties with work outstanding and no
+  /// [abort] to say so. Read off the orders rather than given an abort reason of
+  /// its own, so a run stored before this asked answers it as well.
+  bool get completed => abort == null && undelivered.isEmpty;
 
   Iterable<SimOrderOutcome> get undelivered =>
       orders.where((o) => o.delivered == null);

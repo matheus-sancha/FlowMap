@@ -193,7 +193,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get workcenterTypeLabourPacedHelp =>
-      'Ritmo de Máquina: la máquina va a su propio ritmo esté quien esté delante y el equipo solo abre el turno — un segundo operario en un CNC no duplica su producción. Ritmo de Operario: un banco, una cabina o una mesa de inspección, donde el equipo del turno es la capacidad. Los tiempos de proceso se introducen como el trabajo de un operario en ambos casos.';
+      'Ritmo de Máquina: la máquina va a su propio ritmo esté quien esté delante y el equipo solo abre el turno — un segundo operario en un CNC no duplica su producción. Ritmo de Operario: un banco, una cabina o una mesa de inspección, donde el equipo del turno es la capacidad. Los tiempos de proceso se introducen como el trabajo de un operario en ambos casos. La preparación y el desmontaje no: duran el tiempo introducido haya las personas que haya en el turno, y ocupan a todo el equipo mientras duran.';
 
   @override
   String get workcenterTypeNone => 'Sin icono';
@@ -549,7 +549,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get footerEquivalenceHelp =>
-      'El tiempo de proceso de esta pieza en todo el flujo dividido por el del equivalente de flujo. 1,13 significa que consume 1,13 takts de la capacidad de la línea.';
+      'El tiempo de proceso de esta pieza en todo el flujo dividido por el del equivalente de flujo. 1,13 significa que consume 1,13 takts de la capacidad de la línea. Solo trabajo: los cambios de formato no se cuentan.';
 
   @override
   String get flowSourceNeedsDemand =>
@@ -664,9 +664,17 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get summaryOperatorHoursHelp =>
+      'En horas-operario donde los operarios marcan el ritmo: ahí, cada hora abierta cuenta una vez por persona en el turno, y un cambio ocupa a todo el equipo.';
+
+  @override
   String summaryPaceSetter(String name, String available) {
     return 'Medido en $name, el centro de trabajo más cargado, que tiene $available disponibles este periodo.';
   }
+
+  @override
+  String get summaryPaceSetterClock =>
+      'Es tiempo de reloj, no las horas-operario de su fila de abajo, porque un takt es el tiempo entre dos pedidos.';
 
   @override
   String get summaryTaktConfigured => 'Takt configurado';
@@ -1114,7 +1122,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get workcenterParallelCapacityHelp =>
-      'Cuántas órdenes procesa este centro de trabajo en paralelo. Uno es una sola máquina. Más de uno son unidades independientes, cada una con sus propios cambios de referencia — y el doble de capacidad en todo lo que se mide. Usa un pool cuando las máquinas sean realmente separadas y quieras ver cuál hizo qué.';
+      'Cuántas órdenes procesa este centro de trabajo en paralelo. Uno es una sola máquina. Más de uno son unidades independientes, cada una con sus propios cambios de referencia — y el doble de capacidad en todo lo que se mide, salvo donde los operarios marcan el ritmo: allí la capacidad es el equipo. Usa un pool cuando las máquinas sean realmente separadas y quieras ver cuál hizo qué.';
 
   @override
   String get studyStartBuffer => 'Margen de inicio (días naturales)';
@@ -1207,7 +1215,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get footerLeadTimeRunningHelp =>
-      'El lead time en días hábiles × 1,4, la convención habitual de siete sobre cinco. Es una cifra de planificación, no una medición: una simulación recorre el calendario real de cada centro de trabajo, así que ambas pueden diferir y la corrida es lo que ocurrió.';
+      'El lead time en días hábiles × 7 ÷ los días que el patrón de turnos trabaja por semana: 1,4 de lunes a viernes, 1 si trabaja todos los días. Es una cifra de planificación, no una medición: una simulación recorre el calendario real de cada centro de trabajo, así que ambas pueden diferir y la corrida es lo que ocurrió.';
 
   @override
   String get footerPce => 'Eficiencia de proceso';
@@ -1334,6 +1342,17 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get simulationAbortNothingToRun =>
       'No se pudo empezar nada: el calendario de todos los centros de trabajo está cerrado, o ningún estudio tenía una primera orden costeable.';
+
+  @override
+  String simulationUndelivered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count órdenes nunca se entregaron',
+      one: '1 orden nunca se entregó',
+    );
+    return '$_temp0 y a la ejecución no le quedaba nada por hacer. Comprueba si el calendario de takt terminó antes de que se abrieran todas las órdenes, si un centro de trabajo aún necesario no vuelve a abrir y si los carriles llenos dejaron centros de trabajo bloqueándose entre sí.';
+  }
 
   @override
   String get simOnTimeDelivery => 'Entregas a tiempo';
@@ -1491,7 +1510,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tiempo ocupado ÷ tiempo abierto observado en esta ejecución. No es lo mismo que la ocupación, que es requerido ÷ disponible antes de simular: donde ambas discrepan, la secuenciación o la falta de alimentación se interpusieron.';
 
   @override
-  String get simContributed => 'Cola + proceso';
+  String get simContributed => 'Cola + proceso + bloqueo';
 
   @override
   String get simShareOfFlow => 'Peso en el flujo';
@@ -1614,7 +1633,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get simScheduleTailHelp =>
-      'Los periodos de takt y de calendario de los centros de trabajo terminan en esa fecha, así que la simulación prolongó el último más allá de ella. No es un error —una simulación corre hasta que termina el último pedido— pero las cifras posteriores a esa fecha describen una capacidad que nadie ha definido. Amplíe los periodos y vuelva a simular para confirmarlas.';
+      'El calendario de takt o el de algún centro de trabajo termina en esa fecha. Un centro de trabajo que supera el final de su calendario sigue con su último periodo; una línea que supera su último periodo de takt no lanza más pedidos. No es un error —una simulación corre hasta que termina el último pedido— pero las cifras posteriores a esa fecha pueden describir una capacidad que nadie ha definido. Amplíe los periodos y vuelva a simular para confirmarlas.';
 
   @override
   String get settingsDisplay => 'Presentación';

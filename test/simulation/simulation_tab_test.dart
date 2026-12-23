@@ -69,6 +69,7 @@ void main() {
     SimAbortReason? abort,
     int orders = 4,
     int onTime = 3,
+    int undelivered = 0,
     RunQueues queues = const RunQueues([
       (name: 'CLAD04', rule: DispatchRule.earliestDueDate),
     ]),
@@ -88,7 +89,9 @@ void main() {
             needDate: DateTime(2026, 8, 20),
             released: DateTime(2026, 8, 3),
             // The last few miss their need date, so on-time is not trivially 1.
-            delivered: i < onTime
+            delivered: i >= orders - undelivered
+                ? null
+                : i < onTime
                 ? DateTime(2026, 8, 19)
                 : DateTime(2026, 8, 25),
           ),
@@ -772,6 +775,43 @@ void main() {
     );
 
     expect(find.textContaining('Demand exceeds capacity'), findsOne);
+  });
+
+  testWidgets('a run that ended with orders outstanding says so', (
+    tester,
+  ) async {
+    // Nothing aborted it: the events ran out with work still to do, which used
+    // to leave this page with nothing on it but a low on-time figure.
+    final assembled = input(
+      readiness: const [
+        StudyReadiness(
+          studyId: 'study-1',
+          name: 'Current state',
+          problems: [],
+        ),
+      ],
+    );
+    await pump(tester, assembled: assembled, run: storedRun(undelivered: 2));
+    expect(find.textContaining('2 orders were never delivered'), findsOne);
+  });
+
+  testWidgets('a run that delivered everything carries no such banner', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      assembled: input(
+        readiness: const [
+          StudyReadiness(
+            studyId: 'study-1',
+            name: 'Current state',
+            problems: [],
+          ),
+        ],
+      ),
+      run: storedRun(),
+    );
+    expect(find.textContaining('never delivered'), findsNothing);
   });
 
   testWidgets('a study filter narrows every table on the page', (tester) async {

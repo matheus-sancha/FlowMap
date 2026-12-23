@@ -114,8 +114,14 @@ class WorkcenterRunMetrics {
   final int visits;
   final int changeovers;
 
-  /// Queue plus processing: everything an order spent at this workcenter, which
-  /// is what its share of the flow's lead time is measured from.
+  /// Queue plus processing plus blocked: everything an order spent at this
+  /// workcenter, which is what its share of the flow's lead time is measured
+  /// from.
+  ///
+  /// The three add up to an order's lead time over its steps, because a buffer
+  /// costs nothing to pass through (§5.5). The blocked part is read off the
+  /// steps, so on a filtered view it is the slice's — where [blocked] beside it
+  /// is the whole run's, like [open].
   final Duration contributedTime;
 
   /// Busy ÷ open — **utilization**, a simulated output, not to be confused
@@ -233,7 +239,10 @@ class RunMetrics {
   /// between the two is the diagnostic.
   List<WorkcenterRunMetrics> get byContribution {
     final ranked = [...workcenters]
-      ..sort((a, b) => b.contributedTime.compareTo(a.contributedTime));
+      ..sort((a, b) {
+        final contributed = b.contributedTime.compareTo(a.contributedTime);
+        return contributed != 0 ? contributed : _byNameThenId(a, b);
+      });
     return ranked;
   }
 
@@ -449,7 +458,7 @@ RunMetrics summariseRun({
     );
     tally.visits++;
     tally.queue += row.wait;
-    tally.contributed += row.wait + row.occupied;
+    tally.contributed += row.wait + row.occupied + row.blocked;
     if (row.changeoverIncurred) tally.changeovers++;
   }
 
@@ -473,9 +482,7 @@ RunMetrics summariseRun({
           ),
       ]..sort((a, b) {
         final queue = b.queueTime.compareTo(a.queueTime);
-        // Name last, so a plant where nothing queues still ranks the same way
-        // twice running.
-        return queue != 0 ? queue : a.name.compareTo(b.name);
+        return queue != 0 ? queue : _byNameThenId(a, b);
       });
 
   return RunMetrics(
@@ -508,6 +515,14 @@ RunMetrics summariseRun({
     }),
     workcenters: ranked,
   );
+}
+
+/// Breaks a tie in either ranking, so a plant where nothing queues still ranks
+/// the same way twice running. The id last, because two workcenters may share a
+/// name.
+int _byNameThenId(WorkcenterRunMetrics a, WorkcenterRunMetrics b) {
+  final name = a.name.compareTo(b.name);
+  return name != 0 ? name : a.workcenterId.compareTo(b.workcenterId);
 }
 
 class _PartTally {
