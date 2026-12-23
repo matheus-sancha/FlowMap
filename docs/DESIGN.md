@@ -4779,7 +4779,15 @@ are one takt of the same workcenter.
 
 The footer states the lead time twice: **`Lead time (working days)`**, which is
 the ladder's own figure summed in each workcenter's productive day, and
-**`Lead time (running days)`**, which is that **× 1.4**.
+**`Lead time (running days)`**, which is that **× 7 ÷ the days the project's shift pattern works in a
+week**: 1.4 on Monday to Friday, and 1 on a pattern that runs every day.
+
+**The 1.4 was a constant, and it is only right for a five-day week.** On a rotating 24/7 pattern a
+working day already is a running day, so the map overstated the lead time by 40 % there. The ratio
+now comes from the pattern's working weekdays (§4.1), and from nothing else: it does not read the
+staffing, the exceptions or the period, so it is still the conversion argued for below and not the
+walk that was rejected. Below, *1.4* is the five-day case. A pattern saved with no weekday ticked
+gives no ratio and keeps 1.4.
 
 **This reverses what this section used to say, and the reversal is the point.**
 The original text read: *"It is a walk, not a conversion (`_walkCalendar`) … the

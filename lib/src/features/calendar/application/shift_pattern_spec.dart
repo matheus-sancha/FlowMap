@@ -77,6 +77,14 @@ class ShiftPatternSpec {
       cycleType == ShiftCycleType.rotating ||
       workingWeekdays & (1 << (weekday - 1)) != 0;
 
+  /// How many days of an ordinary week the plant works: seven on a rotating
+  /// pattern, whatever its mask says. Zero is possible, because nothing stops a
+  /// fixed pattern being saved with no weekday ticked.
+  int get workingDaysPerWeek => [
+    for (var day = DateTime.monday; day <= DateTime.sunday; day++)
+      if (worksOnWeekday(day)) day,
+  ].length;
+
   static int weekdayMask(Iterable<int> weekdays) =>
       weekdays.fold(0, (mask, day) => mask | (1 << (day - 1)));
 }

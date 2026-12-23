@@ -612,7 +612,7 @@
   "footerProcessTime": "Process time",
   "footerLeadTime": "Lead time (working days)",
   "footerLeadTimeRunning": "Lead time (running days)",
-  "footerLeadTimeRunningHelp": "The working-day lead time × 1.4, the usual seven-over-five convention. A planning figure rather than a measurement: a simulation walks each workcenter’s real calendar instead, so the two can differ and the run is what happened.",
+  "footerLeadTimeRunningHelp": "The working-day lead time × 7 ÷ the days the shift pattern works in a week: 1.4 for Monday to Friday, 1 when it runs every day. A planning figure rather than a measurement: a simulation walks each workcenter’s real calendar instead, so the two can differ and the run is what happened.",
   "footerPce": "Process efficiency",
   "exportGenerated": "FlowMap {build} · generated {timestamp}",
   "@exportGenerated": {

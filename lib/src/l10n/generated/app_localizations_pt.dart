@@ -1208,7 +1208,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get footerLeadTimeRunningHelp =>
-      'O lead time em dias úteis × 1,4, a convenção usual de sete sobre cinco. É um número de planeamento, não uma medição: uma simulação percorre o calendário real de cada centro de trabalho, portanto os dois podem divergir e a corrida é o que aconteceu.';
+      'O lead time em dias úteis × 7 ÷ os dias que o padrão de turnos trabalha por semana: 1,4 de segunda a sexta, 1 se trabalha todos os dias. É um número de planeamento, não uma medição: uma simulação percorre o calendário real de cada centro de trabalho, portanto os dois podem divergir e a corrida é o que aconteceu.';
 
   @override
   String get footerPce => 'Eficiência de processo';

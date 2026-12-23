@@ -2217,7 +2217,7 @@ abstract class AppLocalizations {
   /// No description provided for @footerLeadTimeRunningHelp.
   ///
   /// In en, this message translates to:
-  /// **'The working-day lead time × 1.4, the usual seven-over-five convention. A planning figure rather than a measurement: a simulation walks each workcenter’s real calendar instead, so the two can differ and the run is what happened.'**
+  /// **'The working-day lead time × 7 ÷ the days the shift pattern works in a week: 1.4 for Monday to Friday, 1 when it runs every day. A planning figure rather than a measurement: a simulation walks each workcenter’s real calendar instead, so the two can differ and the run is what happened.'**
   String get footerLeadTimeRunningHelp;
 
   /// No description provided for @footerPce.

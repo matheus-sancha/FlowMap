@@ -1207,7 +1207,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get footerLeadTimeRunningHelp =>
-      'El lead time en días hábiles × 1,4, la convención habitual de siete sobre cinco. Es una cifra de planificación, no una medición: una simulación recorre el calendario real de cada centro de trabajo, así que ambas pueden diferir y la corrida es lo que ocurrió.';
+      'El lead time en días hábiles × 7 ÷ los días que el patrón de turnos trabaja por semana: 1,4 de lunes a viernes, 1 si trabaja todos los días. Es una cifra de planificación, no una medición: una simulación recorre el calendario real de cada centro de trabajo, así que ambas pueden diferir y la corrida es lo que ocurrió.';
 
   @override
   String get footerPce => 'Eficiencia de proceso';
