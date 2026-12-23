@@ -259,12 +259,12 @@ void main() {
   ///
   /// **The field reported this as "when filtering one study, I can't see the
   /// CLAD pool queue".** It was never the pool's problem: `simulation_run_lanes`
-  /// writes one row per *target* and stamps it with whichever study was written
-  /// last, so on the real run eight of ten lanes carry one study's id and two
+  /// writes one row per *target* and stamps it with only one of the studies that
+  /// share it, so on the real run eight of ten lanes carry one study's id and two
   /// carry the other's. Filtering to either study dropped most of the queues.
   group('a shared queue survives a study filter (§7.3)', () {
     /// Two studies feeding one workcenter, both queuing in the one lane in front
-    /// of it — and the lane stamped with study `b`, as the repository stamps it.
+    /// of it — and the lane stamped with study `b` alone.
     StoredRun shared() {
       final orders = [
         outcome('o1', studyId: 'a', need: DateTime(2026, 3, 1)),

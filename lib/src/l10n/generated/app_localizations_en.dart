@@ -190,7 +190,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workcenterTypeLabourPacedHelp =>
-      'Machine Pace: the machine runs at its own rate whoever is standing at it, and the crew only opens the shift — a second operator on one CNC does not double its output. Operator Pace: a bench, a booth or an inspection table, where the crew on shift is the throughput. Process times are entered as one operator\'s work either way.';
+      'Machine Pace: the machine runs at its own rate whoever is standing at it, and the crew only opens the shift — a second operator on one CNC does not double its output. Operator Pace: a bench, a booth or an inspection table, where the crew on shift is the throughput. Process times are entered as one operator\'s work either way. Setup and teardown are not: they take the time entered however many people are on shift, and hold the whole crew for it.';
 
   @override
   String get workcenterTypeNone => 'No icon';
@@ -655,9 +655,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get summaryOperatorHoursHelp =>
+      'Counted in operator-hours where operators set the pace: there, each open hour counts once per person on shift, and a changeover takes the whole crew.';
+
+  @override
   String summaryPaceSetter(String name, String available) {
     return 'Measured at $name, the busiest workcenter, which has $available available this period.';
   }
+
+  @override
+  String get summaryPaceSetterClock =>
+      'That is time on the clock, not the operator-hours in its row below, because a takt is the time between two orders.';
 
   @override
   String get summaryTaktConfigured => 'Configured takt';
@@ -1101,7 +1109,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workcenterParallelCapacityHelp =>
-      'How many orders this workcenter runs side by side. One is a single machine. Above one it has that many independent units, each paying its own changeovers — and twice the capacity everywhere it is measured. Use a pool instead when the machines are really separate and you want to see which ran what.';
+      'How many orders this workcenter runs side by side. One is a single machine. Above one it has that many independent units, each paying its own changeovers — and twice the capacity everywhere it is measured, unless operators set the pace: then the crew is the capacity. Use a pool instead when the machines are really separate and you want to see which ran what.';
 
   @override
   String get studyStartBuffer => 'Start buffer (calendar days)';
@@ -1320,6 +1328,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Nothing could be started: every workcenter’s calendar is shut, or no study had a costable first order.';
 
   @override
+  String simulationUndelivered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count orders were never delivered',
+      one: '1 order was never delivered',
+    );
+    return '$_temp0, and the run had nothing left to do. Check whether the takt schedule ended before every order opened, whether a workcenter still needed never opens again, and whether full lanes left workcenters blocking each other.';
+  }
+
+  @override
   String get simOnTimeDelivery => 'On-time delivery';
 
   @override
@@ -1474,7 +1493,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Busy ÷ open time observed in this run. Not the same as occupation, which is required ÷ available before any run — where the two disagree, sequencing or starvation got in the way.';
 
   @override
-  String get simContributed => 'Queue + processing';
+  String get simContributed => 'Queue + processing + blocked';
 
   @override
   String get simShareOfFlow => 'Share of flow';

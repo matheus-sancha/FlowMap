@@ -1132,7 +1132,13 @@ class _Engine {
         // was enough while the answer was all-or-nothing; a repeat charged at a
         // percentage is neither incurred nor not, and this is the only place the
         // new rule can be checked against what it did.
-        changeoverSeconds: changeover.inSeconds,
+        //
+        // **For the whole crew** at an operator-paced workcenter (§7.5): the
+        // setup holds the workcenter for as long as it was typed, and nobody on
+        // the crew can start the next order until it is over. So it spends that
+        // time once per person, which is the unit `processSeconds` and the
+        // capacity are both in. `occupancy` above keeps the typed time.
+        changeoverSeconds: (changeover * operators).inSeconds,
         processSecondsBeforeRework: labourBeforeRework.inSeconds,
         // And what the work itself cost, which is the half §7.4 moves and the
         // one an elapsed span cannot be read back into (v21). **In labour
@@ -1187,43 +1193,7 @@ class _Engine {
       final held = _now.difference(since);
       server.blocked += held;
       server.blockedSince = null;
-      // Written onto the step that was blocked, not onto the one about to
-      // start: the jam belongs to the order the workcenter could not put down.
-      if (_rowOfServer[server.id] case final index?) {
-        final row = _rows[index];
-        // **Every field, because this rebuilds the row rather than amending
-        // it.** Three were missing — `processSeconds`,
-        // `processSecondsBeforeRework` and `changeoverSeconds` — so a step
-        // whose workcenter was ever blocked threw away work the engine had
-        // already measured, and threw it away *after* measuring it, which is
-        // why nothing upstream could notice.
-        //
-        // It is not a reporting gap: `occupation_graph.dart` reads demand out
-        // of exactly these columns, so a blocked step contributed **nothing**
-        // to the Occupation view. The live database had 201 such steps in one
-        // run of 1,871 — about a ninth of the work absent from a figure people
-        // are asked to act on, with null and "was blocked" correlating
-        // perfectly and no exceptions either way.
-        //
-        // A rebuild that copies *most* fields is the shape of the fault, so the
-        // guard is a test that a blocked step keeps its work, not vigilance
-        // here.
-        _rows[index] = SimOrderStep(
-          studyId: row.studyId,
-          orderId: row.orderId,
-          nodeId: row.nodeId,
-          workcenterId: row.workcenterId,
-          queueStart: row.queueStart,
-          processStart: row.processStart,
-          processEnd: row.processEnd,
-          changeoverIncurred: row.changeoverIncurred,
-          changeoverSeconds: row.changeoverSeconds,
-          processSecondsBeforeRework: row.processSecondsBeforeRework,
-          processSeconds: row.processSeconds,
-          laneNodeId: row.laneNodeId,
-          blocked: held,
-        );
-      }
+      _recordHeld(server, held);
     }
 
     _running.remove(server.id);
@@ -1234,6 +1204,47 @@ class _Engine {
       _deliver(study, waiting.order);
     } else {
       _admit(study, waiting.order, next);
+    }
+  }
+
+  /// Writes how long [server] held its order onto that order's step row.
+  void _recordHeld(_Server server, Duration held) {
+    // Written onto the step that was blocked, not onto the one about to
+    // start: the jam belongs to the order the workcenter could not put down.
+    if (_rowOfServer[server.id] case final index?) {
+      final row = _rows[index];
+      // **Every field, because this rebuilds the row rather than amending
+      // it.** Three were missing — `processSeconds`,
+      // `processSecondsBeforeRework` and `changeoverSeconds` — so a step
+      // whose workcenter was ever blocked threw away work the engine had
+      // already measured, and threw it away *after* measuring it, which is
+      // why nothing upstream could notice.
+      //
+      // It is not a reporting gap: `occupation_graph.dart` reads demand out
+      // of exactly these columns, so a blocked step contributed **nothing**
+      // to the Occupation view. The live database had 201 such steps in one
+      // run of 1,871 — about a ninth of the work absent from a figure people
+      // are asked to act on, with null and "was blocked" correlating
+      // perfectly and no exceptions either way.
+      //
+      // A rebuild that copies *most* fields is the shape of the fault, so the
+      // guard is a test that a blocked step keeps its work, not vigilance
+      // here.
+      _rows[index] = SimOrderStep(
+        studyId: row.studyId,
+        orderId: row.orderId,
+        nodeId: row.nodeId,
+        workcenterId: row.workcenterId,
+        queueStart: row.queueStart,
+        processStart: row.processStart,
+        processEnd: row.processEnd,
+        changeoverIncurred: row.changeoverIncurred,
+        changeoverSeconds: row.changeoverSeconds,
+        processSecondsBeforeRework: row.processSecondsBeforeRework,
+        processSeconds: row.processSeconds,
+        laneNodeId: row.laneNodeId,
+        blocked: held,
+      );
     }
   }
 
@@ -1384,10 +1395,28 @@ class _Engine {
       final open = server.blockedSince == null
           ? Duration.zero
           : _now.difference(server.blockedSince!);
+      // On the step as well, so the two keep adding up to each other: the
+      // ranking by share of the flow (§8.1.1) reads the steps.
+      if (server.blockedSince != null) _recordHeld(server, open);
       blocked[server.workcenter.id] =
           (blocked[server.workcenter.id] ?? Duration.zero) +
           server.blocked +
           open;
+    }
+
+    // Every lane the run walked, so §8.6 can place a row for one that never
+    // held anything — an empty lane between two busy workcenters is a fact
+    // about the line, not a row to leave out.
+    // **One row per target, not per study.** A queue belongs to the workcenter it
+    // stands in front of, so two studies feeding one report the one queue
+    // they actually share — which is what stopped the Gantt drawing it twice.
+    // The first study to name a target reports it: arbitrary, stable, and what
+    // matters is that the second does not report it again.
+    final lanes = <String, ({SimStudy study, SimStep node})>{};
+    for (final study in studies) {
+      for (final node in study.nodes) {
+        lanes.putIfAbsent(node.queue.targetId, () => (study: study, node: node));
+      }
     }
 
     return SimRunResult(
@@ -1403,20 +1432,8 @@ class _Engine {
       openByWorkcenter: open,
       openByWorkcenterMonth: openByMonth,
       blockedByWorkcenter: blocked,
-      // Every lane the run walked, so §8.6 can place a row for one that never
-      // held anything — an empty lane between two busy workcenters is a fact
-      // about the line, not a row to leave out.
-      // **One row per target, not per study.** A queue belongs to the workcenter it
-      // stands in front of, so two studies feeding CLAD07 report the one queue
-      // they actually share — which is what stopped the Gantt drawing it twice.
-      // The first study to name a target reports it: arbitrary, stable, and what
-      // matters is that the second does not report it again.
       lanes: [
-        for (final entry in {
-          for (final study in studies)
-            for (final node in study.nodes)
-              node.queue.targetId: (study: study, node: node),
-        }.entries)
+        for (final entry in lanes.entries)
           SimLane(
             studyId: entry.value.study.id,
             nodeId: entry.key,

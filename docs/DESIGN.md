@@ -221,6 +221,9 @@ yardstick alone. So §8.4's occupation halves for two units while §6.1's flow e
 one machine — which is what a pool of three already does, reporting 63 % occupation against an
 equivalent of 0.99.
 
+**Except where the operators set the pace** (§7.5). There the capacity is the crew, two units share
+it, and a second one leaves both the capacity and §8.4's occupation where they were.
+
 **Units multiply capacity and never the clock.** §7.2 measures a takt given in days on the pace
 setter's *productive day*, so folding units into that figure would stretch the release cadence — and
 how many machines a workcenter has is not how long its day is. Utilization's denominator does take
@@ -1050,8 +1053,9 @@ study — a deleted node should not read as a broken study.
 The workcenter is the **busiest step by work content across the whole demand** — `Σ (part_pt × batch)`
 at each step, over every order in the sequence. Deliberately not §8.2's occupation-based bottleneck,
 which is the right answer to a different question: occupation is *per period*, and a run spans years.
-This one needs no period and cannot change under the run's own feet. Ties break by id, so two runs
-of the same study cannot disagree.
+This one needs no period and cannot change under the run's own feet. Ties break by position, so two
+runs of the same study cannot disagree: a step's position is unique within its study (§5.1), where a
+workcenter's id is not, because a flow may visit one machine twice.
 
 **A takt period says how often orders open in it**, so the takt is resolved for every period the
 line states and the slot walk reads the one in force at each slot (§7.9). An order takes the takt it
@@ -1066,7 +1070,7 @@ year at 4 and no run could reach the second period at all.
 
 **An instant no takt period covers has no cadence, and a line with no cadence opens nothing.** The
 study looks again at the start of the next period; where there is none, it stops releasing and its
-remaining orders surface as §7.8's *"N orders never completed"*. That is what
+remaining orders surface as §7.8's *"N orders were never delivered"*. That is what
 `WorkcenterScheduleSpec` already does one level down — a workcenter whose schedule has run out is
 closed, not still staffed as it last was — and it is why the takt is not carried forward instead:
 §9.2's rule is that forgiving is not guessing.
@@ -1221,9 +1225,25 @@ would divide the crew out twice.
 denominator stays workcenter-hours: it asks a question about the machine, and gets the machine's clock
 on both sides. Occupation asks whether there is enough resource, and gets the resource's.
 
-Every type defaults to Machine Pace, so nothing moved when this shipped. *Changeover is not divided
-by the crew* and stays in workcenter-hours — 3.4 % of the demand on the live plant, and recorded here
-rather than solved.
+Every type defaults to Machine Pace, so nothing moved when this shipped.
+
+**A changeover holds the whole crew, for the time that was typed** (#68). Setup and teardown are not
+divided by the crew: `1 h` holds the workcenter for an hour whoever is there, as it does at every
+other workcenter (§7.6), and what somebody typed keeps its meaning. While it lasts nobody on the crew
+can start the next order, because the workcenter is a single server, so it spends that hour once per
+person: a crew of three gives three operator-hours. That is what a run stores and what the Occupation
+grid and the Summary weigh against a capacity in operator-hours. It was stored in workcenter-hours and
+added to operator-hours, which understated it by the crew: a bench of three doing nothing but
+changeovers all month read 33 % occupied and could not have taken another order.
+
+So at an operator-paced workcenter with one unit, work and changeover together are the crew × the time
+it was held, and occupation is the share of its open time that is spoken for, as it is at a machine.
+
+_Rejected: setup takes one person, and the others are free._ The clock is the same, and occupation
+would then count hours as room that no order can use. It is right only where the rest of the crew
+works somewhere else meanwhile, which needs the shared operator pool rejected below.
+_Rejected: the crew shares the setup, as it shares the work._ It would make every setup already typed
+at such a workcenter shorter by the crew, and move the dates of every run.
 
 **The crew is read where the work starts and held for the whole job**, exactly as availability is,
 and for the reason §4.4 gives for availability: a rate that changes mid-process is a different
@@ -1357,6 +1377,18 @@ a multi-study run was reporting queueing that could not happen.
 The run ends when every order in every selected study is delivered,
 with a hard guard (≈5× the horizon implied by demand) that aborts and reports "demand exceeds
 capacity — N orders never completed" rather than looping forever.
+
+**A run can also run dry, and that is not a completed run** (#66). A line whose takt schedule ends
+opens nothing more (§7.2), and an order waiting at a workcenter that never opens again has no event
+left to move it. Lines that cross can also block each other for good, each workcenter holding a
+finished order the other's full lane has no room for. Nothing fires the guard: the events simply end
+with orders outstanding. So `SimRunResult.completed` asks for both, no abort **and** every order
+delivered, and the banner that states an abort states this too: *"N orders were never delivered, and
+the run had nothing left to do"*. The banner lists those three as things to check rather than naming
+one, because the run doesn't know which it was; detecting the mutual block and naming its
+workcenters is #88. Such a run read as complete before, and the page showed only a low on-time
+figure. **It is read off the orders, not stored**, so a run stored before this says it on reopening.
+_Rejected: an abort reason of its own._ Nothing was aborted, and only new runs could carry it.
 
 ### 7.9 Theoretical lead time — one walk, two answers
 
@@ -1555,8 +1587,9 @@ something could not be answered without them:
   there. Null is *ungrouped*, never *every pool*, which is the rule below applied a third time.
 - **Per override**: the workcenters that dispatched by something other than the run's rule (§7.4).
   Without them the header would report one rule for a run in which three workcenters used another.
-- **Per step, since v17: what the changeover cost** in seconds, not merely that one happened. The
-  bool was enough while the answer was all-or-nothing; a repeat charged at a percentage (§7.6) is
+- **Per step, since v17: what the changeover cost** in seconds, not merely that one happened, and
+  once per person at an operator-paced workcenter since #68 (§7.5). The bool was enough while the
+  answer was all-or-nothing; a repeat charged at a percentage (§7.6) is
   neither incurred nor not, and the run is the only place the setup rule can be checked against what
   it actually did. `changeover_incurred` survives beside it, because a run made before v17 can
   answer that and can never answer the seconds.
@@ -1615,6 +1648,15 @@ workcenter that queued most — so the pool is a suffix on the Workcenter cell, 
 `DataTable` row is a fixed height. The Gantt does group, because flow order has already put a pool's
 machines together and it has no ranking to lose (§8.6).
 
+- **What an order spent at a workcenter is queue + processing + blocked** (#66). Blocked is the order
+  held after its work because the lane ahead was full (§5.5), and with it the three add up to the
+  order's whole lead time. Leaving it out ranked a jammed workcenter below ones that cost the flow
+  less, in the one ranking that exists to show it. It is read off the steps, so on a filtered view it
+  is the slice's, where the Queue table's Blocked column is the whole run's (§12.1). A workcenter
+  still holding an order when the run stops has that time on the step as well as on its total. An
+  order still *waiting* then has no step, so its wait is in neither ranking.
+- **A tie in either ranking goes by name, then id**, so a list cannot reorder itself between two reads
+  of one run.
 - **OTD counts over every order, not the delivered ones.** An order that never came out is not on
   time, whatever its need date says. Averaging float over the delivered ones alone, on the other
   hand, is right: an undelivered order has no float, and inventing one would flatter the run.
@@ -1666,6 +1708,15 @@ Two rows on the Summary, per takt-schedule period, with a month/quarter view tog
 Both compared against the line's configured takt. The raw figure is what a visitor expects; the
 adjusted one is what actually matters under a mixed part mix.
 
+**Available time here is always on the clock**, also where the busiest workcenter is operator-paced and
+its row in the table is in operator-hours (§7.5). A takt is the time between two orders, and the
+configured one is resolved against that workcenter's working day, so operator-hours over orders would
+show a crew of three a takt three times too long. The sentence under the demand takt says so, because
+the row below it shows the other figure. Units do not count in it there, as they do not in the row
+(§3.1): at a machine-paced pace setter two units still give twice the open time, and at an
+operator-paced one they give it once. Whether several units, or a pool, should count in a takt at all
+is #70.
+
 ### 8.3 Capacity glossary — three distinct terms
 
 | Term | Kind | Meaning |
@@ -1675,7 +1726,9 @@ adjusted one is what actually matters under a mixed part mix.
 | **Utilization** | simulated output | busy time ÷ open time observed in a run |
 
 Both denominators are **unit-hours**: a workcenter with `parallel_capacity` 2 has twice the available
-time and twice the open time, because both numerators are summed across its units (§3.1).
+time and twice the open time, because both numerators are summed across its units (§3.1). The exception
+is Occupation where the operators set the pace: its hours are **operator-hours**, on the Summary and on
+the grid alike, and units do not multiply them (§7.5).
 
 Occupation and Utilization differ whenever sequencing or starvation gets in the way. Defined once
 in an in-app glossary and translated consistently across en/es/pt.
@@ -1692,6 +1745,17 @@ occupation = required ÷ available
 
 - **Availability appears once, in the denominator.** The part's own time is left alone. Applying it
   to both sides is §4.4's oldest trap and would square the loss.
+- **In operator-hours where the operators set the pace** (§7.5, #68). There `available` weights each
+  open hour by the crew on it, and a changeover counts once per person, exactly as the run's grid
+  counts both, so the two give one occupation for one load. (What still parts them, there as at a
+  machine, is availability: the formula above derates a changeover by it and a run does not, #70.)
+  The Summary used to divide one operator's
+  hours of work by the workcenter's open time, so a bench with a crew of three read three times too
+  busy, could be named the bottleneck for it, and then set the pace the demand takt is measured at.
+  Where shifts carry different crews the Summary charges a changeover at the period's average crew,
+  because which shift it falls in is something only a run knows. In a pool it charges the average over
+  the members, a machine-paced one counting as one, because which member takes an order is the run's to
+  say as well. The tooltips on the row's hours name the unit.
 - **Ranked by target, not by step.** Two steps of a flow may visit the same workcenter, and the
   workcenter has one calendar and one set of hours: its load is the sum of both visits, and both
   process boxes report that same figure. A `×2` on the row says why.
@@ -1726,11 +1790,10 @@ occupation = required ÷ available
 - **Operators needed is occupation restated in people**, and deliberately so. A workcenter is a
   single server (§7.5) — a second operator on one CNC does not double its output — so the only
   honest meaning of "operators needed" is the crew the current pattern would have to become to
-  carry this load. Headcount is what makes it actionable. *Note the CNC in that sentence:* §7.5 now
-  distinguishes machine-paced from labour-paced workcenters, and at a labour-paced one the crew
-  genuinely is the throughput. This figure is unaffected either way — it restates the load as
-  people, which is the same restatement whichever paces the work — but the reasoning behind it only
-  holds for the machine-paced case, and the sentence should not be read as denying the other.
+  carry this load. Headcount is what makes it actionable. *Note the CNC in that sentence:* at an
+  operator-paced workcenter (§7.5) the crew genuinely is the throughput, and the same formula gives
+  the crew that would carry the load. It was too high by the crew there for as long as the occupation
+  under it was.
 - **Available working time for the demand takt is the bottleneck's.** A line is a set of workcenters
   with different calendars and no single figure of its own; the constraint is what sets the pace,
   so its hours are the ones demand has to fit into, and the configured takt is resolved at that
@@ -2752,8 +2815,8 @@ apart at a glance.
 **The results are five tabs**: Simulation Overview, Production Plan, Production Gantt, Occupation,
 Delivery Float. The destination is *Simulation results* and its first tab is *Simulation Overview*,
 deliberately not the same words, so the way in and the first thing inside never read as one thing.
-The run header, the abort banner and the headline stay above the strip, because they describe *the
-run* rather than a view of it.
+The run header, the incomplete-run banner and the headline stay above the strip, because they
+describe *the run* rather than a view of it.
 
 **Readiness is a strip under the app bar**, whenever any study cannot run, naming each study and its
 first problem. It replaces `_RunSettingsButton` — a badge over a panel, two clicks from the disabled
@@ -2909,8 +2972,8 @@ they narrow the same set of orders the period already did.
 
 **A lane is kept by the steps that name it, not by its study.** A queue belongs to the workcenter it
 stands in front of since v19 (§7.3), so `simulation_run_lanes` writes one row per *target* and stamps
-it with whichever study was written last — on the real run eight of ten lanes carry one study's id
-and two carry the other's. Filtering by study therefore took most of the queues away, which the field
+it with only one of the studies that share it — on the real run eight of ten lanes carry one
+study's id and two carry the other's. Filtering by study therefore took most of the queues away, which the field
 reported as *"when filtering one study, I can't see the CLAD pool queue"*. A step records the lane
 the order actually waited in and is the same thing the band is placed by, so a lane is in the slice
 exactly when an order in the slice queued there. Open stays follow their order, since an order the
@@ -2968,8 +3031,8 @@ be a chart lying to whoever opened the app next.
 
 **A run has two views of it, switched by a segmented control**: Results and Gantt (§8.6). What sits
 *above* the control is what describes the run rather than a view of it — the timestamp and dispatch
-line, the abort banner and the headline — so those stay put across the switch and only the body
-beneath them changes. The Gantt then takes the full body height, which is what removes the height
+line, the incomplete-run banner and the headline — so those stay put across the switch and only the
+body beneath them changes. The Gantt then takes the full body height, which is what removes the height
 cap, the second vertical scrollbar and the nested scroll it would have needed as one more section
 under the production plan.
 
@@ -3134,13 +3197,15 @@ Start Date ascending is its honest default. #7 and #10 do not disagree; the tab 
 
 **Sorting lives in one widget**, `SortableResultTable` in `result_table.dart`, rather than in each
 of the five call sites — which would otherwise be five copies of the same toggle and five chances to
-get it subtly different. Two of its rules are worth stating because both fail quietly:
+get it subtly different. Three of its rules are worth stating because all fail quietly:
 
 - **A new column starts ascending** rather than inheriting the previous column's direction, or the
   first press sorts it the way nobody asked and the second press is the one that looks like it
   worked.
 - **A column whose sort key is null does not sort and shows no arrow.** A heading that reorders
   nothing is worse than one that cannot be pressed.
+- **Rows that tie keep the order they arrived in**, in both directions. The rankings settle their own
+  ties (§8.1.1), and Dart's `List.sort` undoes that past thirty-two rows.
 
 **And one hazard the parts table has that the others do not.** Its swatch is the Gantt's legend
 (§8.6), keyed on a part's position in `metrics.parts` — so handing `_PartSwatch` the *displayed* row
@@ -4584,8 +4649,9 @@ would corrupt.
   nothing and every workcenter of a v19 run speaks for itself; the 35 runs made before v19 keep the
   single rule they really were made with, and it fills in for them per workcenter.
 - **`SimLane.study_id` and `SimLane.position` are kept and no longer read.** v19 made a queue belong
-  to a target, so a lane's study is whichever one was written last — on the newest stored run, eight
-  of ten lanes carry one study's id and two carry the other's. Two surfaces went on asking it and
+  to a target, so a lane's study is only one of those that share it: the first to name the target,
+  and on a run stored before #66 the last — on one of those, eight of ten lanes carry one study's id
+  and two carry the other's. Two surfaces went on asking it and
   both were wrong (§7.5). They are **recovery-only**: they say which node a lane was and where it sat
   on that study's spine at the time, which is the only way back to a pre-v19 run's shape. Nothing may
   read either for behaviour.

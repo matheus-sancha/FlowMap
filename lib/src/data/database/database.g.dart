@@ -15887,7 +15887,9 @@ class SimulationRunStep extends DataClass
   final bool changeoverIncurred;
 
   /// What the changeover actually cost this step, in seconds of the workcenter's
-  /// open time (§7.6).
+  /// open time (§7.6) — once per person on the crew at an operator-paced
+  /// workcenter, which it holds whole (§7.5). The same unit as [processSeconds],
+  /// so the two add.
   ///
   /// A bool could say *whether* a changeover was paid and that was enough while
   /// the answer was all-or-nothing. Since v17 a repeat may be charged at a
@@ -15901,7 +15903,8 @@ class SimulationRunStep extends DataClass
 
   /// What the **work** cost at this step, in seconds of the workcenter's open
   /// clock — `per-piece × batch × (1 + rework) ÷ availability`, changeover
-  /// excluded (§7.4, §7.6).
+  /// excluded (§7.4, §7.6). In operator time at an operator-paced workcenter:
+  /// what the crew spent between them (§7.5).
   ///
   /// **The only place a run says what a step was actually worth.**
   /// [processStart] and [processEnd] bracket the work on the *calendar*, so

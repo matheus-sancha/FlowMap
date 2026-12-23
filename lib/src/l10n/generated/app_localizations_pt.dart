@@ -193,7 +193,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get workcenterTypeLabourPacedHelp =>
-      'Ritmo de Máquina: a máquina anda no próprio ritmo seja quem for que esteja nela e a equipe apenas abre o turno — um segundo operador num CNC não dobra a produção. Ritmo de Operador: uma bancada, uma cabine ou uma mesa de inspeção, onde a equipe do turno é a capacidade. Os tempos de processo são informados como o trabalho de um operador nos dois casos.';
+      'Ritmo de Máquina: a máquina anda no próprio ritmo seja quem for que esteja nela e a equipe apenas abre o turno — um segundo operador num CNC não dobra a produção. Ritmo de Operador: uma bancada, uma cabine ou uma mesa de inspeção, onde a equipe do turno é a capacidade. Os tempos de processo são informados como o trabalho de um operador nos dois casos. A preparação e a desmontagem não: duram o tempo informado com quantas pessoas houver no turno, e ocupam a equipe inteira enquanto duram.';
 
   @override
   String get workcenterTypeNone => 'Sem ícone';
@@ -665,9 +665,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get summaryOperatorHoursHelp =>
+      'Em horas-operador onde os operadores ditam o ritmo: ali, cada hora aberta conta uma vez por pessoa no turno, e um setup ocupa a equipe inteira.';
+
+  @override
   String summaryPaceSetter(String name, String available) {
     return 'Medido em $name, o centro de trabalho mais carregado, que tem $available disponíveis neste período.';
   }
+
+  @override
+  String get summaryPaceSetterClock =>
+      'É tempo de relógio, não as horas-operador da sua linha abaixo, porque um takt é o tempo entre dois pedidos.';
 
   @override
   String get summaryTaktConfigured => 'Takt configurado';
@@ -1115,7 +1123,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get workcenterParallelCapacityHelp =>
-      'Quantas ordens este centro de trabalho processa em paralelo. Uma é uma única máquina. Acima de uma são unidades independentes, cada uma pagando suas próprias trocas de referência — e o dobro da capacidade em tudo que é medido. Use um pool quando as máquinas forem realmente separadas e você quiser ver qual fez o quê.';
+      'Quantas ordens este centro de trabalho processa em paralelo. Uma é uma única máquina. Acima de uma são unidades independentes, cada uma pagando suas próprias trocas de referência — e o dobro da capacidade em tudo que é medido, salvo onde os operadores ditam o ritmo: ali a capacidade é a equipe. Use um pool quando as máquinas forem realmente separadas e você quiser ver qual fez o quê.';
 
   @override
   String get studyStartBuffer => 'Margem de início (dias corridos)';
@@ -1337,6 +1345,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nada pôde começar: o calendário de todos os centros de trabalho está fechado, ou nenhum estudo tinha uma primeira ordem custeável.';
 
   @override
+  String simulationUndelivered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ordens nunca foram entregues',
+      one: '1 ordem nunca foi entregue',
+    );
+    return '$_temp0 e a execução não tinha mais nada a fazer. Verifique se o calendário de takt terminou antes de todas as ordens abrirem, se um centro de trabalho ainda necessário não volta a abrir e se pistas cheias deixaram centros de trabalho bloqueando uns aos outros.';
+  }
+
+  @override
   String get simOnTimeDelivery => 'Entregas no prazo';
 
   @override
@@ -1492,7 +1511,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Tempo ocupado ÷ tempo aberto observado nesta execução. Não é o mesmo que ocupação, que é requerido ÷ disponível antes de simular: onde as duas discordam, o sequenciamento ou a falta de alimentação atrapalhou.';
 
   @override
-  String get simContributed => 'Fila + processo';
+  String get simContributed => 'Fila + processo + bloqueio';
 
   @override
   String get simShareOfFlow => 'Peso no fluxo';
