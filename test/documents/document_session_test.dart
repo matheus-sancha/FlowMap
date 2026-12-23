@@ -72,13 +72,30 @@ void main() {
     return session!;
   }
 
+  /// Closes [session] when the test ends. A close waits for the write in
+  /// flight, and no test timeout reaches a teardown, so without a limit of its
+  /// own a write that never finishes would hold up the whole run.
+  void closeAtEnd(DocumentSession session) =>
+      addTearDown(() => session.close().timeout(const Duration(seconds: 20)));
+
   /// Lets the session hear every table update raised so far. Drift hands them
   /// over in microtasks, and all of those run before the next event does.
   Future<void> heard() => pumpEventQueue(times: 1);
 
+  /// Checks that no save is waiting to happen, and none is happening.
+  Future<void> expectQuiet(DocumentSession session) async {
+    await heard();
+    expect(clock.isRunning, isFalse, reason: 'the save scheduled another');
+    expect(
+      session.state,
+      isNot(SaveState.saving),
+      reason: 'the save began another',
+    );
+  }
+
   /// Runs the debounce out, then waits for the save it starts to finish,
-  /// however long the disk takes. A save that never finishes is the test
-  /// timeout's to catch.
+  /// however long the disk takes, and checks that it did not begin another. A
+  /// save that never finishes is the test timeout's to catch.
   Future<void> debounceRunsOut(DocumentSession session) async {
     await heard();
     expect(clock.isRunning, isTrue, reason: 'no save was waiting to happen');
@@ -86,6 +103,15 @@ void main() {
     if (session.state == SaveState.saving) {
       await session.states.firstWhere((s) => s != SaveState.saving);
     }
+    await expectQuiet(session);
+  }
+
+  /// Checks that a save leads to no other, even late. `saved` is said before
+  /// the write has returned, so this saves once more: that waits for the first
+  /// write to be wholly over, and is then waited for itself.
+  Future<void> noSaveFollows(DocumentSession session) async {
+    await session.save();
+    await expectQuiet(session);
   }
 
   /// Through Drift's typed API, as every repository does — `customStatement`
@@ -98,7 +124,7 @@ void main() {
 
   test('an edit reaches the file with nobody pressing anything', () async {
     final session = await open();
-    addTearDown(session.close);
+    closeAtEnd(session);
 
     await rename('Renamed');
     await debounceRunsOut(session);
@@ -107,11 +133,12 @@ void main() {
     expect(written.project['projects']!.single['name'], 'Renamed');
     expect(session.state, SaveState.saved);
     expect(session.savedAt, isNotNull);
+    await noSaveFollows(session);
   });
 
   test('a burst of edits is one write, not one per edit', () async {
     final session = await open();
-    addTearDown(session.close);
+    closeAtEnd(session);
 
     final saves = <SaveState>[];
     final sub = session.states.listen(saves.add);
@@ -139,6 +166,7 @@ void main() {
       hasLength(1),
       reason: 'the debounce did not coalesce: $saves',
     );
+    await noSaveFollows(session);
   });
 
   test('a simulation does not rewrite the document', () async {
@@ -147,7 +175,7 @@ void main() {
     // hundreds of thousands of rows — every one of which would otherwise push
     // the whole document over the network again.
     final session = await open();
-    addTearDown(session.close);
+    closeAtEnd(session);
     final before = File(path).readAsBytesSync();
     final seen = <SaveState>[];
     final sub = session.states.listen(seen.add);
@@ -180,7 +208,7 @@ void main() {
     // looked like a change, every open would immediately write the whole
     // document straight back out — over the network, for nothing.
     final session = await open();
-    addTearDown(session.close);
+    closeAtEnd(session);
 
     final seen = <SaveState>[];
     final sub = session.states.listen(seen.add);
@@ -220,7 +248,7 @@ void main() {
 
   test('a second session is refused while the first holds the lock', () async {
     final first = await open();
-    addTearDown(first.close);
+    closeAtEnd(first);
 
     final second = await DocumentSession.open(
       path,
@@ -233,10 +261,8 @@ void main() {
 
   test('a failed write is reported, and never thrown at the app', () async {
     final session = await open();
-    addTearDown(() async {
-      dir.createSync(recursive: true);
-      await session.close();
-    });
+    closeAtEnd(session);
+    addTearDown(() => dir.createSync(recursive: true));
 
     // The share goes away mid-edit.
     dir.deleteSync(recursive: true);
@@ -254,7 +280,7 @@ void main() {
 
   test('the state says saving before it says saved', () async {
     final session = await open();
-    addTearDown(session.close);
+    closeAtEnd(session);
 
     final seen = <SaveState>[];
     final sub = session.states.listen(seen.add);
@@ -264,6 +290,7 @@ void main() {
     await debounceRunsOut(session);
 
     expect(seen, [SaveState.saving, SaveState.saved]);
+    await noSaveFollows(session);
   });
 
   test('opening a document from a newer format refuses by name', () async {
@@ -341,11 +368,15 @@ void main() {
 
   test('a file replaced on disk is never saved over', () async {
     final session = await open();
-    addTearDown(session.close);
+    closeAtEnd(session);
 
     await replaceOnDisk('Restored from elsewhere');
     await rename('Edited in the app');
     await debounceRunsOut(session);
+    expect(session.state, SaveState.conflict);
+    // The conflict is said before that write has returned. This one waits for
+    // it, and finds the same conflict.
+    await session.save();
 
     expect(nameOnDisk(), 'Restored from elsewhere');
     expect(session.state, SaveState.conflict);
@@ -374,7 +405,7 @@ void main() {
     // What the first loss wrote: a capture of tables that no longer held this
     // session's project. Whatever the cause, such a file is never the work.
     final session = await open();
-    addTearDown(session.close);
+    closeAtEnd(session);
 
     await (db.delete(db.projects)..where((r) => r.id.equals('proj-1'))).go();
     await debounceRunsOut(session);
