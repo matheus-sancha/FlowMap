@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
 import 'package:drift/native.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/features/documents/application/document_session.dart';
@@ -23,10 +24,12 @@ void main() {
   // hand, so how fast the machine is decides nothing here.
   const debounce = DocumentSession.defaultDebounce;
   late _HandClock clock;
+  late _Writes writes;
 
   setUp(() async {
     clock = _HandClock();
-    db = AppDatabase(NativeDatabase.memory());
+    writes = _Writes();
+    db = AppDatabase(NativeDatabase.memory().interceptWith(writes));
     dir = Directory.systemTemp.createTempSync('flowmap_session');
     path = p.join(dir.path, 'Celula-11.flowmap');
 
@@ -52,6 +55,7 @@ void main() {
       projectName: 'Plan Q1',
     );
     await DocumentStore.writeAtomically(File(path), doc.write());
+    writes.begun = 0;
   });
 
   tearDown(() async {
@@ -414,6 +418,221 @@ void main() {
     expect(nameOnDisk(), 'Plan Q1');
     expect(session.state, SaveState.failed);
   });
+
+  // --- an edit made while a save is being written (#93) -------------------
+
+  /// Edits, runs the debounce out, and returns with the save it starts held
+  /// half way: it has read the project and not touched the file. Completing
+  /// the result lets it go on.
+  Future<Completer<void>> beginSlowSave(DocumentSession session) async {
+    final (:reached, :release) = writes.holdNext();
+    await rename('First');
+    await heard();
+    clock.elapse(debounce);
+    await reached;
+    return release;
+  }
+
+  /// Edits during a slow save, for longer than the debounce waits.
+  Future<void> renameAndOutlastDebounce(String name) async {
+    await rename(name);
+    await heard();
+    expect(clock.isRunning, isTrue, reason: 'the edit was not heard');
+    clock.elapse(debounce);
+  }
+
+  List<SaveState> statesOf(DocumentSession session) {
+    final seen = <SaveState>[];
+    final sub = session.states.listen(seen.add);
+    addTearDown(sub.cancel);
+    return seen;
+  }
+
+  test('an edit made during a slow save is in the file once it says saved',
+      () async {
+    final session = await open();
+    closeAtEnd(session);
+    final seen = statesOf(session);
+
+    final release = await beginSlowSave(session);
+    await renameAndOutlastDebounce('Second');
+    release.complete();
+    await session.states.firstWhere((s) => s == SaveState.saved);
+
+    expect(nameOnDisk(), 'Second');
+    await expectQuiet(session);
+    // Not `saved` in between, when the file held only the first edit.
+    expect(seen, [SaveState.saving, SaveState.saved]);
+  });
+
+  test('several edits during a slow save are one more write', () async {
+    final session = await open();
+    closeAtEnd(session);
+
+    final release = await beginSlowSave(session);
+    for (final name in ['Second', 'Third', 'Fourth']) {
+      await renameAndOutlastDebounce(name);
+    }
+    expect(writes.begun, 1, reason: 'two writes at once');
+    release.complete();
+    await session.states.firstWhere((s) => s == SaveState.saved);
+
+    expect(nameOnDisk(), 'Fourth');
+    await expectQuiet(session);
+    expect(writes.begun, 2);
+  });
+
+  test('a slow save followed by a fresh edit waits for its debounce', () async {
+    final session = await open();
+    closeAtEnd(session);
+    final seen = statesOf(session);
+
+    final release = await beginSlowSave(session);
+    await renameAndOutlastDebounce('Second');
+    // Still being typed when the slow save ends.
+    await rename('Third');
+    await heard();
+    final before = session.savedAt;
+    release.complete();
+    while (session.savedAt == before) {
+      await heard();
+    }
+    await heard();
+
+    expect(nameOnDisk(), 'First');
+    expect(session.state, SaveState.saving, reason: 'the file is behind');
+    expect(writes.begun, 1, reason: 'it did not wait for the debounce');
+
+    await debounceRunsOut(session);
+    expect(nameOnDisk(), 'Third');
+    expect(seen, [SaveState.saving, SaveState.saved]);
+    expect(writes.begun, 2);
+  });
+
+  test('saving by hand during a slow save shares the write already due',
+      () async {
+    final session = await open();
+    closeAtEnd(session);
+
+    final release = await beginSlowSave(session);
+    await renameAndOutlastDebounce('Second');
+    final saved = session.save();
+    release.complete();
+    await saved;
+
+    expect(nameOnDisk(), 'Second');
+    expect(session.state, SaveState.saved);
+    await expectQuiet(session);
+    expect(writes.begun, 2);
+  });
+
+  test('a slow save that fails is tried once more for the edit behind it',
+      () async {
+    final session = await open();
+    closeAtEnd(session);
+    addTearDown(() => dir.createSync(recursive: true));
+    final seen = statesOf(session);
+
+    final release = await beginSlowSave(session);
+    await renameAndOutlastDebounce('Second');
+    dir.deleteSync(recursive: true);
+    final failedTwice = session.states
+        .where((s) => s == SaveState.failed)
+        .take(2)
+        .last;
+    release.complete();
+    await failedTwice;
+
+    // Once, and not again and again while the share is away.
+    await expectQuiet(session);
+    expect(writes.begun, 2);
+    expect(seen, isNot(contains(SaveState.saved)));
+
+    dir.createSync(recursive: true);
+    await session.save();
+    expect(nameOnDisk(), 'Second');
+    expect(session.state, SaveState.saved);
+  });
+
+  test('a slow save that meets a replaced file writes nothing after it',
+      () async {
+    final session = await open();
+    final seen = statesOf(session);
+
+    final release = await beginSlowSave(session);
+    await renameAndOutlastDebounce('Second');
+    await replaceOnDisk('Restored from elsewhere');
+    release.complete();
+    await session.states.firstWhere((s) => s != SaveState.saving);
+
+    await expectQuiet(session);
+    expect(seen, [SaveState.saving, SaveState.conflict]);
+    expect(writes.begun, 1);
+    expect(nameOnDisk(), 'Restored from elsewhere');
+
+    // The edit is not lost: leaving keeps it beside the file.
+    await session.close();
+    final copy = FlowmapDocument.read(session.conflictCopy!.readAsBytesSync());
+    expect(copy.project['projects']!.single['name'], 'Second');
+  });
+
+  test('closing during a slow save, with another due, writes only its last',
+      () async {
+    final session = await open();
+
+    final release = await beginSlowSave(session);
+    await renameAndOutlastDebounce('Second');
+    final closed = session.close();
+    await heard();
+    expect(DocumentLock.holderOf(path), isNotNull, reason: 'let go too soon');
+    release.complete();
+    await closed;
+    await heard();
+
+    expect(nameOnDisk(), 'Second');
+    expect(DocumentLock.holderOf(path), isNull);
+    // The slow save and the close's own. The one that was due is left out:
+    // the tables may hold another document by the time it ran.
+    expect(writes.begun, 2);
+  });
+}
+
+/// Counts the writes a session begins, and holds one half way when asked, as a
+/// slow disk does.
+///
+/// Every write starts by reading the whole document, the project's row
+/// included, so that read stands for the write. It is held once it has its
+/// answer: an edit made meanwhile is not in what that write goes on to save.
+class _Writes extends QueryInterceptor {
+  int begun = 0;
+  Completer<void>? _reached;
+  Completer<void>? _release;
+
+  /// Holds the next write until `release` completes; `reached` says it is held.
+  ({Future<void> reached, Completer<void> release}) holdNext() {
+    final reached = _reached = Completer<void>();
+    final release = _release = Completer<void>();
+    return (reached: reached.future, release: release);
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    final rows = await super.runSelect(executor, statement, args);
+    if (!statement.startsWith('SELECT * FROM "projects"')) return rows;
+    begun++;
+    final reached = _reached;
+    final release = _release;
+    _reached = _release = null;
+    if (reached != null) {
+      reached.complete();
+      await release!.future;
+    }
+    return rows;
+  }
 }
 
 /// A clock for the session's timers that moves only when a test winds it.

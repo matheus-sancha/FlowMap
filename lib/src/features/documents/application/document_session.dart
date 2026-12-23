@@ -74,6 +74,14 @@ class DocumentSession {
   StreamSubscription<void>? _watch;
   Timer? _pending;
   Future<void>? _writing;
+
+  /// The one save waiting for [_writing] to end, however many asked for it.
+  Future<void>? _next;
+
+  /// How many edits this session has heard, so that a write can tell whether
+  /// one arrived while it ran.
+  int _edits = 0;
+
   bool _closed = false;
 
   /// True once this session has stopped following the database, and so must
@@ -199,11 +207,18 @@ class DocumentSession {
     // In conflict nothing is written until the document is left, so there is
     // nothing to schedule.
     if (_closed || _detached || _state == SaveState.conflict) return;
+    _edits++;
     _emit(SaveState.saving);
     _pending?.cancel();
     // Restarted on every change, so a burst of edits is one write at the end
     // rather than one per keystroke.
-    _pending = Timer(_debounce, () => unawaited(_flush()));
+    _pending = Timer(_debounce, () {
+      // Cleared, so that [_pending] only ever means a save still to come. Left
+      // here, a save that then waited for another took itself for a newer one
+      // and gave way to it, and the edit was never written (#93).
+      _pending = null;
+      unawaited(_flush());
+    });
   }
 
   /// Writes now, whatever the debounce was going to do.
@@ -217,16 +232,14 @@ class DocumentSession {
   }
 
   Future<void> _flush() async {
-    // One writer at a time inside the process, too: two overlapping captures
-    // would race to rename over the same file.
     // A detached session's tables may already hold another document, and a
     // capture now would write that document into this one's file.
     if (_detached) return;
+    // One writer at a time inside the process, too: two overlapping captures
+    // would race to rename over the same file. Everything asked for during a
+    // write is one more write after it.
     final inFlight = _writing;
-    if (inFlight != null) {
-      await inFlight;
-      if (_pending != null || _closed || _detached) return;
-    }
+    if (inFlight != null) return _next ??= _flushAfter(inFlight);
     final work = _write();
     _writing = work;
     try {
@@ -234,6 +247,15 @@ class DocumentSession {
     } finally {
       if (identical(_writing, work)) _writing = null;
     }
+  }
+
+  /// Writes once [inFlight] has ended, unless a newer edit's debounce is still
+  /// running and will, or [inFlight] found the file replaced.
+  Future<void> _flushAfter(Future<void> inFlight) async {
+    await inFlight;
+    _next = null;
+    if (_pending != null || _state == SaveState.conflict) return;
+    await _flush();
   }
 
   /// Whether the file at [file]'s path is still the one this session knows.
@@ -258,6 +280,7 @@ class DocumentSession {
   /// Returns whether the work is now in a file somewhere.
   Future<bool> _write({bool leaving = false}) async {
     try {
+      final edits = _edits;
       _emit(SaveState.saving);
       final document = await _store.capture(
         projectId: projectId,
@@ -293,7 +316,9 @@ class DocumentSession {
       _onDisk = bytes;
       _detachedAs = bytes;
       _savedAt = DateTime.now();
-      _emit(SaveState.saved);
+      // An edit heard since the capture is not in what was just written. It
+      // has a save of its own coming, and that one says `saved`.
+      if (_edits == edits) _emit(SaveState.saved);
       return true;
     } catch (_) {
       // **Never thrown at the app.** A share that has gone away, a file gone

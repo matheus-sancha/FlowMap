@@ -44,6 +44,14 @@ screen, for people who cannot be walked through recovery. Every write is whole, 
 sibling, then renamed atomically — a zipped document is only safe in a synced folder because it is
 never observed half-written.
 
+**`saved` means the file has the last edit, however slow the folder is.** On a network or synced
+folder a write can outlast the two-second pause, so an edit can come due while the one before it is
+still being written. It waits, and everything due by the end of that write goes out in one more, not
+one each. Until then the indicator stays on `saving…`: the write that just ended does not hold the
+edit, so it does not get to say `saved`. Before this (#93) the waiting save took its own spent timer
+for a newer save and gave way to it, so the edit reached the file only with the next one or on
+close, and a crash in between lost it from the file under an indicator reading `saved`.
+
 **Closing waits, and the wait is the point.** The close button does not end the process: `CloseGuard`
 refuses it, flushes the document, releases the lock, and only then destroys the window — bounded at
 eight seconds, because a close button that never closes is worse than the lock it was protecting.
