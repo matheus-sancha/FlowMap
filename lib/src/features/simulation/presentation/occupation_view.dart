@@ -93,7 +93,12 @@ class _OccupationViewState extends State<OccupationView> {
   /// Which month the rows are ordered by, or **null for the arrival order** —
   /// worst month first, which is the question the view exists to answer and so
   /// the order it should already be in (#10).
-  int? _sortedMonth;
+  ///
+  /// **The column itself, never its position** (#94). The period slicer and the
+  /// granularity both move the columns, and a position kept across that named
+  /// another month or none at all. The width is part of which column it is: July
+  /// and the third quarter start on the same day.
+  ({DateTime start, PeriodGranularity granularity})? _sortedBy;
   bool _sortAscending = false;
 
   @override
@@ -252,9 +257,17 @@ class _OccupationViewState extends State<OccupationView> {
     // **Sorted here rather than in the model** (#10): which month a reader is
     // ranking by is a way of reading the grid, not a fact about the run.
     // Descending first, because the row you came for is the overloaded one.
+    //
+    // **A column no longer shown sorts nothing**, and the rows keep the order
+    // they arrived in. It is remembered rather than forgotten, so widening the
+    // period again brings the reader's own order back.
+    final sortedAt = _sortedBy?.granularity == _granularity
+        ? grid.months.indexOf(_sortedBy!.start)
+        : -1;
+    final sortedMonth = sortedAt < 0 ? null : sortedAt;
     final rows = [...grid.rows];
-    if (_sortedMonth case final index?) {
-      final month = grid.months[index];
+    if (sortedMonth != null) {
+      final month = grid.months[sortedMonth];
       rows.sort((a, b) {
         // A row with nothing in that month sorts last either way — it is an
         // absence, not a value of zero, the same call the combined plan makes
@@ -389,13 +402,13 @@ class _OccupationViewState extends State<OccupationView> {
           PeriodMatrixRow(label: row.name, qualifier: row.qualifier),
       ],
       cellAt: (row, month) => cellOf(rows[row], month),
-      sortedMonth: _sortedMonth,
+      sortedMonth: sortedMonth,
       sortAscending: _sortAscending,
       onSortMonth: (index) => setState(() {
-        if (_sortedMonth == index) {
+        if (sortedMonth == index) {
           _sortAscending = !_sortAscending;
         } else {
-          _sortedMonth = index;
+          _sortedBy = (start: grid.months[index], granularity: _granularity);
           _sortAscending = false;
         }
       }),

@@ -97,11 +97,81 @@ void main() {
     return filterRun(run, const RunFilter());
   }
 
+  /// Three workcenters open a hundred hours a month from July to October, each
+  /// asked for something different in each, so **every order below is its own**:
+  /// a sort that moved to another month, or fell back to the default, shows.
+  FilteredRun ranked({DateTime? from, DateTime? to}) {
+    const hours = {
+      //       Jul Aug Sep Oct
+      'wc-0': [90, 10, 20, 50],
+      'wc-1': [20, 80, 30, 10],
+      'wc-2': [30, 20, 60, 70],
+    };
+    final result = SimRunResult(
+      start: DateTime(2026, 7, 1),
+      end: DateTime(2026, 10, 31),
+      guard: DateTime(2027),
+      steps: [
+        for (final MapEntry(key: id, value: load) in hours.entries)
+          for (final (i, asked) in load.indexed)
+            SimOrderStep(
+              studyId: 'study-1',
+              orderId: 'order-1',
+              nodeId: 'node-1',
+              workcenterId: id,
+              queueStart: DateTime(2026, 7 + i, 10),
+              processStart: DateTime(2026, 7 + i, 11),
+              processEnd: DateTime(2026, 7 + i, 13),
+              changeoverIncurred: false,
+              changeoverSeconds: 0,
+              processSeconds: asked * 3600,
+              processSecondsBeforeRework: asked * 3600,
+            ),
+      ],
+      orders: const [],
+      emptySlots: const [],
+      busyByWorkcenter: {
+        for (final id in hours.keys) id: const Duration(hours: 160),
+      },
+      openByWorkcenter: {
+        for (final id in hours.keys) id: const Duration(hours: 400),
+      },
+      openByWorkcenterMonth: {
+        for (final id in hours.keys)
+          id: {
+            for (var month = 7; month <= 10; month++)
+              DateTime(2026, month): const Duration(hours: 100),
+          },
+      },
+    );
+    return filterRun(
+      StoredRun(
+        id: 'run-1',
+        projectId: project.id,
+        createdAt: now,
+        queues: const RunQueues([]),
+        studies: const [],
+        result: result,
+        plan: const [],
+        metrics: summariseRun(
+          result: result,
+          partNumbers: const {},
+          workcenterNames: const {},
+          theoreticalByOrder: const {},
+        ),
+      ),
+      RunFilter(from: from, to: to),
+    );
+  }
+
+  /// [of] mounted a second time is the same pane handed another slice, which is
+  /// what moving the period slicer does to it.
   Future<void> mount(
     WidgetTester tester,
     Size pane, {
     bool shutWithLoad = false,
     bool loadPastSchedule = false,
+    FilteredRun? of,
   }) async {
     // The width #52 measured at 150 % — narrow enough that the controls'
     // `Wrap` takes a second run, which is what made the header 197 — and at
@@ -120,10 +190,12 @@ void main() {
             child: SizedBox.fromSize(
               size: pane,
               child: OccupationView(
-                slice: slice(
-                  shutWithLoad: shutWithLoad,
-                  loadPastSchedule: loadPastSchedule,
-                ),
+                slice:
+                    of ??
+                    slice(
+                      shutWithLoad: shutWithLoad,
+                      loadPastSchedule: loadPastSchedule,
+                    ),
                 project: project,
               ),
             ),
@@ -225,5 +297,116 @@ void main() {
     );
     // Three month names, and a figure over each: 0%, 0% and >100%.
     expect(plot, paintsExactlyCountTimes(#drawParagraph, 6));
+  });
+
+  /// The rows of [ranked], top to bottom.
+  List<String> order(WidgetTester tester) {
+    final names = ['wc-0', 'wc-1', 'wc-2'];
+    return names..sort(
+      (a, b) =>
+          top(tester, find.text(a)).compareTo(top(tester, find.text(b))),
+    );
+  }
+
+  final arrow = find.byWidgetPredicate(
+    (w) =>
+        w is Icon &&
+        (w.icon == Icons.arrow_upward || w.icon == Icons.arrow_downward),
+  );
+
+  /// The heading the arrow is on, or null where no column claims the sort.
+  String? sortedBy(WidgetTester tester) {
+    if (arrow.evaluate().isEmpty) return null;
+    final heading = find.ancestor(of: arrow, matching: find.byType(InkWell));
+    return tester
+        .widget<Text>(
+          find.descendant(of: heading.first, matching: find.byType(Text)),
+        )
+        .data;
+  }
+
+  Future<void> press(WidgetTester tester, String label) async {
+    await tester.tap(find.text(label).last);
+    await tester.pumpAndSettle();
+  }
+
+  group('the sort is by a month, not by a position (#94)', () {
+    const pane = Size(850, 700);
+
+    testWidgets('narrowed past its month, the grid is in its default order', (
+      tester,
+    ) async {
+      await mount(tester, pane, of: ranked());
+      await press(tester, 'Oct/26');
+      expect(sortedBy(tester), 'Oct/26');
+      expect(order(tester), ['wc-2', 'wc-0', 'wc-1']);
+
+      await mount(tester, pane, of: ranked(to: DateTime(2026, 8, 31)));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Oct/26'), findsNothing);
+      expect(sortedBy(tester), isNull);
+      expect(order(tester), ['wc-0', 'wc-1', 'wc-2']);
+
+      // The month is back, and so is the sort the reader asked for.
+      await mount(tester, pane, of: ranked());
+      expect(sortedBy(tester), 'Oct/26');
+      expect(order(tester), ['wc-2', 'wc-0', 'wc-1']);
+    });
+
+    testWidgets('it follows its month when the columns before it go', (
+      tester,
+    ) async {
+      await mount(tester, pane, of: ranked());
+      // Twice, for least first: worst first is August's order and also the
+      // default one once July is gone.
+      await press(tester, 'Aug/26');
+      await press(tester, 'Aug/26');
+      expect(order(tester), ['wc-0', 'wc-2', 'wc-1']);
+
+      await mount(tester, pane, of: ranked(from: DateTime(2026, 8)));
+      expect(find.text('Jul/26'), findsNothing);
+      expect(sortedBy(tester), 'Aug/26');
+      expect(tester.widget<Icon>(arrow).icon, Icons.arrow_upward);
+      expect(order(tester), ['wc-0', 'wc-2', 'wc-1']);
+    });
+
+    // July is the month that shares its first day with a quarter and a
+    // semester, October the one past the end of every coarser grid.
+    for (final month in ['Jul/26', 'Aug/26', 'Oct/26']) {
+      testWidgets('sorted by $month, no wider column inherits the arrow', (
+        tester,
+      ) async {
+        await mount(tester, pane, of: ranked());
+        await press(tester, month);
+
+        for (final (shown, wider) in [
+          ('Month', 'Quarter'),
+          ('Quarter', 'Semester'),
+          ('Semester', 'Year'),
+        ]) {
+          await press(tester, shown);
+          await press(tester, wider);
+          expect(tester.takeException(), isNull, reason: wider);
+          expect(sortedBy(tester), isNull, reason: wider);
+          expect(order(tester), ['wc-2', 'wc-0', 'wc-1'], reason: wider);
+        }
+      });
+    }
+
+    testWidgets('a quarter sorts by itself, and not by its first month', (
+      tester,
+    ) async {
+      await mount(tester, pane, of: ranked());
+      await press(tester, 'Month');
+      await press(tester, 'Quarter');
+      await press(tester, 'Q3 2026');
+      expect(sortedBy(tester), 'Q3 2026');
+      expect(order(tester), ['wc-1', 'wc-0', 'wc-2']);
+
+      await press(tester, 'Quarter');
+      await press(tester, 'Month');
+      expect(sortedBy(tester), isNull);
+      expect(order(tester), ['wc-0', 'wc-1', 'wc-2']);
+    });
   });
 }
