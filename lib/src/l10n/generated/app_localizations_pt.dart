@@ -1375,7 +1375,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get simTheoreticalLeadTimeHelp =>
-      'O que estas ordens levariam atravessando a planta como ela está — o trabalho, um setup completo em cada etapa e o estoque parado em cada fila — percorrido desde a liberação de cada ordem pelos calendários reais.';
+      'O que estas ordens levariam atravessando a planta como ela está — o trabalho, um setup completo em cada etapa que visitam e o estoque parado em cada fila — percorrido desde a liberação de cada ordem pelos calendários reais.';
 
   @override
   String get simLeadTimeEfficiency => 'Eficiência do lead time';

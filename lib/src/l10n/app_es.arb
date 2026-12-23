@@ -604,7 +604,7 @@
   "simAverageLeadTime": "Lead time medio",
   "simAverageLeadTimeHelp": "Tiempo de reloj dentro del flujo, desde el lanzamiento hasta el último paso.",
   "simTheoreticalLeadTime": "Lead time teórico",
-  "simTheoreticalLeadTimeHelp": "Lo que tardarían estas órdenes atravesando la planta tal como está — el trabajo, un cambio de referencia completo en cada paso y el stock parado en cada cola — recorrido desde el lanzamiento de cada orden por los calendarios reales.",
+  "simTheoreticalLeadTimeHelp": "Lo que tardarían estas órdenes atravesando la planta tal como está — el trabajo, un cambio de referencia completo en cada paso que visitan y el stock parado en cada cola — recorrido desde el lanzamiento de cada orden por los calendarios reales.",
   "simLeadTimeEfficiency": "Eficiencia del lead time",
   "simLeadTimeEfficiencyHelp": "Teórico ÷ real. Por encima del 100% el flujo esperó menos de lo que el estándar prevé; por debajo del 100% esperó más. Las órdenes de arranque — lanzadas antes de la primera entrega de su línea, cuando el flujo aún estaba vacío — quedan fuera.",
   "simEmptySlots": "Ranuras de lanzamiento vacías",

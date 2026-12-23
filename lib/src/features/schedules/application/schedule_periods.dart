@@ -60,23 +60,31 @@ class PeriodSchedule<T extends DatedPeriod> {
 
   final List<T> periods;
 
+  /// The first and last day of each of [periods], in milliseconds and read once:
+  /// a walk looks a date up thousands of times, and a weekly schedule holds a
+  /// hundred periods to compare it with.
+  late final List<({int first, int last})> _days = [
+    for (final period in periods)
+      (
+        first: dateOnly(period.startDate).millisecondsSinceEpoch,
+        last: dateOnly(period.endDate).millisecondsSinceEpoch,
+      ),
+  ];
+
   bool get isEmpty => periods.isEmpty;
 
   PeriodLookup<T> lookup(DateTime date) {
     if (periods.isEmpty) return const PeriodLookup(PeriodMatch.missing, null);
 
-    final day = dateOnly(date);
-    for (final period in periods) {
-      final start = dateOnly(period.startDate);
-      final end = dateOnly(period.endDate);
-      if (!day.isBefore(start) && !day.isAfter(end)) {
-        return PeriodLookup(PeriodMatch.exact, period);
+    final day = dateOnly(date).millisecondsSinceEpoch;
+    for (var i = 0; i < _days.length; i++) {
+      if (day >= _days[i].first && day <= _days[i].last) {
+        return PeriodLookup(PeriodMatch.exact, periods[i]);
       }
     }
 
-    final last = periods.last;
-    if (day.isAfter(dateOnly(last.endDate))) {
-      return PeriodLookup(PeriodMatch.carriedForward, last);
+    if (day > _days.last.last) {
+      return PeriodLookup(PeriodMatch.carriedForward, periods.last);
     }
     // Before the first period, or in a gap between two.
     return const PeriodLookup(PeriodMatch.missing, null);

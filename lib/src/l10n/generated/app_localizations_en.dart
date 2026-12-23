@@ -1358,7 +1358,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get simTheoreticalLeadTimeHelp =>
-      'What these orders would take flowing through the plant as it stands — the work, a full changeover at every step and the stock standing in each queue — walked from each order\'s own release through the real calendars.';
+      'What these orders would take flowing through the plant as it stands — the work, a full changeover at every step they visit and the stock standing in each queue — walked from each order\'s own release through the real calendars.';
 
   @override
   String get simLeadTimeEfficiency => 'Lead-time efficiency';

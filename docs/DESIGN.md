@@ -520,15 +520,17 @@ days exactly as a quantity queue does, `pieces × takt of the period on screen`.
 so an inbound pile that gated releases would be a mechanism the engine does not have — and inventing
 one inside a surface round is precisely what §7.3 refused when it parked the supermarket. The
 consequence, stated so nobody has to rediscover it: **the ends are a map figure and do not reach the
-run.** §7.9's theoretical walk counts the queues and not these, so the map's lead time exceeds the
-plan's `Theoretical LT` by whatever is standing at the two ends.
+run.** §7.9's theoretical walk counts the queues and not these, so for a part that visits every step
+the map's lead time exceeds the plan's `Theoretical LT` by whatever is standing at the two ends.
 
 **That is a sixth difference between the map and the plan, and it is a deliberate one.** §7.9 lists
 the five that were closed and the one that is accepted, and this is now beside it: the map answers
 *what does this value stream cost door to door*, which is the question a current-state VSM exists to
 answer and which includes the goods-in rack. The plan answers *when will this order be done*, and no
-order waits behind that rack because nothing in the model makes it. When the two are compared, the
-gap is the end stock and it is checkable.
+order waits behind that rack because nothing in the model makes it. When the two are compared on a
+part that visits every step, the gap is the end stock and it is checkable. A part that skips one opens
+a second gap, the changeover and the stock the map still counts at that box: §7.9's seventh
+difference.
 
 **Null and zero are different answers**, which is the whole reason the columns are nullable. Null is
 *nobody has counted* — no triangle, no rung, and a map that looks exactly as it did before the
@@ -1365,8 +1367,8 @@ accumulates two figures in one traversal:
 
 **Theoretical LT is a standard, not a floor.** It is what an order takes if it flows through the
 plant as the plant stands today — waiting behind the stock that is really in front of each machine,
-and paying a full cold changeover at every step. A run charges **neither** (§5.5 for stock, §7.6's
-repeat discount for changeover), so **an actual lead time shorter than the theoretical one is a
+and paying a full cold changeover at every step it visits. A run charges **neither** (§5.5 for
+stock, §7.6's repeat discount for changeover), so **an actual lead time shorter than the theoretical one is a
 normal result**, not a defect: the flow beat the standard because the standard assumed a queue the
 run did not have.
 
@@ -1379,11 +1381,57 @@ changeover, which a run *does* spend, so it is not a floor either without adding
 back. Nothing needs one today. Do not reintroduce the claim without deciding which of the three
 spans it is about.
 
+**A step the part skips is not walked.** A blank or a zero is a step the engine passes over without a
+queue, a server or a changeover, so the standard charges it nothing either: no work, no setup, no
+teardown, no stock. Both walks used to go on charging the last three at a zero, and refused to cost
+the order at all at a blank. The first put an order with a two-hour setup on a step it goes around at
+3 h against the 1 h a run took — an efficiency of 300 % that no flow had earned — and began the study
+that much too early. The second left the order out of the efficiency, and left a study whose *first*
+order has a blank with no cold start of its own. The skip is judged under the order's own takt, since
+§6.2.1 may empty a step at one takt and fill it at another.
+
+**Rates are read at the instant the step's work begins.** Availability, rework, the crew (§7.5) and
+the productive day a changeover in `days` resolves against are all read once the stock is waited out
+and the workcenter is open, which is where the engine reads them. They used to be read at the end of
+the step before, commonly a closed hour, and no crew stands in a closed hour: a labour-paced
+workcenter with three people was costed at one.
+
+**Going backwards the start is the unknown, so the walk asks every stretch it could be in.** A rate
+changes only where a shift begins or ends and where the date turns. Between two such points a step
+costs one figure, so the starts that end it in a given span of time are themselves a span. The walk
+goes back in three passes:
+
+1. **The last start that can be on time**: step by step from the need date, the latest arrival that is
+   done by then. If a workcenter has no open time left to do its step in, no start is on time and the
+   study has no cold start of its own. Nothing else is looked at.
+2. **A start that is on time.** The one above is walked forward. If it ends exactly on the need
+   date it is the answer. If it is late, the walk tries further back, doubling the distance.
+3. **The best one.** Whatever is better ends after that start does, and no later than the first pass's
+   start would with every step held for the longest its schedule's worst figures allow. That span is
+   carried back step by step, and no further than those same longest holds. Each span left at the front
+   of the flow is walked forward once, and the one that ends closest to the need date is the answer.
+
+**Its work is bounded, because it runs where the app draws**: assembling a run comes before the
+isolate that §14 gives the run itself, and happens again after an edit. The first pass is one look back
+per step, of ten years at most; the second is under twenty forward walks; the third is one pass, over
+at most 1,000 spans a step. _Rejected: the third pass alone, over a day before the need date, then two,
+then four, up to ten years._ A first workcenter with no schedule yet, which is any project half set up,
+sent every span in ten years through the other steps before it learnt there was no start: over a minute
+for four steps.
+
+_Rejected: one start per step, its rates read near the end and then again wherever that puts the start,
+until the two agree._ Two crews can send that back and forth past a third that fits: with four people on
+days, two on lates and one on nights, twenty hours of labour due at 04:00 went between 08:00 and 23:00
+and settled for 08:00, fifteen hours early, when 18:00 is exact. And settling one step at a time can be
+**late**. A step that ends early hands the next one over early, and if a smaller crew stands there at
+that hour the order ends after its need date.
+
 **Stock is counted once per target, at the same step in both directions.** Two steps of one flow on
 one workcenter share a floor space, and the map dedupes it the same way — charging it twice is the
-doubling §7.3 exists to undo. The step it is charged at is the **first** in flow order to reach that
-target, and `coldStartDate` walking backwards must use that same step rather than the first one it
-happens to meet, which is the last in flow order.
+doubling §7.3 exists to undo. The step it is charged at is the **first the part visits**, in flow
+order, to reach that target — a run never stands an order in the queue of a step it skips — and
+`coldStartDate` walking backwards must use that same step rather than the first one it happens to
+meet, which is the last in flow order.
 
 That is not pedantry. Stock is spent on the **wall clock** and work on the **calendar**, so moving
 a two-day jump from the front of a flow to the back changes which weekends the following work
@@ -1392,7 +1440,23 @@ stock at A, the forward walk made 5 Jun → 10 Jun while the backward walk made 
 first order's start date and its stated lead time then do not add up to its need date — visible on
 row 1 of the production plan, and it shifts the release of every order in the study behind it
 (§7.8). **The invariant, and it is worth a test:** walking forward from `coldStartDate(need)` lands
-exactly on `need`. It holds for any flow, and it is the only thing that would have caught this.
+exactly on `need`. It is the only thing that would have caught this.
+
+**It holds wherever any start lands there**, and this said *"it holds for any flow"* until crews were
+read properly. What is guaranteed, for any flow: the walk ends; the order it starts is never late; it
+ends exactly on the need date if a start exists that does, and it is then the latest such start; and
+where none exists the order is early by as little as it can be. The last two would give way past those
+1,000 spans, where a closer start could be missed; the order would still not be late. No flow tried
+came near it: the most was 560, for ten steps of a hundred hours of labour each, with every crew and
+rate changing monthly. No start ends on the need date when:
+
+- **A rate drops.** Take 06:00–16:00, a crew of three to Friday and one from Monday, and fifteen hours
+  of labour. Begun on Friday it is five hours, so the last of those starts, just before 16:00, is done
+  just before 11:00 on Monday. The next start there is, Monday 06:00, is fifteen hours and done at 11:00
+  on Tuesday. For a need date from 11:00 on Monday up to 11:00 on Tuesday the answer is the last instant
+  of Friday's shift. An earlier need date, Monday 10:00 say, has an exact start on Friday afternoon.
+- **A workcenter is shut** at the instant it would have to finish or begin: the need date itself, or
+  the hour that stock spanning a weekend counts back to.
 
 **The map and the plan deliberately answer different questions**, and §17.2 already said so before
 this section briefly claimed otherwise. The map is a **generic** view of a flow: the calendar's only
@@ -1410,9 +1474,11 @@ the same day count despite the map working in productive hours and the engine in
 The fifth — the map shows the toolbar's batch, the plan each order's own — is accepted and known.
 **A sixth was added deliberately when §5.5.1 landed**: the map counts the stock at the flow's two
 ends and the plan does not, because nothing dispatches out of those piles and the engine never sees
-them. So the map's lead time exceeds the plan's `Theoretical LT` by exactly the end stock. Converted
-to the same unit and with the ends taken off, the two should agree to within the calendar's weekends
-— which is a cross-check worth a test so they cannot silently drift again.
+them. So the map's lead time exceeds the plan's `Theoretical LT` by exactly the end stock, for a part
+that visits every step. **A seventh follows from the steps a part skips**: the map draws the whole flow
+and counts the changeover and the stock at each of its boxes, and the plan walks the part's own route.
+Converted to the same unit, with the ends taken off and on a part that skips nothing, the two should
+agree to within the calendar's weekends — which is a cross-check worth a test so they cannot silently drift again.
 
 ### 7.9.1 The original statement
 
@@ -1848,8 +1914,8 @@ why finds the cause immediately left of the effects. It cost Float one more colu
   node's notes, so the app has one way of putting long free text in a narrow place. It identifies
   nothing — two parts may share one (§16.14) — so nothing is lost by not reading it in full.
 - **Both lead times, theoretical first.** Theoretical is the stored §7.9 walk from this order's own
-  release — **including the queue stock and a full changeover at every step**, which is what makes
-  it a statement about the plant as it stands. Actual is Order End minus Order Start, read off the
+  release — **including the queue stock and a full changeover at every step the part visits**, which is
+  what makes it a statement about the plant as it stands. Actual is Order End minus Order Start, read off the
   outcome rather than stored, so it cannot come from a different subtraction than the tab's average
   lead time. Both are wall-clock from the same instant and in **running days**, so they are directly
   comparable. Both render through the same formatter the metrics card uses for the same two figures,
@@ -3826,7 +3892,8 @@ The calendar's public surface — the seam everything downstream calls:
 | `nextOpen(from)` | when work could start |
 | `openTimeBetween(from, to)` | capacity in a window (occupation, utilization) |
 | `advance(from, work)` | when `work` of open time finishes (lead time, simulation) |
-| `retreat(until, work)` | when `work` of open time would have to begin (§7.8, added in M4) |
+| `retreat(until, work)` | when `work` of open time would have to begin (added in M4; nothing in the app calls it since the cold start moved to `stretchesBefore`) |
+| `stretchesBefore(until)` | the open time before `until`, latest first, cut where a rate can change (§7.9's cold start) |
 | `openWindowFrom(from)` | the open window containing or following `from` (§7.1's dispatcher, M4) |
 
 `advance` and `nextOpen` throw `StateError` rather than looping if the calendar can supply no
@@ -4018,8 +4085,10 @@ no UI.
 - **A buffer's wait is resolved before the run.** A quantity buffer is `pieces × takt` and which
   takt depends on the period — a question the map already answers. The engine is handed a duration
   and does not ask where it came from.
-- **`WorkingCalendar.retreat` is the mirror of `advance`.** A run begins at the first order's need
-  date minus its theoretical lead time (§7.8), and "minus" there is a walk, not a subtraction:
+- **`WorkingCalendar.retreat` is the mirror of `advance`.** A run began at the first order's need
+  date minus its theoretical lead time (§7.8), and "minus" there is a walk, not a subtraction. The
+  cold start has since moved to `stretchesBefore`, because what a step costs depends on where it
+  begins (§7.9), and nothing in the app calls `retreat` now. The walk it does:
   taking fifteen open hours off a Monday morning lands on the previous Friday, not on the Saturday.
   Tested as a round trip — `retreat(advance(t, w), w) == t` — across the ABC pattern, whose
   overlapping night shift is exactly where a naive reversal would drift.

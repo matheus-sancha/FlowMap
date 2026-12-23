@@ -604,7 +604,7 @@
   "simAverageLeadTime": "Lead time médio",
   "simAverageLeadTimeHelp": "Tempo de relógio dentro do fluxo, da liberação até a última etapa.",
   "simTheoreticalLeadTime": "Lead time teórico",
-  "simTheoreticalLeadTimeHelp": "O que estas ordens levariam atravessando a planta como ela está — o trabalho, um setup completo em cada etapa e o estoque parado em cada fila — percorrido desde a liberação de cada ordem pelos calendários reais.",
+  "simTheoreticalLeadTimeHelp": "O que estas ordens levariam atravessando a planta como ela está — o trabalho, um setup completo em cada etapa que visitam e o estoque parado em cada fila — percorrido desde a liberação de cada ordem pelos calendários reais.",
   "simLeadTimeEfficiency": "Eficiência do lead time",
   "simLeadTimeEfficiencyHelp": "Teórico ÷ real. Acima de 100% o fluxo esperou menos do que o padrão prevê; abaixo de 100% esperou mais. As ordens de aquecimento — liberadas antes da primeira entrega da sua linha, quando o fluxo ainda estava vazio — ficam de fora.",
   "simEmptySlots": "Janelas de liberação vazias",
