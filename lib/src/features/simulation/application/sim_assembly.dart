@@ -8,6 +8,7 @@ library;
 
 import '../../../data/database/database.dart';
 import '../../../data/database/enums.dart';
+import '../../calendar/application/shift_pattern_spec.dart' show dateOnly;
 import '../../demand/application/demand_table.dart';
 import '../../flow/application/flow_view.dart' show flowStepTitle;
 import '../../flow/application/takt_balance.dart';
@@ -16,7 +17,7 @@ import 'sim_model.dart';
 
 /// Why a study cannot be run.
 enum SimAssemblyProblem {
-  /// No takt covers the run's start, so there is no release cadence (§7.2).
+  /// No takt covers the study's start, so there is no release cadence (§7.2).
   noTakt,
 
   /// The sequence is empty; there is nothing to release.
@@ -105,6 +106,46 @@ class SimRunInput {
   /// plant that was never contended for.
   bool get canRun =>
       studies.isNotEmpty && readiness.every((study) => study.isReady);
+
+  /// This input with every study that would start **past its line's last takt
+  /// period** blocked, given where each one starts (§7.2, §11.1).
+  ///
+  /// The takt is not carried forward, so such a study opens no order at all. It
+  /// is asked here rather than in [assembleSimStudy] because the start comes out
+  /// of the assembled study: a need date past the last period is fine while the
+  /// orders for it open inside one.
+  ///
+  /// [start] is the run's own, which is where the engine puts a study
+  /// [startByStudy] does not name.
+  SimRunInput blockingEndedCadences({
+    required DateTime start,
+    required Map<String, DateTime> startByStudy,
+  }) {
+    final ended = {
+      for (final study in studies)
+        if (study.cadenceIsOverAt(startByStudy[study.id] ?? start)) study.id,
+    };
+    if (ended.isEmpty) return this;
+    return SimRunInput(
+      studies: [
+        for (final study in studies)
+          if (!ended.contains(study.id)) study,
+      ],
+      workcenters: workcenters,
+      scheduledWorkcenters: scheduledWorkcenters,
+      readiness: [
+        for (final study in readiness)
+          ended.contains(study.studyId)
+              ? StudyReadiness(
+                  studyId: study.studyId,
+                  name: study.name,
+                  problems: [...study.problems, SimAssemblyProblem.noTakt],
+                )
+              : study,
+      ],
+      scheduleHorizon: scheduleHorizon,
+    );
+  }
 
   /// Nothing is flagged for a run (§10.1). Distinct from "not ready" — there
   /// is nothing wrong, there is just nothing selected.
@@ -214,6 +255,9 @@ SimStudy? assembleSimStudy({
     return null;
   }
 
+  // Past the last period this answers with the last one, which is provisional:
+  // [asOf] may be a need date whose orders open well inside the schedule.
+  // `SimRunInput.blockingEndedCadences` judges the real start.
   final takt = taktSchedule.taktOn(asOf);
   if (takt == null) {
     report(SimAssemblyProblem.noTakt);
@@ -416,8 +460,14 @@ SimStudy? assembleSimStudy({
     taktPeriods: [
       for (final period in taktSchedule.periods)
         SimTaktPeriod(
-          start: period.startDate,
-          end: period.endDate,
+          // Days to instants: the period runs to the midnight that closes its
+          // last day (§7.2).
+          start: dateOnly(period.startDate),
+          end: DateTime(
+            period.endDate.year,
+            period.endDate.month,
+            period.endDate.day + 1,
+          ),
           value: period.value,
           unit: period.unit,
           interval: period.equivalentAt(

@@ -1063,6 +1063,21 @@ remaining orders surface as §7.8's *"N orders never completed"*. That is what
 closed, not still staffed as it last was — and it is why the takt is not carried forward instead:
 §9.2's rule is that forgiving is not guessing.
 
+**Readiness asks the same question, at each study's own start** (#64). A study whose cold start
+(§7.8) falls past its line's last takt period would open nothing at all, so it is not ready:
+*"No takt period covers the day this study would start."* It is judged on the start and not on the
+need date, because an order needed after the last period may well open inside it, and on the study's
+own start rather than the run's, because a run's clock may begin months before that line does.
+Readiness used to carry the last takt forward where the engine did not, so such a study passed,
+ran, and released nothing.
+
+**A takt period covers its last day to the end.** Periods are typed as days, inclusive at both ends;
+the engine compares instants. So the assembler hands it the midnight that *closes* the last day, and
+an instant belongs to a period from its first midnight up to that one, not including it. Handing over
+the last day's own midnight dropped every later slot of that day: between two periods the day went
+by with nothing opened, and on the last period the cadence ended a day early. **Runs stored before
+this keep what they computed** (§7.10); only a new run opens those slots.
+
 **Such a slot is not an empty slot** (§18.5). An empty slot is one that came round and went unused;
 here the cadence is gone, so none came round. The check is made when the slot **fires** rather than
 only when the next one is booked, because an interval measured inside a period can carry a slot past
@@ -2512,7 +2527,8 @@ Time *after* the last defined workcenter schedule period carries forward, flagge
 period covering an instant has no cadence there, so it opens nothing: the study waits for the next
 period and stops for good where there is none. Carrying the last takt forward would be a guess about
 what the planner meant, which §9.2 forbids, and it would make the takt table the one schedule in this
-app that outlives its own last row.
+app that outlives its own last row. **Readiness follows the same rule** (§7.2): a study that would
+start past its line's last takt period is a blocking error, not a run with nothing in it.
 
 **That failure has its own record on the run**, because this warning cannot carry it:
 `simulation_run_studies.cadence_ended_at` (v22), stated in the header by study, with the date and how

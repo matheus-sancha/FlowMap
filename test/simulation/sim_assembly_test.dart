@@ -1,6 +1,11 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/enums.dart';
+import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dart';
+import 'package:flowmap/src/features/calendar/application/working_calendar.dart';
 import 'package:flowmap/src/features/schedules/application/takt_schedule.dart';
+import 'package:flowmap/src/features/schedules/application/workcenter_schedule.dart';
+import 'package:flowmap/src/features/simulation/application/engine.dart';
 import 'package:flowmap/src/features/simulation/application/sim_assembly.dart';
 import 'package:flowmap/src/features/simulation/application/sim_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -886,6 +891,116 @@ void main() {
       )!;
 
       expect(built.steps.every((s) => s.balancedProcessTimes.isEmpty), isTrue);
+    });
+  });
+
+  group('a takt period covers the whole of its last day (§7.2)', () {
+    // Through the assembler *and* the engine, because the defect lived between
+    // them: a period is stored as days, the engine compares instants, and each
+    // half looked right on its own. So these start from the stored dates and
+    // read the releases a run made.
+
+    /// Open round the clock, so a slot falls exactly one takt after the last.
+    final schedule = WorkcenterScheduleSpec([
+      WorkcenterSchedulePeriodSpec(
+        startDate: DateTime(2026),
+        endDate: DateTime(2026, 12, 31),
+        operatorsPerShift: const [1],
+        availability: 1,
+        rework: 0,
+      ),
+    ]);
+    final workcenter = SimWorkcenter(
+      id: 'W',
+      name: 'CLD-10',
+      schedule: schedule,
+      calendar: WorkingCalendar.scheduled(
+        pattern: ShiftPatternSpec(
+          name: 'Continuous',
+          cycleType: ShiftCycleType.rotating,
+          workingWeekdays: ShiftPatternSpec.weekdayMask([1, 2, 3, 4, 5, 6, 7]),
+          shifts: const [
+            ShiftWindow(
+              label: 'All day',
+              position: 0,
+              startMinute: 0,
+              endMinute: 24 * 60,
+              breakSeconds: 0,
+            ),
+          ],
+        ),
+        staffing: schedule,
+      ),
+    );
+
+    TaktPeriodSpec period(DateTime first, DateTime last, double hours) =>
+        TaktPeriodSpec(
+          startDate: first,
+          endDate: last,
+          value: hours,
+          unit: TaktUnit.hours,
+        );
+
+    /// When each order opened and at what takt, for ten orders over [periods].
+    List<(DateTime?, double?)> releases(
+      List<TaktPeriodSpec> periods, {
+      required DateTime start,
+    }) {
+      final built = assembleSimStudy(
+        study: study.copyWith(wipCap: const Value(null)),
+        nodes: [step(0, workcenterId: 'W')],
+        parts: [part('p1', 'PN1')],
+        processTimes: {
+          'p1': {'W': const Duration(minutes: 1)},
+        },
+        orders: [for (var i = 0; i < 10; i++) order(i, 'p1')],
+        taktSchedule: TaktScheduleSpec(periods),
+        resources: resources(),
+        asOf: start,
+      )!;
+      final result = runSimulation(
+        studies: [built],
+        workcenters: {'W': workcenter},
+        start: start,
+      );
+      return [for (final o in result.orders) (o.released, o.taktValue)];
+    }
+
+    test('every slot of the last day opens an order', () {
+      final opened = releases([
+        period(DateTime(2026, 8, 1), DateTime(2026, 8, 2), 6),
+      ], start: DateTime(2026, 8, 1, 7));
+
+      expect(opened, [
+        (DateTime(2026, 8, 1, 7), 6.0),
+        (DateTime(2026, 8, 1, 13), 6.0),
+        (DateTime(2026, 8, 1, 19), 6.0),
+        (DateTime(2026, 8, 2, 1), 6.0),
+        (DateTime(2026, 8, 2, 7), 6.0),
+        (DateTime(2026, 8, 2, 13), 6.0),
+        (DateTime(2026, 8, 2, 19), 6.0),
+        // 3 August is past the last period, so the line opens nothing more.
+        (null, null),
+        (null, null),
+        (null, null),
+      ]);
+    });
+
+    test('and at its own takt, up to the midnight the next one starts', () {
+      final opened = releases([
+        period(DateTime(2026, 8, 1), DateTime(2026, 8, 2), 6),
+        period(DateTime(2026, 8, 3), DateTime(2026, 8, 31), 12),
+      ], start: DateTime(2026, 8, 2));
+
+      expect(opened.take(6), [
+        (DateTime(2026, 8, 2), 6.0),
+        (DateTime(2026, 8, 2, 6), 6.0),
+        (DateTime(2026, 8, 2, 12), 6.0),
+        (DateTime(2026, 8, 2, 18), 6.0),
+        // Midnight belongs to the day it opens, so to the second period only.
+        (DateTime(2026, 8, 3), 12.0),
+        (DateTime(2026, 8, 3, 12), 12.0),
+      ]);
     });
   });
 }

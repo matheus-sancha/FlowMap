@@ -77,6 +77,10 @@ class TaktScheduleSpec {
 
   bool get isEmpty => schedule.isEmpty;
 
+  /// The takt covering [date], carrying the last one forward past the end.
+  ///
+  /// **A run does not carry it** (DESIGN.md §7.2): past the last period a line
+  /// opens nothing, which is `SimStudy.taktAt`'s answer and not this one's.
   TaktPeriodSpec? taktOn(DateTime date) => schedule.at(date);
 
   PeriodLookup<TaktPeriodSpec> lookup(DateTime date) => schedule.lookup(date);

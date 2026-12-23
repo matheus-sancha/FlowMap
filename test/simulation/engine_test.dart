@@ -378,9 +378,9 @@ void main() {
     const late = (value: 10.0, unit: TaktUnit.hours);
 
     // The first period stops at 11:00 and the second opens at noon, so a slot
-    // placed four hours after 08:00 lands under the *new* takt. Written as two
-    // instants rather than one boundary because a period's end is inclusive,
-    // and a slot falling exactly on it is still the old cadence's.
+    // placed four hours after 08:00 lands under the *new* takt. The hour between
+    // them is a gap no slot falls in: a period runs up to its end and not
+    // including it, so a slot exactly on a boundary is the next period's.
     final lastEarly = DateTime(2026, 8, 1, 11);
     final firstLate = DateTime(2026, 8, 1, 12);
 

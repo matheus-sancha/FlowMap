@@ -59,6 +59,12 @@ months to 636 across 18 workcenters and up to 36**, and its whole-plant TOTAL co
 to 28.5 % because months with real capacity and no demand join the denominator. Per-month figures
 are untouched. The 150 runs stored before it keep what they have (§7.10).
 
+**An eighth moves only runs that reach the last day of a takt period: #64, 2026-12-23.** Every slot
+after midnight on that day used to be dropped, so a run crossing from one takt period to the next
+lost a day of releases, and one reaching the end of the last period stopped a day early. Such a run
+now opens those slots; a run that stays inside one period is unchanged. Runs stored before it keep
+what they have (§7.10).
+
 ---
 
 ## The state this file was split at

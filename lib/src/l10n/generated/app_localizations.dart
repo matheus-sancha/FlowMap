@@ -2391,7 +2391,7 @@ abstract class AppLocalizations {
   /// No description provided for @simProblemNoTakt.
   ///
   /// In en, this message translates to:
-  /// **'No takt period covers the day this run would start.'**
+  /// **'No takt period covers the day this study would start.'**
   String get simProblemNoTakt;
 
   /// No description provided for @simProblemNoOrders.
