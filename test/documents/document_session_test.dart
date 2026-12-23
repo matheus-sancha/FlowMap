@@ -482,6 +482,27 @@ void main() {
     expect(writes.begun, 2);
   });
 
+  test('an edit made during the save after a slow one is written too', () async {
+    // On a slow folder every save is slow, the one that catches up included.
+    final session = await open();
+    closeAtEnd(session);
+    final seen = statesOf(session);
+
+    final release = await beginSlowSave(session);
+    await renameAndOutlastDebounce('Second');
+    final catchingUp = writes.holdNext();
+    release.complete();
+    await catchingUp.reached;
+    await renameAndOutlastDebounce('Third');
+    catchingUp.release.complete();
+    await session.states.firstWhere((s) => s == SaveState.saved);
+
+    expect(nameOnDisk(), 'Third');
+    await expectQuiet(session);
+    expect(seen, [SaveState.saving, SaveState.saved]);
+    expect(writes.begun, 3);
+  });
+
   test('a slow save followed by a fresh edit waits for its debounce', () async {
     final session = await open();
     closeAtEnd(session);
