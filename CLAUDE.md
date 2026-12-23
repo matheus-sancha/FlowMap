@@ -1,0 +1,70 @@
+# FlowMap: rules for agents
+
+Read these before any change:
+
+- [README.md](README.md): commands, layout, where user data lives, how a drop ships.
+- [docs/DESIGN.md](docs/DESIGN.md): the source of truth for intended behaviour. It is long: read
+  §1–§3, then the sections your change touches. Code comments cite it by section (`DESIGN.md §7.6`).
+
+Planned work is in GitHub, not `docs/TODO.md`: the 2.3 release is the issues in milestone `2.3`, and
+v3.0 is the map in issue #34.
+
+## Real plant data never goes in
+
+This repo, its issues and its releases are public. Workcenter, cell, line, buffer, part, product,
+customer and document names, and times, from a real plant never go into code, comments, tests, docs,
+issues, PRs or commit messages.
+
+- Take names from the sample plant: `unzip -p tool/drop/example.flowmap plant.json` (and
+  `project.json`). Make up a new one in the same style when it has none that fits.
+- Real names may still be in the tree until #79 is done. Never copy or quote one, in the PR either.
+- The `live_*` tests skip unless `FLOWMAP_LIVE_DB` points at a copy of a real database. Their output
+  is real plant data too.
+
+## A change lands whole
+
+One commit carries all of these that apply:
+
+- **Behaviour:** `docs/DESIGN.md` updated to match, with the reason.
+- **Strings:** all three locales, `app_en.arb`, `app_es.arb` and `app_pt.arb`, in `lib/src/l10n/`,
+  plus the output of `flutter gen-l10n`.
+- **Drift tables or Riverpod providers:** the output of build_runner. Generated files are committed
+  here, `*.g.dart` included; never edit one by hand.
+
+Two conventions the tools don't check:
+
+- The word is *workcenter*, never *station*, in code, UI and docs (DESIGN.md §3.0).
+- About half the Dart files aren't `dart format` clean, so `dart format .` buries your change in
+  unrelated diffs. Format only files you add; in an existing file, match the code around your lines.
+
+## Checks
+
+Commit your work, then run them all before the PR leaves draft. The first three must leave
+`git status` clean:
+
+```bash
+flutter pub get
+dart run build_runner build
+flutter gen-l10n
+flutter analyze
+flutter test                    # about 4 minutes; run single files while you work
+```
+
+### In a Linux cloud session
+
+Everything above works on Linux; `flutter run -d windows` and `flutter build windows` don't. Use the
+Flutter version CI pins: another one rewrites `pubspec.lock`. From the repo root:
+
+```bash
+V=$(sed -n 's/^ *flutter-version: *//p' .github/workflows/windows-drop.yml)
+mkdir -p ~/sdk && curl -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_$V-stable.tar.xz" | tar -xJ --no-same-owner -C ~/sdk
+export PATH="$HOME/sdk/flutter/bin:$PATH"
+```
+
+Some tests in `test/documents/` assert Windows paths, which can't pass on Linux. If one fails there,
+confirm it fails on `main` too, say so in the PR, and leave the test as it is.
+
+## Skills
+
+`flutter-desktop-app` for a feature slice, a schema change or a drop; `flutter-ui-design` for a
+screen. Where a skill and DESIGN.md disagree, DESIGN.md wins.
