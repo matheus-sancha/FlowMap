@@ -104,7 +104,9 @@ void main() {
       'Plan Q2',
     );
     expect(NewDocument.projectNameFor(r'C:\work\.flowmap'), 'Project');
-  });
+    // Windows only: elsewhere `\` is not a separator, so the name that comes back
+    // is the whole path.
+  }, skip: !Platform.isWindows);
 
   test('two new documents do not share ids', () async {
     final first = await create(name: 'One');

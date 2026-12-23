@@ -71,7 +71,9 @@ void main() {
     expect(list, hasLength(1));
     expect(list.single.exists, isFalse);
     expect(list.single.folder, r'\\fileserver\flowmap');
-  });
+    // Windows only: the folder is read off a UNC path, and `\` is a separator
+    // only under Windows path rules.
+  }, skip: !Platform.isWindows);
 
   test('forgetting removes one deliberately', () async {
     await recents.remember(r'C:\a.flowmap', name: 'A');
@@ -111,7 +113,9 @@ void main() {
       ]),
     );
     expect((await recents.load()).single.name, 'Celula-11');
-  });
+    // Windows only: elsewhere `\` is not a separator, so the name that comes back
+    // is the whole path.
+  }, skip: !Platform.isWindows);
 
   test('a real file reports that it exists', () async {
     final dir = Directory.systemTemp.createTempSync('flowmap_recent');

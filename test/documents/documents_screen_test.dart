@@ -106,5 +106,7 @@ void main() {
     expect(find.textContaining(l10n.documentsMissing), findsOneWidget);
     expect(find.textContaining(r'\\fileserver\flowmap'), findsOneWidget);
     expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
-  });
+    // Windows only: the folder is read off a UNC path, and `\` is a separator
+    // only under Windows path rules.
+  }, skip: !Platform.isWindows);
 }
