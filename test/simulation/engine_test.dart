@@ -1790,22 +1790,87 @@ void main() {
         );
       });
 
-      for (final rule in DispatchRule.values) {
-        test('goes by arrival between the two heads, both ${rule.name}', () {
-          // Every rule but FIFO would send the later one first: it is shorter,
-          // due sooner and last in.
-          for (final (early, late) in [(own, pool), (pool, own)]) {
+      // Four orders that reach W while it is busy. No two rules agree on them.
+      const inOrder = {
+        DispatchRule.fifo: ['first in', 'due first', 'shortest', 'last in'],
+        DispatchRule.lifo: ['last in', 'shortest', 'due first', 'first in'],
+        DispatchRule.earliestDueDate: [
+          'due first',
+          'last in',
+          'shortest',
+          'first in',
+        ],
+        DispatchRule.shortestProcessing: [
+          'shortest',
+          'last in',
+          'due first',
+          'first in',
+        ],
+      };
+      for (final MapEntry(key: rule, value: order) in inOrder.entries) {
+        test('goes by ${rule.name} between two lanes that are both on it', () {
+          for (final (one, other) in [(own, pool), (pool, own)]) {
             expect(
               served([
                 single('running', [own(rule)], hours: [10]),
-                single('late', [late(rule)], hours: [1], needDay: 5, after: 2),
-                single('early', [early(rule)], hours: [3], needDay: 9, after: 1),
+                single('first in', [one(rule)], hours: [4], needDay: 9, after: 1),
+                single('due first', [other(rule)], hours: [3], needDay: 5, after: 2),
+                single('shortest', [one(rule)], hours: [1], needDay: 8, after: 3),
+                single('last in', [other(rule)], hours: [2], needDay: 7, after: 4),
               ]),
-              ['running', 'early', 'late'],
+              ['running', ...order],
             );
           }
         });
       }
+
+      test('goes by arrival between two lanes on different rules', () {
+        // Every rule but FIFO would send the later one first: it is shorter, due
+        // sooner and last in.
+        for (final one in DispatchRule.values) {
+          for (final other in DispatchRule.values) {
+            if (one == other) continue;
+            expect(
+              served([
+                single('running', [own(one)], hours: [10]),
+                single('late', [pool(other)], hours: [1], needDay: 5, after: 2),
+                single('early', [own(one)], hours: [3], needDay: 9, after: 1),
+              ]),
+              ['running', 'early', 'late'],
+              reason: '${one.name} and ${other.name}',
+            );
+          }
+        }
+      });
+
+      test('counts every lane it serves, whoever is standing in it', () {
+        // Two due-date lanes, and a FIFO one in some of the runs.
+        const edd = DispatchRule.earliestDueDate;
+        List<String> withThird(List<SimStudy> third) => served([
+          single('running', [own(edd)], hours: [10]),
+          single('late', [pool(edd)], hours: [1], needDay: 5, after: 2),
+          single('early', [own(edd)], hours: [3], needDay: 9, after: 1),
+          ...third,
+        ]);
+        SimStudy fifo({required int after}) => single(
+          'other',
+          [step(0, ['W'], demandKey: 'second pool')],
+          hours: [1],
+          after: after,
+        );
+
+        expect(withThird([]), ['running', 'late', 'early']);
+        // Waiting beside them, or not there until both are gone: which of the
+        // two goes first does not turn on it.
+        expect(
+          withThird([fifo(after: 3)]),
+          ['running', 'early', 'late', 'other'],
+        );
+        expect(
+          withThird([fifo(after: 30)]),
+          ['running', 'early', 'late', 'other'],
+        );
+      });
     });
 
     test('the queue the workcenter pulls from is what decides', () {

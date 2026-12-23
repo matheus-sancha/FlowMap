@@ -1161,13 +1161,18 @@ studies through CLAD07 had one each. §7.3's re-model keeps the argument and fix
   step feeding that target reads it. The ambiguity a workcenter-level rule could not resolve — a machine
   that is a candidate for its own step and for a pool's — does not arise: the pool is a target in its
   own right and carries its own queue.
-- **A machine that faces two queues takes the head of each and serves the one that arrived first**
-  (#71). Each queue picks its head by its own rule, and between the two heads the order is arrival, need
-  date, sequence, id, **whatever the two rules are**: neither queue's rule may speak for the other's
-  order. The engine used to compare every order in both by the rule of whichever it was looking at, so
-  the answer could turn on the order they had queued in, and a shortest-first queue could see its 2 h job
-  run before its 1 h one. The cost: two queues that share a rule are still two queues, so a machine
-  between two EDD queues serves the head that came first, not the one due first.
+- **A machine that faces two queues takes the head of each by that queue's own rule, then chooses between
+  the heads** (#71). When every queue it serves is on one rule, that rule chooses: between two EDD queues
+  it takes the earliest due, and two SPT queues run as one. Unset counts as FIFO. When the rules differ,
+  neither may speak for the other's order, so the heads go by arrival, need date, sequence, id. The engine
+  used to compare every order in both by the rule of whichever it was looking at. Under one rule that was
+  right, and it is unchanged. Under two, the answer could turn on the order they had queued in, and a
+  shortest-first queue could see its 2 h job run before its 1 h one.
+  **An empty queue counts too**: "every queue it serves" is every one a flow in the run gives it, whoever
+  is standing there. So the answer is read off the settings before the run and holds all through it, and
+  which of two orders goes first never turns on a third. _Rejected: only the queues with an order waiting._
+  Beside two EDD queues, a FIFO one would switch the machine between due date and arrival each time it
+  filled or emptied. The cost: one FIFO queue among them is enough to end due date between the other two.
 - **Every lane is kept in its own order as orders come and go**, and an event looks only at the
   workcenters it could have given something to do: one that finished, one whose shift opened, and those
   a lane of theirs gained an order. Any other idle workcenter had nothing waiting when it was last looked

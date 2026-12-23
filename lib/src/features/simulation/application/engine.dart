@@ -355,6 +355,15 @@ class _Server {
   /// is a member of. In the order the studies' flows reach them.
   final List<_Lane> lanes = [];
 
+  /// What chooses between the heads of [lanes] (§7.4): the rule they are all on,
+  /// or [_byArrival] when they are not all on one.
+  ///
+  /// **Every lane counts, whether or not anyone is standing in it**, so this is
+  /// settled once, when the first choice comes up, and holds for the run.
+  late final int Function(_Waiting a, _Waiting b) betweenHeads = _between({
+    for (final lane in lanes) lane.queue.effectiveRule,
+  });
+
   /// Null when idle.
   DateTime? busyUntil;
 
@@ -499,11 +508,15 @@ int Function(_Waiting a, _Waiting b) _inOrderOf(DispatchRule rule) =>
       },
     };
 
+/// How a server whose lanes are on [rules] orders their heads (§7.4).
+int Function(_Waiting a, _Waiting b) _between(Set<DispatchRule> rules) =>
+    rules.length == 1 ? _inOrderOf(rules.single) : _byArrival;
+
 /// Arrival, then **need date**, then sequence number, then order id — so
 /// contention between two studies over a shared workcenter is reproducible.
 ///
 /// What every rule falls through to, and what chooses between the heads of two
-/// lanes one server may pull from (§7.4).
+/// lanes on different rules (§7.4).
 ///
 /// **The need date refills the slot study priority held** (#6, v28). Priority
 /// sat here, below arrival, which is why it could never expedite anything:
@@ -1104,15 +1117,16 @@ class _Engine {
   /// queues; each is governed by the lane in front of *it*, and the two are
   /// compared only after their own rules have chosen a head.
   ///
-  /// **Between two heads it is arrival that decides, whatever the lanes' rules
-  /// are** ([_byArrival]). Neither lane's rule may speak for the other's order,
-  /// and an order that has waited longer is an answer both lanes can give.
+  /// **Between two heads it is the rule all its lanes share, and arrival when
+  /// they do not share one** ([_Server.betweenHeads]). Under two rules neither may
+  /// speak for the other's order, and an order that has waited longer is an
+  /// answer both lanes can give.
   _Waiting? _pick(_Server server) {
     _Waiting? best;
     for (final lane in server.lanes) {
       if (lane.orders.isEmpty) continue;
       final head = lane.orders.first;
-      if (best == null || _byArrival(head, best) < 0) best = head;
+      if (best == null || server.betweenHeads(head, best) < 0) best = head;
     }
     return best;
   }

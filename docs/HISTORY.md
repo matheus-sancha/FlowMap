@@ -103,14 +103,14 @@ shift at that first slot. A takt in days was then worth nothing, so every order 
 order waiting for its material kept the run from ever ending; it now takes the first day there is a
 crew. Runs stored before it keep what they have (§7.10).
 
-**A thirteenth moves only runs where a machine faces two queues or two are blocked on one lane: #71,
-2026-12-23.** A workcenter that is a step's own target and also in a pool, or in two pools, has a queue in
-front of it for each. It now takes the head of each by that queue's own rule and serves the one that
-arrived first; before, the queues were read as one list under mixed rules. That moves a run only where one
-of the two has a rule other than FIFO. And where several workcenters hold a finished order for one full
-lane, the room goes to the one blocked longest instead of the one loaded first. Which order goes first
-moves, and with it queueing, changeovers and delivery dates. The shipped example is unchanged to the
-second. Runs stored before it keep what they have (§7.10).
+**A thirteenth moves only runs where a machine faces queues on different rules, or two are blocked on one
+lane: #71, 2026-12-23.** A workcenter that is a step's own target and also in a pool, or in two pools,
+has a queue in front of it for each. It now takes the head of each by that queue's own rule, and where
+the rules differ it serves the head that arrived first; before, the queues were read as one list under
+mixed rules. A machine whose queues are all on one rule chooses as it did. And where several workcenters
+hold a finished order for one full lane, the room goes to the one blocked longest instead of the one
+loaded first. Which order goes first moves, and with it queueing, changeovers and delivery dates. The
+shipped example is unchanged to the second. Runs stored before it keep what they have (§7.10).
 
 ---
 
