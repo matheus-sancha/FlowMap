@@ -63,12 +63,13 @@ dependencies:
 
   # Exports. The PDF is a re-render of the same view model, not a screenshot,
   # so it stays vector and text-selectable (DESIGN.md §13).
-  pdf: ^3.12.0
+  pdf: ^3.14.0
   file_selector: ^1.1.0
-  excel: ^4.0.6
-  # Reading and writing `.flowmap` documents, which are zips (#24, #37).
-  # Already resolved transitively via `excel`; named here because lib/ imports it.
-  archive: ^3.6.1
+  # Zips: `.flowmap` documents (#24, #37) and the `.xlsx` package.
+  archive: ^4.8.0
+  # The parts of an `.xlsx`, read and written in lib/src/common/xlsx/ (#63).
+  # Already resolved transitively via `pdf`; named here because lib/ imports it.
+  xml: ^7.2.0
 
 dev_dependencies:
   flutter_test:

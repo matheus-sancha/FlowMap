@@ -418,6 +418,10 @@
       }
     }
   },
+  "importUnreadableType": "only .xlsx, .csv and .txt files can be imported.",
+  "importUnreadableNotWorkbook": "it is not an .xlsx workbook. If it is an older .xls file or has a password, save it as an .xlsx without one first.",
+  "importUnreadableDamaged": "the workbook is damaged or incomplete. Open it in your spreadsheet program and save it again.",
+  "importUnreadableTooLarge": "the workbook is too large. Save a copy with only the sheet to import.",
   "importEmpty": "That file has no rows under a heading row.",
   "importIssueMissingPart": "No part number",
   "importIssueDuplicatePart": "This part appears twice in the file",

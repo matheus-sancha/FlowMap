@@ -70,7 +70,7 @@ class FlowTemplate {
     add(manifestEntry, manifest.toJson());
     add(studyEntry, study);
     add(targetsEntry, targets.toJson());
-    return Uint8List.fromList(ZipEncoder().encode(archive)!);
+    return Uint8List.fromList(ZipEncoder().encode(archive));
   }
 
   static FlowTemplate read(Uint8List bytes) {
