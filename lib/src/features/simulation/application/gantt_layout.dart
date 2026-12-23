@@ -821,7 +821,7 @@ List<GanttLaneVisit> _stackVisits(
         orderNumber: outcome.sequence + 1,
         // **The order's study, not the lane's.** A queue belongs to the workcenter
         // it stands in front of since v19 (§7.3), so a lane shared by two
-        // studies carries whichever study's id was written last — and the hover
+        // studies carries the id of only one of them (§16.20) — and the hover
         // card, which names the study on a multi-study run, would have named the
         // wrong one for every order the other study put in that queue. A bar
         // takes its study from its step; a stay now takes it from the same

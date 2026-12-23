@@ -395,6 +395,8 @@ class FlowStepView {
     required this.productivePerWorkingDay,
     required this.openInPeriod,
     required this.capacityInPeriod,
+    this.labourPaced = false,
+    this.crewInPeriod = 1,
     required this.operatorsAllocated,
     required this.operatorsPerShift,
     required this.availability,
@@ -567,7 +569,24 @@ class FlowStepView {
   /// The flow equivalent deliberately does **not** use it. `FE_pt` is one takt
   /// of a *machine's* capacity (§6.1), because the dummy part is one piece and
   /// one piece runs on one machine.
+  ///
+  /// **In operator-hours where the operators set the pace** (§7.5), as the run
+  /// counts it: each open hour weighted by the crew on it, and not multiplied by
+  /// the workcenter's units.
   final Duration capacityInPeriod;
+
+  /// Whether the crew is this step's throughput (§7.5), so [capacityInPeriod]
+  /// is in operator-hours. True of a pool with any member paced that way.
+  final bool labourPaced;
+
+  /// How many hours of [capacityInPeriod] one open hour is worth: the crew at an
+  /// operator-paced step, averaged over the open time where the shifts differ,
+  /// and 1 at every other. In a pool it is averaged over the members as well,
+  /// a machine-paced one counting as 1.
+  ///
+  /// What a changeover is multiplied by to be weighed against that capacity,
+  /// because it holds the whole crew for as long as it lasts (§7.5).
+  final double crewInPeriod;
 
   /// Operators across the target, summed over a pool's members for the same
   /// reason (§7.5).
@@ -628,6 +647,7 @@ class FlowView {
     required this.taktMissing,
     required this.taktCarriedForward,
     required this.scheduleVariesInPeriod,
+    this.workingDaysPerWeek = 5,
     this.taktChange,
     this.selectedPartNumber,
     this.demandBatchSize = 1,
@@ -672,6 +692,10 @@ class FlowView {
   /// Reported rather than averaged: the average of a 3-day and a 4-day takt is
   /// a takt the line never runs at.
   final bool scheduleVariesInPeriod;
+
+  /// How many days of an ordinary week the plant's shift pattern works, which
+  /// is what [runningDayFactor] restates the lead time by.
+  final int workingDaysPerWeek;
 
   /// The takt change that falls inside the viewed span, or null when none does
   /// (DESIGN.md §7.7.3).
@@ -747,11 +771,14 @@ class FlowView {
 
   /// What the map multiplies working days by to state running days.
   ///
-  /// **7 ÷ 5 — a planning convention, not a measurement.** The field asked for
-  /// it after seeing the alternative on screen: a calendar walk was built first
-  /// and rejected in use. So the running-days figure here is a restatement of
-  /// the working-days one and the two cannot disagree, which is the point — it
-  /// is the number a planner expects to see beside a working-day lead time.
+  /// **Seven over the days the pattern works — a planning convention, not a
+  /// measurement.** It is 7 ÷ 5 on a Monday-to-Friday pattern and 1 on one that
+  /// runs every day, where a working day already is a running day. The field
+  /// asked for the convention after seeing the alternative on screen: a
+  /// calendar walk was built first and rejected in use. So the running-days
+  /// figure here is a restatement of the working-days one and the two cannot
+  /// disagree, which is the point — it is the number a planner expects to see
+  /// beside a working-day lead time.
   ///
   /// **It will not match the simulation**, and that is not a defect in either.
   /// A run walks each workcenter's real calendar (§7.2), so it charges the
@@ -765,7 +792,11 @@ class FlowView {
   /// `Theoretical LT` is an elapsed span for one order on real dates and
   /// legitimately varies row to row. A calendar walk lived here briefly and put
   /// an elapsed span under a label reading *working days*; §17.2 has the story.
-  static const double runningDayFactor = 1.4;
+  ///
+  /// A pattern that works no weekday at all has no ratio to give, so it keeps
+  /// the five-day one.
+  double get runningDayFactor =>
+      7 / (workingDaysPerWeek == 0 ? 5 : workingDaysPerWeek);
 
   /// [leadTime] restated in running days (§17.2).
   Duration get leadTimeInRunningDays => leadTime * runningDayFactor;
@@ -822,12 +853,22 @@ class FlowView {
   /// consumes. A step where the part is unusually slow should weigh in
   /// proportion to how long that step is.
   ///
+  /// **Work over work: no changeover on either side.** `FE_pt` holds none, and
+  /// what ran before an order is not a property of its part. So this sums the
+  /// steps' own [FlowStepView.processTime], not [processTime], which is the
+  /// ladder's figure and has the changeover in it.
+  ///
   /// Null under [FlowDataSource.flowEquivalent], where it is 1.0 by
   /// construction.
   double? get flowEquivalence {
     if (!dataSource.isDemandPart) return null;
     final yardstick = equivalentProcessTime.inSeconds;
-    return yardstick == 0 ? null : processTime.inSeconds / yardstick;
+    if (yardstick == 0) return null;
+    final work = steps.fold(
+      Duration.zero,
+      (total, step) => total + (step.processTime ?? Duration.zero),
+    );
+    return work.inSeconds / yardstick;
   }
 
   bool get hasBlockingProblems =>
@@ -841,6 +882,7 @@ class WorkcenterContext {
     required this.calendar,
     required this.schedule,
     this.typeName,
+    this.labourPaced = false,
   });
 
   final Workcenter workcenter;
@@ -850,6 +892,10 @@ class WorkcenterContext {
   /// The name of the workcenter's type, resolved by the repository. The
   /// workcenter itself carries only the type's id, and this layer cannot query.
   final String? typeName;
+
+  /// Whether that type's crew is its throughput (§7.5), which decides the unit
+  /// its capacity is counted in.
+  final bool labourPaced;
 }
 
 /// Builds the map (DESIGN.md §5.4, §6.1, §7.3).
@@ -992,6 +1038,10 @@ FlowView buildFlowView({
     taktMissing: taktLookup.isMissing,
     taktCarriedForward: taktLookup.isCarriedForward,
     scheduleVariesInPeriod: varies,
+    // One pattern per project (§4.1), so any workcenter's calendar has it. A
+    // flow that reaches none keeps the five-day week.
+    workingDaysPerWeek:
+        contexts.values.firstOrNull?.calendar.pattern.workingDaysPerWeek ?? 5,
     taktChange: taktChange,
     selectedPartNumber: dataSource == FlowDataSource.singlePart
         ? demand.selectedPartNumber
@@ -1110,6 +1160,13 @@ FlowStepView _buildStep({
   // units into the clock instead would also stretch the release cadence, since
   // §7.2 measures a takt in days on the pace setter's productive day — and how
   // many machines a workcenter has is not how long its day is.
+  //
+  // **Where the operators set the pace the crew is the capacity** (§7.5), and
+  // units do not multiply it: two benches sharing one crew are not two crews.
+  // The engine's `capacityOf` is the same rule, and the two have to agree or a
+  // crew of three reads three times as busy here as on the run's own grid.
+  var clockInPeriod = Duration.zero;
+  var labourPaced = false;
   final capacityMembers = node.poolId != null
       ? (poolMembers[node.poolId] ?? const <String>[])
       : [?targetId];
@@ -1119,10 +1176,20 @@ FlowStepView _buildStep({
     if (member == null) continue;
     final lookup = member.schedule.lookup(asOf);
     if (lookup.isMissing) continue;
-    capacityInPeriod +=
+    final units = member.labourPaced ? 1 : member.workcenter.parallelCapacity;
+    final clock =
         member.calendar.openTimeBetween(asOf, until) *
         lookup.period!.availability *
-        member.workcenter.parallelCapacity;
+        units;
+    clockInPeriod += clock;
+    if (member.labourPaced) {
+      labourPaced = true;
+      capacityInPeriod +=
+          member.calendar.operatorTimeBetween(asOf, until) *
+          lookup.period!.availability;
+    } else {
+      capacityInPeriod += clock;
+    }
     operatorsAllocated += lookup.period!.operatorsPerShift.fold(
       0,
       (sum, count) => sum + count,
@@ -1238,6 +1305,10 @@ FlowStepView _buildStep({
     productivePerWorkingDay: productivePerDay,
     openInPeriod: openInPeriod,
     capacityInPeriod: capacityInPeriod,
+    labourPaced: labourPaced,
+    crewInPeriod: clockInPeriod == Duration.zero
+        ? 1
+        : capacityInPeriod.inMicroseconds / clockInPeriod.inMicroseconds,
     operatorsAllocated: operatorsAllocated,
     operatorsPerShift: operators,
     availability: availability,

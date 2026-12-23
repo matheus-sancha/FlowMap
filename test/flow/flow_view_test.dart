@@ -128,6 +128,7 @@ void main() {
     bool scheduled = true,
     DateTime? archivedAt,
     String? typeName,
+    ShiftPatternSpec? pattern,
   }) {
     final schedule = WorkcenterScheduleSpec([
       if (scheduled)
@@ -141,7 +142,10 @@ void main() {
     ]);
     return WorkcenterContext(
       workcenter: workcenter(id, archivedAt: archivedAt),
-      calendar: WorkingCalendar.scheduled(pattern: abc, staffing: schedule),
+      calendar: WorkingCalendar.scheduled(
+        pattern: pattern ?? abc,
+        staffing: schedule,
+      ),
       schedule: schedule,
       typeName: typeName,
     );
@@ -985,10 +989,13 @@ void main() {
       List<FlowNode> nodes, {
       double availability = 1,
       List<ProjectQueue> queues = const [],
+      ShiftPatternSpec? pattern,
     }) => buildFlowView(
       study: study(),
       nodes: nodes,
-      contexts: {'WC': context('WC', availability: availability)},
+      contexts: {
+        'WC': context('WC', availability: availability, pattern: pattern),
+      },
       pools: const {},
       poolMembers: const {},
       queues: {for (final row in queues) row.targetId: row},
@@ -996,7 +1003,7 @@ void main() {
       asOf: DateTime(2026, 8),
     );
 
-    test('running days are the working-day lead time × 1.4', () {
+    test('running days are the working-day lead time × 7 ÷ 5, Mon–Fri', () {
       final view = withNodes([
         for (var i = 0; i < 3; i++) step(i, workcenterId: 'WC'),
       ]);
@@ -1010,7 +1017,60 @@ void main() {
         view.leadTimeInRunningDays.inSeconds,
         (view.leadTime.inSeconds * 1.4).round(),
       );
-      expect(FlowView.runningDayFactor, 1.4);
+      expect(view.runningDayFactor, 1.4);
+    });
+
+    test('a pattern that runs every day has only one kind of day', () {
+      // On a rotating 24/7 pattern a working day *is* a running day, so the map
+      // must not stretch the lead time by a weekend nobody takes (§17.2).
+      final abcd = ShiftPatternSpec(
+        name: 'ABCD',
+        cycleType: ShiftCycleType.rotating,
+        // Ignored on a rotating pattern, which runs every day by definition.
+        workingWeekdays: ShiftPatternSpec.weekdayMask([1, 2, 3, 4, 5]),
+        shifts: const [
+          ShiftWindow(
+            label: 'Day (A/C)',
+            position: 0,
+            startMinute: 6 * 60,
+            endMinute: 18 * 60,
+          ),
+          ShiftWindow(
+            label: 'Night (B/D)',
+            position: 1,
+            startMinute: 18 * 60,
+            endMinute: 6 * 60,
+          ),
+        ],
+      );
+      final everyDay = ShiftPatternSpec(
+        name: 'Seven days',
+        cycleType: ShiftCycleType.fixedWeekly,
+        workingWeekdays: ShiftPatternSpec.weekdayMask([1, 2, 3, 4, 5, 6, 7]),
+        shifts: abcd.shifts,
+      );
+
+      for (final pattern in [abcd, everyDay]) {
+        final view = withNodes([step(0, workcenterId: 'WC')], pattern: pattern);
+        expect(view.runningDayFactor, 1, reason: pattern.name);
+        expect(view.leadTimeInRunningDays, view.leadTime, reason: pattern.name);
+      }
+    });
+
+    test('a six-day week is 7 ÷ 6, and a week of none keeps 7 ÷ 5', () {
+      FlowView on(List<int> weekdays) => withNodes(
+        [step(0, workcenterId: 'WC')],
+        pattern: ShiftPatternSpec(
+          name: 'ABC',
+          cycleType: ShiftCycleType.fixedWeekly,
+          workingWeekdays: ShiftPatternSpec.weekdayMask(weekdays),
+          shifts: abc.shifts,
+        ),
+      );
+      expect(on([1, 2, 3, 4, 5, 6]).runningDayFactor, closeTo(1.1667, 0.0001));
+      // The pattern editor lets every weekday be unticked, and dividing by none
+      // of them would take the map down with it.
+      expect(on([]).runningDayFactor, 1.4);
     });
 
     test('the lead time is work content, not an elapsed span', () {
@@ -1058,7 +1118,7 @@ void main() {
       expect(stocked.processTime, bare.processTime);
       expect(stocked.leadTime, greaterThan(bare.leadTime));
       // And the running-days figure restates the lead time including it, so the
-      // ×1.4 relationship a reader checks on screen still holds.
+      // 7 ÷ 5 a reader checks on screen still holds.
       expect(
         stocked.leadTimeInRunningDays.inSeconds,
         (stocked.leadTime.inSeconds * 1.4).round(),
