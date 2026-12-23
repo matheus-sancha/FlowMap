@@ -44,9 +44,9 @@ class TargetOccupation {
   /// [availableProductive], and applying it twice is §4.4's oldest trap.
   final Duration work;
 
-  /// Orders whose part differed from the one before them at this workcenter
-  /// (§7.6). Sequence-dependent, and the sequence is known, so it is charged
-  /// rather than ignored.
+  /// Visits by an order whose part differed from the one before it at this
+  /// workcenter (§7.6). Sequence-dependent, and the sequence is known, so it is
+  /// charged rather than ignored.
   final int changeovers;
 
   final Duration changeoverTime;
@@ -252,34 +252,36 @@ SummaryView buildSummary({
     // does not (§7.6). Walked over the whole sequence so the first order of the
     // period is compared with the one that really preceded it.
     //
+    // **A blank and a zero both say the part does not go there** (§9.7), which is
+    // the engine's own test for a step it skips. So neither pays a changeover at
+    // that step, and a part with no time at any step here never came between the
+    // orders either side of it.
+    //
     // **No previous order counts as a change**, which is the engine's rule since
     // v17: an empty workcenter is set up for nothing. Only the very first order of
     // a sequence takes that branch.
     var changeovers = 0;
-    var repeats = 0;
+    var changeoverTime = Duration.zero;
     String? previousPart;
     for (final order in orders) {
-      // Does this order come here at all? Any costed visit says yes (§9).
-      if (steps.every((s) => demand.times[order.partId]?[s.node.id] == null)) {
-        continue;
-      }
+      final times = demand.times[order.partId];
+      final visited = [
+        for (final step in steps)
+          if ((times?[step.node.id] ?? Duration.zero) > Duration.zero) step,
+      ];
+      if (visited.isEmpty) continue;
       if (dueInPeriod(order)) {
-        if (previousPart == order.partId) {
-          repeats++;
-        } else {
-          changeovers++;
+        final repeated = previousPart == order.partId;
+        for (final step in visited) {
+          if (repeated) {
+            changeoverTime += step.changeover * step.samePartFraction;
+          } else {
+            changeovers++;
+            changeoverTime += step.changeover;
+          }
         }
       }
       previousPart = order.partId;
-    }
-
-    // Repeats are charged separately rather than folded into one count, because
-    // each step carries its own percentage and they need not agree.
-    var changeoverTime = Duration.zero;
-    for (final step in steps) {
-      changeoverTime +=
-          step.changeover * changeovers +
-          step.changeover * (repeats * step.samePartFraction);
     }
 
     targets.add(
@@ -288,7 +290,7 @@ SummaryView buildSummary({
         title: first.title,
         visits: steps.length,
         work: work,
-        changeovers: changeovers * steps.length,
+        changeovers: changeovers,
         changeoverTime: changeoverTime,
         // The whole target's hours, so a pool of four lathes is measured
         // against four lathes rather than against one of them.

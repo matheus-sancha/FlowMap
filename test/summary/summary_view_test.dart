@@ -475,6 +475,64 @@ void main() {
 
       expect(summary.targets.single.changeovers, 1);
     });
+
+    test('a part with a zero time is not set up for, and breaks no repeat', () {
+      // A zero says *does not route here* (§6.2.1, §9.7), so p2 never reaches
+      // the workcenter: the p1 either side of it are consecutive there, and all
+      // that is paid is the first setup.
+      final summary = buildSummary(
+        flow: flowOf(
+          nodes: [step(0, 'CLD-10', changeover: 3600)],
+          contexts: {'CLD-10': context('CLD-10')},
+        ),
+        demand: DemandTable(
+          parts: [part('p1', 'PN-1001-1'), part('p2', 'PN-1022-1')],
+          columns: const [
+            DemandColumn(nodeId: 'node-0', targetId: 'CLD-10', title: 'CLD-10'),
+          ],
+          times: {
+            'p1': {'node-0': const Duration(hours: 1)},
+            'p2': {'node-0': Duration.zero},
+          },
+        ),
+        orders: [order('o0', 0, 'p1'), order('o1', 1, 'p2'), order('o2', 2, 'p1')],
+      );
+
+      expect(summary.targets.single.changeovers, 1);
+      expect(summary.targets.single.changeoverTime, const Duration(hours: 1));
+    });
+
+    test('a workcenter visited twice charges only the steps a part takes', () {
+      // Rough and finish on one machine. p1 takes both passes and p2 only the
+      // first, so p2 pays the first step's hour and never the second's four.
+      final summary = buildSummary(
+        flow: flowOf(
+          nodes: [
+            step(0, 'CLD-10', changeover: 3600),
+            step(1, 'CLD-10', changeover: 4 * 3600),
+          ],
+          contexts: {'CLD-10': context('CLD-10')},
+        ),
+        demand: DemandTable(
+          parts: [part('p1', 'PN-1001-1'), part('p2', 'PN-1022-1')],
+          columns: const [
+            DemandColumn(nodeId: 'node-0', targetId: 'CLD-10', title: 'CLD-10'),
+            DemandColumn(nodeId: 'node-1', targetId: 'CLD-10', title: 'CLD-10'),
+          ],
+          times: {
+            'p1': {
+              'node-0': const Duration(hours: 1),
+              'node-1': const Duration(hours: 1),
+            },
+            'p2': {'node-0': const Duration(hours: 1), 'node-1': Duration.zero},
+          },
+        ),
+        orders: [order('o0', 0, 'p1'), order('o1', 1, 'p2')],
+      );
+
+      expect(summary.targets.single.changeovers, 3);
+      expect(summary.targets.single.changeoverTime, const Duration(hours: 6));
+    });
   });
 
   group('operators', () {

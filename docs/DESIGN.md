@@ -1700,8 +1700,13 @@ occupation = required ÷ available
   the same (§7.6) — walked over the whole sequence, so the first order of the month is compared with
   the one that really preceded it rather than starting the month clean. Only the very first order of
   a sequence has nothing before it, and that counts as a change, which is the engine's own rule.
-  **Repeats are summed separately from changes** because each step carries its own percentage and
-  two steps at one workcenter need not agree.
+  **Each visit is charged at its own step's percentage**, because two steps at one workcenter need
+  not agree.
+- **A changeover is paid only at a step the part visits, and a zero is not a visit.** A blank and a
+  zero both say the part does not go there (§6.2.1), and the engine skips the step for either.
+  Only the blank was read that way here, so a part with a zero was charged setups at a workcenter it
+  never reaches and broke the repeat between the orders either side of it. The test is per step, so
+  at a workcenter visited twice a part that takes one of the two passes pays for one.
 - **A pool is measured against the whole pool.** Four lathes are four lathes' worth of hours,
   because an order goes to whichever frees first (§3.1). The first version read every pool figure
   off its first member, so a full pool of four reported four times the occupation it had —
