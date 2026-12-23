@@ -82,7 +82,8 @@ class DocumentSession {
   /// one arrived while it ran.
   int _edits = 0;
 
-  bool _closed = false;
+  /// The one [close] there is, however many asked for it.
+  Future<void>? _closing;
 
   /// True once this session has stopped following the database, and so must
   /// not write again until it [resume]s — see [detach].
@@ -90,6 +91,9 @@ class DocumentSession {
 
   /// Whether the last [detach] left the work in a file.
   bool _detachedOk = false;
+
+  /// The [detach] still writing, if one is.
+  Future<bool>? _detaching;
 
   /// The exact bytes this session last read from or wrote to [file].
   ///
@@ -204,10 +208,11 @@ class DocumentSession {
   }
 
   void _markDirty() {
-    // In conflict nothing is written until the document is left, so there is
-    // nothing to schedule.
-    if (_closed || _detached || _state == SaveState.conflict) return;
     _edits++;
+    // In conflict nothing is written until the document is left, so there is
+    // nothing to schedule. While it is being left the last write counts the
+    // edits itself, and goes again for one it missed.
+    if (_closing != null || _detached || _state == SaveState.conflict) return;
     _emit(SaveState.saving);
     _pending?.cancel();
     // Restarted on every change, so a burst of edits is one write at the end
@@ -304,7 +309,10 @@ class DocumentSession {
           _emit(SaveState.conflict);
           return false;
         }
-        final copy = File(conflictPathFor(file.path, DateTime.now()));
+        // The same copy when this leaving has already made one, and is
+        // writing again for an edit made meanwhile.
+        final copy =
+            _conflictCopy ?? File(conflictPathFor(file.path, DateTime.now()));
         await DocumentStore.writeAtomically(copy, bytes);
         _conflictCopy = copy;
         _detachedAs = bytes;
@@ -369,18 +377,37 @@ class DocumentSession {
   /// Returns whether the work is now in a file — this session's own, or a
   /// conflict copy beside it when its own was replaced on disk. When it is in
   /// neither, the caller must not replace the tables — the only copy of the
-  /// last edit is in them — and [resume]s instead.
+  /// last edit is in them — and [resume]s instead. Asked again while the first
+  /// is still writing, the answer is no: the work is not in a file yet.
   Future<bool> detach() async {
-    if (_closed) return false;
     if (_detached) return _detachedOk;
     _detached = true;
+    _detachedOk = false;
     _pending?.cancel();
     _pending = null;
+    _detachedOk = await (_detaching = _writeLast());
+    _detaching = null;
+    return _detachedOk;
+  }
+
+  /// Writes until the file holds every edit heard, then stops listening.
+  ///
+  /// **It listens until the end**, because on a slow folder an edit can be made
+  /// after the write has read the tables and before it is over (#99).
+  Future<bool> _writeLast() async {
+    await _writing;
+    // An earlier leaving's copy is a file of its own by now, and somebody may
+    // have it open.
+    _conflictCopy = null;
+    bool kept;
+    int edits;
+    do {
+      edits = _edits;
+      kept = await _write(leaving: true);
+    } while (_edits != edits);
     await _watch?.cancel();
     _watch = null;
-    await _writing;
-    _detachedOk = await _write(leaving: true);
-    return _detachedOk;
+    return kept;
   }
 
   /// Follows the database again after a [detach] that led nowhere.
@@ -389,8 +416,11 @@ class DocumentSession {
   /// for when a replacement had already begun emptying them. That is exact,
   /// because a replacement only starts once [detach] said the file held
   /// everything.
+  ///
+  /// Does nothing while the detach is still writing, or once the document is
+  /// being closed: following again would save after the lock is gone.
   Future<void> resume({required bool reload}) async {
-    if (_closed || !_detached) return;
+    if (_closing != null || !_detached || _detaching != null) return;
     if (reload) {
       // What [detach] wrote, wherever it went: the file, or the conflict copy
       // when the file was no longer this session's.
@@ -408,11 +438,16 @@ class DocumentSession {
   /// **The flush comes first.** Releasing a lock on a document whose last edit
   /// has not landed invites the next person to open a file that is behind. A
   /// session that has already [detach]ed wrote its last then, and does not
-  /// write again: the tables may hold another document by now.
-  Future<void> close() async {
-    if (_closed) return;
-    await detach();
-    _closed = true;
+  /// write again: the tables may hold another document by now. One that is
+  /// still detaching is waited for (#99): the window closing in the middle of a
+  /// switch used to let go of the lock, and end the app, before that write did.
+  ///
+  /// Everyone who asks waits for the same close, so the lock is let go once —
+  /// a second time could be somebody else's by then.
+  Future<void> close() => _closing ??= _close();
+
+  Future<void> _close() async {
+    await (_detaching ?? detach());
     await lock.release();
     await _states.close();
   }

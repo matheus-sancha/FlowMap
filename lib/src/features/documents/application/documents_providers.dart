@@ -59,7 +59,8 @@ Future<List<File>> convertedDocuments(Ref ref) async {
 class OpenDocument extends _$OpenDocument {
   /// The session this notifier holds, kept beside [state] because Riverpod
   /// forbids reading `state` inside `onDispose` — which is where the lock has
-  /// to be released when the app goes away.
+  /// to be released when the app goes away — and until it has closed, when
+  /// [state] is already null, so that nothing goes ahead of its last write.
   DocumentSession? _held;
 
   @override
@@ -90,13 +91,8 @@ class OpenDocument extends _$OpenDocument {
       // the next save would put them over it: the second loss of 2026-09-13.
       // The work is kept beside the file, the lock on this path is let go, and
       // what is on disk now is opened like any other document.
-      if (!await previous.detach()) {
-        await previous.resume(reload: false);
-        return const OpenOutcome.unsaved();
-      }
-      final kept = previous.conflictCopy;
-      state = _held = null;
-      await previous.close();
+      if (await _putAway(previous) case final outcome?) return outcome;
+      final kept = await close();
       final outcome = await open(path, user: user, machine: machine);
       return outcome.taken || outcome.unsaved
           ? outcome
@@ -105,10 +101,7 @@ class OpenDocument extends _$OpenDocument {
     // **The open document gets out of the way before anything touches the
     // tables under it** — see [DocumentSession.detach] for what closing it
     // afterwards did to `Plan Q1.flowmap`.
-    if (previous != null && !await previous.detach()) {
-      await previous.resume(reload: false);
-      return const OpenOutcome.unsaved();
-    }
+    if (await _putAway(previous) case final outcome?) return outcome;
 
     final DocumentSession? session;
     try {
@@ -144,6 +137,25 @@ class OpenDocument extends _$OpenDocument {
     return OpenOutcome.opened(conflictCopy: previous?.conflictCopy);
   }
 
+  /// Gets [session] out of the way of whatever is to replace it.
+  ///
+  /// Returns null when the tables are free to be replaced, and otherwise what
+  /// to answer instead.
+  Future<OpenOutcome?> _putAway(DocumentSession? session) async {
+    if (session == null) {
+      // The one closed last may still be writing out of the tables.
+      await _held?.close();
+      return null;
+    }
+    final kept = await session.detach();
+    // Closed while it was writing, usually with the window. What was to be
+    // opened next would only leave its lock behind (#99).
+    if (!identical(state, session)) return const OpenOutcome.opened();
+    if (kept) return null;
+    await session.resume(reload: false);
+    return const OpenOutcome.unsaved();
+  }
+
   /// Writes a new document at [path] and opens it.
   ///
   /// **Creating and opening are the same act after the first line.** A new
@@ -160,10 +172,7 @@ class OpenDocument extends _$OpenDocument {
     // `NewDocument` empties the working tables itself, so the open document
     // has to be out of the way before that rather than before the load.
     final previous = state;
-    if (previous != null && !await previous.detach()) {
-      await previous.resume(reload: false);
-      return const OpenOutcome.unsaved();
-    }
+    if (await _putAway(previous) case final outcome?) return outcome;
     try {
       await NewDocument(
         ref.read(appDatabaseProvider),
@@ -212,10 +221,14 @@ class OpenDocument extends _$OpenDocument {
   /// Flushes and releases, leaving the app on the start screen.
   ///
   /// Returns where the work went when the file had been replaced on disk.
+  ///
+  /// Asked again before the first is done, it waits for the same close: the
+  /// window must not go in the middle of one either (#99).
   Future<File?> close() async {
-    final session = state;
-    state = _held = null;
+    final session = _held;
+    state = null;
     await session?.close();
+    _held = null;
     return session?.conflictCopy;
   }
 }
