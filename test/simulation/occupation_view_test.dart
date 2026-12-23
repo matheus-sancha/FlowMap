@@ -303,8 +303,7 @@ void main() {
   List<String> order(WidgetTester tester) {
     final names = ['wc-0', 'wc-1', 'wc-2'];
     return names..sort(
-      (a, b) =>
-          top(tester, find.text(a)).compareTo(top(tester, find.text(b))),
+      (a, b) => top(tester, find.text(a)).compareTo(top(tester, find.text(b))),
     );
   }
 
@@ -370,8 +369,9 @@ void main() {
       expect(order(tester), ['wc-0', 'wc-2', 'wc-1']);
     });
 
-    // July is the month that shares its first day with a quarter and a
-    // semester, October the one past the end of every coarser grid.
+    // July starts on the same day as a quarter and a semester. October starts on
+    // the same day as a quarter, and its position is past the end of every wider
+    // grid. August starts on the same day as neither.
     for (final month in ['Jul/26', 'Aug/26', 'Oct/26']) {
       testWidgets('sorted by $month, no wider column inherits the arrow', (
         tester,
