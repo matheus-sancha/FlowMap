@@ -2436,6 +2436,12 @@ abstract class AppLocalizations {
   /// **'Nothing could be started: every workcenter’s calendar is shut, or no study had a costable first order.'**
   String get simulationAbortNothingToRun;
 
+  /// No description provided for @simulationUndelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 order was never delivered} other{{count} orders were never delivered}}, and the run had nothing left to do. Check whether the takt schedule ended before every order opened, whether a workcenter still needed never opens again, and whether full lanes left workcenters blocking each other.'**
+  String simulationUndelivered(int count);
+
   /// No description provided for @simOnTimeDelivery.
   ///
   /// In en, this message translates to:
@@ -2709,7 +2715,7 @@ abstract class AppLocalizations {
   /// No description provided for @simContributed.
   ///
   /// In en, this message translates to:
-  /// **'Queue + processing'**
+  /// **'Queue + processing + blocked'**
   String get simContributed;
 
   /// No description provided for @simShareOfFlow.

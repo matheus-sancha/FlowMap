@@ -65,7 +65,14 @@ lost a day of releases, and one reaching the end of the last period stopped a da
 now opens those slots; a run that stays inside one period is unchanged. Runs stored before it keep
 what they have (§7.10).
 
-**A ninth moves one hour of capacity, on few runs: #67, 2026-12-23.** The monthly capacity rows of a
+**A ninth changes what a run reports without changing what it computes, stored runs included: #66,
+2026-12-23.** The share-of-flow ranking counts blocked time, which it used to leave out, so a figure
+read off it before this date is lower for a workcenter that stood blocked and higher for the rest. It
+is summed from the steps on reading, so an older run shows the new figure when it is reopened. A run
+that ended with orders undelivered says so in the same way. One thing only new runs have: a
+workcenter still blocked when the run stopped has that last stretch on its step.
+
+**A tenth moves one hour of capacity, on few runs: #67, 2026-12-23.** The monthly capacity rows of a
 workcenter open at midnight gain or lose an hour in the last month of a schedule that ends on the day
 the clocks change. No order moves. Runs stored before it keep the hour they were written with. The
 same issue stopped the Occupation grid dropping load from a month with no capacity, and that is read

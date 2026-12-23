@@ -1192,11 +1192,11 @@ void main() {
 
     test('a stay takes the order s study, not the lane s (§7.3)', () {
       // A queue belongs to the workcenter it stands in front of since v19, and
-      // `simulation_run_lanes` stamps the row with whichever study was written
-      // last — so a lane shared by two studies carries one study's id for
-      // everybody's orders. The hover card names the study on a multi-study run,
-      // and took it from the lane: every order the *other* study put in that
-      // queue was labelled with the wrong line.
+      // `simulation_run_lanes` stamps the row with only one study — so a lane
+      // shared by two studies carries one study's id for everybody's orders. The
+      // hover card names the study on a multi-study run, and took it from the
+      // lane: every order the *other* study put in that queue was labelled with
+      // the wrong line.
       //
       // Built directly rather than through `laneChart`, which gives every order
       // one study.

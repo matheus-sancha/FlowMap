@@ -63,6 +63,41 @@ void main() {
     expect(namesOn(tester), ['CEU27', 'TTAT', 'BAN11']);
   });
 
+  testWidgets('rows that tie keep the order they arrived in', (tester) async {
+    // Forty, because `List.sort` happens to be stable on a short list and stops
+    // being so past thirty-two: with three rows this passes whatever is written.
+    // Most of them tie, as the idle workcenters of a big plant do.
+    final many = [
+      for (var i = 0; i < 40; i++) (name: 'W${100 + i}', queue: i < 3 ? 9 : 0),
+    ];
+    await tester.pumpWidget(
+      host(
+        SingleChildScrollView(
+          child: SortableResultTable<({String name, int queue})>(
+            initialColumn: 1,
+            initialAscending: false,
+            maxHeight: null,
+            columns: const [
+              ResultColumn(label: 'Workcenter', width: 140),
+              ResultColumn(label: 'Queue', width: 100),
+            ],
+            rows: many,
+            sortKeyOf: (row, column) => column == 0 ? row.name : row.queue,
+            cellAt: (row, column) =>
+                Text(column == 0 ? row.name : '${row.queue}'),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      tester
+          .widgetList<Text>(find.textContaining('W1', skipOffstage: false))
+          .map((t) => t.data),
+      many.map((row) => row.name),
+    );
+  });
+
   testWidgets('pressing the same heading twice reverses it', (tester) async {
     await tester.pumpWidget(host(table()));
     expect(namesOn(tester), ['BAN11', 'CEU27', 'TTAT']);
