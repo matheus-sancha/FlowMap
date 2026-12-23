@@ -520,15 +520,17 @@ days exactly as a quantity queue does, `pieces × takt of the period on screen`.
 so an inbound pile that gated releases would be a mechanism the engine does not have — and inventing
 one inside a surface round is precisely what §7.3 refused when it parked the supermarket. The
 consequence, stated so nobody has to rediscover it: **the ends are a map figure and do not reach the
-run.** §7.9's theoretical walk counts the queues and not these, so the map's lead time exceeds the
-plan's `Theoretical LT` by whatever is standing at the two ends.
+run.** §7.9's theoretical walk counts the queues and not these, so for a part that visits every step
+the map's lead time exceeds the plan's `Theoretical LT` by whatever is standing at the two ends.
 
 **That is a sixth difference between the map and the plan, and it is a deliberate one.** §7.9 lists
 the five that were closed and the one that is accepted, and this is now beside it: the map answers
 *what does this value stream cost door to door*, which is the question a current-state VSM exists to
 answer and which includes the goods-in rack. The plan answers *when will this order be done*, and no
-order waits behind that rack because nothing in the model makes it. When the two are compared, the
-gap is the end stock and it is checkable.
+order waits behind that rack because nothing in the model makes it. When the two are compared on a
+part that visits every step, the gap is the end stock and it is checkable. A part that skips one opens
+a second gap, the changeover and the stock the map still counts at that box: §7.9's seventh
+difference.
 
 **Null and zero are different answers**, which is the whole reason the columns are nullable. Null is
 *nobody has counted* — no triangle, no rung, and a map that looks exactly as it did before the
@@ -1377,9 +1379,21 @@ order has a blank with no cold start of its own. The skip is judged under the or
 the productive day a changeover in `days` resolves against are all read once the stock is waited out
 and the workcenter is open, which is where the engine reads them. They used to be read at the end of
 the step before, commonly a closed hour, and no crew stands in a closed hour: a labour-paced
-workcenter with three people was costed at one. Going backwards the start is the unknown, so the rates
-are read at the head of the last open window before the step's end and read again wherever that puts
-the start, until the two agree.
+workcenter with three people was costed at one.
+
+**Going backwards the start is the unknown, so the walk asks every stretch it could be in.** A rate
+changes only where a shift begins or ends and where the date turns. Between two such points a step
+costs one figure, so the starts that end it in a given span of time are themselves a span. The walk
+carries those spans back from the need date, step by step, and stops at the longest a step could hold
+its workcenter under the worst figures in its schedule. Each span left at the front of the flow is then
+walked forward once, and the one that ends closest to the need date is the answer.
+
+_Rejected: one start per step, its rates read near the end and then again wherever that puts the start,
+until the two agree._ Two crews can send that back and forth past a third that fits: with four people on
+days, two on lates and one on nights, twenty hours of labour due at 04:00 went between 08:00 and 23:00
+and settled for 08:00, fifteen hours early, when 18:00 is exact. And settling one step at a time can be
+**late**. A step that ends early hands the next one over early, and if a smaller crew stands there at
+that hour the order ends after its need date.
 
 **Stock is counted once per target, at the same step in both directions.** Two steps of one flow on
 one workcenter share a floor space, and the map dedupes it the same way — charging it twice is the
@@ -1397,12 +1411,18 @@ row 1 of the production plan, and it shifts the release of every order in the st
 (§7.8). **The invariant, and it is worth a test:** walking forward from `coldStartDate(need)` lands
 exactly on `need`. It is the only thing that would have caught this.
 
-**Except where no start can**, and this said *"it holds for any flow"* until crews were read properly.
-Where a crew drops from three to one on Monday, fifteen hours of labour begun on Friday is done on
-Friday and begun on Monday is done on Tuesday, and nothing in between ends on Monday morning. The step
-takes the early start, because late is the one answer a cold start may not give. The same gap opens
-wherever the walk back leaves a step ending at an hour its workcenter is shut: behind stock that spans
-a weekend, or ahead of a workcenter that keeps longer hours.
+**It holds wherever any start lands there**, and this said *"it holds for any flow"* until crews were
+read properly. What is guaranteed, for any flow: the walk ends; the order it starts is never late; it
+ends exactly on the need date if a start exists that does, and it is then the latest such start; and
+where none exists the order is early by as little as it can be. There is none when:
+
+- **A rate drops.** Take 06:00–16:00, a crew of three to Friday and one from Monday, and fifteen hours
+  of labour. Begun on Friday it is five hours, so the last of those starts, just before 16:00, is done
+  just before 11:00 on Monday. The next start there is, Monday 06:00, is fifteen hours and done at 11:00
+  on Tuesday. For a need date from 11:00 on Monday up to 11:00 on Tuesday the answer is the last instant
+  of Friday's shift. An earlier need date, Monday 10:00 say, has an exact start on Friday afternoon.
+- **A workcenter is shut** at the instant it would have to finish or begin: the need date itself, or
+  the hour that stock spanning a weekend counts back to.
 
 **The map and the plan deliberately answer different questions**, and §17.2 already said so before
 this section briefly claimed otherwise. The map is a **generic** view of a flow: the calendar's only
@@ -1860,8 +1880,8 @@ why finds the cause immediately left of the effects. It cost Float one more colu
   node's notes, so the app has one way of putting long free text in a narrow place. It identifies
   nothing — two parts may share one (§16.14) — so nothing is lost by not reading it in full.
 - **Both lead times, theoretical first.** Theoretical is the stored §7.9 walk from this order's own
-  release — **including the queue stock and a full changeover at every step**, which is what makes
-  it a statement about the plant as it stands. Actual is Order End minus Order Start, read off the
+  release — **including the queue stock and a full changeover at every step the part visits**, which is
+  what makes it a statement about the plant as it stands. Actual is Order End minus Order Start, read off the
   outcome rather than stored, so it cannot come from a different subtraction than the tab's average
   lead time. Both are wall-clock from the same instant and in **running days**, so they are directly
   comparable. Both render through the same formatter the metrics card uses for the same two figures,
@@ -3838,6 +3858,7 @@ The calendar's public surface — the seam everything downstream calls:
 | `openTimeBetween(from, to)` | capacity in a window (occupation, utilization) |
 | `advance(from, work)` | when `work` of open time finishes (lead time, simulation) |
 | `retreat(until, work)` | when `work` of open time would have to begin (§7.8, added in M4) |
+| `stretchesBefore(until)` | the open time before `until`, latest first, cut where a rate can change (§7.9's cold start) |
 | `openWindowFrom(from)` | the open window containing or following `from` (§7.1's dispatcher, M4) |
 
 `advance` and `nextOpen` throw `StateError` rather than looping if the calendar can supply no

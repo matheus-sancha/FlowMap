@@ -968,9 +968,9 @@ class ProductionPlanRow extends PlanEntry {
 
   /// §7.9's queue-free walk for this order, as the run stored it.
   ///
-  /// Null when the run could not cost the order — it never released, or a step
-  /// had no process time — which is the same set of rows [actualLeadTime]
-  /// is null for, bar the orders that released and never finished.
+  /// Null when the order never finished, which is the same set of rows
+  /// [actualLeadTime] is null for. A run stored before a blank step was skipped
+  /// also has it null where the part had no time at some step.
   final Duration? theoreticalLeadTime;
 
   /// Order end minus order start: the wall-clock time this order was in the

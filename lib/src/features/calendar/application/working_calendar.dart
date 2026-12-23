@@ -285,12 +285,13 @@ class WorkingCalendar {
   }
 
   /// [start, end) cut wherever a shift begins or ends inside it, so each piece
-  /// has one crew.
-  Iterable<OpenInterval> _sliceAtShiftBoundaries(DateTime start, DateTime end) {
+  /// has one crew, and at midnight, so each has one date.
+  List<OpenInterval> _sliceAtShiftBoundaries(DateTime start, DateTime end) {
     final cuts = <DateTime>{start, end};
     for (var day = _previousDay(dateOnly(start));
         !day.isAfter(dateOnly(end));
         day = _nextDay(day)) {
+      cuts.add(day);
       for (final shift in pattern.shifts) {
         cuts.add(_at(day, shift.startMinute));
         final grossEnd = shift.crossesMidnight
@@ -408,6 +409,10 @@ class WorkingCalendar {
   /// the previous Saturday. Nothing else can answer that, because a working
   /// day is not a fixed fraction of a calendar one.
   ///
+  /// For a [work] that is already known. The cold start's is not, since a step
+  /// costs what the crew it begins under makes it cost, so it asks
+  /// [stretchesBefore] instead (§7.9).
+  ///
   /// Throws [StateError] if the calendar cannot supply that much open time
   /// within [_searchLimitDays], for the same reason [advance] does: a calendar
   /// with no staffed shift must fail loudly rather than loop.
@@ -439,6 +444,26 @@ class WorkingCalendar {
       '${pattern.name} within $_searchLimitDays days. Check that at least one '
       'shift has operators assigned.',
     );
+  }
+
+  /// The open time before [until], latest first, in stretches that each have one
+  /// crew and one date — so one of every rate a calendar or a schedule holds.
+  ///
+  /// For a caller whose work costs a different amount depending on where it
+  /// begins (§7.9). Lazy, and it runs out after [_searchLimitDays] rather than
+  /// throwing: how much open time is enough is the caller's to know.
+  Iterable<OpenInterval> stretchesBefore(DateTime until) sync* {
+    var cursor = until;
+    var day = _nextDay(dateOnly(until));
+    for (var i = 0; i <= _searchLimitDays; i++) {
+      for (final interval in intervalsStartingOn(day).reversed) {
+        if (!interval.start.isBefore(cursor)) continue;
+        final end = interval.end.isBefore(cursor) ? interval.end : cursor;
+        yield* _sliceAtShiftBoundaries(interval.start, end).reversed;
+        cursor = interval.start;
+      }
+      day = _previousDay(day);
+    }
   }
 
   /// [day]'s intervals, minus whatever the day before already claimed.

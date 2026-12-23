@@ -165,21 +165,22 @@ void main() {
           operatorsPerShift: const [0],
         ),
       ]);
+      final workcenters = {
+        'SHUT': SimWorkcenter(
+          id: 'SHUT',
+          name: 'SHUT',
+          calendar: WorkingCalendar.scheduled(
+            pattern: weekdayTen,
+            staffing: shut,
+          ),
+          schedule: shut,
+        ),
+      };
       final problems = <TheoreticalLeadTimeProblem>[];
 
       final result = theoreticalLeadTime(
         nodes: [step(0, 'SHUT')],
-        workcenters: {
-          'SHUT': SimWorkcenter(
-            id: 'SHUT',
-            name: 'SHUT',
-            calendar: WorkingCalendar.scheduled(
-              pattern: weekdayTen,
-              staffing: shut,
-            ),
-            schedule: shut,
-          ),
-        },
+        workcenters: workcenters,
         part: part({'SHUT': const Duration(hours: 1)}),
         batchSize: 1,
         from: wednesday,
@@ -187,6 +188,18 @@ void main() {
       );
 
       expect(result, isNull);
+      expect(problems, [TheoreticalLeadTimeProblem.neverOpen]);
+
+      final back = coldStartDate(
+        nodes: [step(0, 'SHUT')],
+        workcenters: workcenters,
+        part: part({'SHUT': const Duration(hours: 1)}),
+        batchSize: 1,
+        needDate: wednesday,
+        problems: problems..clear(),
+      );
+
+      expect(back, isNull);
       expect(problems, [TheoreticalLeadTimeProblem.neverOpen]);
     });
   });
@@ -350,7 +363,7 @@ void main() {
     });
   });
 
-  group('a step the part skips is not walked (§7.9, §8.1)', () {
+  group('a step the part skips is not walked (§7.9)', () {
     /// `A → B → C` with two hours of setup, an hour of teardown and two days of
     /// stock at B, which is the step in the middle that this part goes around.
     SimStep bypassed() => SimStep(
@@ -371,7 +384,7 @@ void main() {
       for (final id in ['A', 'B', 'C']) id: workcenter(id),
     };
 
-    // The two ways a routing says "not here", and §9.7 made them one.
+    // The two ways a routing says "not here", and the engine reads them as one.
     final routings = {
       'a zero': part({
         'A': const Duration(hours: 1),
@@ -479,9 +492,153 @@ void main() {
       );
       expect(start, DateTime(2026, 8, 7, 11));
     });
+
+    test('the order\'s own takt decides which steps it has', () {
+      // §6.2.1's balance empties B at a five-day takt and fills it at four. The
+      // part's own hour there is what neither order is charged.
+      const five = (value: 5.0, unit: TaktUnit.days);
+      const four = (value: 4.0, unit: TaktUnit.days);
+      final balanced = [
+        step(0, 'A'),
+        SimStep(
+          id: 'node-1',
+          position: 1,
+          title: 'B',
+          candidates: const ['B'],
+          demandKey: 'B',
+          queue: const SimQueue(targetId: 'B'),
+          setupValue: 2,
+          setupUnit: TaktUnit.hours,
+          balancedProcessTimes: {
+            five: const {'p1': Duration.zero},
+            four: const {'p1': Duration(hours: 3)},
+          },
+        ),
+      ];
+      final pn1 = part({
+        'A': const Duration(hours: 1),
+        'B': const Duration(hours: 1),
+      });
+
+      // An hour at A, then either nothing or two hours of setup and three of
+      // work.
+      for (final (takt, done) in [(five, 7), (four, 12)]) {
+        final end = DateTime(2026, 8, 5, done);
+        expect(
+          theoreticalLeadTime(
+            nodes: balanced,
+            workcenters: workcenters,
+            part: pn1,
+            batchSize: 1,
+            from: wednesday,
+            takt: takt,
+          )!.end,
+          end,
+          reason: 'forward, takt ${takt.value}',
+        );
+        expect(
+          coldStartDate(
+            nodes: balanced,
+            workcenters: workcenters,
+            part: pn1,
+            batchSize: 1,
+            needDate: end,
+            takt: takt,
+          ),
+          wednesday,
+          reason: 'back, takt ${takt.value}',
+        );
+      }
+    });
   });
 
   group('rates are read when the step starts (§7.9)', () {
+    /// One of [crews] from each of its dates to the day before the next, on
+    /// [pattern]. Labour-paced, so the crew is the rate.
+    SimWorkcenter crewedFrom(
+      Map<DateTime, List<int>> crews, {
+      ShiftPatternSpec? pattern,
+      double Function(DateTime)? availability,
+    }) {
+      final from = crews.keys.toList();
+      final schedule = WorkcenterScheduleSpec([
+        for (final (i, date) in from.indexed)
+          WorkcenterSchedulePeriodSpec(
+            startDate: date,
+            endDate: i + 1 < from.length
+                ? from[i + 1].subtract(const Duration(days: 1))
+                : DateTime(2026, 12, 31),
+            operatorsPerShift: crews[date]!,
+            availability: availability?.call(date) ?? 1,
+          ),
+      ]);
+      return SimWorkcenter(
+        id: 'A',
+        name: 'A',
+        calendar: WorkingCalendar.scheduled(
+          pattern: pattern ?? weekdayTen,
+          staffing: schedule,
+        ),
+        schedule: schedule,
+        labourPaced: true,
+      );
+    }
+
+    /// Four people on days, two on lates and one on nights, every week.
+    SimWorkcenter roundTheClock() => crewedFrom(
+      {
+        DateTime(2026, 1, 1): const [4, 2, 1],
+      },
+      pattern: ShiftPatternSpec(
+        name: 'Three',
+        cycleType: ShiftCycleType.fixedWeekly,
+        workingWeekdays: ShiftPatternSpec.weekdayMask([1, 2, 3, 4, 5]),
+        shifts: const [
+          ShiftWindow(
+            label: 'Day',
+            position: 0,
+            startMinute: 6 * 60,
+            endMinute: 14 * 60,
+            breakSeconds: 0,
+          ),
+          ShiftWindow(
+            label: 'Late',
+            position: 1,
+            startMinute: 14 * 60,
+            endMinute: 22 * 60,
+            breakSeconds: 0,
+          ),
+          ShiftWindow(
+            label: 'Night',
+            position: 2,
+            startMinute: 22 * 60,
+            endMinute: 6 * 60,
+            breakSeconds: 0,
+          ),
+        ],
+      ),
+    );
+
+    /// Where [labour] at [at] has to begin to be done by [need].
+    DateTime startOf(SimWorkcenter at, Duration labour, DateTime need) =>
+        coldStartDate(
+          nodes: [step(0, 'A')],
+          workcenters: {'A': at},
+          part: part({'A': labour}),
+          batchSize: 1,
+          needDate: need,
+        )!;
+
+    /// And when it is done, begun at [from].
+    DateTime endOf(SimWorkcenter at, Duration labour, DateTime from) =>
+        theoreticalLeadTime(
+          nodes: [step(0, 'A')],
+          workcenters: {'A': at},
+          part: part({'A': labour}),
+          batchSize: 1,
+          from: from,
+        )!.end;
+
     /// A labour-paced workcenter on the same ten-hour weekday, crewed
     /// [before] up to Sunday 9 August and [after] from Monday the 10th.
     SimWorkcenter crewed(String id, {required int before, int? after}) {
@@ -669,34 +826,266 @@ void main() {
       );
     });
 
-    test('where no start lands on the need date, the order is early', () {
-      // Fifteen hours of labour due Monday 11:00, three people up to Friday and
-      // one from Monday. Begun on Friday it is five hours and done by Friday;
-      // begun on Monday 06:00 it is fifteen and done on Tuesday. Nothing in
-      // between ends at 11:00, and late is the one answer a cold start may not
-      // give.
-      final workcenters = {'A': crewed('A', before: 3, after: 1)};
-      final pn1 = part({'A': const Duration(hours: 15)});
+    test('availability, rework and the productive day are read there too', () {
+      // Released on Friday once the plant has shut, so the work begins on
+      // Monday: half available, a quarter redone.
+      final schedule = WorkcenterScheduleSpec([
+        WorkcenterSchedulePeriodSpec(
+          startDate: DateTime(2026, 1, 1),
+          endDate: DateTime(2026, 8, 9),
+          operatorsPerShift: const [1],
+        ),
+        WorkcenterSchedulePeriodSpec(
+          startDate: DateTime(2026, 8, 10),
+          endDate: DateTime(2026, 12, 31),
+          operatorsPerShift: const [1],
+          availability: 0.5,
+          rework: 0.25,
+        ),
+      ]);
+      final workcenters = {
+        'A': SimWorkcenter(
+          id: 'A',
+          name: 'A',
+          calendar: WorkingCalendar.scheduled(
+            pattern: weekdayTen,
+            staffing: schedule,
+          ),
+          schedule: schedule,
+        ),
+      };
+      final nodes = [
+        const SimStep(
+          id: 'node-0',
+          position: 0,
+          title: 'A',
+          candidates: ['A'],
+          demandKey: 'A',
+          queue: SimQueue(targetId: 'A'),
+          setupValue: 1,
+          setupUnit: TaktUnit.days,
+        ),
+      ];
+      final pn1 = part({'A': const Duration(hours: 2)});
 
-      final start = coldStartDate(
-        nodes: [step(0, 'A')],
-        workcenters: workcenters,
-        part: pn1,
-        batchSize: 1,
-        needDate: DateTime(2026, 8, 10, 11),
-      );
-
-      expect(start, DateTime(2026, 8, 7, 6));
+      // One productive day of setup is 10 × 0.5 = 5 hours, and the work is
+      // 2 × 1.25 ÷ 0.5 = 5: all of Monday.
       expect(
         theoreticalLeadTime(
-          nodes: [step(0, 'A')],
+          nodes: nodes,
           workcenters: workcenters,
           part: pn1,
           batchSize: 1,
-          from: start!,
+          from: DateTime(2026, 8, 7, 16),
         )!.end,
-        DateTime(2026, 8, 7, 11),
+        DateTime(2026, 8, 10, 16),
       );
+      expect(
+        coldStartDate(
+          nodes: nodes,
+          workcenters: workcenters,
+          part: pn1,
+          batchSize: 1,
+          needDate: DateTime(2026, 8, 10, 16),
+        ),
+        DateTime(2026, 8, 10, 6),
+      );
+    });
+
+    test('an exact start is found between two crews that both miss it', () {
+      // Twenty hours of labour due at 04:00. One person takes twenty hours and
+      // would start at 08:00, when there are four; four take five and would
+      // start at 23:00, when there is one. The two on lates take ten, from
+      // 18:00, and are done on the hour.
+      final need = DateTime(2026, 8, 6, 4);
+      const labour = Duration(hours: 20);
+
+      final start = startOf(roundTheClock(), labour, need);
+
+      expect(start, DateTime(2026, 8, 5, 18));
+      expect(endOf(roundTheClock(), labour, start), need);
+    });
+
+    test('the latest exact start is the one taken, and no order is late', () {
+      // One step, against every start there is. Each labour here divides by every crew
+      // and each due time is on the hour, so an exact start is on the hour too.
+      final plants = {
+        'three crews a day': roundTheClock(),
+        'a crew that changes by the day': crewedFrom({
+          DateTime(2026, 1, 1): const [4],
+          DateTime(2026, 8, 7): const [2],
+          DateTime(2026, 8, 10): const [1],
+          DateTime(2026, 8, 11): const [4],
+        }),
+      };
+      var exact = 0;
+      var early = 0;
+
+      for (final MapEntry(key: name, value: plant) in plants.entries) {
+        for (var hours = 4; hours <= 40; hours += 4) {
+          final labour = Duration(hours: hours);
+          // From a week before the first need date, which is further back than
+          // forty hours of labour reaches.
+          final ends = {
+            for (var h = 0; h < 15 * 24; h++)
+              if (DateTime(2026, 7, 28, h) case final from
+                  when plant.calendar.isOpenAt(from))
+                from: endOf(plant, labour, from),
+          };
+
+          for (var h = 0; h < 7 * 24; h++) {
+            final need = DateTime(2026, 8, 5, h);
+            final reason = '$name, $hours h due $need';
+            final start = startOf(plant, labour, need);
+            final done = endOf(plant, labour, start);
+            final onTime = ends.entries.where((e) => !e.value.isAfter(need));
+            final closest = onTime
+                .map((e) => e.value)
+                .reduce((a, b) => b.isAfter(a) ? b : a);
+            expect(done.isAfter(need), isFalse, reason: reason);
+            expect(done.isBefore(closest), isFalse, reason: reason);
+            if (closest == need) {
+              exact++;
+              expect(
+                start,
+                onTime.lastWhere((e) => e.value == need).key,
+                reason: reason,
+              );
+            } else {
+              early++;
+            }
+          }
+        }
+      }
+
+      // Both kinds of need date are really in there.
+      expect(exact, greaterThan(500));
+      expect(early, greaterThan(500));
+    });
+
+    test('and so it is across a whole flow', () {
+      // Three steps whose rates change at different hours, with stock between
+      // them. Any instant a start reaches is an instant a cold start must land
+      // on. Settled one step at a time it did not: a step that ends early hands
+      // the next one over early, which may be to a smaller crew, and so late.
+      final nodes = [
+        step(0, 'A'),
+        step(1, 'B', stock: const Duration(hours: 20)),
+        step(2, 'C'),
+      ];
+      final workcenters = {
+        'A': crewedFrom({
+          DateTime(2026, 1, 1): const [4],
+          DateTime(2026, 8, 5): const [1],
+          DateTime(2026, 8, 7): const [3],
+          DateTime(2026, 8, 11): const [2],
+        }),
+        'B': roundTheClock(),
+        'C': crewedFrom({
+          DateTime(2026, 1, 1): const [1],
+          DateTime(2026, 8, 6): const [4],
+          DateTime(2026, 8, 10): const [2],
+          DateTime(2026, 8, 12): const [5],
+        }),
+      };
+      final pn1 = part({
+        'A': const Duration(hours: 12),
+        'B': const Duration(hours: 20),
+        'C': const Duration(hours: 20),
+      });
+      DateTime end(DateTime from) => theoreticalLeadTime(
+        nodes: nodes,
+        workcenters: workcenters,
+        part: pn1,
+        batchSize: 1,
+        from: from,
+      )!.end;
+      DateTime start(DateTime need) => coldStartDate(
+        nodes: nodes,
+        workcenters: workcenters,
+        part: pn1,
+        batchSize: 1,
+        needDate: need,
+      )!;
+
+      for (var h = 0; h < 12 * 24; h++) {
+        final from = DateTime(2026, 8, 1, h);
+        final need = end(from);
+        final cold = start(need);
+        expect(end(cold), need, reason: 'begun $from');
+        expect(cold.isBefore(from), isFalse, reason: 'begun $from');
+        // And no need date, reachable or not, is ever missed on the late side.
+        final any = from.add(const Duration(days: 7));
+        expect(end(start(any)).isAfter(any), isFalse, reason: 'due $any');
+      }
+    });
+
+    test('where no start lands on the need date, the order is early', () {
+      // Fifteen hours of labour due Monday 11:00, three people up to Friday and
+      // one from Monday. Begun on Friday it is five hours: the shift ends at
+      // 16:00, so the last of those starts is done just before Monday 11:00.
+      // The next start there is, Monday 06:00, is fifteen hours and done on
+      // Tuesday at 11:00. Nothing ends in the day between, and late is the one
+      // answer a cold start may not give.
+      final plant = crewed('A', before: 3, after: 1);
+      const labour = Duration(hours: 15);
+      const instant = Duration(microseconds: 1);
+
+      for (final need in [
+        DateTime(2026, 8, 10, 11),
+        DateTime(2026, 8, 11, 10),
+      ]) {
+        final start = startOf(plant, labour, need);
+
+        expect(start, DateTime(2026, 8, 7, 16).subtract(instant));
+        expect(
+          endOf(plant, labour, start),
+          DateTime(2026, 8, 10, 11).subtract(instant),
+        );
+      }
+    });
+
+    test('and by as little as it can be', () {
+      // Three people, one on Friday, three again from Monday; 36 hours of
+      // labour due Monday 16:00. Monday's three take twelve hours and Friday's
+      // one takes thirty-six, both late, so Thursday is the last day to start:
+      // twelve hours, an instant of it on Thursday. Friday's thirty-six counted
+      // back from the need date is Wednesday 10:00, on time and more than a day
+      // early for nothing.
+      final plant = crewedFrom({
+        DateTime(2026, 1, 1): const [3],
+        DateTime(2026, 8, 7): const [1],
+        DateTime(2026, 8, 10): const [3],
+      });
+      const labour = Duration(hours: 36);
+
+      final start = startOf(plant, labour, DateTime(2026, 8, 10, 16));
+
+      expect(start.isBefore(DateTime(2026, 8, 6, 16)), isTrue);
+      expect(start.isAfter(DateTime(2026, 8, 6, 15, 59)), isTrue);
+      expect(
+        endOf(plant, labour, start).isAfter(DateTime(2026, 8, 10, 7, 59)),
+        isTrue,
+      );
+    });
+
+    test('no start is looked for in a period at 0 % availability', () {
+      // The schedule grid takes a 0 %. Fifteen hours due Monday 16:00 would
+      // begin on Friday at 11:00; with Friday at nothing it is Thursday's.
+      final plant = crewedFrom({
+        DateTime(2026, 1, 1): const [1],
+        DateTime(2026, 8, 7): const [1],
+        DateTime(2026, 8, 8): const [1],
+      }, availability: (date) => date == DateTime(2026, 8, 7) ? 0 : 1);
+
+      final start = startOf(
+        plant,
+        const Duration(hours: 15),
+        DateTime(2026, 8, 10, 16),
+      );
+
+      expect(start.isBefore(DateTime(2026, 8, 6, 16)), isTrue);
+      expect(start.isAfter(DateTime(2026, 8, 6, 15, 59)), isTrue);
     });
   });
 }

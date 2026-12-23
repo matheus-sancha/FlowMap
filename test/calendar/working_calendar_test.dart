@@ -420,6 +420,54 @@ void main() {
     });
   });
 
+  group('stretchesBefore', () {
+    List<(DateTime, DateTime)> firstOf(
+      WorkingCalendar calendar,
+      DateTime until,
+      int count,
+    ) => [
+      for (final s in calendar.stretchesBefore(until).take(count))
+        (s.start, s.end),
+    ];
+
+    test('cuts at every change of crew and of date, latest first', () {
+      // The night overruns the day's start by an hour, and holds it until 07:00
+      // (§7.5) — so that hour is a stretch of its own, as `operatorsAt` reads it.
+      final calendar = WorkingCalendar(
+        pattern: handover,
+        operatorsPerShift: const [2, 1],
+      );
+
+      expect(firstOf(calendar, DateTime(2026, 8, 6, 8), 5), [
+        (DateTime(2026, 8, 6, 7), DateTime(2026, 8, 6, 8)),
+        (DateTime(2026, 8, 6, 6), DateTime(2026, 8, 6, 7)),
+        (DateTime(2026, 8, 6), DateTime(2026, 8, 6, 6)),
+        (DateTime(2026, 8, 5, 18), DateTime(2026, 8, 6)),
+        (DateTime(2026, 8, 5, 7), DateTime(2026, 8, 5, 18)),
+      ]);
+    });
+
+    test('steps over closed time, and runs out rather than looping', () {
+      final dayShift = WorkingCalendar(
+        pattern: abc,
+        operatorsPerShift: const [1, 0, 0],
+      );
+      final shut = WorkingCalendar(
+        pattern: abc,
+        operatorsPerShift: const [0, 0, 0],
+      );
+
+      // Monday morning, then Friday, cut at 14:26 where B would begin: a shift
+      // with nobody on it changes nothing, and cutting there costs nothing.
+      expect(firstOf(dayShift, DateTime(2026, 8, 3, 6), 3), [
+        (DateTime(2026, 8, 3, 5, 45), DateTime(2026, 8, 3, 6)),
+        (DateTime(2026, 7, 31, 14, 26), DateTime(2026, 7, 31, 14, 33)),
+        (DateTime(2026, 7, 31, 5, 45), DateTime(2026, 7, 31, 14, 26)),
+      ]);
+      expect(shut.stretchesBefore(DateTime(2026, 8, 3)), isEmpty);
+    });
+  });
+
   group('advance', () {
     final dayShift = WorkingCalendar(
       pattern: abc,

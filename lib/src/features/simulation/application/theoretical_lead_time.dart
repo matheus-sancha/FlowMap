@@ -23,10 +23,10 @@
 /// cannot happen. Keeping both out of one traversal is what stops them drifting
 /// while keeping each honest about its own question.
 ///
-/// **Only the steps the part visits are walked** (§8.1, §9.7). A blank or a zero
-/// is a step the engine passes over without a queue, a changeover or a server,
-/// so the standard charges none of them either — a changeover counted here and
-/// never run read as an efficiency above 100 % that nobody had earned.
+/// **Only the steps the part visits are walked** (§7.9). A blank or a zero is a
+/// step the engine passes over without a queue, a changeover or a server, so the
+/// standard charges none of them either — a changeover counted here and never
+/// run read as an efficiency above 100 % that nobody had earned.
 ///
 /// **Stock is counted once per target**, at the first *visited* step to reach
 /// it. Two steps of one flow on one workcenter share a floor space, and the map
@@ -44,7 +44,10 @@
 /// there over the weekend too.
 library;
 
+import 'dart:math' show max, min;
+
 import '../../calendar/application/effective_time.dart';
+import '../../calendar/application/working_calendar.dart';
 import 'sim_model.dart';
 
 /// Why an order cannot be costed without queueing.
@@ -82,7 +85,7 @@ typedef _Visit = ({SimStep step, Duration perPiece, bool chargesStock});
 /// its queue's stock is charged at.
 ///
 /// **One list for both walks**, because they invert each other only while they
-/// agree on it. The skip is the engine's own test (`_nextStep`, §8.1), under the
+/// agree on it. The skip is the engine's own test (`_nextStep`, §7.9), under the
 /// same takt: a balance may empty a step at one takt and fill it at another.
 ///
 /// The stock belongs to the first visited step to reach each target, in *flow*
@@ -205,6 +208,11 @@ TheoreticalLeadTime? theoreticalLeadTime({
 /// than subtracted, because a working day is not a fixed fraction of a calendar
 /// one.
 ///
+/// **It is the start whose forward walk ends closest to [needDate] without
+/// passing it**, and the latest of those if several tie. So it ends exactly there
+/// wherever any start does. Where a rate drops, or a workcenter is shut, none
+/// may, and then it is early by as little as it can be (§7.9).
+///
 /// Returns null on the same grounds [theoreticalLeadTime] does.
 DateTime? coldStartDate({
   required List<SimStep> nodes,
@@ -215,66 +223,138 @@ DateTime? coldStartDate({
   SimTakt? takt,
   List<TheoreticalLeadTimeProblem>? problems,
 }) {
-  var cursor = needDate;
+  final route = [
+    for (final visit in _visits(nodes, part, takt).reversed)
+      (visit, workcenters[visit.step.candidates.firstOrNull]),
+  ];
 
-  try {
-    for (final visit in _visits(nodes, part, takt).reversed) {
-      final workcenter = workcenters[visit.step.candidates.firstOrNull];
+  // Every start that ends up to a day early, or failing any, two days, four, …
+  for (var early = const Duration(days: 1); early <= _horizon; early *= 2) {
+    var arrivals = [
+      OpenInterval(needDate.subtract(early), needDate.add(_instant)),
+    ];
+    for (final (visit, workcenter) in route) {
       if (workcenter == null) {
         problems?.add(TheoreticalLeadTimeProblem.unknownWorkcenter);
         return null;
       }
-
-      cursor = _startToEndAt(cursor, visit, workcenter, batchSize);
-
-      // And back through the queue it came out of, on the wall clock.
-      if (visit.chargesStock) cursor = cursor.subtract(visit.step.queueStock);
+      arrivals = _arrivalsFor(arrivals, visit, workcenter, batchSize);
     }
-  } on StateError {
-    problems?.add(TheoreticalLeadTimeProblem.neverOpen);
-    return null;
+
+    DateTime? best;
+    DateTime? closest;
+    for (final span in arrivals) {
+      // Later in a span is never earlier at the end of the flow, so the last
+      // instant of each is the only one worth walking.
+      final from = span.end.subtract(_instant);
+      final end = theoreticalLeadTime(
+        nodes: nodes,
+        workcenters: workcenters,
+        part: part,
+        batchSize: batchSize,
+        from: from,
+        takt: takt,
+      )!.end;
+      if (closest == null || end.isAfter(closest)) {
+        best = from;
+        closest = end;
+      }
+    }
+    if (best != null) return best;
   }
 
-  return cursor;
+  problems?.add(TheoreticalLeadTimeProblem.neverOpen);
+  return null;
 }
 
-/// When [visit] has to begin for [workcenter] to be done with it at [end].
+/// How far back a start is looked for: as far as the calendar itself looks.
+const _horizon = Duration(days: 3660);
+
+/// The step from one [DateTime] to the next, so a half-open span can hold a
+/// single one.
+const _instant = Duration(microseconds: 1);
+
+/// The arrivals in front of [visit] that leave [workcenter] done with it inside
+/// one of [ends]. Both latest first.
 ///
-/// **The rates belong to the start, and the start is what is being asked.** So
-/// they are read at the head of the last open window before [end], and read
-/// again wherever that puts the start, until the two agree — a step that began
-/// under another shift's crew is costed at that crew, as the forward walk and
-/// the engine both cost it.
-///
-/// They need not agree. Where the rate drops, a start just before the drop ends
-/// early and one just after it ends late, with nothing between. The earliest
-/// start tried is the answer then: it is the one costed at the longest hold, so
-/// whatever rate it really runs at, it is not late.
-DateTime _startToEndAt(
-  DateTime end,
+/// **The rates belong to the start, and the start is what is being asked**, so
+/// this asks it of each stretch in which no rate can change. There the hold is
+/// one figure, and the starts that end inside a span are a span themselves.
+List<OpenInterval> _arrivalsFor(
+  List<OpenInterval> ends,
   _Visit visit,
   SimWorkcenter workcenter,
   int batchSize,
 ) {
+  if (ends.isEmpty) return ends;
   final calendar = workcenter.calendar;
-  final lastOpen = calendar.retreat(end, const Duration(seconds: 1));
+  final longest = _longestHold(visit, workcenter, batchSize);
+  final stock = visit.chargesStock ? visit.step.queueStock : Duration.zero;
 
-  var held = _costAt(
-    calendar.openWindowFrom(lastOpen)!.start,
-    visit,
-    workcenter,
-    batchSize,
-  ).held;
-  var earliest = end;
-  // Ends because a hold tried twice is a cycle, and a schedule has only so many
-  // rates to offer.
-  final tried = <Duration>{};
-  while (tried.add(held)) {
-    final start = calendar.retreat(end, held);
-    final actual = _costAt(start, visit, workcenter, batchSize).held;
-    if (actual == held) return start;
-    if (start.isBefore(earliest)) earliest = start;
-    held = actual;
+  // Measured as open time back from the last of [ends], where the calendar is
+  // out of the way and a hold is a subtraction. A span is bounded by the last
+  // instant before it and the last instant in it.
+  final last = ends.first.end;
+  Duration back(DateTime end) =>
+      calendar.openTimeBetween(end.subtract(_instant), last);
+  final targets = [
+    for (final end in ends) (after: back(end.start), upTo: back(end.end)),
+  ];
+
+  final arrivals = <OpenInterval>[];
+  var here = Duration.zero;
+  for (final stretch in calendar.stretchesBefore(last)) {
+    // Further back than the slowest rate reaches: done before every span.
+    if (here - targets.last.after > longest) break;
+    here += stretch.duration;
+    // The schedule grid takes a 0 %, and no work can be begun under one.
+    if (workcenter.schedule.availabilityOn(stretch.start) <= 0) continue;
+
+    final held = _costAt(stretch.start, visit, workcenter, batchSize).held;
+    // The first instant too late to be done by [target].
+    DateTime tooLate(Duration target) =>
+        stretch.start.add(here - target - held + _instant);
+
+    for (final target in targets) {
+      var from = _later(tooLate(target.after), stretch.start);
+      final to = _earlier(tooLate(target.upTo), stretch.end);
+      if (!to.isAfter(from)) continue;
+
+      // An order that arrives while the workcenter is shut begins when it opens.
+      if (from == stretch.start) {
+        from =
+            calendar.stretchesBefore(from).firstOrNull?.end ??
+            from.subtract(_horizon);
+      }
+      arrivals.add(OpenInterval(from.subtract(stock), to.subtract(stock)));
+    }
   }
-  return earliest;
+  return arrivals;
+}
+
+DateTime _earlier(DateTime a, DateTime b) => a.isBefore(b) ? a : b;
+
+DateTime _later(DateTime a, DateTime b) => a.isAfter(b) ? a : b;
+
+/// The longest [visit] could hold [workcenter], under the worst figures its
+/// schedule has: a bound on how far back a start can be, not a cost.
+Duration _longestHold(_Visit visit, SimWorkcenter workcenter, int batchSize) {
+  // What a date no period covers is read at.
+  var availability = 1.0;
+  var rework = 0.0;
+  for (final period in workcenter.schedule.periods) {
+    // No work begins under a 0 %, so it sets no bound.
+    if (period.availability <= 0) continue;
+    availability = min(availability, period.availability);
+    rework = max(rework, period.rework);
+  }
+  const wholeDay = Duration(days: 1);
+  return effectiveProcessTime(
+        processTimePerPiece: visit.perPiece,
+        batchSize: batchSize,
+        availability: availability,
+        rework: rework,
+      ) +
+      visit.step.setupAt(wholeDay, repeated: false) +
+      visit.step.teardownAt(wholeDay, repeated: false);
 }

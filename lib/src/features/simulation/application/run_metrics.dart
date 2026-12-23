@@ -159,9 +159,9 @@ class RunMetrics {
 
   /// The same orders' theoretical lead time (§7.9), averaged.
   ///
-  /// **A standard, not a floor**: it charges the stock standing in every queue
-  /// and a full cold changeover at every step, neither of which a run spends,
-  /// so it may land either side of [averageLeadTime].
+  /// **A standard, not a floor**: it charges the stock standing in the queue of
+  /// every step the part visits and a full cold changeover there, neither of
+  /// which a run spends, so it may land either side of [averageLeadTime].
   final Duration? theoreticalLeadTime;
 
   /// [averageLeadTime] and [theoreticalLeadTime] again, over the orders
