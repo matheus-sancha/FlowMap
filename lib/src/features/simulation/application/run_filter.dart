@@ -17,7 +17,7 @@
 /// Pure and free of Drift, so what a filter *means* is a unit test.
 library;
 
-import 'package:flutter/material.dart' show DateTimeRange;
+import 'package:material_ui/material_ui.dart' show DateTimeRange;
 
 import '../data/simulation_runs_repository.dart';
 import 'run_metrics.dart';

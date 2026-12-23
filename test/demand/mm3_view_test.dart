@@ -4,7 +4,7 @@ import 'package:flowmap/src/features/demand/application/mm3.dart';
 import 'package:flowmap/src/features/demand/application/mm3_providers.dart';
 import 'package:flowmap/src/features/demand/presentation/mm3_view.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

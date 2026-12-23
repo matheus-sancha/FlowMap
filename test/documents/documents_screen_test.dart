@@ -4,8 +4,7 @@ import 'package:flowmap/src/features/documents/application/documents_providers.d
 import 'package:flowmap/src/features/documents/data/recent_documents.dart';
 import 'package:flowmap/src/features/documents/presentation/documents_screen.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -34,11 +33,7 @@ void main() {
           convertedDocumentsProvider.overrideWith((ref) async => <File>[]),
         ],
         child: const MaterialApp(
-          localizationsDelegates: [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-          ],
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: DocumentsScreen(),
         ),

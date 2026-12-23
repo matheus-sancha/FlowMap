@@ -79,7 +79,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.47.4
+          flutter-version: 3.50.4
           cache: true
 
       # **Pinned, and it had to be.** `channel: stable` alone resolved a newer
@@ -98,7 +98,7 @@ jobs:
       # difference here must not be what stops you getting a zip. ci.yml is where
       # it is asserted.
       - name: Codegen
-        run: dart run build_runner build --delete-conflicting-outputs
+        run: dart run build_runner build
 
       - name: Localizations
         run: flutter gen-l10n

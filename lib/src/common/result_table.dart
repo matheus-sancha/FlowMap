@@ -38,7 +38,7 @@
 library;
 
 import 'package:flutter/foundation.dart' show mergeSort;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'horizontal_scroll.dart';
 

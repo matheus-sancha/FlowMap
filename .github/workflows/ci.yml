@@ -36,7 +36,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.47.4
+          flutter-version: 3.50.4
           cache: true
 
       - name: Dependencies
@@ -46,7 +46,7 @@ jobs:
       # `git add --intent-to-add` is there because `git diff` does not look at
       # untracked files: without it, a generated file nobody committed passes.
       - name: Codegen
-        run: dart run build_runner build --delete-conflicting-outputs
+        run: dart run build_runner build
 
       - name: Codegen output is committed
         run: |

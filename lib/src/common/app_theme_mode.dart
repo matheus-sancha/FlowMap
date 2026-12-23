@@ -1,7 +1,7 @@
 /// Which brightness the app draws itself in (DESIGN.md §12.4).
 library;
 
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 /// The chosen theme, or [system] to follow the platform.
 ///

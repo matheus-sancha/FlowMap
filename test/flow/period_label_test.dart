@@ -1,7 +1,7 @@
 import 'package:flowmap/src/common/period_granularity.dart';
 import 'package:flowmap/src/features/flow/presentation/period_label.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// How a span is written, in the two places it is written differently.

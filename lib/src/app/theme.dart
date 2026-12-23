@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
 
@@ -74,6 +74,9 @@ class FlowMapTheme {
           borderRadius: BorderRadius.circular(Radii.md),
         ),
       ),
+      // `material_ui` dims the page behind a dialog to 32 % where Flutter's own
+      // Material used 54 %. Kept at 54 %, so moving to it changed nothing here.
+      dialogTheme: base.dialogTheme.copyWith(barrierColor: Colors.black54),
       // Desktop, and the screens are dense tables: comfortable rather than
       // standard, which on Windows is otherwise laid out for touch.
       visualDensity: VisualDensity.comfortable,

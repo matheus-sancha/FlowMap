@@ -6,7 +6,7 @@ import 'package:flowmap/src/features/simulation/data/simulation_runs_repository.
 import 'package:flowmap/src/features/simulation/presentation/compare_view.dart';
 import 'package:flowmap/src/features/studies/application/studies_providers.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

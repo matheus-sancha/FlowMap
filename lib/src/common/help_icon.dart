@@ -24,7 +24,7 @@
 /// is a real discipline. But no label can make `days` unambiguous.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A tappable `ⓘ` carrying [message], for a field's `suffixIcon`.
 ///

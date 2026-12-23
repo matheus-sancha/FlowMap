@@ -7,7 +7,7 @@
 /// accessor into an undefined name.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/database/enums.dart';
 import '../l10n/generated/app_localizations.dart';
