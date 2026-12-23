@@ -65,6 +65,13 @@ lost a day of releases, and one reaching the end of the last period stopped a da
 now opens those slots; a run that stays inside one period is unchanged. Runs stored before it keep
 what they have (§7.10).
 
+**A ninth moves one hour of capacity, on few runs: #67, 2026-12-23.** The monthly capacity rows of a
+workcenter open at midnight gain or lose an hour in the last month of a schedule that ends on the day
+the clocks change. No order moves. Runs stored before it keep the hour they were written with. The
+same issue stopped the Occupation grid dropping load from a month with no capacity, and that is read
+at display, so a stored run with such a month shows it, and a higher TOTAL on that row, without
+being run again.
+
 ---
 
 ## The state this file was split at

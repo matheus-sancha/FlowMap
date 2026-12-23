@@ -1830,7 +1830,8 @@ draw a plant with room to spare: a workcenter open all March and idle until June
 used to begin in June, and a machine nobody routed to had no row at all. The grid
 therefore goes **ragged** — a workcenter whose schedule stops a year earlier is
 *blank* past it rather than zero, which is this section's own distinction between
-nobody has said and said zero.
+nobody has said and said zero. The schedule's last day counts whole, up to the midnight that closes
+it, so it holds 23 or 25 hours when the clocks change on it.
 
 **Blank is for a month with nothing in it, never for load with nowhere to go.** Orders still queue at
 a workcenter in a month it is shut, or past the end of its schedule, and dropping those cells took

@@ -1,7 +1,12 @@
 import 'dart:ffi';
 import 'dart:io';
 
+import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dart';
+import 'package:flowmap/src/features/calendar/application/working_calendar.dart';
+import 'package:flowmap/src/features/schedules/application/workcenter_schedule.dart';
+import 'package:flowmap/src/features/simulation/application/engine.dart';
+import 'package:flowmap/src/features/simulation/application/sim_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// What only shows in a zone that is not UTC and changes its clocks twice a year.
@@ -35,7 +40,67 @@ void main() {
     dateOnly(DateTime(2026, 6, 11, 12));
     expect(dateOnly(instant), eleventh, reason: 'warm');
   }, skip: Platform.isWindows);
+
+  test("a schedule's last month holds its last day whole, however long that "
+      'day is', () {
+    // Open round the clock, so a month's capacity is its hours. The schedule is
+    // idle: capacity is written for every scheduled workcenter, used or not.
+    Duration capacity(DateTime from, DateTime to) {
+      final schedule = WorkcenterScheduleSpec([
+        WorkcenterSchedulePeriodSpec(
+          startDate: from,
+          endDate: to,
+          operatorsPerShift: const [1],
+          availability: 1,
+          rework: 0,
+        ),
+      ]);
+      final result = runSimulation(
+        studies: const [],
+        workcenters: const {},
+        scheduledWorkcenters: {
+          'CLD-10': SimWorkcenter(
+            id: 'CLD-10',
+            name: 'CLD-10',
+            calendar: WorkingCalendar.scheduled(
+              pattern: _roundTheClock,
+              staffing: schedule,
+            ),
+            schedule: schedule,
+          ),
+        },
+        start: from,
+      );
+      return result.openByWorkcenterMonth['CLD-10']!.values.single;
+    }
+
+    expect(
+      capacity(DateTime(2026, 10), DateTime(2026, 10, 25)),
+      const Duration(hours: 25 * 24 + 1),
+      reason: 'ends on the 25-hour day',
+    );
+    expect(
+      capacity(DateTime(2026, 3), DateTime(2026, 3, 29)),
+      const Duration(hours: 29 * 24 - 1),
+      reason: 'ends on the 23-hour day',
+    );
+    expect(
+      capacity(DateTime(2026, 6), DateTime(2026, 6, 10)),
+      const Duration(hours: 10 * 24),
+      reason: 'ends on an ordinary day',
+    );
+  }, skip: Platform.isWindows);
 }
+
+/// One shift from midnight to midnight, so a day's hours are its length.
+final _roundTheClock = ShiftPatternSpec(
+  name: 'Always',
+  cycleType: ShiftCycleType.rotating,
+  workingWeekdays: 127,
+  shifts: const [
+    ShiftWindow(label: 'A', position: 0, startMinute: 0, endMinute: 0),
+  ],
+);
 
 /// Berlin's rule, written out so that no zone database has to be installed: an
 /// hour forward on the last Sunday of March, and back on the last of October.
