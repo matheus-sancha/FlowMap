@@ -55,7 +55,9 @@ void main() {
     expect(again.taken, isFalse);
     // And it is the same session, not a reload over the work in progress.
     expect(container.read(openDocumentProvider), same(session));
-  });
+    // Windows only: elsewhere paths are case-sensitive, so the upper-cased
+    // spelling really is another file.
+  }, skip: !Platform.isWindows);
 
   test('a different document still meets its own lock', () async {
     final path = p.join(dir.path, 'Other.flowmap');

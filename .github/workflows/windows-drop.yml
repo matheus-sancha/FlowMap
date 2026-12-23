@@ -6,15 +6,18 @@
 #
 # Two kinds of run, and they are not held to the same standard:
 #
-#   * every push          a throwaway build, labelled <version>-<date>-<sha>. It
-#                         still runs analyze and test and still reports them, but
-#                         they do not gate the zip: the point of this run is to
-#                         put a build in your hands.
+#   * push to main, or    a throwaway build, labelled <version>-<date>-<sha>. It
+#     a tag, or Run       still runs analyze and test and still reports them, but
+#     workflow with no    they do not gate the zip: the point of this run is to
+#     label               put a build in your hands.
 #   * Run workflow        a real drop, when you type a label. Then every refusal
 #     with a label        in tool\package_windows.ps1 applies - clean tree, unused
 #                         tag, pubspec version agreeing with the label - and a red
 #                         analyze or test stops it, because README says a drop
 #                         goes out after both are green.
+#
+# A pull request is gated by ci.yml, on Linux. The tests that need Windows path
+# rules are skipped there and run only here.
 #
 # It does not tag and it does not publish a release. That is the packaging
 # script's own rule, kept here for the same reason: a build machine does not
@@ -23,7 +26,8 @@ name: Windows drop
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
+    tags: ['**']
   workflow_dispatch:
     inputs:
       label:
@@ -35,8 +39,8 @@ on:
         required: false
         default: ''
 
-# A second push to the same branch makes the first zip irrelevant, and a Windows
-# runner bills at a multiple of a Linux one.
+# A second push to main makes the first zip irrelevant, and a Windows runner
+# bills at a multiple of a Linux one.
 concurrency:
   group: windows-drop-${{ github.ref }}
   cancel-in-progress: true
@@ -91,7 +95,8 @@ jobs:
 
       # Both outputs are committed. Regenerating proves codegen still runs and
       # picks up anything committed stale; it is not asserted clean, because a
-      # difference here must not be what stops you getting a zip.
+      # difference here must not be what stops you getting a zip. ci.yml is where
+      # it is asserted.
       - name: Codegen
         run: dart run build_runner build --delete-conflicting-outputs
 

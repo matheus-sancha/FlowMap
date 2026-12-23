@@ -50,10 +50,19 @@ certificate.**
 flutter pub get
 dart run build_runner build     # Drift + Riverpod codegen; output is committed
 flutter gen-l10n                # ARB -> AppLocalizations; output is committed
-flutter analyze
+flutter analyze --fatal-infos
 flutter test
 flutter run -d windows
 ```
+
+`.github/workflows/ci.yml` runs those same steps, all but the last, on Linux for every pull request
+and every push to `main`. It fails if a test fails, if `analyze` reports anything at all, or if
+regenerating the codegen or the localizations changes a committed file — so commit generated output
+with the change that caused it.
+
+**Five tests in `test/documents/` are skipped off Windows**, because they assert Windows path rules:
+`\` as a separator, and paths that ignore case. They run on a Windows machine and in the Windows
+workflow below, so a change to how a path is read is not proved by a green pull request alone.
 
 Every user-facing string lands in all three locales (`app_en.arb`, `app_es.arb`, `app_pt.arb`) in
 the same commit; `l10n_test.dart` fails the build if `lib/src/l10n/untranslated.json` is not empty.
@@ -99,16 +108,19 @@ The link users get is
 `.github/workflows/windows-drop.yml` is that machine for anyone who has not got one: it builds on
 `windows-latest` and attaches `FlowMap-<label>.zip` as a workflow artifact.
 
-- **Every push** produces a throwaway build labelled `<version>-<date>-<sha>`. `analyze` and `test`
-  run and are reported, but do not gate the zip — the point of that run is to put a build in your
-  hands. Download it from the run's **Artifacts**, and note that GitHub wraps an artifact in a zip
-  of its own, so unblock the **inner** zip.
+- **A push to `main` or a pushed tag** produces a throwaway build labelled
+  `<version>-<date>-<sha>`. `analyze` and `test` run and are reported, but do not gate the zip — the
+  point of that run is to put a build in your hands. What gates a change is `ci.yml`, on its pull
+  request ([Working on it](#working-on-it)). Download the zip from the run's **Artifacts**, and note
+  that GitHub wraps an artifact in a zip of its own, so unblock the **inner** zip.
+- **A feature branch builds nothing on its own.** For a zip of one, or to run the Windows-only tests
+  on it, use **Run workflow**, pick the branch and leave the label empty.
 - **Run workflow → type a label** produces a real drop, and then every refusal in the packaging
   script applies and a red `analyze` or `test` stops it.
 - **It does not tag and does not publish a release**, for the same reason the packaging script does
   not: a build machine should not create refs or put a zip in front of users.
-- **The runner bills Windows minutes at a multiple of Linux ones.** If every-push is too much,
-  narrow `on.push.branches` and lean on *Run workflow* instead.
+- **The runner bills Windows minutes at a multiple of Linux ones**, which is why pull requests are
+  checked on Linux.
 - **Signing in CI** is two commented lines in the Package step, and Azure Trusted Signing is the
   route that works there because there is no token to plug in ([docs/SIGNING.md](docs/SIGNING.md)).
 
