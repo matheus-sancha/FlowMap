@@ -201,6 +201,61 @@ jobs:
 
           & .\tool\package_windows.ps1 -Label $env:DROP_LABEL @extra
 
+      # TEMPORARY (#62): removed before review. Unzips the drop, runs it, and
+      # reads back the database it created.
+      - name: TEMP run the packaged app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = (Get-ChildItem 'dist\*.zip' | Select-Object -First 1).FullName
+          $root = Join-Path $env:RUNNER_TEMP 'drop'
+          Expand-Archive $zip $root
+          $app = Join-Path $root 'FlowMap'
+          Get-ChildItem $app -File | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+          if (-not (Test-Path "$app\sqlite3.dll")) { throw 'No sqlite3.dll beside flowmap.exe' }
+          $data = Join-Path $env:APPDATA 'Matheus Sancha\FlowMap'
+          if (Test-Path $data) { throw "$data exists before the first launch" }
+          $p = Start-Process "$app\flowmap.exe" -WorkingDirectory $env:RUNNER_TEMP -PassThru
+          Start-Sleep 25
+          $p.Refresh()
+          if ($p.HasExited) { throw "flowmap.exe exited with $($p.ExitCode)" }
+          Write-Host 'SQLite modules loaded in the process:'
+          $mods = $p.Modules | Where-Object ModuleName -match 'sqlite' | ForEach-Object FileName
+          $mods | Write-Host
+          if (-not ($mods -contains "$app\sqlite3.dll")) { throw 'the bundled sqlite3.dll is not loaded' }
+          New-Item -ItemType Directory -Force shot | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+          $bmp.Save("$PWD\shot\app.png")
+          Write-Host "Window title: $($p.MainWindowTitle)"
+          $asked = $p.CloseMainWindow()
+          $gone = $p.WaitForExit(15000)
+          Write-Host "Close asked: $asked, exited: $gone"
+          Get-ChildItem $data | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+          Write-Host '--- log.txt'; Get-Content "$data\log.txt" | Write-Host
+          Write-Host '--- window.json'; Get-Content "$data\window.json" -ErrorAction SilentlyContinue | Write-Host
+          @'
+          import sqlite3, sys
+          d = sqlite3.connect(sys.argv[1])
+          print('integrity', d.execute('pragma integrity_check').fetchone()[0])
+          v = d.execute('pragma user_version').fetchone()[0]
+          t = d.execute("select count(*) from sqlite_master where type='table'").fetchone()[0]
+          print('user_version', v, 'tables', t)
+          assert v == 32 and t > 10
+          '@ | Set-Content "$env:RUNNER_TEMP\check.py"
+          python -I "$env:RUNNER_TEMP\check.py" "$data\flowmap.sqlite"
+          if ($LASTEXITCODE -ne 0) { throw 'the database is not the app schema' }
+          if (-not $gone) { throw 'the window did not close' }
+
+      - name: TEMP upload the screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TEMP-screenshot
+          path: shot
+
       - name: Say what came out
         shell: pwsh
         env:
