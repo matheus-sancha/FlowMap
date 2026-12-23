@@ -59,6 +59,12 @@ months to 636 across 18 workcenters and up to 36**, and its whole-plant TOTAL co
 to 28.5 % because months with real capacity and no demand join the denominator. Per-month figures
 are untouched. The 150 runs stored before it keep what they have (§7.10).
 
+**Another moves only some runs of several studies: #84, 2026-12-23.** Each study's stated takt used to
+be read at the run's start, and is now read at the study's own. The two differ where a line changes
+takt between them. Such a run states the takt its study first released at, and where a queue's stock
+is typed as a quantity, which is worth that many takts (§5.5), the study's start moves with it. A run
+of one study is unchanged. Runs stored before it keep what they have (§7.10).
+
 **An eighth moves only runs that reach the last day of a takt period: #64, 2026-12-23.** Every slot
 after midnight on that day used to be dropped, so a run crossing from one takt period to the next
 lost a day of releases, and one reaching the end of the last period stopped a day early. Such a run

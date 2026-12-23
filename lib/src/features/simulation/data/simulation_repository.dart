@@ -245,7 +245,7 @@ class SimulationRepository {
       );
     }
 
-    SimRunInput assembleAt(DateTime? runStart) {
+    SimRunInput assembleAt(RunPlan? plan) {
       final assembled = <SimStudy>[];
       final readiness = <StudyReadiness>[];
 
@@ -255,7 +255,7 @@ class SimulationRepository {
         // The first order of the sequence sets the offset (§7.8), so its need
         // date is the best answer available before a start exists.
         final asOf =
-            runStart ?? rows.orders.firstOrNull?.needDate ?? DateTime.now();
+            plan?.start ?? rows.orders.firstOrNull?.needDate ?? DateTime.now();
 
         final built = assembleSimStudy(
           study: study,
@@ -286,7 +286,10 @@ class SimulationRepository {
             lineNames: lineNames,
             workcenterTypeNames: workcenterTypeNames,
           ),
-          asOf: asOf,
+          // **The study's own start, where the staffing above is the run's**
+          // (§7.8): in a run of several studies the clock may begin months
+          // before this line does, under another of its takts or none.
+          asOf: plan?.startByStudy[study.id] ?? asOf,
           problems: problems,
         );
 
@@ -333,22 +336,16 @@ class SimulationRepository {
     // boundary would let two takts argue over one order, which is the
     // mid-flight re-cadencing §18.3 rules out.
     final first = assembleAt(null);
-    if (!first.canRun) return first;
+    final plan = planRun(studies: first.studies, workcenters: workcenters);
+    if (plan.start == null) return first;
 
-    final start = planRun(
-      studies: first.studies,
-      workcenters: workcenters,
-    ).start;
-    if (start == null) return first;
-
-    // **Readiness past the last takt period is asked of the plan the engine will
-    // make** (§7.2), from the same studies, so the two cannot disagree about
-    // where a study starts.
-    final settled = assembleAt(start);
-    final plan = planRun(studies: settled.studies, workcenters: workcenters);
+    // **Readiness asks the takt of the plan the engine will make** (§7.2), from
+    // the same studies, so the two cannot disagree about where a study starts.
+    // Asked of whichever studies assembled, so one that is not ready for another
+    // reason does not hide this one's.
+    final settled = assembleAt(plan);
     return settled.blockingEndedCadences(
-      start: plan.start ?? start,
-      startByStudy: plan.startByStudy,
+      planRun(studies: settled.studies, workcenters: workcenters),
     );
   }
 }

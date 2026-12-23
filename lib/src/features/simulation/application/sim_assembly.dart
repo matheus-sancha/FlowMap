@@ -13,11 +13,13 @@ import '../../demand/application/demand_table.dart';
 import '../../flow/application/flow_view.dart' show flowStepTitle;
 import '../../flow/application/takt_balance.dart';
 import '../../schedules/application/takt_schedule.dart';
+import 'engine.dart' show RunPlan;
 import 'sim_model.dart';
 
 /// Why a study cannot be run.
 enum SimAssemblyProblem {
-  /// No takt covers the study's start, so there is no release cadence (§7.2).
+  /// No takt covers the study's start and none begins after it in time, so it
+  /// would open nothing (§7.2).
   noTakt,
 
   /// The sequence is empty; there is nothing to release.
@@ -107,23 +109,24 @@ class SimRunInput {
   bool get canRun =>
       studies.isNotEmpty && readiness.every((study) => study.isReady);
 
-  /// This input with every study that would start **past its line's last takt
-  /// period** blocked, given where each one starts (§7.2, §11.1).
+  /// This input with every study blocked that would open nothing, because **no
+  /// takt covers its own start in [plan] and none begins in time** (§7.2).
   ///
-  /// The takt is not carried forward, so such a study opens no order at all. It
-  /// is asked here rather than in [assembleSimStudy] because the start comes out
-  /// of the assembled study: a need date past the last period is fine while the
+  /// It is asked here rather than in [assembleSimStudy] because the start comes
+  /// out of the assembled study: a need date no period covers is fine while the
   /// orders for it open inside one.
-  ///
-  /// [start] is the run's own, which is where the engine puts a study
-  /// [startByStudy] does not name.
-  SimRunInput blockingEndedCadences({
-    required DateTime start,
-    required Map<String, DateTime> startByStudy,
-  }) {
+  SimRunInput blockingEndedCadences(RunPlan plan) {
+    final start = plan.start;
+    if (start == null) return this;
+    final guard = plan.guardFrom(start);
     final ended = {
       for (final study in studies)
-        if (study.cadenceIsOverAt(startByStudy[study.id] ?? start)) study.id,
+        // The run's own start is where the engine puts a study it cannot cost.
+        if (study.cadenceIsOverAt(
+          plan.startByStudy[study.id] ?? start,
+          guard: guard,
+        ))
+          study.id,
     };
     if (ended.isEmpty) return this;
     return SimRunInput(
@@ -237,6 +240,10 @@ class SimResourceContext {
 ///
 /// Returns null when it cannot be run; [problems] then says why, so the
 /// readiness panel can name the reason rather than the run failing silently.
+///
+/// [asOf] is this study's own start (§7.8), and it decides which takt the study
+/// states as its first. Until a plan has found that start it is the first need
+/// date, and the study is assembled again once one has.
 SimStudy? assembleSimStudy({
   required Study study,
   required List<FlowNode> nodes,
@@ -255,10 +262,10 @@ SimStudy? assembleSimStudy({
     return null;
   }
 
-  // Past the last period this answers with the last one, which is provisional:
-  // [asOf] may be a need date whose orders open well inside the schedule.
-  // `SimRunInput.blockingEndedCadences` judges the real start.
-  final takt = taktSchedule.taktOn(asOf);
+  // Only a line with no takt at all is refused here. Where [asOf] is outside
+  // every period this still answers with one, and whether the study opens
+  // anything is `SimRunInput.blockingEndedCadences`' question.
+  final takt = taktSchedule.firstTaktFrom(asOf);
   if (takt == null) {
     report(SimAssemblyProblem.noTakt);
     return null;
@@ -453,8 +460,8 @@ SimStudy? assembleSimStudy({
     // Resolved here for the same reason the single interval was: the engine is
     // handed durations rather than a schedule to interpret.
     //
-    // Against *one* working day — the pace setter's at [asOf] — rather than
-    // re-reading its staffing period by period. That axis is unchanged by this
+    // Against *one* working day — the pace setter's at the run's start — rather
+    // than re-reading its staffing period by period. That axis is unchanged by this
     // round: the day has always been resolved once, and a workcenter whose
     // staffing changes mid-run already reports one figure here.
     taktPeriods: [
@@ -478,13 +485,15 @@ SimStudy? assembleSimStudy({
     releaseCalendarId: paceSetter,
     // The takt as it was typed, beside the interval it resolves to (§7.7.2) —
     // **the one this study first releases at**, since §7.9 made the takt the
-    // order's rather than the run's. [asOf] is the study's start on the second
-    // assembly pass, which is where its first slot falls.
+    // order's rather than the run's.
     taktValue: takt.value,
     taktUnit: takt.unit,
     // And when it stops being that figure — the boundary the run crosses now
     // rather than one it ignores (§7.7.3, §7.9).
-    nextTaktChange: taktSchedule.changeAfter(asOf)?.at,
+    // Asked from the first slot, which a start outside every period waits for.
+    nextTaktChange: taktSchedule
+        .changeAfter(takt.startDate.isAfter(asOf) ? takt.startDate : asOf)
+        ?.at,
     paceSetterNodeId: paceNode!.id,
     // Calendar days, which is what the column stores and what every surface
     // showing it says (§7.8, §17.4).

@@ -1595,7 +1595,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get simScheduleTailHelp =>
-      'Takt and workcenter schedule periods stop at that date, so the run carried the last one forward past it. That is not an error — a run goes until the last order completes — but the figures after that date describe capacity nobody has defined. Extend the periods and run again to be sure of them.';
+      'A takt or workcenter schedule stops at that date. A workcenter past the end of its own schedule carries on with its last period; a line past its last takt period opens no more orders. That is not an error — a run goes until the last order completes — but the figures after that date may describe capacity nobody has defined. Extend the periods and run again to be sure of them.';
 
   @override
   String get settingsDisplay => 'Display';

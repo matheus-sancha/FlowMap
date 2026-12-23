@@ -8,6 +8,7 @@ import 'package:flowmap/src/features/resources/data/resources_repository.dart';
 import 'package:flowmap/src/features/schedules/data/schedules_repository.dart';
 import 'package:flowmap/src/features/simulation/application/engine.dart';
 import 'package:flowmap/src/features/simulation/application/sim_assembly.dart';
+import 'package:flowmap/src/features/simulation/application/sim_result.dart';
 import 'package:flowmap/src/features/simulation/application/simulation_providers.dart';
 import 'package:flowmap/src/features/simulation/data/simulation_repository.dart';
 import 'package:flowmap/src/features/studies/data/studies_repository.dart';
@@ -89,15 +90,19 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> taktFor(String line, {double hours = 6, DateTime? until}) =>
-      schedules.createTaktPeriod(
-        projectId: projectId,
-        productionLineId: line,
-        startDate: DateTime(2026),
-        endDate: until ?? DateTime(2026, 12, 31),
-        takt: hours,
-        unit: TaktUnit.hours,
-      );
+  Future<void> taktFor(
+    String line, {
+    double hours = 6,
+    DateTime? from,
+    DateTime? until,
+  }) => schedules.createTaktPeriod(
+    projectId: projectId,
+    productionLineId: line,
+    startDate: from ?? DateTime(2026),
+    endDate: until ?? DateTime(2026, 12, 31),
+    takt: hours,
+    unit: TaktUnit.hours,
+  );
 
   /// A two-step study with two orders of one part, flagged for the run.
   Future<String> seedStudy({
@@ -571,6 +576,142 @@ void main() {
           'B': [SimAssemblyProblem.noTakt],
         },
       );
+    });
+
+    test('and named while another study is not ready either', () async {
+      // Fixing one study only to be told about the next is two trips to a panel
+      // that knew both.
+      await taktFor(lineId);
+      await taktFor(otherLineId, until: DateTime(2026, 6, 30));
+      await seedStudy(name: 'A', line: lineId, targets: [cladId, millId]);
+      await seedStudy(name: 'B', line: otherLineId, targets: [cladId]);
+      await resources.deleteWorkcenter(millId);
+
+      final input = await simulation.assembleRun(projectId);
+
+      expect(
+        {for (final study in input.readiness) study.name: study.problems},
+        {
+          'A': [SimAssemblyProblem.unboundStep],
+          'B': [SimAssemblyProblem.noTakt],
+        },
+      );
+    });
+  });
+
+  group('readiness before the first takt period and in a gap (§7.2)', () {
+    // The same rule as past the last one. A study here is needed on 20 and 21
+    // August with four hours of work, so it starts on the evening of the 19th.
+
+    SimRunResult runOf(SimRunInput input) => runSimulation(
+      studies: input.studies,
+      workcenters: input.workcenters,
+    );
+
+    test('a run that starts before a line s takt does not block it', () async {
+      // The run's clock starts in March with the first study. The second line
+      // states no takt until July, and its study does not start until August.
+      await taktFor(lineId);
+      await taktFor(otherLineId, from: DateTime(2026, 7));
+      await seedStudy(
+        name: 'A',
+        line: lineId,
+        firstNeed: DateTime(2026, 3, 20),
+      );
+      final later = await seedStudy(name: 'B', line: otherLineId);
+
+      final input = await simulation.assembleRun(projectId);
+      expect(input.readiness.expand((r) => r.problems), isEmpty);
+      expect(input.canRun, isTrue);
+
+      final result = runOf(input);
+      final released = [
+        for (final order in result.orders)
+          if (order.studyId == later) order.released,
+      ];
+      expect(released.map((at) => (at?.month, at?.day)), [(8, 19), (8, 20)]);
+      expect(result.undelivered, isEmpty);
+    });
+
+    test('and it states the takt of its own start, not the run s', () async {
+      // A run stores the takt at each study's first release (§7.10). In March
+      // this line is at 3 hours; its study opens in August, at 9.
+      await taktFor(lineId);
+      await taktFor(otherLineId, hours: 3, until: DateTime(2026, 6, 30));
+      await taktFor(otherLineId, hours: 9, from: DateTime(2026, 7));
+      await seedStudy(
+        name: 'A',
+        line: lineId,
+        firstNeed: DateTime(2026, 3, 20),
+      );
+      await seedStudy(name: 'B', line: otherLineId);
+
+      final later = (await simulation.assembleRun(projectId)).studies.last;
+
+      expect(later.taktValue, 9);
+      expect(later.releaseInterval, const Duration(hours: 9));
+      expect(later.nextTaktChange, isNull);
+    });
+
+    test('a first need date in a gap does not block a covered start', () async {
+      await taktFor(lineId, hours: 1, until: DateTime(2026, 8, 19));
+      await taktFor(lineId, hours: 1, from: DateTime(2026, 9));
+      await seedStudy(name: 'Current state', line: lineId);
+
+      final input = await simulation.assembleRun(projectId);
+      expect(input.canRun, isTrue);
+
+      final result = runOf(input);
+      expect(result.orders.map((o) => o.released?.day), [19, 19]);
+      expect(result.undelivered, isEmpty);
+    });
+
+    test('a start in a gap waits for the next period', () async {
+      await taktFor(lineId, until: DateTime(2026, 8, 15));
+      await taktFor(lineId, hours: 9, from: DateTime(2026, 8, 24));
+      await seedStudy(name: 'Current state', line: lineId);
+
+      final input = await simulation.assembleRun(projectId);
+      expect(input.canRun, isTrue);
+      expect(input.studies.single.taktValue, 9);
+
+      final result = runOf(input);
+      expect(result.orders.first.released, DateTime(2026, 8, 24));
+      expect(result.orders.map((o) => o.taktValue), [9, 9]);
+      expect(result.undelivered, isEmpty);
+    });
+
+    test('a start before the first period waits for it', () async {
+      await taktFor(
+        lineId,
+        from: DateTime(2026, 8, 24),
+        until: DateTime(2026, 8, 31),
+      );
+      await taktFor(lineId, hours: 9, from: DateTime(2026, 9));
+      await seedStudy(name: 'Current state', line: lineId);
+
+      final input = await simulation.assembleRun(projectId);
+      expect(input.canRun, isTrue);
+      expect(input.studies.single.taktValue, 6);
+      expect(input.studies.single.nextTaktChange, DateTime(2026, 9));
+
+      final result = runOf(input);
+      expect(result.orders.first.released, DateTime(2026, 8, 24));
+      expect(result.undelivered, isEmpty);
+    });
+
+    test('but one the run would give up before is blocked', () async {
+      // The run's guard is five times its horizon (§7.8), and this horizon is a
+      // day and a bit. Waiting for October, it would stop in August having
+      // opened nothing, and call that demand over capacity.
+      await taktFor(lineId, until: DateTime(2026, 8, 15));
+      await taktFor(lineId, from: DateTime(2026, 10));
+      await seedStudy(name: 'Current state', line: lineId);
+
+      final input = await simulation.assembleRun(projectId);
+
+      expect(input.canRun, isFalse);
+      expect(input.readiness.single.problems, [SimAssemblyProblem.noTakt]);
     });
   });
 

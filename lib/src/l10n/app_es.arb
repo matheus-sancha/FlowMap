@@ -719,7 +719,7 @@
       }
     }
   },
-  "simScheduleTailHelp": "Los periodos de takt y de calendario de los centros de trabajo terminan en esa fecha, así que la simulación prolongó el último más allá de ella. No es un error —una simulación corre hasta que termina el último pedido— pero las cifras posteriores a esa fecha describen una capacidad que nadie ha definido. Amplíe los periodos y vuelva a simular para confirmarlas.",
+  "simScheduleTailHelp": "El calendario de takt o el de algún centro de trabajo termina en esa fecha. Un centro de trabajo que supera el final de su calendario sigue con su último periodo; una línea que supera su último periodo de takt no lanza más pedidos. No es un error —una simulación corre hasta que termina el último pedido— pero las cifras posteriores a esa fecha pueden describir una capacidad que nadie ha definido. Amplíe los periodos y vuelva a simular para confirmarlas.",
   "settingsDisplay": "Presentación",
   "settingsDateFormatHelp": "Cómo se escriben y se leen las fechas en toda la aplicación, incluida la exportación a Excel. Independiente del idioma de la interfaz. Las fechas ISO siempre se aceptan al escribir, sea cual sea el formato elegido.",
   "dateFormatLocale": "Seguir el idioma del sistema",

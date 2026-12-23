@@ -83,6 +83,14 @@ class TaktScheduleSpec {
   /// opens nothing, which is `SimStudy.taktAt`'s answer and not this one's.
   TaktPeriodSpec? taktOn(DateTime date) => schedule.at(date);
 
+  /// The takt a line opens its first order at when it starts on [date]: the one
+  /// covering it, or the next to begin where none does (DESIGN.md §7.2).
+  ///
+  /// Null only where the line states no takt at all.
+  TaktPeriodSpec? firstTaktFrom(DateTime date) =>
+      taktOn(date) ??
+      periods.where((period) => period.startDate.isAfter(date)).firstOrNull;
+
   PeriodLookup<TaktPeriodSpec> lookup(DateTime date) => schedule.lookup(date);
 
   /// When the takt next becomes a **different figure** after [from], and what it

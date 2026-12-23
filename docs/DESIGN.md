@@ -1065,13 +1065,22 @@ remaining orders surface as §7.8's *"N orders never completed"*. That is what
 closed, not still staffed as it last was — and it is why the takt is not carried forward instead:
 §9.2's rule is that forgiving is not guessing.
 
-**Readiness asks the same question, at each study's own start** (#64). A study whose cold start
-(§7.8) falls past its line's last takt period would open nothing at all, so it is not ready:
-*"No takt period covers the day this study would start."* It is judged on the start and not on the
-need date, because an order needed after the last period may well open inside it, and on the study's
-own start rather than the run's, because a run's clock may begin months before that line does.
-Readiness used to carry the last takt forward where the engine did not, so such a study passed,
-ran, and released nothing.
+**Readiness asks the same question, at each study's own start** (#64, #84), and it is one rule
+wherever that start falls. A study is blocked only where the engine would open nothing for it: no takt
+period covers its cold start (§7.8) **and** none begins before the run gives up.
+
+- **Before the first period, or in a gap**, the study is ready and its first order opens when the
+  next period begins. The exception is a period that begins past the run's guard (§7.8): the run
+  would stop first, with nothing opened, and call it demand over capacity.
+- **Past the last period** there is nothing to wait for, so it is not ready: *"No takt period covers
+  the day this study would start."*
+
+It is judged on the start and not on the need date, because an order needed in a gap or after the last
+period may well open inside one, and on the study's own start rather than the run's, because a run's
+clock may begin months before that line does. The takt a study states as its first (§7.10) is read at
+that same start. Readiness used to carry the last takt forward where the engine did not, so a study
+past it passed, ran, and released nothing; and it asked for a takt at the run's start, so a study the
+engine would have run was refused.
 
 **A takt period covers its last day to the end.** Periods are typed as days, inclusive at both ends;
 the engine compares instants. So the assembler hands it the midnight that *closes* the last day, and
@@ -2573,8 +2582,9 @@ Duplication *within* a project is a deep copy with ids intact — no binding nee
 Every study shows a **live readiness panel** splitting issues into:
 
 - **Blocking errors** — a step with no bound workcenter; a date in the demand horizon not covered
-  by a takt or workcenter schedule period; overlapping schedule periods; a part with no process
-  time at a step it must visit; a demand row referencing an unknown part.
+  by a workcenter schedule period; a study with no takt to open its first order at (§7.2);
+  overlapping schedule periods; a part with no process time at a step it must visit; a demand row
+  referencing an unknown part.
 - **Warnings** — occupation > 100 %, need date before material delivery date, unusually large
   changeover.
 
@@ -2594,7 +2604,8 @@ period covering an instant has no cadence there, so it opens nothing: the study 
 period and stops for good where there is none. Carrying the last takt forward would be a guess about
 what the planner meant, which §9.2 forbids, and it would make the takt table the one schedule in this
 app that outlives its own last row. **Readiness follows the same rule** (§7.2): a study that would
-start past its line's last takt period is a blocking error, not a run with nothing in it.
+start past its line's last takt period is a blocking error, not a run with nothing in it, and one that
+would start in a gap waits for the next period as the engine does.
 
 **That failure has its own record on the run**, because this warning cannot carry it:
 `simulation_run_studies.cadence_ended_at` (v22), stated in the header by study, with the date and how
@@ -4176,8 +4187,8 @@ Simulation tab (§12.1) is the first thing in the app that can start one.
 
   **What the second pass settles is smaller since §7.9**: the engine reads the takt at each slot from
   the schedule it was handed, so a run spanning a change no longer depends on this pass to notice
-  one. What it still fixes is each workcenter's productive day and the takt a study reports as its first
-  release's.
+  one. What it still fixes is each workcenter's productive day, at the run's start, and the takt a study
+  reports as its first release's, at the study's own (#84).
 - **Readiness is carried per study, and `canRun` requires all of them.** "A step has no workcenter"
   is not actionable until you know whose step it is, and a run the user asked for over three studies
   that quietly ran two would report a plant that was never contended for (§7.7).
