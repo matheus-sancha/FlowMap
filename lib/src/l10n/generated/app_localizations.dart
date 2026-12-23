@@ -2097,6 +2097,18 @@ abstract class AppLocalizations {
   /// **'Automatic — the busiest step'**
   String get studyPaceSetterAutomatic;
 
+  /// No description provided for @studyPaceSetterLost.
+  ///
+  /// In en, this message translates to:
+  /// **'{target} — no longer in this flow'**
+  String studyPaceSetterLost(String target);
+
+  /// No description provided for @studyPaceSetterDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted workcenter or pool'**
+  String get studyPaceSetterDeleted;
+
   /// No description provided for @simBlocked.
   ///
   /// In en, this message translates to:
@@ -2420,6 +2432,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No step can pace the releases: every one of them is unbound.'**
   String get simProblemNoPaceSetter;
+
+  /// No description provided for @simWarningPaceSetterLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The chosen pacemaker is no longer in this flow, so the study is paced automatically.'**
+  String get simWarningPaceSetterLost;
 
   /// No description provided for @simulationNeverRun.
   ///

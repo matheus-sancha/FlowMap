@@ -1058,6 +1058,21 @@ because someone edited a batch size, and tells nobody, is a gate nobody can reas
 named pacemaker that is no longer in the flow falls back to the derivation rather than failing the
 study — a deleted node should not read as a broken study.
 
+**The fallback is told, and the choice is kept** (#55). It used to be silent: the study held one
+pacemaker, the run used another, and nothing on screen said so.
+
+- **Readiness warns of it** (§11), naming the study. The run is still allowed, at the figures
+  *Automatic* gives.
+- **Study Settings shows the stored choice by name, marked as no longer in this flow**, and never as
+  *Automatic*. Where the workcenter or pool itself was deleted there is no name left, so it says that
+  instead. An archived one still has its name, and one a step still points at still paces the run.
+- **Nothing clears it but the reader choosing another, or *Automatic*.** Putting the step back makes
+  the choice count again and ends the warning. _Rejected: clearing it on the edit that removes the
+  step_, which would lose a setting to a step taken out and put back.
+
+The field offers only what the flow's steps reach, because any other target would be a pacemaker the
+run ignores.
+
 The workcenter is the **busiest step by work content across the whole demand** — `Σ (part_pt × batch)`
 at each step, over every order in the sequence. Deliberately not §8.2's occupation-based bottleneck,
 which is the right answer to a different question: occupation is *per period*, and a run spans years.
@@ -2714,7 +2729,7 @@ Every study shows a **live readiness panel** splitting issues into:
   overlapping schedule periods; a part with no process time at a step it must visit; a demand row
   referencing an unknown part.
 - **Warnings** — occupation > 100 %, need date before material delivery date, unusually large
-  changeover.
+  changeover, a chosen pacemaker that is no longer in the flow (§7.2).
 
 Simulate is disabled while any error stands; each error deep-links to the offending field.
 
@@ -2857,6 +2872,10 @@ button it explained. *Rejected: putting it in Simulation mode above the run*, wh
 puts the reason a button is disabled one click from the button, the exact fault this section
 recorded when the panel sat on a tab the reader was not looking at. The button's tooltip still names
 the first thing in the way: a tooltip is a sentence, the strip is the list.
+
+**A study that runs with a warning gets its own amber band there** (#55), under the red one when both
+show, because Simulate is still enabled and a line under the red heading would read as a reason it is
+not. The one warning so far is a lost pacemaker (§7.2). A study that cannot run says only why.
 
 **The period control is hidden rather than greyed** on the three tabs it does not govern. *This
 reverses this section's own "dimmed rather than hidden, so the strip does not jump"* — the strip no

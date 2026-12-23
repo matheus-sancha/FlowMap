@@ -1620,6 +1620,12 @@ String simProblemLabel(AppLocalizations l10n, SimAssemblyProblem problem) =>
       SimAssemblyProblem.noPaceSetter => l10n.simProblemNoPaceSetter,
     };
 
+/// What to know about a study that runs all the same (DESIGN.md §11).
+String simWarningLabel(AppLocalizations l10n, SimAssemblyWarning warning) =>
+    switch (warning) {
+      SimAssemblyWarning.paceSetterLost => l10n.simWarningPaceSetterLost,
+    };
+
 /// A dash rather than a zero where there is no figure: a zero is a number
 /// someone will add up (§11).
 String _duration(AppLocalizations l10n, Duration? value) =>

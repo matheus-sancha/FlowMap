@@ -1,3 +1,4 @@
+import 'package:flowmap/src/app/tokens.dart';
 import 'package:flowmap/src/common/part_palette.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/features/simulation/application/run_metrics.dart';
@@ -336,6 +337,100 @@ void main() {
       ),
       findsOne,
     );
+  });
+
+  group('a study that runs with a warning (§11)', () {
+    const sentence =
+        'The chosen pacemaker is no longer in this flow, so the study is paced '
+        'automatically.';
+
+    Future<void> strip(
+      WidgetTester tester, {
+      required bool ready,
+      required List<StudyReadiness> readiness,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ReadinessStrip(input: input(ready: ready, readiness: readiness)),
+        ),
+      ),
+    );
+
+    const warned = StudyReadiness(
+      studyId: 'study-1',
+      name: 'Current state',
+      problems: [],
+      warnings: [SimAssemblyWarning.paceSetterLost],
+    );
+
+    testWidgets('says what it is, and is not called unready', (tester) async {
+      await strip(tester, ready: true, readiness: const [warned]);
+
+      expect(warned.isReady, isTrue);
+      expect(find.text('Current state: $sentence'), findsOne);
+      expect(find.textContaining('not ready'), findsNothing);
+      final context = tester.element(find.byType(ReadinessStrip));
+      expect(
+        tester
+            .widget<Material>(
+              find.descendant(
+                of: find.byType(ReadinessStrip),
+                matching: find.byType(Material),
+              ),
+            )
+            .color,
+        FlowStatus.of(context).warning.fill,
+        reason: 'red is for what stops the run',
+      );
+    });
+
+    testWidgets('is told beside one that cannot run', (tester) async {
+      // The blocked study also lost its pacemaker, and gets one line: why it
+      // cannot run.
+      await strip(
+        tester,
+        ready: false,
+        readiness: const [
+          warned,
+          StudyReadiness(
+            studyId: 'study-2',
+            name: 'Future state',
+            problems: [SimAssemblyProblem.unboundStep],
+            warnings: [SimAssemblyWarning.paceSetterLost],
+          ),
+        ],
+      );
+
+      expect(find.text('1 study is not ready to run'), findsOne);
+      expect(
+        find.text(
+          'Future state: A step targets no workcenter, or its pool is empty.',
+        ),
+        findsOne,
+      );
+      expect(find.text('Current state: $sentence'), findsOne);
+      expect(find.textContaining(sentence), findsOne);
+    });
+
+    testWidgets('and a study with neither says nothing', (tester) async {
+      await strip(
+        tester,
+        ready: true,
+        readiness: const [
+          StudyReadiness(studyId: 'study-1', name: 'Fine one', problems: []),
+        ],
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ReadinessStrip),
+          matching: find.byType(Text),
+        ),
+        findsNothing,
+      );
+      expect(tester.getSize(find.byType(ReadinessStrip)).height, 0);
+    });
   });
 
   testWidgets('a ready study is not listed as a problem', (tester) async {
