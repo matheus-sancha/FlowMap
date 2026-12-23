@@ -1633,7 +1633,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get simScheduleTailHelp =>
-      'Los periodos de takt y de calendario de los centros de trabajo terminan en esa fecha, así que la simulación prolongó el último más allá de ella. No es un error —una simulación corre hasta que termina el último pedido— pero las cifras posteriores a esa fecha describen una capacidad que nadie ha definido. Amplíe los periodos y vuelva a simular para confirmarlas.';
+      'El calendario de takt o el de algún centro de trabajo termina en esa fecha. Un centro de trabajo que supera el final de su calendario sigue con su último periodo; una línea que supera su último periodo de takt no lanza más pedidos. No es un error —una simulación corre hasta que termina el último pedido— pero las cifras posteriores a esa fecha pueden describir una capacidad que nadie ha definido. Amplíe los periodos y vuelva a simular para confirmarlas.';
 
   @override
   String get settingsDisplay => 'Presentación';

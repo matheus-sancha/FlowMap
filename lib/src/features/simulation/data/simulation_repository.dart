@@ -206,32 +206,6 @@ class SimulationRepository {
         line.id: line.name,
     };
 
-    // A takt in days means productive days of a workcenter (§6.1), so resolving
-    // one into a duration needs each workcenter's own open time.
-    //
-    // **Read at the run's start, once, and that is now the only thing here that
-    // is.** §7.9 made the *takt* the order's — every period the line states is
-    // resolved and the engine reads the one in force — but a workcenter's own
-    // staffing is a second axis and this round did not touch it. A workcenter
-    // whose shift pattern changes in July still reports one productive day for
-    // the whole run, exactly as it always has, and the takt periods are
-    // resolved against that one figure.
-    Map<String, Duration> openOn(DateTime asOf) => {
-      for (final entry in workcenters.entries)
-        entry.key: entry.value.calendar.openTimePerWorkingDay(asOf),
-    };
-
-    // **The same day, derated once.** Both figures come from the one call above
-    // so a workcenter cannot report an open day the productive one disagrees with
-    // — which is the shape §7.2's cadence defect had.
-    Map<String, Duration> productiveOn(DateTime asOf) => {
-      for (final entry in openOn(asOf).entries)
-        entry.key:
-            entry.value *
-            (workcenters[entry.key]!.schedule.lookup(asOf).period?.availability ??
-                1),
-    };
-
     final demand = <String, _StudyDemand>{};
     for (final study in flagged) {
       demand[study.id] = (
@@ -245,17 +219,32 @@ class SimulationRepository {
       );
     }
 
-    SimRunInput assembleAt(DateTime? runStart) {
+    SimRunInput assembleAt(RunPlan? plan) {
       final assembled = <SimStudy>[];
       final readiness = <StudyReadiness>[];
 
       for (final study in flagged) {
         final rows = demand[study.id]!;
         final problems = <SimAssemblyProblem>[];
-        // The first order of the sequence sets the offset (§7.8), so its need
+        // **The study's own start** (§7.8): in a run of several studies the
+        // clock may begin months before this line does, under another of its
+        // takts or none. The run's is where the engine puts a study it cannot
+        // cost. The first order of the sequence sets the offset, so its need
         // date is the best answer available before a start exists.
         final asOf =
-            runStart ?? rows.orders.firstOrNull?.needDate ?? DateTime.now();
+            plan?.startByStudy[study.id] ??
+            plan?.start ??
+            rows.orders.firstOrNull?.needDate ??
+            DateTime.now();
+
+        // A takt in days means days of a workcenter (§6.1), so resolving one
+        // into a duration needs each workcenter's own.
+        //
+        // **Read once for the study, at its first slot.** §7.9 made the *takt*
+        // the order's, but a workcenter's staffing is a second axis: one whose
+        // shift pattern changes after that slot still reports one day for the
+        // study's whole run, and every takt period is resolved against it.
+        final slot = rows.takt.firstSlotFrom(asOf);
 
         final built = assembleSimStudy(
           study: study,
@@ -270,16 +259,23 @@ class SimulationRepository {
             },
             poolNames: {for (final pool in pools) pool.id: pool.name},
             poolMembers: poolMembers,
-            productivePerWorkingDay: productiveOn(asOf),
+            productivePerWorkingDay: {
+              for (final MapEntry(:key, :value) in workcenters.entries)
+                key:
+                    value.calendar.openTimePerWorkingDay(slot) *
+                    value.schedule.availabilityOn(slot),
+            },
             // What a release slot is measured in (§7.2) — the open clock the
             // engine actually walks, not the productive content of a takt.
-            openPerWorkingDay: openOn(asOf),
-            // Read the same way and at the same instant as the productive day
-            // above, so the cap and the charge cannot disagree (§9.8).
+            openPerWorkingDay: {
+              for (final MapEntry(:key, :value) in workcenters.entries)
+                key: _firstOpenDay(value, slot),
+            },
+            // Read at the same instant as the productive day above, so the cap
+            // and the charge cannot disagree (§9.8).
             rework: {
-              for (final entry in workcenters.entries)
-                entry.key:
-                    entry.value.schedule.lookup(asOf).period?.rework ?? 0,
+              for (final MapEntry(:key, :value) in workcenters.entries)
+                key: value.schedule.reworkOn(slot),
             },
             queues: queues,
             cellNames: cellNames,
@@ -319,7 +315,7 @@ class SimulationRepository {
     }
 
     // Assembled twice, deliberately, and it survives §7.9 with a smaller job.
-    // The run's start is the first order's need date minus its theoretical lead
+    // A study's start is its first order's need date minus its theoretical lead
     // time (§7.8), which cannot be walked until the study has been assembled.
     // So the first pass uses the need date itself and the plan it produces
     // gives the real start.
@@ -327,28 +323,22 @@ class SimulationRepository {
     // **What the second pass now settles is the staffing and the study's stated
     // takt, not which cadence the run keeps.** The engine reads the takt at
     // each slot from the schedule it was handed, so a run spanning a change no
-    // longer depends on this pass to notice. What it still fixes is
-    // `productiveOn` and the `taktValue` a study reports as its first
+    // longer depends on this pass to notice. What it still fixes is each
+    // workcenter's working day and the `taktValue` a study reports as its first
     // release's. There is no third pass: chasing a fixed point across a takt
     // boundary would let two takts argue over one order, which is the
     // mid-flight re-cadencing §18.3 rules out.
     final first = assembleAt(null);
-    if (!first.canRun) return first;
+    final plan = planRun(studies: first.studies, workcenters: workcenters);
+    if (plan.start == null) return first.blockingEndedCadences(plan);
 
-    final start = planRun(
-      studies: first.studies,
-      workcenters: workcenters,
-    ).start;
-    if (start == null) return first;
-
-    // **Readiness past the last takt period is asked of the plan the engine will
-    // make** (§7.2), from the same studies, so the two cannot disagree about
-    // where a study starts.
-    final settled = assembleAt(start);
-    final plan = planRun(studies: settled.studies, workcenters: workcenters);
+    // **Readiness asks the takt of the plan the engine will make** (§7.2), from
+    // the same studies, so the two cannot disagree about where a study starts.
+    // Asked of whichever studies assembled, so one that is not ready for another
+    // reason does not hide this one's.
+    final settled = assembleAt(plan);
     return settled.blockingEndedCadences(
-      start: plan.start ?? start,
-      startByStudy: plan.startByStudy,
+      planRun(studies: settled.studies, workcenters: workcenters),
     );
   }
 }
@@ -360,6 +350,21 @@ typedef _StudyDemand = ({
   Map<String, Map<String, Duration>> processTimes,
   TaktScheduleSpec takt,
 });
+
+/// [workcenter]'s ordinary open day at [slot], or on the first day after it that
+/// has anyone on shift (§7.2).
+///
+/// A pace setter staffed from July has no day in June to space slots by, and an
+/// empty one would put every slot of the run at one instant. Zero where nobody
+/// is on shift from [slot] on.
+Duration _firstOpenDay(SimWorkcenter workcenter, DateTime slot) => [
+  slot,
+  for (final period in workcenter.schedule.periods)
+    if (period.startDate.isAfter(slot)) period.startDate,
+].map(workcenter.calendar.openTimePerWorkingDay).firstWhere(
+  (open) => open > Duration.zero,
+  orElse: () => Duration.zero,
+);
 
 /// The last date every schedule in the run is actually defined for (§11.1).
 ///

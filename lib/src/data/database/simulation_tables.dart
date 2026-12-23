@@ -135,7 +135,7 @@ class SimulationRunStudies extends Table {
 
   TextColumn get name => text()();
 
-  /// The gap between release slots, as resolved at the run's start (§7.2).
+  /// The gap between release slots, as resolved at the study's start (§7.2).
   IntColumn get releaseSeconds => integer()();
 
   /// Whose open time that interval was measured in — the pace setter.

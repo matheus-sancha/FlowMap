@@ -531,7 +531,7 @@ class _RunHeader extends StatelessWidget {
           ),
     ];
     // Only where the change actually falls inside what this run covered. The
-    // column records the schedule's next change after the run's start (§7.7.3),
+    // column records the schedule's next change after the study's start (§7.7.3),
     // and a change three years after the last order is not this run's caveat.
     final taktChange = run.studies
         .map((s) => s.nextTaktChange)

@@ -92,6 +92,17 @@ did. A setup changes that where *Orders at once* is above 1, because its hours u
 the units and no longer are: with a crew no larger any setup raises the figure, and with a larger one
 it still rises if setups are long next to the work.
 
+**A twelfth moves only some runs of several studies, and runs that could not have ended: #84,
+2026-12-23.** Each study's stated takt, and the working day its takts in days are measured in, used to
+be read at the run's start, and are now read at the study's own first slot. The two differ where a line
+changes takt, or a workcenter its shifts, availability or rework, between them. Such a run states the
+takt its study first released at and spaces its slots by the crew of that day. A balance between like
+machines and a queue's stock typed as a quantity, which is worth that many takts (§5.5), follow it too,
+and the study's start with them. A run of one study is unchanged, unless its pace setter had nobody on
+shift at that first slot. A takt in days was then worth nothing, so every order opened together, and an
+order waiting for its material kept the run from ever ending; it now takes the first day there is a
+crew. Runs stored before it keep what they have (§7.10).
+
 ---
 
 ## The state this file was split at
