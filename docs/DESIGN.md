@@ -2684,9 +2684,10 @@ judgeable against what it produces, and a preview with no way back to the mappin
 - **A workbook is read as the program that wrote it shows it** (#63, `xlsx_reader.dart`). Excel,
   LibreOffice and Google Sheets write the same sheet in different ways, so this covers shared, inline
   and rich text, the 1904 date system, and a cell that does not say where it is. A formula gives the
-  value it last came to; one that was never calculated gives its text, which the preview
-  flags where it wants a number or a date; a blank would pass for a skipped step. `[h]:mm:ss` gives hours past 24, so a process time of
-  `55:00:00` arrives as one and not as a day in 1900. An error value arrives as its text (`#N/A`).
+  value it last came to; one that was never calculated gives its text, which the preview flags where
+  it wants a number or a date, since a blank would pass for a skipped step. `[h]:mm:ss` gives hours
+  past 24, so a process time of `55:00:00` arrives as one and not as a day in 1900. An error value
+  arrives as its text (`#N/A`).
 - **A file that cannot be read says which way**: the wrong type, not a workbook (an old `.xls` and a
   password look the same from here), damaged, or too large. The limits are 100 MB unpacked, checked
   before unpacking, and five million cells: past those a small file could take all the memory.
