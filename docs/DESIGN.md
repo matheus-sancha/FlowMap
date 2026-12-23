@@ -1053,8 +1053,9 @@ study — a deleted node should not read as a broken study.
 The workcenter is the **busiest step by work content across the whole demand** — `Σ (part_pt × batch)`
 at each step, over every order in the sequence. Deliberately not §8.2's occupation-based bottleneck,
 which is the right answer to a different question: occupation is *per period*, and a run spans years.
-This one needs no period and cannot change under the run's own feet. Ties break by id, so two runs
-of the same study cannot disagree.
+This one needs no period and cannot change under the run's own feet. Ties break by position, so two
+runs of the same study cannot disagree: a step's position is unique within its study (§5.1), where a
+workcenter's id is not, because a flow may visit one machine twice.
 
 **A takt period says how often orders open in it**, so the takt is resolved for every period the
 line states and the slot walk reads the one in force at each slot (§7.9). An order takes the takt it
@@ -1069,7 +1070,7 @@ year at 4 and no run could reach the second period at all.
 
 **An instant no takt period covers has no cadence, and a line with no cadence opens nothing.** The
 study looks again at the start of the next period; where there is none, it stops releasing and its
-remaining orders surface as §7.8's *"N orders never completed"*. That is what
+remaining orders surface as §7.8's *"N orders were never delivered"*. That is what
 `WorkcenterScheduleSpec` already does one level down — a workcenter whose schedule has run out is
 closed, not still staffed as it last was — and it is why the takt is not carried forward instead:
 §9.2's rule is that forgiving is not guessing.
@@ -1377,6 +1378,18 @@ The run ends when every order in every selected study is delivered,
 with a hard guard (≈5× the horizon implied by demand) that aborts and reports "demand exceeds
 capacity — N orders never completed" rather than looping forever.
 
+**A run can also run dry, and that is not a completed run** (#66). A line whose takt schedule ends
+opens nothing more (§7.2), and an order waiting at a workcenter that never opens again has no event
+left to move it. Lines that cross can also block each other for good, each workcenter holding a
+finished order the other's full lane has no room for. Nothing fires the guard: the events simply end
+with orders outstanding. So `SimRunResult.completed` asks for both, no abort **and** every order
+delivered, and the banner that states an abort states this too: *"N orders were never delivered, and
+the run had nothing left to do"*. The banner lists those three as things to check rather than naming
+one, because the run doesn't know which it was; detecting the mutual block and naming its
+workcenters is #88. Such a run read as complete before, and the page showed only a low on-time
+figure. **It is read off the orders, not stored**, so a run stored before this says it on reopening.
+_Rejected: an abort reason of its own._ Nothing was aborted, and only new runs could carry it.
+
 ### 7.9 Theoretical lead time — one walk, two answers
 
 **Two questions are asked of this walk and they want different contents**, so it
@@ -1635,6 +1648,15 @@ workcenter that queued most — so the pool is a suffix on the Workcenter cell, 
 `DataTable` row is a fixed height. The Gantt does group, because flow order has already put a pool's
 machines together and it has no ranking to lose (§8.6).
 
+- **What an order spent at a workcenter is queue + processing + blocked** (#66). Blocked is the order
+  held after its work because the lane ahead was full (§5.5), and with it the three add up to the
+  order's whole lead time. Leaving it out ranked a jammed workcenter below ones that cost the flow
+  less, in the one ranking that exists to show it. It is read off the steps, so on a filtered view it
+  is the slice's, where the Queue table's Blocked column is the whole run's (§12.1). A workcenter
+  still holding an order when the run stops has that time on the step as well as on its total. An
+  order still *waiting* then has no step, so its wait is in neither ranking.
+- **A tie in either ranking goes by name, then id**, so a list cannot reorder itself between two reads
+  of one run.
 - **OTD counts over every order, not the delivered ones.** An order that never came out is not on
   time, whatever its need date says. Averaging float over the delivered ones alone, on the other
   hand, is right: an undelivered order has no float, and inventing one would flatter the run.
@@ -2784,8 +2806,8 @@ apart at a glance.
 **The results are five tabs**: Simulation Overview, Production Plan, Production Gantt, Occupation,
 Delivery Float. The destination is *Simulation results* and its first tab is *Simulation Overview*,
 deliberately not the same words, so the way in and the first thing inside never read as one thing.
-The run header, the abort banner and the headline stay above the strip, because they describe *the
-run* rather than a view of it.
+The run header, the incomplete-run banner and the headline stay above the strip, because they
+describe *the run* rather than a view of it.
 
 **Readiness is a strip under the app bar**, whenever any study cannot run, naming each study and its
 first problem. It replaces `_RunSettingsButton` — a badge over a panel, two clicks from the disabled
@@ -2941,8 +2963,8 @@ they narrow the same set of orders the period already did.
 
 **A lane is kept by the steps that name it, not by its study.** A queue belongs to the workcenter it
 stands in front of since v19 (§7.3), so `simulation_run_lanes` writes one row per *target* and stamps
-it with whichever study was written last — on the real run eight of ten lanes carry one study's id
-and two carry the other's. Filtering by study therefore took most of the queues away, which the field
+it with only one of the studies that share it — on the real run eight of ten lanes carry one
+study's id and two carry the other's. Filtering by study therefore took most of the queues away, which the field
 reported as *"when filtering one study, I can't see the CLAD pool queue"*. A step records the lane
 the order actually waited in and is the same thing the band is placed by, so a lane is in the slice
 exactly when an order in the slice queued there. Open stays follow their order, since an order the
@@ -3000,8 +3022,8 @@ be a chart lying to whoever opened the app next.
 
 **A run has two views of it, switched by a segmented control**: Results and Gantt (§8.6). What sits
 *above* the control is what describes the run rather than a view of it — the timestamp and dispatch
-line, the abort banner and the headline — so those stay put across the switch and only the body
-beneath them changes. The Gantt then takes the full body height, which is what removes the height
+line, the incomplete-run banner and the headline — so those stay put across the switch and only the
+body beneath them changes. The Gantt then takes the full body height, which is what removes the height
 cap, the second vertical scrollbar and the nested scroll it would have needed as one more section
 under the production plan.
 
@@ -3166,13 +3188,15 @@ Start Date ascending is its honest default. #7 and #10 do not disagree; the tab 
 
 **Sorting lives in one widget**, `SortableResultTable` in `result_table.dart`, rather than in each
 of the five call sites — which would otherwise be five copies of the same toggle and five chances to
-get it subtly different. Two of its rules are worth stating because both fail quietly:
+get it subtly different. Three of its rules are worth stating because all fail quietly:
 
 - **A new column starts ascending** rather than inheriting the previous column's direction, or the
   first press sorts it the way nobody asked and the second press is the one that looks like it
   worked.
 - **A column whose sort key is null does not sort and shows no arrow.** A heading that reorders
   nothing is worse than one that cannot be pressed.
+- **Rows that tie keep the order they arrived in**, in both directions. The rankings settle their own
+  ties (§8.1.1), and Dart's `List.sort` undoes that past thirty-two rows.
 
 **And one hazard the parts table has that the others do not.** Its swatch is the Gantt's legend
 (§8.6), keyed on a part's position in `metrics.parts` — so handing `_PartSwatch` the *displayed* row
@@ -4616,8 +4640,9 @@ would corrupt.
   nothing and every workcenter of a v19 run speaks for itself; the 35 runs made before v19 keep the
   single rule they really were made with, and it fills in for them per workcenter.
 - **`SimLane.study_id` and `SimLane.position` are kept and no longer read.** v19 made a queue belong
-  to a target, so a lane's study is whichever one was written last — on the newest stored run, eight
-  of ten lanes carry one study's id and two carry the other's. Two surfaces went on asking it and
+  to a target, so a lane's study is only one of those that share it: the first to name the target,
+  and on a run stored before #66 the last — on one of those, eight of ten lanes carry one study's id
+  and two carry the other's. Two surfaces went on asking it and
   both were wrong (§7.5). They are **recovery-only**: they say which node a lane was and where it sat
   on that study's spine at the time, which is the only way back to a pre-v19 run's shape. Nothing may
   read either for behaviour.
