@@ -1086,8 +1086,7 @@ void main() {
 
         final ends = {
           for (var h = 0; h < 12 * 24; h += 3)
-            if (end(DateTime(2026, 7, 20, h)) case final done?)
-              DateTime(2026, 7, 20, h): done,
+            DateTime(2026, 7, 20, h): ?end(DateTime(2026, 7, 20, h)),
         };
         for (var i = 0; i < 12 && ends.isNotEmpty; i++) {
           final from = any(ends.keys.toList());
