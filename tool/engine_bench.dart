@@ -1,7 +1,10 @@
 /// How long the engine takes on a queue-heavy plant (DESIGN.md §14).
 ///
 ///     dart compile exe tool/engine_bench.dart -o /tmp/engine_bench
-///     /tmp/engine_bench [orders] [runs]
+///     TZ=UTC /tmp/engine_bench [orders] [runs]
+///
+/// Without `TZ`, Linux looks the zone up again for every local date, and most of
+/// what is measured is that.
 ///
 /// Compiled, because that is what ships: the test VM is several times slower.
 /// 2000 orders through 10 steps, each a pool of 5 workcenters, released faster
