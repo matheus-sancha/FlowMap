@@ -395,6 +395,8 @@ class FlowStepView {
     required this.productivePerWorkingDay,
     required this.openInPeriod,
     required this.capacityInPeriod,
+    this.labourPaced = false,
+    this.crewInPeriod = 1,
     required this.operatorsAllocated,
     required this.operatorsPerShift,
     required this.availability,
@@ -567,7 +569,24 @@ class FlowStepView {
   /// The flow equivalent deliberately does **not** use it. `FE_pt` is one takt
   /// of a *machine's* capacity (§6.1), because the dummy part is one piece and
   /// one piece runs on one machine.
+  ///
+  /// **In operator-hours where the operators set the pace** (§7.5), as the run
+  /// counts it: each open hour weighted by the crew on it, and not multiplied by
+  /// the workcenter's units.
   final Duration capacityInPeriod;
+
+  /// Whether the crew is this step's throughput (§7.5), so [capacityInPeriod]
+  /// is in operator-hours. True of a pool with any member paced that way.
+  final bool labourPaced;
+
+  /// How many hours of [capacityInPeriod] one open hour is worth: the crew at an
+  /// operator-paced step, averaged over the open time where the shifts differ,
+  /// and 1 at every other. In a pool it is averaged over the members as well,
+  /// a machine-paced one counting as 1.
+  ///
+  /// What a changeover is multiplied by to be weighed against that capacity,
+  /// because it holds the whole crew for as long as it lasts (§7.5).
+  final double crewInPeriod;
 
   /// Operators across the target, summed over a pool's members for the same
   /// reason (§7.5).
@@ -863,6 +882,7 @@ class WorkcenterContext {
     required this.calendar,
     required this.schedule,
     this.typeName,
+    this.labourPaced = false,
   });
 
   final Workcenter workcenter;
@@ -872,6 +892,10 @@ class WorkcenterContext {
   /// The name of the workcenter's type, resolved by the repository. The
   /// workcenter itself carries only the type's id, and this layer cannot query.
   final String? typeName;
+
+  /// Whether that type's crew is its throughput (§7.5), which decides the unit
+  /// its capacity is counted in.
+  final bool labourPaced;
 }
 
 /// Builds the map (DESIGN.md §5.4, §6.1, §7.3).
@@ -1136,6 +1160,13 @@ FlowStepView _buildStep({
   // units into the clock instead would also stretch the release cadence, since
   // §7.2 measures a takt in days on the pace setter's productive day — and how
   // many machines a workcenter has is not how long its day is.
+  //
+  // **Where the operators set the pace the crew is the capacity** (§7.5), and
+  // units do not multiply it: two benches sharing one crew are not two crews.
+  // The engine's `capacityOf` is the same rule, and the two have to agree or a
+  // crew of three reads three times as busy here as on the run's own grid.
+  var clockInPeriod = Duration.zero;
+  var labourPaced = false;
   final capacityMembers = node.poolId != null
       ? (poolMembers[node.poolId] ?? const <String>[])
       : [?targetId];
@@ -1145,10 +1176,20 @@ FlowStepView _buildStep({
     if (member == null) continue;
     final lookup = member.schedule.lookup(asOf);
     if (lookup.isMissing) continue;
-    capacityInPeriod +=
+    final units = member.labourPaced ? 1 : member.workcenter.parallelCapacity;
+    final clock =
         member.calendar.openTimeBetween(asOf, until) *
         lookup.period!.availability *
-        member.workcenter.parallelCapacity;
+        units;
+    clockInPeriod += clock;
+    if (member.labourPaced) {
+      labourPaced = true;
+      capacityInPeriod +=
+          member.calendar.operatorTimeBetween(asOf, until) *
+          lookup.period!.availability;
+    } else {
+      capacityInPeriod += clock;
+    }
     operatorsAllocated += lookup.period!.operatorsPerShift.fold(
       0,
       (sum, count) => sum + count,
@@ -1264,6 +1305,10 @@ FlowStepView _buildStep({
     productivePerWorkingDay: productivePerDay,
     openInPeriod: openInPeriod,
     capacityInPeriod: capacityInPeriod,
+    labourPaced: labourPaced,
+    crewInPeriod: clockInPeriod == Duration.zero
+        ? 1
+        : capacityInPeriod.inMicroseconds / clockInPeriod.inMicroseconds,
     operatorsAllocated: operatorsAllocated,
     operatorsPerShift: operators,
     availability: availability,

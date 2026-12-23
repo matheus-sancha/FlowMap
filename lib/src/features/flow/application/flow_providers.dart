@@ -209,10 +209,12 @@ final flowViewProvider = FutureProvider.family<FlowView?, String>((
   final pools = ref.watch(poolsProvider(project.plantId)).value;
   final membership = ref.watch(poolMembershipProvider(project.plantId)).value;
   final types = ref.watch(workcenterTypesProvider).value;
+  final labourPacedTypes = ref.watch(labourPacedTypeIdsProvider).value;
   if (workcenters == null ||
       pools == null ||
       membership == null ||
-      types == null) {
+      types == null ||
+      labourPacedTypes == null) {
     return null;
   }
 
@@ -256,6 +258,7 @@ final flowViewProvider = FutureProvider.family<FlowView?, String>((
       calendar: calendar,
       schedule: await schedules.loadWorkcenterSchedule(project.id, id),
       typeName: typeNames[workcenter.typeId],
+      labourPaced: labourPacedTypes.contains(workcenter.typeId),
     );
   }
 

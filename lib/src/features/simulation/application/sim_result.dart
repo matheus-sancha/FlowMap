@@ -44,7 +44,9 @@ class SimOrderStep {
   /// (§7.6).
   final bool changeoverIncurred;
 
-  /// What that changeover cost, in seconds of the workcenter's open time.
+  /// What that changeover cost, in seconds of the workcenter's open time — once
+  /// per person on the crew at an operator-paced workcenter, which it holds
+  /// whole (§7.5). The same unit as [processSeconds], so the two add.
   ///
   /// Null only on a run read back from before v17 — a fresh run always states
   /// it, including as zero. That is the distinction the column exists to keep:
@@ -52,7 +54,8 @@ class SimOrderStep {
   final int? changeoverSeconds;
 
   /// What the **work** cost here, in seconds of the workcenter's open clock —
-  /// changeover excluded (§7.4).
+  /// changeover excluded (§7.4). In operator time at an operator-paced
+  /// workcenter: what the crew spent between them (§7.5).
   ///
   /// [occupied] is the same work laid on the calendar and is therefore longer
   /// by whatever closed time it crossed; this is the figure that says what the
