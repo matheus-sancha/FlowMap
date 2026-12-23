@@ -1832,6 +1832,16 @@ therefore goes **ragged** — a workcenter whose schedule stops a year earlier i
 *blank* past it rather than zero, which is this section's own distinction between
 nobody has said and said zero.
 
+**Blank is for a month with nothing in it, never for load with nowhere to go.** Orders still queue at
+a workcenter in a month it is shut, or past the end of its schedule, and dropping those cells took
+the load out of the row and out of the row's TOTAL while the TOTAL row went on counting it. The rows
+stopped adding up, and the overload a shutdown causes was the one the grid could not show. Such a
+cell is drawn. It has no ratio, because there is nothing to divide by, and it is **over by
+definition**: the red band whatever the thresholds are, `>100%` under `%`, and the hours and the gap
+as they stand (`40/0`, `-40` h). It ranks above every ratio, both in the order the grid arrives in
+and when a month is sorted. §8.4 keeps a dash for a shut workcenter because the Summary's ranking
+picks one bottleneck; this grid picks nothing, so it has no real constraint to hide.
+
 A workcenter with **no schedule in any project is left out entirely**: it is
 *unmodelled*, not idle, and a row of zeroes would invent a machine nobody has
 said anything about. On the live plant that is 24 of 42 workcenters; 18 are

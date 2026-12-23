@@ -150,7 +150,11 @@ class _OccupationViewState extends State<OccupationView> {
       // **Three bands, from the project's own two thresholds** (v29) — the
       // float matrix's shape next door. `FlowStatus` is picked rather than
       // derived, so re-seeding the chrome cannot move a band (#8).
+      //
+      // **Load in a month with no hours is over, whatever the red threshold
+      // says**: there is no ratio for it to reach.
       final (Color background, Color foreground) = switch (ratio) {
+        null when cell.isOver => (status.critical.fill, status.critical.ink),
         null => (
           theme.colorScheme.surfaceContainerHighest,
           theme.colorScheme.outline,
@@ -175,7 +179,9 @@ class _OccupationViewState extends State<OccupationView> {
       // has to be told which way round it is. Demand above, capacity below.
       final (String text, String? subtext) = switch (_unit) {
         OccupationUnit.percent => (
-          ratio == null ? '—' : '${(ratio * 100).round()}%',
+          ratio == null
+              ? (cell.isOver ? '>100%' : '—')
+              : '${(ratio * 100).round()}%',
           null,
         ),
         OccupationUnit.hours => (
@@ -254,9 +260,10 @@ class _OccupationViewState extends State<OccupationView> {
       rows.sort((a, b) {
         // A row with nothing in that month sorts last either way — it is an
         // absence, not a value of zero, the same call the combined plan makes
-        // about an empty release slot.
-        final ka = a.cells[month]?.ratio;
-        final kb = b.cells[month]?.ratio;
+        // about an empty release slot. Load with no capacity is not an absence
+        // and ranks above every ratio.
+        final ka = a.cells[month]?.severity;
+        final kb = b.cells[month]?.severity;
         if (ka == null || kb == null) {
           return ka == null ? (kb == null ? 0 : 1) : -1;
         }

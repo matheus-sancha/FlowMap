@@ -107,9 +107,10 @@ class OccupationRow {
   /// the row header, and null when there is nothing to qualify.
   final String? qualifier;
 
-  /// By month. A month the row has no capacity in is absent rather than zero:
-  /// a workcenter that did not exist yet and a workcenter asked for nothing are
-  /// different facts, and only one of them is a finding.
+  /// By month. A month the row has neither capacity nor load in is absent rather
+  /// than zero: a workcenter that did not exist yet and a workcenter asked for
+  /// nothing are different facts, and only one of them is a finding. A month with
+  /// load and no capacity is a finding, and is here (see [OccupationCell.isOver]).
   final Map<DateTime, OccupationCell> cells;
 
   /// This row across every month shown — the frozen TOTAL column (#14).
@@ -147,7 +148,7 @@ class OccupationRow {
     );
   }
 
-  /// The worst month this row had, for the sort the grid arrives on.
+  /// The worst ratio this row had, for the sort the grid arrives on.
   double? get peak {
     double? worst;
     for (final cell in cells.values) {
@@ -205,6 +206,15 @@ class OccupationCell {
   /// Asked over open, or null where the workcenter had no open time at all.
   double? get ratio =>
       open == Duration.zero ? null : asked.inSeconds / open.inSeconds;
+
+  /// Asked for more than it had. **True of any load in a month with no open time
+  /// at all**, which is over with no [ratio] to say by how much.
+  bool get isOver => asked > open;
+
+  /// What a worst-first order ranks by: [ratio], and above every ratio where
+  /// there is load and nothing to carry it. Null where nothing was asked of
+  /// nothing.
+  double? get severity => ratio ?? (isOver ? double.infinity : null);
 
   /// The filtered orders' share of this cell, for the fill along its base.
   double get share =>
@@ -406,9 +416,26 @@ OccupationGrid? occupationGrid({
 
   Map<DateTime, OccupationCell> cellsFor(Iterable<String> ids) => {
     for (final month in months)
-      if (cellFor(ids, month) case final cell when cell.open > Duration.zero)
+      // **Load with no capacity stays.** Dropped, it left its own row and that
+      // row's TOTAL while the TOTAL row went on counting it, so the overload a
+      // shutdown causes was the one thing the grid could not show.
+      if (cellFor(ids, month) case final cell
+          when cell.open > Duration.zero || cell.asked > Duration.zero)
         month: cell,
   };
+
+  // Worst first: the row a reader came for is the one at the top, and #10's
+  // rule leaves the grid sortable from there. A row asked for work in a month it
+  // had no hours in comes before any that had some, and its other months settle
+  // the order among those.
+  int worstFirst(OccupationRow a, OccupationRow b) {
+    int shut(OccupationRow row) =>
+        row.cells.values.any((c) => c.severity == double.infinity) ? 1 : 0;
+    final byShut = shut(b).compareTo(shut(a));
+    if (byShut != 0) return byShut;
+    final byPeak = (b.peak ?? -1).compareTo(a.peak ?? -1);
+    return byPeak != 0 ? byPeak : a.name.compareTo(b.name);
+  }
 
   final rows = <OccupationRow>[];
   switch (grouping) {
@@ -424,12 +451,7 @@ OccupationGrid? occupationGrid({
           ),
         );
       }
-      // Worst first: the row a reader came for is the one at the top, and #10's
-      // rule leaves the grid sortable from there.
-      rows.sort((a, b) {
-        final byPeak = (b.peak ?? -1).compareTo(a.peak ?? -1);
-        return byPeak != 0 ? byPeak : a.name.compareTo(b.name);
-      });
+      rows.sort(worstFirst);
 
     case OccupationGrouping.line:
       // Which workcenters each line's studies actually touched. A line depends on
@@ -465,10 +487,7 @@ OccupationGrid? occupationGrid({
           ),
         );
       }
-      rows.sort((a, b) {
-        final byPeak = (b.peak ?? -1).compareTo(a.peak ?? -1);
-        return byPeak != 0 ? byPeak : a.name.compareTo(b.name);
-      });
+      rows.sort(worstFirst);
 
     case OccupationGrouping.type:
       // **The workcenter's own type, not the run's steps.** A machine belongs to a
@@ -501,10 +520,7 @@ OccupationGrid? occupationGrid({
           ),
         );
       }
-      rows.sort((a, b) {
-        final byPeak = (b.peak ?? -1).compareTo(a.peak ?? -1);
-        return byPeak != 0 ? byPeak : a.name.compareTo(b.name);
-      });
+      rows.sort(worstFirst);
   }
 
   return OccupationGrid(
