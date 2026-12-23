@@ -48,12 +48,14 @@ void main() {
     double availability = 1,
     double rework = 0,
     int units = 1,
+    int crew = 1,
+    bool labourPaced = false,
   }) {
     final schedule = WorkcenterScheduleSpec([
       WorkcenterSchedulePeriodSpec(
         startDate: DateTime(2020),
         endDate: DateTime(2030),
-        operatorsPerShift: const [1],
+        operatorsPerShift: [crew],
         availability: availability,
         rework: rework,
       ),
@@ -67,6 +69,7 @@ void main() {
       ),
       schedule: schedule,
       units: units,
+      labourPaced: labourPaced,
     );
   }
 
@@ -1265,6 +1268,40 @@ void main() {
       // The part's own work is still derated, which is the half §4.4 owns: one
       // hour of work at 50 % occupies two, and the setup adds its literal hour.
       expect(at(0.5).steps.single.occupied, const Duration(hours: 3));
+    });
+
+    test('it holds the whole crew where the operators set the pace (§7.5)', () {
+      SimOrderStep at({required bool labourPaced}) => runSimulation(
+        studies: [
+          study(
+            nodes: [
+              step(0, ['W'], changeover: const Duration(hours: 1)),
+            ],
+            parts: {
+              'p1': part('p1', {'W': const Duration(hours: 6)}),
+            },
+            orders: [order(0, 'p1')],
+          ),
+        ],
+        workcenters: {
+          'W': workcenter('W', crew: 3, labourPaced: labourPaced),
+        },
+        start: aug1,
+      ).steps.single;
+
+      // On the clock the setup is the hour that was typed, whoever is there: one
+      // hour of it, then six hours of work between three people.
+      final bench = at(labourPaced: true);
+      expect(bench.occupied, const Duration(hours: 3));
+      // And it spends that hour once per person, so what the step stores is what
+      // three people had to give while it was held: nine operator-hours.
+      expect(bench.changeoverSeconds, 3 * 3600);
+      expect(bench.changeoverSeconds! + bench.processSeconds!, 9 * 3600);
+
+      // A machine's crew only opens the shift, so there is nothing to multiply.
+      final machine = at(labourPaced: false);
+      expect(machine.occupied, const Duration(hours: 7));
+      expect(machine.changeoverSeconds, 3600);
     });
 
     test('a setup in days is that server’s productive day', () {

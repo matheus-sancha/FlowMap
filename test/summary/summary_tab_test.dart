@@ -32,6 +32,7 @@ void main() {
     int operators = 3,
     int visits = 1,
     int missing = 0,
+    bool labourPaced = false,
   }) => TargetOccupation(
     targetId: id,
     title: id,
@@ -42,6 +43,7 @@ void main() {
     availableProductive: available,
     operatorsAllocated: operators,
     partsWithoutTimes: missing,
+    labourPaced: labourPaced,
   );
 
   Future<void> pump(WidgetTester tester, SummaryView summary) async {
@@ -95,6 +97,43 @@ void main() {
     expect(find.text('TTAT'), findsOneWidget);
     expect(find.text('20 orders due'), findsOneWidget);
     expect(find.text('Raw demand takt'), findsOneWidget);
+  });
+
+  testWidgets('only an operator-paced row says its hours are operator-hours', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      SummaryView(
+        start: DateTime(2026, 8, 1),
+        end: DateTime(2026, 8, 31),
+        ordersInPeriod: 20,
+        targets: [
+          target(
+            'INS-01',
+            work: const Duration(hours: 349),
+            available: const Duration(hours: 930),
+            labourPaced: true,
+          ),
+          target(
+            'HBM-04',
+            work: const Duration(hours: 99),
+            available: const Duration(hours: 310),
+          ),
+        ],
+        demandTakt: null,
+      ),
+    );
+
+    // On the two figures of the one row that explain themselves, §7.5.
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Tooltip &&
+            (widget.message ?? '').contains('operator-hours'),
+      ),
+      findsNWidgets(2),
+    );
   });
 
   testWidgets('a takt change in the span is named, not left to an icon', (

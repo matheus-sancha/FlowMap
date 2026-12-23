@@ -445,7 +445,7 @@ abstract class AppLocalizations {
   /// No description provided for @workcenterTypeLabourPacedHelp.
   ///
   /// In en, this message translates to:
-  /// **'Machine Pace: the machine runs at its own rate whoever is standing at it, and the crew only opens the shift — a second operator on one CNC does not double its output. Operator Pace: a bench, a booth or an inspection table, where the crew on shift is the throughput. Process times are entered as one operator\'s work either way.'**
+  /// **'Machine Pace: the machine runs at its own rate whoever is standing at it, and the crew only opens the shift — a second operator on one CNC does not double its output. Operator Pace: a bench, a booth or an inspection table, where the crew on shift is the throughput. Process times are entered as one operator\'s work either way. Setup and teardown are not: they take the time entered however many people are on shift, and hold the whole crew for it.'**
   String get workcenterTypeLabourPacedHelp;
 
   /// No description provided for @workcenterTypeNone.
@@ -1290,6 +1290,12 @@ abstract class AppLocalizations {
     String available,
   );
 
+  /// No description provided for @summaryOperatorHoursHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted in operator-hours, because operators set the pace here: each open hour counts once per person on shift, and a changeover takes the whole crew.'**
+  String get summaryOperatorHoursHelp;
+
   /// No description provided for @summaryPaceSetter.
   ///
   /// In en, this message translates to:
@@ -2055,7 +2061,7 @@ abstract class AppLocalizations {
   /// No description provided for @workcenterParallelCapacityHelp.
   ///
   /// In en, this message translates to:
-  /// **'How many orders this workcenter runs side by side. One is a single machine. Above one it has that many independent units, each paying its own changeovers — and twice the capacity everywhere it is measured. Use a pool instead when the machines are really separate and you want to see which ran what.'**
+  /// **'How many orders this workcenter runs side by side. One is a single machine. Above one it has that many independent units, each paying its own changeovers — and twice the capacity everywhere it is measured, unless operators set the pace: then the crew is the capacity. Use a pool instead when the machines are really separate and you want to see which ran what.'**
   String get workcenterParallelCapacityHelp;
 
   /// No description provided for @studyStartBuffer.

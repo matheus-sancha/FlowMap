@@ -193,7 +193,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get workcenterTypeLabourPacedHelp =>
-      'Ritmo de Máquina: a máquina anda no próprio ritmo seja quem for que esteja nela e a equipe apenas abre o turno — um segundo operador num CNC não dobra a produção. Ritmo de Operador: uma bancada, uma cabine ou uma mesa de inspeção, onde a equipe do turno é a capacidade. Os tempos de processo são informados como o trabalho de um operador nos dois casos.';
+      'Ritmo de Máquina: a máquina anda no próprio ritmo seja quem for que esteja nela e a equipe apenas abre o turno — um segundo operador num CNC não dobra a produção. Ritmo de Operador: uma bancada, uma cabine ou uma mesa de inspeção, onde a equipe do turno é a capacidade. Os tempos de processo são informados como o trabalho de um operador nos dois casos. A preparação e a desmontagem não: duram o tempo informado com quantas pessoas houver no turno, e ocupam a equipe inteira enquanto duram.';
 
   @override
   String get workcenterTypeNone => 'Sem ícone';
@@ -665,6 +665,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get summaryOperatorHoursHelp =>
+      'Em horas-operador, porque aqui os operadores ditam o ritmo: cada hora aberta conta uma vez por pessoa no turno, e um setup ocupa a equipe inteira.';
+
+  @override
   String summaryPaceSetter(String name, String available) {
     return 'Medido em $name, o centro de trabalho mais carregado, que tem $available disponíveis neste período.';
   }
@@ -1115,7 +1119,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get workcenterParallelCapacityHelp =>
-      'Quantas ordens este centro de trabalho processa em paralelo. Uma é uma única máquina. Acima de uma são unidades independentes, cada uma pagando suas próprias trocas de referência — e o dobro da capacidade em tudo que é medido. Use um pool quando as máquinas forem realmente separadas e você quiser ver qual fez o quê.';
+      'Quantas ordens este centro de trabalho processa em paralelo. Uma é uma única máquina. Acima de uma são unidades independentes, cada uma pagando suas próprias trocas de referência — e o dobro da capacidade em tudo que é medido, salvo onde os operadores ditam o ritmo: ali a capacidade é a equipe. Use um pool quando as máquinas forem realmente separadas e você quiser ver qual fez o quê.';
 
   @override
   String get studyStartBuffer => 'Margem de início (dias corridos)';

@@ -1221,9 +1221,25 @@ would divide the crew out twice.
 denominator stays workcenter-hours: it asks a question about the machine, and gets the machine's clock
 on both sides. Occupation asks whether there is enough resource, and gets the resource's.
 
-Every type defaults to Machine Pace, so nothing moved when this shipped. *Changeover is not divided
-by the crew* and stays in workcenter-hours — 3.4 % of the demand on the live plant, and recorded here
-rather than solved.
+Every type defaults to Machine Pace, so nothing moved when this shipped.
+
+**A changeover holds the whole crew, for the time that was typed** (#68). Setup and teardown are not
+divided by the crew: `1 h` holds the workcenter for an hour whoever is there, as it does at every
+other workcenter (§7.6), and what somebody typed keeps its meaning. While it lasts nobody on the crew
+can start the next order, because the workcenter is a single server, so it spends that hour once per
+person: a crew of three gives three operator-hours. That is what a run stores and what the Occupation
+grid and the Summary weigh against a capacity in operator-hours. It was stored in workcenter-hours and
+added to operator-hours, which understated it by the crew: a bench of three doing nothing but
+changeovers all month read 33 % occupied and could not have taken another order.
+
+So at an operator-paced workcenter with one unit, work and changeover together are the crew × the time
+it was held, and occupation is the share of its open time that is spoken for, as it is at a machine.
+
+_Rejected: setup takes one person, and the others are free._ The clock is the same, and occupation
+would then count hours as room that no order can use. It is right only where the rest of the crew
+works somewhere else meanwhile, which needs the shared operator pool rejected below.
+_Rejected: the crew shares the setup, as it shares the work._ It would make every setup already typed
+at such a workcenter shorter by the crew, and move the dates of every run.
 
 **The crew is read where the work starts and held for the whole job**, exactly as availability is,
 and for the reason §4.4 gives for availability: a rate that changes mid-process is a different
@@ -1555,8 +1571,9 @@ something could not be answered without them:
   there. Null is *ungrouped*, never *every pool*, which is the rule below applied a third time.
 - **Per override**: the workcenters that dispatched by something other than the run's rule (§7.4).
   Without them the header would report one rule for a run in which three workcenters used another.
-- **Per step, since v17: what the changeover cost** in seconds, not merely that one happened. The
-  bool was enough while the answer was all-or-nothing; a repeat charged at a percentage (§7.6) is
+- **Per step, since v17: what the changeover cost** in seconds, not merely that one happened, and
+  once per person at an operator-paced workcenter since #68 (§7.5). The bool was enough while the
+  answer was all-or-nothing; a repeat charged at a percentage (§7.6) is
   neither incurred nor not, and the run is the only place the setup rule can be checked against what
   it actually did. `changeover_incurred` survives beside it, because a run made before v17 can
   answer that and can never answer the seconds.
@@ -1666,6 +1683,11 @@ Two rows on the Summary, per takt-schedule period, with a month/quarter view tog
 Both compared against the line's configured takt. The raw figure is what a visitor expects; the
 adjusted one is what actually matters under a mixed part mix.
 
+**Available time here is always on the clock**, also where the busiest workcenter is operator-paced and
+its row in the table is in operator-hours (§7.5). A takt is the time between two orders, and the
+configured one is resolved against that workcenter's working day, so operator-hours over orders would
+show a crew of three a takt three times too long.
+
 ### 8.3 Capacity glossary — three distinct terms
 
 | Term | Kind | Meaning |
@@ -1675,7 +1697,9 @@ adjusted one is what actually matters under a mixed part mix.
 | **Utilization** | simulated output | busy time ÷ open time observed in a run |
 
 Both denominators are **unit-hours**: a workcenter with `parallel_capacity` 2 has twice the available
-time and twice the open time, because both numerators are summed across its units (§3.1).
+time and twice the open time, because both numerators are summed across its units (§3.1). The exception
+is Occupation where the operators set the pace: its hours are **operator-hours**, on the Summary and on
+the grid alike, and units do not multiply them (§7.5).
 
 Occupation and Utilization differ whenever sequencing or starvation gets in the way. Defined once
 in an in-app glossary and translated consistently across en/es/pt.
@@ -1692,6 +1716,15 @@ occupation = required ÷ available
 
 - **Availability appears once, in the denominator.** The part's own time is left alone. Applying it
   to both sides is §4.4's oldest trap and would square the loss.
+- **In operator-hours where the operators set the pace** (§7.5, #68). There `available` weights each
+  open hour by the crew on it, and a changeover counts once per person, exactly as the run's grid
+  counts both, so the two give one occupation for one load. (What still parts them, there as at a
+  machine, is availability: the formula above derates a changeover by it and a run does not, #70.)
+  The Summary used to divide one operator's
+  hours of work by the workcenter's open time, so a bench with a crew of three read three times too
+  busy, could be named the bottleneck for it, and then set the pace the demand takt is measured at.
+  Where shifts carry different crews the Summary charges a changeover at the period's average crew,
+  because which shift it falls in is something only a run knows. The row's tooltips name the unit.
 - **Ranked by target, not by step.** Two steps of a flow may visit the same workcenter, and the
   workcenter has one calendar and one set of hours: its load is the sum of both visits, and both
   process boxes report that same figure. A `×2` on the row says why.
@@ -1726,11 +1759,10 @@ occupation = required ÷ available
 - **Operators needed is occupation restated in people**, and deliberately so. A workcenter is a
   single server (§7.5) — a second operator on one CNC does not double its output — so the only
   honest meaning of "operators needed" is the crew the current pattern would have to become to
-  carry this load. Headcount is what makes it actionable. *Note the CNC in that sentence:* §7.5 now
-  distinguishes machine-paced from labour-paced workcenters, and at a labour-paced one the crew
-  genuinely is the throughput. This figure is unaffected either way — it restates the load as
-  people, which is the same restatement whichever paces the work — but the reasoning behind it only
-  holds for the machine-paced case, and the sentence should not be read as denying the other.
+  carry this load. Headcount is what makes it actionable. *Note the CNC in that sentence:* at an
+  operator-paced workcenter (§7.5) the crew genuinely is the throughput, and the same formula gives
+  the crew that would carry the load. It was too high by the crew there for as long as the occupation
+  under it was.
 - **Available working time for the demand takt is the bottleneck's.** A line is a set of workcenters
   with different calendars and no single figure of its own; the constraint is what sets the pace,
   so its hours are the ones demand has to fit into, and the configured takt is resolved at that

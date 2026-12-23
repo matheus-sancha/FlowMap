@@ -63,6 +63,24 @@ final workcenterTypesProvider = StreamProvider<List<WorkcenterType>>(
       .watchWorkcenterTypes(includeArchived: ref.watch(showArchivedProvider)),
 );
 
+/// The types whose crew is their throughput (DESIGN.md §7.5), by id.
+///
+/// **Archived ones included, whatever the screens are showing.** Archiving takes
+/// a type out of the pickers (§3), and a workcenter still of it keeps its pace:
+/// the run reads every type, and a figure that has to match the run's cannot
+/// change because somebody tidied a list.
+final labourPacedTypeIdsProvider = StreamProvider<Set<String>>(
+  (ref) => ref
+      .watch(resourcesRepositoryProvider)
+      .watchWorkcenterTypes(includeArchived: true)
+      .map(
+        (types) => {
+          for (final type in types)
+            if (type.isLabourPaced) type.id,
+        },
+      ),
+);
+
 final poolsProvider = StreamProvider.family<List<WorkcenterPool>, String>(
   (ref, plantId) => ref
       .watch(resourcesRepositoryProvider)

@@ -31,6 +31,8 @@ class TargetOccupation {
     required this.availableProductive,
     required this.operatorsAllocated,
     required this.partsWithoutTimes,
+    this.labourPaced = false,
+    this.crew = 1,
   });
 
   final String targetId;
@@ -49,11 +51,30 @@ class TargetOccupation {
   /// charged rather than ignored.
   final int changeovers;
 
+  /// What those cost, in the unit of [availableProductive]: the time they hold
+  /// the workcenter, times [crew].
   final Duration changeoverTime;
 
   /// `open time across the span × availability` — the hours the workcenter can
   /// actually run. A walk of real dates, so a shutdown in the period reduces it.
+  ///
+  /// In **operator-hours** where [labourPaced], as the Occupation grid's
+  /// capacity is (§7.5).
   final Duration availableProductive;
+
+  /// Whether the operators set the pace here, which is what makes this row's
+  /// hours operator-hours (§7.5).
+  final bool labourPaced;
+
+  /// The people each open hour of [availableProductive] is counted for — see
+  /// [FlowStepView.crewInPeriod]. 1 unless [labourPaced].
+  final double crew;
+
+  /// [availableProductive] on the clock: how long the workcenter is open, however
+  /// many people stand at it. What a takt is measured in (§8.2).
+  Duration get availableClock => Duration(
+    microseconds: (availableProductive.inMicroseconds / crew).round(),
+  );
 
   /// The crew the schedule buys per day: `1/1/1` is three.
   final int operatorsAllocated;
@@ -84,11 +105,12 @@ class TargetOccupation {
 
   /// The headcount this load implies, against [operatorsAllocated] (§7.5).
   ///
-  /// **This is occupation restated in people**, and deliberately so. A
-  /// workcenter is a single server (§7.5) — a second operator on one CNC does
-  /// not double its output — so the only honest thing "operators needed" can
-  /// mean is the crew the current staffing pattern would have to become to
-  /// carry this load. Putting it in headcount is what makes it actionable.
+  /// **This is occupation restated in people**, and deliberately so. At a
+  /// machine-paced workcenter a second operator does not double the output, so
+  /// the only honest thing "operators needed" can mean is the crew the current
+  /// staffing pattern would have to become to carry this load. At an
+  /// operator-paced one it is the crew that would carry it. Putting it in
+  /// headcount is what makes it actionable.
   double? get operatorsNeeded {
     final ratio = occupation;
     return ratio == null ? null : operatorsAllocated * ratio;
@@ -291,12 +313,16 @@ SummaryView buildSummary({
         visits: steps.length,
         work: work,
         changeovers: changeovers,
-        changeoverTime: changeoverTime,
+        // **A changeover holds the whole crew** (§7.5), so at an operator-paced
+        // workcenter it spends its time once per person, as the run stores it.
+        changeoverTime: changeoverTime * first.crewInPeriod,
         // The whole target's hours, so a pool of four lathes is measured
         // against four lathes rather than against one of them.
         availableProductive: first.capacityInPeriod,
         operatorsAllocated: first.operatorsAllocated,
         partsWithoutTimes: missing,
+        labourPaced: first.labourPaced,
+        crew: first.crewInPeriod,
       ),
     );
   }
@@ -326,6 +352,11 @@ SummaryView buildSummary({
 /// a set of workcenters with different calendars and no single figure of its own;
 /// picking the constraint is the reading that makes the comparison with the
 /// configured takt mean something. Recorded as an open assumption (§18.8).
+///
+/// **On the clock, even where the operators set the pace** (§7.5). A takt is the
+/// time between two orders and the configured one is resolved against this
+/// workcenter's working day, so dividing operator-hours by orders would show a
+/// crew of three a takt three times too long.
 DemandTaktView? _demandTakt({
   required FlowView flow,
   required DemandTable demand,
@@ -353,7 +384,7 @@ DemandTaktView? _demandTakt({
   return DemandTaktView(
     paceSetterTitle: paceSetter.title,
     paceSetterWorkingDay: step.productivePerWorkingDay,
-    available: paceSetter.availableProductive,
+    available: paceSetter.availableClock,
     orders: orders.length,
     equivalents: equivalents,
     configured: _configuredTakt(flow.takt, step.productivePerWorkingDay),

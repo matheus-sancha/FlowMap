@@ -1132,7 +1132,13 @@ class _Engine {
         // was enough while the answer was all-or-nothing; a repeat charged at a
         // percentage is neither incurred nor not, and this is the only place the
         // new rule can be checked against what it did.
-        changeoverSeconds: changeover.inSeconds,
+        //
+        // **For the whole crew** at an operator-paced workcenter (§7.5): the
+        // setup holds the workcenter for as long as it was typed, and nobody on
+        // the crew can start the next order until it is over. So it spends that
+        // time once per person, which is the unit `processSeconds` and the
+        // capacity are both in. `occupancy` above keeps the typed time.
+        changeoverSeconds: (changeover * operators).inSeconds,
         processSecondsBeforeRework: labourBeforeRework.inSeconds,
         // And what the work itself cost, which is the half §7.4 moves and the
         // one an elapsed span cannot be read back into (v21). **In labour

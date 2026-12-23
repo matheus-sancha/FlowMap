@@ -69,6 +69,8 @@ void main() {
     double availability = 1,
     double rework = 0,
     int units = 1,
+    bool labourPaced = false,
+    ShiftPatternSpec? pattern,
   }) {
     final schedule = WorkcenterScheduleSpec([
       WorkcenterSchedulePeriodSpec(
@@ -89,10 +91,11 @@ void main() {
         updatedAt: now,
       ),
       calendar: WorkingCalendar.scheduled(
-        pattern: tenHoursDaily,
+        pattern: pattern ?? tenHoursDaily,
         staffing: schedule,
       ),
       schedule: schedule,
+      labourPaced: labourPaced,
     );
   }
 
@@ -754,6 +757,165 @@ void main() {
       );
       // But the capacity behind it is both lathes'.
       expect(view.steps.single.capacityInPeriod, const Duration(hours: 620));
+    });
+  });
+
+  group('a workcenter the operators set the pace of (§7.5)', () {
+    /// `INS-01`, a bench, and `HBM-04`, a machine, each asked for [orders] of
+    /// 31 h with [changeover] on every one of them.
+    SummaryView summaryOf({
+      required WorkcenterContext bench,
+      WorkcenterContext? machine,
+      Duration changeover = Duration.zero,
+      int orders = 10,
+    }) => buildSummary(
+      flow: flowOf(
+        nodes: [
+          step(0, 'INS-01', changeover: changeover.inSeconds),
+          if (machine != null) step(1, 'HBM-04'),
+        ],
+        contexts: {'INS-01': bench, 'HBM-04': ?machine},
+      ),
+      demand: DemandTable(
+        parts: [part('p1', 'PN1'), part('p2', 'PN2')],
+        columns: const [
+          DemandColumn(nodeId: 'node-0', targetId: 'INS-01', title: 'INS-01'),
+        ],
+        times: {
+          for (final id in ['p1', 'p2'])
+            id: {
+              for (final node in ['node-0', 'node-1'])
+                node: const Duration(hours: 31),
+            },
+        },
+      ),
+      orders: [
+        for (var i = 0; i < orders; i++) order('o$i', i, 'p${i % 2 + 1}'),
+      ],
+    );
+
+    test('is measured in operator-hours, and needs the crew that load needs', () {
+      final bench = summaryOf(
+        bench: context('INS-01', operators: const [3], labourPaced: true),
+      ).targets.single;
+
+      // 31 days x 10 h x 3 people, against ten orders of 31 h of one's work.
+      expect(bench.availableProductive, const Duration(hours: 930));
+      expect(bench.required, const Duration(hours: 310));
+      expect(bench.occupation, closeTo(1 / 3, 0.0001));
+      // One of the three could carry it.
+      expect(bench.operatorsNeeded, closeTo(1, 0.0001));
+    });
+
+    test('is not the bottleneck for having a crew', () {
+      // The machine is full and the bench about a third full. Measured against its
+      // open time alone the bench read 111 % and took the headline from it.
+      final summary = summaryOf(
+        bench: context(
+          'INS-01',
+          operators: const [3],
+          labourPaced: true,
+          availability: 0.9,
+        ),
+        machine: context('HBM-04', operators: const [3]),
+      );
+
+      expect(summary.bottleneck!.targetId, 'HBM-04');
+      expect(summary.bottleneck!.occupation, closeTo(1, 0.0001));
+      expect(summary.demandTakt!.paceSetterTitle, 'HBM-04');
+    });
+
+    test('a changeover fills the time it holds the bench for', () {
+      final bench = summaryOf(
+        bench: context('INS-01', operators: const [3], labourPaced: true),
+        changeover: const Duration(hours: 1),
+      ).targets.single;
+
+      // Ten hours of ten-hour days, three people each time.
+      expect(bench.changeovers, 10);
+      expect(bench.changeoverTime, const Duration(hours: 30));
+      expect(bench.required, const Duration(hours: 340));
+    });
+
+    test('shifts with different crews weigh each hour by its own', () {
+      // Six hours of three people and four of one: 22 operator-hours in ten.
+      final bench = summaryOf(
+        bench: context(
+          'INS-01',
+          operators: const [3, 1],
+          labourPaced: true,
+          availability: 0.5,
+          pattern: ShiftPatternSpec(
+            name: 'Two',
+            cycleType: ShiftCycleType.rotating,
+            workingWeekdays: tenHoursDaily.workingWeekdays,
+            shifts: const [
+              ShiftWindow(
+                label: 'Early',
+                position: 0,
+                startMinute: 6 * 60,
+                endMinute: 12 * 60,
+                breakSeconds: 0,
+              ),
+              ShiftWindow(
+                label: 'Late',
+                position: 1,
+                startMinute: 12 * 60,
+                endMinute: 16 * 60,
+                breakSeconds: 0,
+              ),
+            ],
+          ),
+        ),
+        changeover: const Duration(hours: 1),
+      ).targets.single;
+
+      expect(bench.availableProductive, const Duration(hours: 31 * 11));
+      // Which shift a changeover falls in is a run's to say, so the average
+      // crew of 2.2 pays for all ten.
+      expect(bench.crew, closeTo(2.2, 0.0001));
+      expect(bench.changeoverTime, const Duration(hours: 22));
+    });
+
+    test('units do not multiply a crew they share', () {
+      WorkcenterContext bench(int units) => context(
+        'INS-01',
+        operators: const [3],
+        labourPaced: true,
+        units: units,
+      );
+
+      // The run's own rule: two benches with one crew between them are not two
+      // crews.
+      expect(
+        summaryOf(bench: bench(2)).targets.single.availableProductive,
+        const Duration(hours: 930),
+      );
+    });
+
+    test('the demand takt it sets is time on the clock', () {
+      final summary = summaryOf(
+        bench: context('INS-01', operators: const [3], labourPaced: true),
+        orders: 31,
+      );
+
+      // One order a day against a takt of one ten-hour day. In operator-hours
+      // it would have read thirty, and the line three times slower than it is.
+      final takt = summary.demandTakt!;
+      expect(takt.available, const Duration(hours: 310));
+      expect(takt.raw, const Duration(hours: 10));
+      expect(takt.configured, const Duration(hours: 10));
+    });
+
+    test('a machine with the same crew is still measured on the clock', () {
+      final machine = summaryOf(
+        bench: context('INS-01', operators: const [3]),
+        changeover: const Duration(hours: 1),
+      ).targets.single;
+
+      expect(machine.availableProductive, const Duration(hours: 310));
+      expect(machine.changeoverTime, const Duration(hours: 10));
+      expect(machine.crew, 1);
     });
   });
 
