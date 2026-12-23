@@ -320,18 +320,23 @@ OccupationGrid? occupationGrid({
   // **Capacity is the sum of the months in each period, never a mean of their
   // ratios** — #14's arithmetic for the TOTAL column, for its reason: averaging
   // three monthly percentages would weight a 733 h month like a 499 h one.
+  //
+  // A stored month is an instant, and is midnight only in the zone the run was
+  // made in, so it is matched by the calendar month it falls in.
   final capacityByWorkcenter = <String, Map<DateTime, Duration>>{
     for (final entry in monthly.entries)
       entry.key: {
         for (final month in entry.value.entries)
-          if (keptMonths.contains(month.key))
+          if (keptMonths.contains(DateTime(month.key.year, month.key.month)))
             granularity.startOf(month.key): Duration.zero,
       },
   };
   for (final entry in monthly.entries) {
     final folded = capacityByWorkcenter[entry.key]!;
     for (final month in entry.value.entries) {
-      if (!keptMonths.contains(month.key)) continue;
+      if (!keptMonths.contains(DateTime(month.key.year, month.key.month))) {
+        continue;
+      }
       folded.update(granularity.startOf(month.key), (had) => had + month.value);
     }
   }
