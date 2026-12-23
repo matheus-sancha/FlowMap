@@ -339,7 +339,17 @@ class SimulationRepository {
       studies: first.studies,
       workcenters: workcenters,
     ).start;
-    return start == null ? first : assembleAt(start);
+    if (start == null) return first;
+
+    // **Readiness past the last takt period is asked of the plan the engine will
+    // make** (§7.2), from the same studies, so the two cannot disagree about
+    // where a study starts.
+    final settled = assembleAt(start);
+    final plan = planRun(studies: settled.studies, workcenters: workcenters);
+    return settled.blockingEndedCadences(
+      start: plan.start ?? start,
+      startByStudy: plan.startByStudy,
+    );
   }
 }
 

@@ -1305,7 +1305,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get simProblemNoTakt =>
-      'Ningún periodo de takt cubre el día en que empezaría esta ejecución.';
+      'Ningún periodo de takt cubre el día en que empezaría este estudio.';
 
   @override
   String get simProblemNoOrders =>

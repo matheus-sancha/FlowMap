@@ -89,12 +89,12 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> taktFor(String line, {double hours = 6}) =>
+  Future<void> taktFor(String line, {double hours = 6, DateTime? until}) =>
       schedules.createTaktPeriod(
         projectId: projectId,
         productionLineId: line,
         startDate: DateTime(2026),
-        endDate: DateTime(2026, 12, 31),
+        endDate: until ?? DateTime(2026, 12, 31),
         takt: hours,
         unit: TaktUnit.hours,
       );
@@ -105,7 +105,9 @@ void main() {
     required String line,
     List<String>? targets,
     bool flagged = true,
+    DateTime? firstNeed,
   }) async {
+    final need = firstNeed ?? DateTime(2026, 8, 20);
     final studyId = await studies.createStudy(
       projectId: projectId,
       productionCellId: cellId,
@@ -141,7 +143,7 @@ void main() {
       await demand.createOrder(
         studyId: studyId,
         partId: partId,
-        needDate: DateTime(2026, 8, 20 + i),
+        needDate: DateTime(need.year, need.month, need.day + i),
       );
     }
     if (flagged) await studies.setIncludedInSimulation(studyId, true);
@@ -499,18 +501,11 @@ void main() {
   });
 
   test('an instant no takt covers has no cadence at all (§7.9.2)', () async {
-    // The takt table stops at the end of June. A study whose releases would run
-    // past it does not carry a 6-hour cadence into July — it carries none, and
-    // the engine stops opening orders rather than inventing a rate the plant
-    // never stated.
-    await schedules.createTaktPeriod(
-      projectId: projectId,
-      productionLineId: lineId,
-      startDate: DateTime(2026),
-      endDate: DateTime(2026, 6, 30),
-      takt: 6,
-      unit: TaktUnit.hours,
-    );
+    // The takt table stops at the end of August. A study whose releases would
+    // run past it does not carry a 6-hour cadence into September — it carries
+    // none, and the engine stops opening orders rather than inventing a rate
+    // the plant never stated.
+    await taktFor(lineId, until: DateTime(2026, 8, 31));
     await seedStudy(name: 'Current state', line: lineId);
 
     final study = (await simulation.assembleRun(projectId)).studies.single;
@@ -518,6 +513,65 @@ void main() {
     expect(study.taktAt(DateTime(2026, 9, 1)), isNull);
     expect(study.intervalAt(DateTime(2026, 9, 1)), isNull);
     expect(study.cadenceResumesAfter(DateTime(2026, 9, 1)), isNull);
+  });
+
+  group('readiness past the last takt period (§7.2, §11.1)', () {
+    // The engine carries no takt forward, so readiness may not either: a study
+    // it let through on a carried takt ran to the end and opened nothing.
+
+    test('a study that starts after it is blocked', () async {
+      await taktFor(lineId, until: DateTime(2026, 6, 30));
+      await seedStudy(name: 'Current state', line: lineId);
+
+      final input = await simulation.assembleRun(projectId);
+
+      expect(input.canRun, isFalse);
+      expect(input.studies, isEmpty);
+      expect(input.readiness.single.problems, [SimAssemblyProblem.noTakt]);
+    });
+
+    test('one that starts on its last day is ready, and opens', () async {
+      // Needed at 00:00 on 20 August, the day after the takt ends, with four
+      // hours of work: the first order has to open on the evening of the 19th.
+      // Judging the need date would refuse a run the engine can release.
+      await taktFor(lineId, hours: 1, until: DateTime(2026, 8, 19));
+      await seedStudy(name: 'Current state', line: lineId);
+
+      final input = await simulation.assembleRun(projectId);
+      expect(input.canRun, isTrue);
+
+      final result = runSimulation(
+        studies: input.studies,
+        workcenters: input.workcenters,
+      );
+      expect(result.orders.map((o) => o.released?.day), [19, 19]);
+      expect(result.undelivered, isEmpty);
+    });
+
+    test('each study is judged at its own start, not the run s', () async {
+      // The run's clock starts in March, where both lines have a takt. The
+      // second study does not start until August (§7.8), and its line's takt
+      // stopped in June.
+      await taktFor(lineId);
+      await taktFor(otherLineId, until: DateTime(2026, 6, 30));
+      await seedStudy(
+        name: 'A',
+        line: lineId,
+        firstNeed: DateTime(2026, 3, 20),
+      );
+      await seedStudy(name: 'B', line: otherLineId);
+
+      final input = await simulation.assembleRun(projectId);
+
+      expect(input.canRun, isFalse);
+      expect(
+        {for (final study in input.readiness) study.name: study.problems},
+        {
+          'A': isEmpty,
+          'B': [SimAssemblyProblem.noTakt],
+        },
+      );
+    });
   });
 
   group('the schedule horizon (§11.1)', () {

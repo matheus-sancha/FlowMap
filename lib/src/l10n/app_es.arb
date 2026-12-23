@@ -559,7 +559,7 @@
   "dispatchShortestProcessing": "Menor tiempo de proceso",
   "simulationNoStudies": "Ningún estudio está seleccionado para simular",
   "simulationNoStudiesHelp": "Marca un estudio en la barra lateral. Varios estudios de una misma línea son escenarios de una sola realidad, así que una ejecución toma como máximo uno de cada.",
-  "simProblemNoTakt": "Ningún periodo de takt cubre el día en que empezaría esta ejecución.",
+  "simProblemNoTakt": "Ningún periodo de takt cubre el día en que empezaría este estudio.",
   "simProblemNoOrders": "La secuencia de demanda está vacía: no hay nada que lanzar.",
   "simProblemUnboundStep": "Un paso no apunta a ningún centro de trabajo, o su grupo está vacío.",
   "simProblemNoPaceSetter": "Ningún paso puede marcar el ritmo de los lanzamientos: todos están sin asignar.",

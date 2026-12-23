@@ -108,8 +108,13 @@ class SimTaktPeriod {
     required this.interval,
   });
 
-  /// First and last day the period covers, inclusive at both ends — the same
-  /// span `TaktPeriodSpec` states.
+  /// The span in **instants**, half-open: [start] is inside the period and [end]
+  /// is the first instant after it.
+  ///
+  /// `TaktPeriodSpec` states days, inclusive at both ends, and the engine
+  /// compares instants, so the assembler hands over the midnight that *closes*
+  /// the last day. The last day's own midnight here would drop every later slot
+  /// of that day (§7.2).
   final DateTime start;
   final DateTime end;
 
@@ -537,7 +542,7 @@ class SimStudy {
   SimTaktPeriod? taktAt(DateTime instant) {
     for (final period in taktPeriods) {
       if (instant.isBefore(period.start)) continue;
-      if (instant.isAfter(period.end)) continue;
+      if (!instant.isBefore(period.end)) continue;
       return period;
     }
     return null;
@@ -571,6 +576,16 @@ class SimStudy {
     }
     return soonest;
   }
+
+  /// Whether the line has no takt at [instant] and none after it, so a study at
+  /// that point opens nothing ever again (§7.2, §11.1).
+  ///
+  /// **What readiness blocks on**, asked of the lookups the engine stops on, so
+  /// a run the panel lets through is one that opens at least its first slot.
+  bool cadenceIsOverAt(DateTime instant) =>
+      taktPeriods.isNotEmpty &&
+      taktAt(instant) == null &&
+      cadenceResumesAfter(instant) == null;
 
   /// The takt this study **first released at**, as it was typed (§7.7.2, §7.9).
   ///

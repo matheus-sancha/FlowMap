@@ -559,7 +559,7 @@
   "dispatchShortestProcessing": "Menor tempo de processo",
   "simulationNoStudies": "Nenhum estudo está selecionado para simular",
   "simulationNoStudiesHelp": "Marque um estudo na barra lateral. Vários estudos de uma mesma linha são cenários de uma só realidade, então uma execução leva no máximo um de cada.",
-  "simProblemNoTakt": "Nenhum período de takt cobre o dia em que esta execução começaria.",
+  "simProblemNoTakt": "Nenhum período de takt cobre o dia em que este estudo começaria.",
   "simProblemNoOrders": "A sequência de demanda está vazia — não há o que liberar.",
   "simProblemUnboundStep": "Uma etapa não aponta para nenhum centro de trabalho, ou seu grupo está vazio.",
   "simProblemNoPaceSetter": "Nenhuma etapa pode ditar o ritmo das liberações: todas estão sem vínculo.",

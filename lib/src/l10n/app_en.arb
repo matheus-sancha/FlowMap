@@ -665,7 +665,7 @@
   "dispatchShortestProcessing": "Shortest processing time",
   "simulationNoStudies": "No study is selected for a run",
   "simulationNoStudiesHelp": "Flag a study in the sidebar. Several studies of one line are scenarios of one reality, so a run takes at most one of each.",
-  "simProblemNoTakt": "No takt period covers the day this run would start.",
+  "simProblemNoTakt": "No takt period covers the day this study would start.",
   "simProblemNoOrders": "The demand sequence is empty — there is nothing to release.",
   "simProblemUnboundStep": "A step targets no workcenter, or its pool is empty.",
   "simProblemNoPaceSetter": "No step can pace the releases: every one of them is unbound.",
