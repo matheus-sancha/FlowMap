@@ -97,15 +97,18 @@ void main() {
     return filterRun(run, const RunFilter());
   }
 
-  /// Three workcenters open a hundred hours a month from July to October, each
-  /// asked for something different in each, so **every order below is its own**:
-  /// a sort that moved to another month, or fell back to the default, shows.
+  /// Four workcenters open a hundred hours a month from July to October, loaded
+  /// so that **no two orders the tests can meet are the same**: each month's and
+  /// Q3's, worst or least first, and the default order of every period shown and
+  /// of the wider columns. A sort that moved to another month, or fell back to
+  /// the default, shows. Four, because three have only six orders to share out.
   FilteredRun ranked({DateTime? from, DateTime? to}) {
     const hours = {
       //       Jul Aug Sep Oct
       'wc-0': [90, 10, 20, 50],
       'wc-1': [20, 80, 30, 10],
       'wc-2': [30, 20, 60, 70],
+      'wc-3': [10, 40, 10, 20],
     };
     final result = SimRunResult(
       start: DateTime(2026, 7, 1),
@@ -301,7 +304,7 @@ void main() {
 
   /// The rows of [ranked], top to bottom.
   List<String> order(WidgetTester tester) {
-    final names = ['wc-0', 'wc-1', 'wc-2'];
+    final names = ['wc-0', 'wc-1', 'wc-2', 'wc-3'];
     return names..sort(
       (a, b) => top(tester, find.text(a)).compareTo(top(tester, find.text(b))),
     );
@@ -338,35 +341,34 @@ void main() {
       await mount(tester, pane, of: ranked());
       await press(tester, 'Oct/26');
       expect(sortedBy(tester), 'Oct/26');
-      expect(order(tester), ['wc-2', 'wc-0', 'wc-1']);
+      expect(order(tester), ['wc-2', 'wc-0', 'wc-3', 'wc-1']);
 
       await mount(tester, pane, of: ranked(to: DateTime(2026, 8, 31)));
       expect(tester.takeException(), isNull);
       expect(find.text('Oct/26'), findsNothing);
       expect(sortedBy(tester), isNull);
-      expect(order(tester), ['wc-0', 'wc-1', 'wc-2']);
+      expect(order(tester), ['wc-0', 'wc-1', 'wc-3', 'wc-2']);
 
       // The month is back, and so is the sort the reader asked for.
       await mount(tester, pane, of: ranked());
       expect(sortedBy(tester), 'Oct/26');
-      expect(order(tester), ['wc-2', 'wc-0', 'wc-1']);
+      expect(order(tester), ['wc-2', 'wc-0', 'wc-3', 'wc-1']);
     });
 
     testWidgets('it follows its month when the columns before it go', (
       tester,
     ) async {
       await mount(tester, pane, of: ranked());
-      // Twice, for least first: worst first is August's order and also the
-      // default one once July is gone.
+      // Twice, for least first: the direction has to stay with the month too.
       await press(tester, 'Aug/26');
       await press(tester, 'Aug/26');
-      expect(order(tester), ['wc-0', 'wc-2', 'wc-1']);
+      expect(order(tester), ['wc-0', 'wc-2', 'wc-3', 'wc-1']);
 
       await mount(tester, pane, of: ranked(from: DateTime(2026, 8)));
       expect(find.text('Jul/26'), findsNothing);
       expect(sortedBy(tester), 'Aug/26');
       expect(tester.widget<Icon>(arrow).icon, Icons.arrow_upward);
-      expect(order(tester), ['wc-0', 'wc-2', 'wc-1']);
+      expect(order(tester), ['wc-0', 'wc-2', 'wc-3', 'wc-1']);
     });
 
     // July starts on the same day as a quarter and a semester. October starts on
@@ -388,7 +390,12 @@ void main() {
           await press(tester, wider);
           expect(tester.takeException(), isNull, reason: wider);
           expect(sortedBy(tester), isNull, reason: wider);
-          expect(order(tester), ['wc-2', 'wc-0', 'wc-1'], reason: wider);
+          expect(order(tester), [
+            'wc-2',
+            'wc-0',
+            'wc-1',
+            'wc-3',
+          ], reason: wider);
         }
       });
     }
@@ -397,16 +404,20 @@ void main() {
       tester,
     ) async {
       await mount(tester, pane, of: ranked());
+      // The hidden sort starts on Q3's own day, so pressing Q3 must begin a new
+      // sort rather than turn July's round where nobody can see it.
+      await press(tester, 'Jul/26');
       await press(tester, 'Month');
       await press(tester, 'Quarter');
       await press(tester, 'Q3 2026');
       expect(sortedBy(tester), 'Q3 2026');
-      expect(order(tester), ['wc-1', 'wc-0', 'wc-2']);
+      expect(tester.widget<Icon>(arrow).icon, Icons.arrow_downward);
+      expect(order(tester), ['wc-1', 'wc-0', 'wc-2', 'wc-3']);
 
       await press(tester, 'Quarter');
       await press(tester, 'Month');
       expect(sortedBy(tester), isNull);
-      expect(order(tester), ['wc-0', 'wc-1', 'wc-2']);
+      expect(order(tester), ['wc-0', 'wc-1', 'wc-2', 'wc-3']);
     });
   });
 }
