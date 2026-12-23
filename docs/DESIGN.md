@@ -3230,7 +3230,7 @@ Start Date ascending is its honest default. #7 and #10 do not disagree; the tab 
 
 **Sorting lives in one widget**, `SortableResultTable` in `result_table.dart`, rather than in each
 of the five call sites — which would otherwise be five copies of the same toggle and five chances to
-get it subtly different. Three of its rules are worth stating because all fail quietly:
+get it subtly different. Four of its rules are worth stating because all fail quietly:
 
 - **A new column starts ascending** rather than inheriting the previous column's direction, or the
   first press sorts it the way nobody asked and the second press is the one that looks like it
@@ -3239,6 +3239,12 @@ get it subtly different. Three of its rules are worth stating because all fail q
   nothing is worse than one that cannot be pressed.
 - **Rows that tie keep the order they arrived in**, in both directions. The rankings settle their own
   ties (§8.1.1), and Dart's `List.sort` undoes that past thirty-two rows.
+- **A sort is by a column, not by a position** ([#98](https://github.com/matheus-sancha/FlowMap/issues/98)).
+  The parts table drops its Study column when a filter leaves one study (§8.1.2), so each of its
+  columns carries an id and the sort is kept on that. It used to be the column's number, and the
+  filter moved the sort one column along without saying so. While the sorted column is not shown, no
+  heading carries the arrow and the rows are in their default order; the sort comes back with the
+  column, as the Occupation grid's does with its month (§8.4.1).
 
 **And one hazard the parts table has that the others do not.** Its swatch is the Gantt's legend
 (§8.6), keyed on a part's position in `metrics.parts` — so handing `_PartSwatch` the *displayed* row

@@ -48,9 +48,17 @@ class ResultColumn {
     required this.label,
     required this.width,
     this.centred = true,
+    this.id,
   });
 
   final String label;
+
+  /// Which column this is, for a [SortableResultTable] whose columns come and
+  /// go: the sort is kept on this, so it follows the column (#98). Null is a
+  /// column known by its position, which is enough where the columns are fixed.
+  ///
+  /// **Not [label]**, which is another string in another language.
+  final Object? id;
 
   /// The whole column, gutters included — see the library comment.
   final double width;
@@ -160,8 +168,12 @@ class SortableResultTable<T> extends StatefulWidget {
 }
 
 class _SortableResultTableState<T> extends State<SortableResultTable<T>> {
-  late int _column = widget.initialColumn;
+  /// The column the rows are ordered by, and **never its position** (#98): a
+  /// position kept across a column going named the next one along, or none.
+  late Object _sortedBy = _idOf(widget.initialColumn);
   late bool _ascending = widget.initialAscending;
+
+  Object _idOf(int column) => widget.columns[column].id ?? column;
 
   @override
   Widget build(BuildContext context) {
@@ -169,9 +181,16 @@ class _SortableResultTableState<T> extends State<SortableResultTable<T>> {
     // ordering and is read by other surfaces. A copy costs one allocation per
     // build on tables of tens of rows.
     final rows = [...widget.rows];
-    final sortable = widget.rows.isEmpty
-        ? false
-        : widget.sortKeyOf(widget.rows.first, _column) != null;
+    // **A column no longer shown sorts nothing**, and the rows keep the order
+    // they arrived in. It is remembered rather than forgotten, so the reader's
+    // own order comes back with the column.
+    final sorted = [
+      for (var i = 0; i < widget.columns.length; i++) _idOf(i),
+    ].indexOf(_sortedBy);
+    final sortable =
+        sorted >= 0 &&
+        widget.rows.isNotEmpty &&
+        widget.sortKeyOf(widget.rows.first, sorted) != null;
     if (sortable) {
       // **A stable sort, so rows that tie keep the caller's order.** The two
       // rankings settle their own ties (§8.1.1), and `List.sort` undid that on
@@ -179,8 +198,8 @@ class _SortableResultTableState<T> extends State<SortableResultTable<T>> {
       mergeSort(
         rows,
         compare: (a, b) {
-          final ka = widget.sortKeyOf(a, _column);
-          final kb = widget.sortKeyOf(b, _column);
+          final ka = widget.sortKeyOf(a, sorted);
+          final kb = widget.sortKeyOf(b, sorted);
           if (ka == null || kb == null) return 0;
           final order = ka.compareTo(kb);
           return _ascending ? order : -order;
@@ -192,7 +211,7 @@ class _SortableResultTableState<T> extends State<SortableResultTable<T>> {
       columns: widget.columns,
       maxHeight: widget.maxHeight,
       fill: widget.fill,
-      sortColumn: sortable ? _column : null,
+      sortColumn: sortable ? sorted : null,
       sortAscending: _ascending,
       onSort: (column) {
         // A column with no key is not offered: pressing it would move the
@@ -200,10 +219,10 @@ class _SortableResultTableState<T> extends State<SortableResultTable<T>> {
         if (widget.rows.isEmpty) return;
         if (widget.sortKeyOf(widget.rows.first, column) == null) return;
         setState(() {
-          if (_column == column) {
+          if (sorted == column) {
             _ascending = !_ascending;
           } else {
-            _column = column;
+            _sortedBy = _idOf(column);
             // **A new column starts ascending**, rather than inheriting the
             // previous column's direction — otherwise the first press on a
             // heading can sort it the way the reader did not ask for and the
