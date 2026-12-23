@@ -1320,6 +1320,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Nothing could be started: every workcenter’s calendar is shut, or no study had a costable first order.';
 
   @override
+  String simulationUndelivered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count orders were never delivered',
+      one: '1 order was never delivered',
+    );
+    return '$_temp0, and the run had nothing left to do. Either the takt schedule ended before every order opened, or a workcenter still needed never opens again.';
+  }
+
+  @override
   String get simOnTimeDelivery => 'On-time delivery';
 
   @override
@@ -1474,7 +1485,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Busy ÷ open time observed in this run. Not the same as occupation, which is required ÷ available before any run — where the two disagree, sequencing or starvation got in the way.';
 
   @override
-  String get simContributed => 'Queue + processing';
+  String get simContributed => 'Queue + processing + blocked';
 
   @override
   String get simShareOfFlow => 'Share of flow';

@@ -574,6 +574,14 @@
     }
   },
   "simulationAbortNothingToRun": "No se pudo empezar nada: el calendario de todos los centros de trabajo está cerrado, o ningún estudio tenía una primera orden costeable.",
+  "simulationUndelivered": "{count, plural, =1{1 orden nunca se entregó} other{{count} órdenes nunca se entregaron}} y a la ejecución no le quedaba nada por hacer. O el calendario de takt terminó antes de que se abrieran todas las órdenes, o un centro de trabajo aún necesario no vuelve a abrir.",
+  "@simulationUndelivered": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "simOnTimeDelivery": "Entregas a tiempo",
   "simOnTimeOfOrders": "{onTime} de {orders} órdenes a tiempo",
   "@simOnTimeOfOrders": {
@@ -639,7 +647,7 @@
   "simChangeovers": "Cambios de referencia",
   "utilization": "Utilización",
   "simUtilizationHelp": "Tiempo ocupado ÷ tiempo abierto observado en esta ejecución. No es lo mismo que la ocupación, que es requerido ÷ disponible antes de simular: donde ambas discrepan, la secuenciación o la falta de alimentación se interpusieron.",
-  "simContributed": "Cola + proceso",
+  "simContributed": "Cola + proceso + bloqueo",
   "simShareOfFlow": "Peso en el flujo",
   "simPerPart": "Por número de pieza",
   "simOrders": "Órdenes",

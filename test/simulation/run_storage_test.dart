@@ -1174,6 +1174,62 @@ void main() {
       stored.result.orders.where((o) => o.released == null),
       isNotEmpty,
     );
+    // Read off the orders rather than off a column, so a run stored before
+    // anything asked still answers (§7.10).
+    expect(stored.result.abort, isNull);
+    expect(stored.result.completed, isFalse);
+  });
+
+  test('a workcenter in two queues is stored under the first', () async {
+    // `wc-1` is a step's own target and a member of the pool the next step
+    // names, so it dispatches from two queues and the row has room for one.
+    final projectId = await seedProject();
+    final (:studies, :plant) = model();
+    final base = studies.single;
+    SimStudy line(String id, List<SimStep> nodes) => SimStudy(
+      id: id,
+      name: id,
+      nodes: nodes,
+      parts: base.parts,
+      orders: const [],
+      releaseInterval: base.releaseInterval,
+    );
+    SimStep to(int position, String target, DispatchRule rule) => SimStep(
+      id: 'node-$target-$position',
+      position: position,
+      title: target,
+      candidates: const ['wc-1'],
+      demandKey: target,
+      queue: SimQueue(targetId: target, rule: rule, capacity: position),
+    );
+    final both = [
+      line('first', [to(4, 'wc-1', DispatchRule.lifo)]),
+      line('second', [
+        to(1, 'wc-1', DispatchRule.lifo),
+        to(9, 'pool-1', DispatchRule.shortestProcessing),
+      ]),
+    ];
+
+    final runId = await runs.saveRun(
+      projectId: projectId,
+      result: runSimulation(
+        studies: both,
+        workcenters: plant,
+        start: DateTime(2026, 8),
+      ),
+      studies: both,
+      workcenters: plant,
+    );
+
+    final stored = (await runs.loadRun(runId))!;
+    final byName = {for (final w in stored.queues.workcenters) w.name: w.rule};
+    expect(byName[plant['wc-1']!.name], DispatchRule.lifo);
+    // And each lane is the first study's to have named it, as it is on the
+    // result the run handed over.
+    expect(
+      {for (final l in stored.result.lanes) l.nodeId: (l.studyId, l.position)},
+      {'wc-1': ('first', 4), 'pool-1': ('second', 9)},
+    );
   });
 
   test(

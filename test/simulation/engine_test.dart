@@ -496,6 +496,9 @@ void main() {
       // comes round at 08:00, where the line has no takt at all.
       expect(result.steps.map((row) => row.orderId), ['o0', 'o1']);
       expect(result.undelivered.map((o) => o.orderId), contains('o2'));
+      // Nothing aborted it, and it still did not finish what it was given.
+      expect(result.abort, isNull);
+      expect(result.completed, isFalse);
     });
 
     test('a gap is waited out, not filled in', () {
@@ -736,6 +739,78 @@ void main() {
       expect(
         result.busyByWorkcenter['FAST']!.inSeconds,
         lessThan(result.openByWorkcenter['FAST']!.inSeconds),
+      );
+    });
+
+    test('a jam the guard cut short is on the step as well as the total', () {
+      // SLOW never finishes its first order inside the guard, so FAST is still
+      // holding one when the run stops. The workcenter's total closes that span
+      // at the end of the run, and the ranking by share of the flow reads the
+      // steps — so the step has to carry it too, or the worst jam of all is the
+      // one the ranking cannot see.
+      final result = runSimulation(
+        studies: [
+          study(
+            nodes: [
+              step(0, ['FAST']),
+              step(1, ['SLOW'], capacity: 1),
+            ],
+            parts: {
+              'p1': part('p1', {
+                'FAST': const Duration(hours: 1),
+                'SLOW': const Duration(hours: 5000),
+              }),
+            },
+            orders: [for (var i = 0; i < 5; i++) order(i, 'p1')],
+            release: const Duration(hours: 1),
+          ),
+        ],
+        workcenters: {'FAST': workcenter('FAST'), 'SLOW': workcenter('SLOW')},
+        start: aug1,
+        // Past the last slot and well short of SLOW's first finish.
+        guard: aug1.add(const Duration(days: 30)),
+      );
+
+      expect(result.abort, SimAbortReason.horizonExceeded);
+      final held = result.steps
+          .where((s) => s.workcenterId == 'FAST')
+          .fold(Duration.zero, (sum, s) => sum + s.blocked);
+      expect(held, greaterThan(Duration.zero));
+      expect(held, result.blockedByWorkcenter['FAST']);
+    });
+
+    test('a queue two studies share is reported by the first of them', () {
+      // One row per target (§5.5), and `studyId` and `position` can only be one
+      // study's. The first to name it, so the run says the same thing however
+      // many studies come after.
+      SimStudy line(String id, List<SimStep> nodes) => study(
+        id: id,
+        nodes: nodes,
+        parts: {
+          'p1': part('p1', {
+            'A': const Duration(hours: 1),
+            'SHARED': const Duration(hours: 1),
+          }),
+        },
+        orders: const [],
+      );
+      final result = runSimulation(
+        studies: [
+          line('first', [
+            step(3, ['SHARED']),
+          ]),
+          line('second', [
+            step(0, ['A']),
+            step(7, ['SHARED']),
+          ]),
+        ],
+        workcenters: {'A': workcenter('A'), 'SHARED': workcenter('SHARED')},
+        start: aug1,
+      );
+
+      expect(
+        result.lanes.map((l) => (l.nodeId, l.studyId, l.position)),
+        [('SHARED', 'first', 3), ('A', 'second', 0)],
       );
     });
 
@@ -1721,6 +1796,10 @@ void main() {
 
       expect(result.steps, isEmpty);
       expect(result.undelivered, hasLength(1));
+      // The other way a run drains with work outstanding: the order opened and
+      // its workcenter never does.
+      expect(result.abort, isNull);
+      expect(result.completed, isFalse);
     });
   });
 
