@@ -1384,9 +1384,25 @@ workcenter with three people was costed at one.
 **Going backwards the start is the unknown, so the walk asks every stretch it could be in.** A rate
 changes only where a shift begins or ends and where the date turns. Between two such points a step
 costs one figure, so the starts that end it in a given span of time are themselves a span. The walk
-carries those spans back from the need date, step by step, and stops at the longest a step could hold
-its workcenter under the worst figures in its schedule. Each span left at the front of the flow is then
-walked forward once, and the one that ends closest to the need date is the answer.
+goes back in three passes:
+
+1. **The last start that can be on time**: step by step from the need date, the latest arrival that is
+   done by then. If a workcenter has no open time left to do its step in, no start is on time and the
+   study has no cold start of its own. Nothing else is looked at.
+2. **A start that is on time.** The one above is walked forward. If it ends exactly on the need
+   date it is the answer. If it is late, the walk tries further back, doubling the distance.
+3. **The best one.** Whatever is better ends after that start does, and no later than the first pass's
+   start would with every step held for the longest its schedule's worst figures allow. That span is
+   carried back step by step, and no further than those same longest holds. Each span left at the front
+   of the flow is walked forward once, and the one that ends closest to the need date is the answer.
+
+**Its work is bounded, because it runs where the app draws**: assembling a run comes before the
+isolate that §14 gives the run itself, and happens again after an edit. The first pass is one look back
+per step, of ten years at most; the second is under twenty forward walks; the third is one pass, over
+at most 1,000 spans a step. _Rejected: the third pass alone, over a day before the need date, then two,
+then four, up to ten years._ A first workcenter with no schedule yet, which is any project half set up,
+sent every span in ten years through the other steps before it learnt there was no start: over a minute
+for four steps.
 
 _Rejected: one start per step, its rates read near the end and then again wherever that puts the start,
 until the two agree._ Two crews can send that back and forth past a third that fits: with four people on
@@ -1414,7 +1430,10 @@ exactly on `need`. It is the only thing that would have caught this.
 **It holds wherever any start lands there**, and this said *"it holds for any flow"* until crews were
 read properly. What is guaranteed, for any flow: the walk ends; the order it starts is never late; it
 ends exactly on the need date if a start exists that does, and it is then the latest such start; and
-where none exists the order is early by as little as it can be. There is none when:
+where none exists the order is early by as little as it can be. The last two would give way past those
+1,000 spans, where a closer start could be missed; the order would still not be late. No flow tried
+came near it: the most was 560, for ten steps of a hundred hours of labour each, with every crew and
+rate changing monthly. No start ends on the need date when:
 
 - **A rate drops.** Take 06:00–16:00, a crew of three to Friday and one from Monday, and fifteen hours
   of labour. Begun on Friday it is five hours, so the last of those starts, just before 16:00, is done
@@ -3857,7 +3876,7 @@ The calendar's public surface — the seam everything downstream calls:
 | `nextOpen(from)` | when work could start |
 | `openTimeBetween(from, to)` | capacity in a window (occupation, utilization) |
 | `advance(from, work)` | when `work` of open time finishes (lead time, simulation) |
-| `retreat(until, work)` | when `work` of open time would have to begin (§7.8, added in M4) |
+| `retreat(until, work)` | when `work` of open time would have to begin (added in M4; nothing in the app calls it since the cold start moved to `stretchesBefore`) |
 | `stretchesBefore(until)` | the open time before `until`, latest first, cut where a rate can change (§7.9's cold start) |
 | `openWindowFrom(from)` | the open window containing or following `from` (§7.1's dispatcher, M4) |
 
@@ -4050,8 +4069,10 @@ no UI.
 - **A buffer's wait is resolved before the run.** A quantity buffer is `pieces × takt` and which
   takt depends on the period — a question the map already answers. The engine is handed a duration
   and does not ask where it came from.
-- **`WorkingCalendar.retreat` is the mirror of `advance`.** A run begins at the first order's need
-  date minus its theoretical lead time (§7.8), and "minus" there is a walk, not a subtraction:
+- **`WorkingCalendar.retreat` is the mirror of `advance`.** A run began at the first order's need
+  date minus its theoretical lead time (§7.8), and "minus" there is a walk, not a subtraction. The
+  cold start has since moved to `stretchesBefore`, because what a step costs depends on where it
+  begins (§7.9), and nothing in the app calls `retreat` now. The walk it does:
   taking fifteen open hours off a Monday morning lands on the previous Friday, not on the Saturday.
   Tested as a round trip — `retreat(advance(t, w), w) == t` — across the ABC pattern, whose
   overlapping night shift is exactly where a naive reversal would drift.

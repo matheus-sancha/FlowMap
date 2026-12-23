@@ -457,14 +457,49 @@ void main() {
         operatorsPerShift: const [0, 0, 0],
       );
 
-      // Monday morning, then Friday, cut at 14:26 where B would begin: a shift
-      // with nobody on it changes nothing, and cutting there costs nothing.
-      expect(firstOf(dayShift, DateTime(2026, 8, 3, 6), 3), [
+      // Monday morning, then Friday, uncut at 14:26 where B would begin: a
+      // shift with nobody on it changes nothing.
+      expect(firstOf(dayShift, DateTime(2026, 8, 3, 6), 2), [
         (DateTime(2026, 8, 3, 5, 45), DateTime(2026, 8, 3, 6)),
-        (DateTime(2026, 7, 31, 14, 26), DateTime(2026, 7, 31, 14, 33)),
-        (DateTime(2026, 7, 31, 5, 45), DateTime(2026, 7, 31, 14, 26)),
+        (DateTime(2026, 7, 31, 5, 45), DateTime(2026, 7, 31, 14, 33)),
       ]);
       expect(shut.stretchesBefore(DateTime(2026, 8, 3)), isEmpty);
+    });
+
+    test('gives every open hour, where a shift sits inside last night’s', () {
+      // 19:00–08:00, and 05:00–06:00 the next morning inside it. The two hours
+      // after that short shift are open, by the night that is still on.
+      final calendar = WorkingCalendar(
+        pattern: ShiftPatternSpec(
+          name: 'Nested',
+          cycleType: ShiftCycleType.fixedWeekly,
+          workingWeekdays: ShiftPatternSpec.weekdayMask([1, 2, 3, 4, 5]),
+          shifts: const [
+            ShiftWindow(
+              label: 'Night',
+              position: 0,
+              startMinute: 19 * 60,
+              endMinute: 8 * 60,
+              breakSeconds: 0,
+            ),
+            ShiftWindow(
+              label: 'Early',
+              position: 1,
+              startMinute: 5 * 60,
+              endMinute: 6 * 60,
+              breakSeconds: 0,
+            ),
+          ],
+        ),
+        operatorsPerShift: const [1, 1],
+      );
+
+      expect(firstOf(calendar, DateTime(2026, 8, 6, 8), 4), [
+        (DateTime(2026, 8, 6, 6), DateTime(2026, 8, 6, 8)),
+        (DateTime(2026, 8, 6, 5), DateTime(2026, 8, 6, 6)),
+        (DateTime(2026, 8, 6), DateTime(2026, 8, 6, 5)),
+        (DateTime(2026, 8, 5, 19), DateTime(2026, 8, 6)),
+      ]);
     });
   });
 

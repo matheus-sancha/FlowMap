@@ -213,6 +213,11 @@ TheoreticalLeadTime? theoreticalLeadTime({
 /// wherever any start does. Where a rate drops, or a workcenter is shut, none
 /// may, and then it is early by as little as it can be (§7.9).
 ///
+/// **This runs where the app draws, so its work is bounded** (§14): one look
+/// back over the calendar per step, a few forward walks to find a start that is
+/// on time, and one pass back for the best, over at most [_mostSpans] spans a
+/// step.
+///
 /// Returns null on the same grounds [theoreticalLeadTime] does.
 DateTime? coldStartDate({
   required List<SimStep> nodes,
@@ -223,30 +228,32 @@ DateTime? coldStartDate({
   SimTakt? takt,
   List<TheoreticalLeadTimeProblem>? problems,
 }) {
-  final route = [
-    for (final visit in _visits(nodes, part, takt).reversed)
-      (visit, workcenters[visit.step.candidates.firstOrNull]),
-  ];
-
-  // Every start that ends up to a day early, or failing any, two days, four, …
-  for (var early = const Duration(days: 1); early <= _horizon; early *= 2) {
-    var arrivals = [
-      OpenInterval(needDate.subtract(early), needDate.add(_instant)),
-    ];
-    for (final (visit, workcenter) in route) {
-      if (workcenter == null) {
-        problems?.add(TheoreticalLeadTimeProblem.unknownWorkcenter);
-        return null;
-      }
-      arrivals = _arrivalsFor(arrivals, visit, workcenter, batchSize);
+  final route = <(_Visit, SimWorkcenter)>[];
+  for (final visit in _visits(nodes, part, takt).reversed) {
+    final workcenter = workcenters[visit.step.candidates.firstOrNull];
+    if (workcenter == null) {
+      problems?.add(TheoreticalLeadTimeProblem.unknownWorkcenter);
+      return null;
     }
+    route.add((visit, workcenter));
+  }
 
-    DateTime? best;
-    DateTime? closest;
-    for (final span in arrivals) {
-      // Later in a span is never earlier at the end of the flow, so the last
-      // instant of each is the only one worth walking.
-      final from = span.end.subtract(_instant);
+  // No start later than this is on time. A workcenter with no open time to do
+  // its step in leaves none at all, and this is where that is found out.
+  var latest = needDate;
+  for (final (visit, workcenter) in route) {
+    final arrival = _latestArrival(latest, visit, workcenter, batchSize);
+    if (arrival == null) {
+      problems?.add(TheoreticalLeadTimeProblem.neverOpen);
+      return null;
+    }
+    latest = arrival;
+  }
+
+  /// When an order begun at [from] is done, or null if it is late or a step of
+  /// it would begin under a 0 %.
+  DateTime? onTime(DateTime from) {
+    try {
       final end = theoreticalLeadTime(
         nodes: nodes,
         workcenters: workcenters,
@@ -254,70 +261,186 @@ DateTime? coldStartDate({
         batchSize: batchSize,
         from: from,
         takt: takt,
-      )!.end;
-      if (closest == null || end.isAfter(closest)) {
-        best = from;
-        closest = end;
-      }
+      )?.end;
+      return end == null || end.isAfter(needDate) ? null : end;
+    } on ArgumentError {
+      return null;
     }
-    if (best != null) return best;
   }
 
-  problems?.add(TheoreticalLeadTimeProblem.neverOpen);
-  return null;
+  // Usually [latest] itself. It may be late all the same: a step that ends early
+  // can hand the next one to a smaller crew.
+  DateTime? best;
+  DateTime? closest;
+  for (
+    var back = Duration.zero;
+    closest == null && back <= _horizon;
+    back = back * 2 + const Duration(hours: 1)
+  ) {
+    best = latest.subtract(back);
+    closest = onTime(best);
+  }
+  if (best == latest && closest == needDate) return best;
+
+  // Any better start ends after that one, and no later than [latest] held at
+  // every step for the longest it could be. Where a workcenter is shut for
+  // months before the need date, that leaves the months out of the search.
+  var last = latest;
+  for (final (visit, workcenter) in route.reversed) {
+    final calendar = workcenter.calendar;
+    final from = last.add(_stockAt(visit));
+    final longest = _longestHold(visit, workcenter, batchSize);
+    last = calendar.openTimeBetween(from, needDate) > longest
+        ? calendar.advance(from, longest)
+        : calendar.stretchesBefore(needDate).first.end;
+  }
+  var arrivals = [
+    OpenInterval(closest ?? needDate.subtract(_horizon), last.add(_instant)),
+  ];
+  for (final (visit, workcenter) in route) {
+    arrivals = _arrivalsFor(
+      arrivals,
+      visit,
+      workcenter,
+      batchSize,
+    ).take(_mostSpans).toList();
+  }
+  for (final span in arrivals) {
+    // Later in a span is never earlier at the end of the flow, so the last
+    // instant of each is the only one worth walking.
+    final from = span.end.subtract(_instant);
+    final end = onTime(from);
+    if (end == null) continue;
+    if (closest == null ||
+        end.isAfter(closest) ||
+        end == closest && from.isAfter(best!)) {
+      best = from;
+      closest = end;
+    }
+    // Latest first, so the first exact start is the latest there is.
+    if (end == needDate) break;
+  }
+
+  if (closest == null) problems?.add(TheoreticalLeadTimeProblem.neverOpen);
+  return closest == null ? null : best;
 }
 
 /// How far back a start is looked for: as far as the calendar itself looks.
 const _horizon = Duration(days: 3660);
 
+/// The most spans [coldStartDate] carries from one step to the next, latest
+/// first. Well above what any flow tried has made; it is here so that no flow at
+/// all can freeze the app.
+const _mostSpans = 1000;
+
 /// The step from one [DateTime] to the next, so a half-open span can hold a
 /// single one.
 const _instant = Duration(microseconds: 1);
 
-/// The arrivals in front of [visit] that leave [workcenter] done with it inside
-/// one of [ends]. Both latest first.
+/// Every stretch before [until] that [visit] could begin in, latest first, with
+/// what it holds [workcenter] for from there and the open time from the
+/// stretch's start to [until].
 ///
 /// **The rates belong to the start, and the start is what is being asked**, so
-/// this asks it of each stretch in which no rate can change. There the hold is
-/// one figure, and the starts that end inside a span are a span themselves.
-List<OpenInterval> _arrivalsFor(
-  List<OpenInterval> ends,
+/// the walk back asks each stretch in which no rate can change. There the hold
+/// is one figure, and counting back over it is a subtraction.
+Iterable<({OpenInterval stretch, Duration held, Duration back})> _beginnings(
+  DateTime until,
+  _Visit visit,
+  SimWorkcenter workcenter,
+  int batchSize,
+) sync* {
+  var back = Duration.zero;
+  for (final stretch in workcenter.calendar.stretchesBefore(until)) {
+    back += stretch.duration;
+    // The schedule grid takes a 0 %, and no work can be begun under one.
+    if (workcenter.schedule.availabilityOn(stretch.start) <= 0) continue;
+    final held = _costAt(stretch.start, visit, workcenter, batchSize).held;
+    yield (stretch: stretch, held: held, back: back);
+  }
+}
+
+Duration _stockAt(_Visit visit) =>
+    visit.chargesStock ? visit.step.queueStock : Duration.zero;
+
+/// The last arrival in front of [visit] that is done with it by [until], or null
+/// if none is.
+DateTime? _latestArrival(
+  DateTime until,
   _Visit visit,
   SimWorkcenter workcenter,
   int batchSize,
 ) {
-  if (ends.isEmpty) return ends;
+  for (final (:stretch, :held, :back) in _beginnings(
+    until,
+    visit,
+    workcenter,
+    batchSize,
+  )) {
+    if (held > back) continue;
+    return _earlier(
+      stretch.start.add(back - held),
+      stretch.end.subtract(_instant),
+    ).subtract(_stockAt(visit));
+  }
+  return null;
+}
+
+/// The arrivals in front of [visit] that leave [workcenter] done with it inside
+/// one of [ends]. Both latest first, and neither overlaps itself.
+///
+/// In one stretch the starts that end inside a span are a span themselves.
+Iterable<OpenInterval> _arrivalsFor(
+  List<OpenInterval> ends,
+  _Visit visit,
+  SimWorkcenter workcenter,
+  int batchSize,
+) sync* {
+  if (ends.isEmpty) return;
   final calendar = workcenter.calendar;
   final longest = _longestHold(visit, workcenter, batchSize);
-  final stock = visit.chargesStock ? visit.step.queueStock : Duration.zero;
+  final stock = _stockAt(visit);
 
   // Measured as open time back from the last of [ends], where the calendar is
   // out of the way and a hold is a subtraction. A span is bounded by the last
-  // instant before it and the last instant in it.
+  // instant before it and the last instant in it, and each is counted from the
+  // one after it, so the calendar is read over once.
   final last = ends.first.end;
-  Duration back(DateTime end) =>
-      calendar.openTimeBetween(end.subtract(_instant), last);
+  var counted = last;
+  var open = Duration.zero;
+  Duration back(DateTime end) {
+    final instant = end.subtract(_instant);
+    open += calendar.openTimeBetween(instant, counted);
+    counted = instant;
+    return open;
+  }
+
   final targets = [
-    for (final end in ends) (after: back(end.start), upTo: back(end.end)),
+    for (final end in ends) (upTo: back(end.end), after: back(end.start)),
   ];
 
-  final arrivals = <OpenInterval>[];
-  var here = Duration.zero;
-  for (final stretch in calendar.stretchesBefore(last)) {
+  for (final (:stretch, :held, back: here) in _beginnings(
+    last,
+    visit,
+    workcenter,
+    batchSize,
+  )) {
     // Further back than the slowest rate reaches: done before every span.
-    if (here - targets.last.after > longest) break;
-    here += stretch.duration;
-    // The schedule grid takes a 0 %, and no work can be begun under one.
-    if (workcenter.schedule.availabilityOn(stretch.start) <= 0) continue;
+    if (here - stretch.duration - targets.last.after > longest) break;
 
-    final held = _costAt(stretch.start, visit, workcenter, batchSize).held;
     // The first instant too late to be done by [target].
     DateTime tooLate(Duration target) =>
         stretch.start.add(here - target - held + _instant);
 
-    for (final target in targets) {
-      var from = _later(tooLate(target.after), stretch.start);
-      final to = _earlier(tooLate(target.upTo), stretch.end);
+    // Begun in this stretch, the step is done this far back at the latest.
+    final done = here - stretch.duration - held;
+    for (
+      var i = _firstAfter(done, targets);
+      i < targets.length && targets[i].upTo <= here - held;
+      i++
+    ) {
+      var from = _later(tooLate(targets[i].after), stretch.start);
+      final to = _earlier(tooLate(targets[i].upTo), stretch.end);
       if (!to.isAfter(from)) continue;
 
       // An order that arrives while the workcenter is shut begins when it opens.
@@ -326,10 +449,28 @@ List<OpenInterval> _arrivalsFor(
             calendar.stretchesBefore(from).firstOrNull?.end ??
             from.subtract(_horizon);
       }
-      arrivals.add(OpenInterval(from.subtract(stock), to.subtract(stock)));
+      yield OpenInterval(from.subtract(stock), to.subtract(stock));
     }
   }
-  return arrivals;
+}
+
+/// The first of [targets], which run latest first, that reaches further back
+/// than [done].
+int _firstAfter(
+  Duration done,
+  List<({Duration upTo, Duration after})> targets,
+) {
+  var low = 0;
+  var high = targets.length;
+  while (low < high) {
+    final middle = (low + high) ~/ 2;
+    if (targets[middle].after > done) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return low;
 }
 
 DateTime _earlier(DateTime a, DateTime b) => a.isBefore(b) ? a : b;

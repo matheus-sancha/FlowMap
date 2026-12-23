@@ -142,7 +142,9 @@ class WorkingCalendar {
     final key = day.millisecondsSinceEpoch;
     final cached = _intervalCache[key];
     if (cached != null) return cached;
-    return _intervalCache[key] = _computeIntervalsStartingOn(day);
+    return _intervalCache[key] = _merge([
+      for (final shift in _staffedWindowsOn(day)) shift.window,
+    ]);
   }
 
   /// Memoised because a calendar is immutable and the callers ask the same
@@ -189,33 +191,31 @@ class WorkingCalendar {
     // The previous day too: a shift that started at 23:40 yesterday is what
     // staffs 02:00 today.
     for (final day in [_previousDay(dateOnly(t)), dateOnly(t)]) {
-      final crew = _crewOn(day);
-      for (final shift in pattern.shifts) {
-        final count = shift.position < crew.length ? crew[shift.position] : 0;
-        if (count <= 0) continue;
-        final start = _at(day, shift.startMinute);
-        final grossEnd = shift.crossesMidnight
-            ? _at(_nextDay(day), shift.endMinute)
-            : _at(day, shift.endMinute);
-        final end = grossEnd.subtract(Duration(seconds: shift.breakSeconds));
-        if (!t.isBefore(start) && t.isBefore(end)) return count;
+      for (final shift in _staffedWindowsOn(day)) {
+        if (shift.window.contains(t)) return shift.crew;
       }
     }
     return 1;
   }
 
-  List<OpenInterval> _computeIntervalsStartingOn(DateTime day) {
-    final exception = exceptions[day];
+  /// The staffed shifts that start on [day], in position order, each with the
+  /// crew on it. Empty when the plant is shut.
+  ///
+  /// Memoised for the reason [_intervalCache] is, and because every window costs
+  /// two local `DateTime`s, which are slow to build ([dateOnly]).
+  List<({OpenInterval window, int crew})> _staffedWindowsOn(DateTime day) =>
+      _windowCache[day.millisecondsSinceEpoch] ??= _computeStaffedWindowsOn(
+        day,
+      );
 
-    if (exception?.kind == CalendarExceptionKind.nonWorking) {
-      return const [];
-    }
+  final Map<int, List<({OpenInterval window, int crew})>> _windowCache = {};
 
-    final operators = _crewOn(day);
-    if (operators.isEmpty) return const [];
-
-    final intervals = <OpenInterval>[];
-    for (final shift in _staffedShifts(operators)) {
+  List<({OpenInterval window, int crew})> _computeStaffedWindowsOn(
+    DateTime day,
+  ) {
+    final crew = _crewOn(day);
+    final windows = <({OpenInterval window, int crew})>[];
+    for (final shift in _staffedShifts(crew)) {
       final start = _at(day, shift.startMinute);
       // Built from components so the end lands on the clock reading the user
       // typed, whatever the offset does in between.
@@ -223,10 +223,13 @@ class WorkingCalendar {
           ? _at(_nextDay(day), shift.endMinute)
           : _at(day, shift.endMinute);
       final end = grossEnd.subtract(Duration(seconds: shift.breakSeconds));
-      if (end.isAfter(start)) intervals.add(OpenInterval(start, end));
+      if (!end.isAfter(start)) continue;
+      windows.add((
+        window: OpenInterval(start, end),
+        crew: crew[shift.position],
+      ));
     }
-
-    return _merge(intervals);
+    return windows;
   }
 
   /// Open time attributed to [date] — the capacity that day's shifts add.
@@ -284,20 +287,18 @@ class WorkingCalendar {
     return total;
   }
 
-  /// [start, end) cut wherever a shift begins or ends inside it, so each piece
-  /// has one crew, and at midnight, so each has one date.
+  /// [start, end) cut wherever a staffed shift begins or ends inside it, so each
+  /// piece has one crew, and at midnight, so each has one date.
   List<OpenInterval> _sliceAtShiftBoundaries(DateTime start, DateTime end) {
     final cuts = <DateTime>{start, end};
     for (var day = _previousDay(dateOnly(start));
         !day.isAfter(dateOnly(end));
         day = _nextDay(day)) {
       cuts.add(day);
-      for (final shift in pattern.shifts) {
-        cuts.add(_at(day, shift.startMinute));
-        final grossEnd = shift.crossesMidnight
-            ? _at(_nextDay(day), shift.endMinute)
-            : _at(day, shift.endMinute);
-        cuts.add(grossEnd.subtract(Duration(seconds: shift.breakSeconds)));
+      for (final (:window, crew: _) in _staffedWindowsOn(day)) {
+        cuts
+          ..add(window.start)
+          ..add(window.end);
       }
     }
     final inside =
@@ -406,12 +407,12 @@ class WorkingCalendar {
   /// A run starts at the first order's need date minus that part's theoretical
   /// lead time (§7.9), and "minus" there is a walk, not a subtraction: taking
   /// 40 open hours off a Monday morning lands on the previous Tuesday, not on
-  /// the previous Saturday. Nothing else can answer that, because a working
-  /// day is not a fixed fraction of a calendar one.
+  /// the previous Saturday, because a working day is not a fixed fraction of a
+  /// calendar one.
   ///
-  /// For a [work] that is already known. The cold start's is not, since a step
-  /// costs what the crew it begins under makes it cost, so it asks
-  /// [stretchesBefore] instead (§7.9).
+  /// **Only its tests call it today.** It needs a [work] that is already known,
+  /// and the cold start's is not: a step costs what the crew it begins under
+  /// makes it cost, so that walk asks [stretchesBefore] instead (§7.9).
   ///
   /// Throws [StateError] if the calendar cannot supply that much open time
   /// within [_searchLimitDays], for the same reason [advance] does: a calendar
@@ -451,12 +452,13 @@ class WorkingCalendar {
   ///
   /// For a caller whose work costs a different amount depending on where it
   /// begins (§7.9). Lazy, and it runs out after [_searchLimitDays] rather than
-  /// throwing: how much open time is enough is the caller's to know.
+  /// throwing: how much open time is enough is the caller's to know. Hours two
+  /// days both reach are given once, as [openTimeBetween] counts them.
   Iterable<OpenInterval> stretchesBefore(DateTime until) sync* {
     var cursor = until;
     var day = _nextDay(dateOnly(until));
     for (var i = 0; i <= _searchLimitDays; i++) {
-      for (final interval in intervalsStartingOn(day).reversed) {
+      for (final interval in _unclaimedIntervalsOn(day).reversed) {
         if (!interval.start.isBefore(cursor)) continue;
         final end = interval.end.isBefore(cursor) ? interval.end : cursor;
         yield* _sliceAtShiftBoundaries(interval.start, end).reversed;

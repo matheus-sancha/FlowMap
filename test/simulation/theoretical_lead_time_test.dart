@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dart';
 import 'package:flowmap/src/features/calendar/application/working_calendar.dart';
@@ -1020,6 +1022,104 @@ void main() {
       }
     });
 
+    test('and across flows drawn at random', () {
+      // The same promise, where nobody chose the numbers: rates that change
+      // every few days, some at 0 %, and steps that return to a workcenter.
+      for (var seed = 0; seed < 150; seed++) {
+        final random = Random(seed);
+        T any<T>(List<T> of) => of[random.nextInt(of.length)];
+
+        final workcenters = {
+          for (final id in ['A', 'B', 'C'])
+            id: () {
+              final dates = [
+                DateTime(2026, 1, 1),
+                for (var day = 1; day < 50; day += 1 + random.nextInt(9))
+                  DateTime(2026, 7, day),
+              ];
+              final last = dates.last;
+              return crewedFrom(
+                {
+                  for (final date in dates)
+                    date: [for (var i = 0; i < 3; i++) 1 + random.nextInt(4)],
+                },
+                pattern: random.nextBool()
+                    ? roundTheClock().calendar.pattern
+                    : null,
+                // The last period runs on for good, so it has to be workable.
+                availability: (date) =>
+                    date == last ? 1 : any([0, 0.5, 0.74, 0.8, 1, 1]),
+              );
+            }(),
+        };
+        final targets = [
+          for (var i = 0; i < 2 + random.nextInt(3); i++) any(['A', 'B', 'C']),
+        ];
+        final nodes = [
+          for (final (i, target) in targets.indexed)
+            step(
+              i,
+              target,
+              changeover: Duration(minutes: 30 * random.nextInt(4)),
+              stock: Duration(hours: any([0, 0, 5, 30])),
+            ),
+        ];
+        final pn1 = part({
+          for (final id in ['A', 'B', 'C'])
+            id: Duration(minutes: 30 + random.nextInt(1500)),
+        });
+
+        /// Null where a step would begin under a 0 %, which no order can.
+        DateTime? end(DateTime from) {
+          try {
+            return theoreticalLeadTime(
+              nodes: nodes,
+              workcenters: workcenters,
+              part: pn1,
+              batchSize: 1,
+              from: from,
+            )!.end;
+          } on ArgumentError {
+            return null;
+          }
+        }
+
+        final ends = {
+          for (var h = 0; h < 12 * 24; h += 3)
+            if (end(DateTime(2026, 7, 20, h)) case final done?)
+              DateTime(2026, 7, 20, h): done,
+        };
+        for (var i = 0; i < 12 && ends.isNotEmpty; i++) {
+          final from = any(ends.keys.toList());
+          // Every other need date is one that [from] is known to reach.
+          final exact = i.isEven;
+          final need = exact
+              ? ends[from]!
+              : DateTime(2026, 8, 1, random.nextInt(240));
+          final reason = 'flow $seed due $need';
+
+          final start = coldStartDate(
+            nodes: nodes,
+            workcenters: workcenters,
+            part: pn1,
+            batchSize: 1,
+            needDate: need,
+          )!;
+
+          final done = end(start)!;
+          expect(done.isAfter(need), isFalse, reason: reason);
+          if (exact) {
+            expect(done, need, reason: reason);
+            expect(start.isBefore(from), isFalse, reason: reason);
+          }
+          for (final other in ends.values) {
+            if (other.isAfter(need)) continue;
+            expect(other.isAfter(done), isFalse, reason: reason);
+          }
+        }
+      }
+    });
+
     test('where no start lands on the need date, the order is early', () {
       // Fifteen hours of labour due Monday 11:00, three people up to Friday and
       // one from Monday. Begun on Friday it is five hours: the shift ends at
@@ -1087,5 +1187,282 @@ void main() {
       expect(start.isBefore(DateTime(2026, 8, 6, 16)), isTrue);
       expect(start.isAfter(DateTime(2026, 8, 6, 15, 59)), isTrue);
     });
+
+    test('nor one that would reach a 0 % step early', () {
+      // B is due Friday 16:00 after ten hours, so by then it has to begin at
+      // Friday 06:00 or during Wednesday: nothing can begin on its Thursday.
+      // The last A that is done by Friday is done on Thursday at noon, with B
+      // open and at 0 %. So it is Wednesday's: done at noon, and B four hours
+      // on Wednesday and six on Thursday.
+      final early = ShiftPatternSpec(
+        name: 'Early',
+        cycleType: ShiftCycleType.fixedWeekly,
+        workingWeekdays: ShiftPatternSpec.weekdayMask([1, 2, 3, 4, 5]),
+        shifts: const [
+          ShiftWindow(
+            label: 'Early',
+            position: 0,
+            startMinute: 6 * 60,
+            endMinute: 12 * 60,
+            breakSeconds: 0,
+          ),
+        ],
+      );
+
+      final start = coldStartDate(
+        nodes: [step(0, 'A'), step(1, 'B')],
+        workcenters: {
+          'A': crewedFrom({
+            DateTime(2026, 1, 1): const [1],
+          }, pattern: early),
+          'B': crewedFrom({
+            DateTime(2026, 1, 1): const [1],
+            DateTime(2026, 8, 6): const [1],
+            DateTime(2026, 8, 7): const [1],
+          }, availability: (date) => date == DateTime(2026, 8, 6) ? 0 : 1),
+        },
+        part: part({
+          'A': const Duration(hours: 2),
+          'B': const Duration(hours: 10),
+        }),
+        batchSize: 1,
+        needDate: DateTime(2026, 8, 7, 16),
+      );
+
+      expect(start, DateTime(2026, 8, 5, 10));
+    });
+
+    test('a start is looked for as far back as the slowest rate reaches', () {
+      // Due Friday 21 August 08:00. From the 18th the step takes more than the
+      // 32 open hours left, and begun on the 17th it is done early. Over the
+      // week before it is slowest: 60 hours, which from Thursday the 13th 08:00
+      // ends on the hour. A search that stopped short of 60 would settle for
+      // the 17th.
+      const slow = (rework: 4.0, availability: 1.0);
+      for (final (:hours, :setup, :teardown, :rates) in [
+        (
+          hours: 12,
+          setup: 0,
+          teardown: 0,
+          rates: [
+            slow,
+            (rework: 1.0, availability: 1.0),
+            (rework: 2.0, availability: 1.0),
+          ],
+        ),
+        (
+          hours: 12,
+          setup: 0,
+          teardown: 0,
+          rates: [
+            (rework: 0.0, availability: 0.2),
+            (rework: 0.0, availability: 0.5),
+            (rework: 0.0, availability: 0.3),
+          ],
+        ),
+        for (final setup in [15, 0])
+          (
+            hours: 9,
+            setup: setup,
+            teardown: 15 - setup,
+            rates: [
+              slow,
+              (rework: 0.8, availability: 1.0),
+              (rework: 2.0, availability: 1.0),
+            ],
+          ),
+      ]) {
+        final schedule = WorkcenterScheduleSpec([
+          for (final (i, (from, to)) in [(12, 14), (15, 17), (18, 31)].indexed)
+            WorkcenterSchedulePeriodSpec(
+              startDate: DateTime(2026, 8, from),
+              endDate: DateTime(2026, 8, to),
+              operatorsPerShift: const [1],
+              availability: rates[i].availability,
+              rework: rates[i].rework,
+            ),
+        ]);
+
+        final start = coldStartDate(
+          nodes: [
+            SimStep(
+              id: 'node-0',
+              position: 0,
+              title: 'A',
+              candidates: const ['A'],
+              demandKey: 'A',
+              queue: const SimQueue(targetId: 'A'),
+              setupValue: setup * 3600,
+              setupUnit: TaktUnit.seconds,
+              teardownValue: teardown * 3600,
+              teardownUnit: TaktUnit.seconds,
+            ),
+          ],
+          workcenters: {
+            'A': SimWorkcenter(
+              id: 'A',
+              name: 'A',
+              calendar: WorkingCalendar.scheduled(
+                pattern: weekdayTen,
+                staffing: schedule,
+              ),
+              schedule: schedule,
+            ),
+          },
+          part: part({'A': Duration(hours: hours)}),
+          batchSize: 1,
+          needDate: DateTime(2026, 8, 21, 8),
+        );
+
+        expect(
+          start,
+          DateTime(2026, 8, 13, 8),
+          reason: '$hours h, setup $setup, teardown $teardown, $rates',
+        );
+      }
+    });
   });
+
+  group('the cold start does a bounded amount of work (§7.9, §14)', () {
+    // It runs where the app draws, so a flow it cannot start must not hold the
+    // app while it finds that out. Counted in schedule reads rather than timed:
+    // it takes several for each day of each step it looks at.
+    late _Reads reads;
+    setUp(() => reads = _Reads());
+
+    final need = DateTime(2026, 8, 20);
+
+    /// Ten hours of work at each of [schedules], in flow order.
+    DateTime? startOf(
+      List<List<WorkcenterSchedulePeriodSpec>> schedules, {
+      List<TheoreticalLeadTimeProblem>? problems,
+    }) => coldStartDate(
+      nodes: [for (var i = 0; i < schedules.length; i++) step(i, 'W$i')],
+      workcenters: {
+        for (final (i, periods) in schedules.indexed)
+          if (_CountedSchedule(periods, reads) case final schedule)
+            'W$i': SimWorkcenter(
+              id: 'W$i',
+              name: 'W$i',
+              calendar: WorkingCalendar.scheduled(
+                pattern: weekdayTen,
+                staffing: schedule,
+              ),
+              schedule: schedule,
+            ),
+      },
+      part: part({
+        for (var i = 0; i < schedules.length; i++)
+          'W$i': const Duration(hours: 10),
+      }),
+      batchSize: 1,
+      needDate: need,
+      problems: problems,
+    );
+
+    WorkcenterSchedulePeriodSpec period(
+      DateTime from,
+      DateTime to, {
+      int crew = 1,
+      double availability = 1,
+    }) => WorkcenterSchedulePeriodSpec(
+      startDate: from,
+      endDate: to,
+      operatorsPerShift: [crew],
+      availability: availability,
+    );
+
+    final newYear = DateTime(2024);
+    final yearEnd = DateTime(2026, 12, 31);
+
+    test('a step that cannot be done before the need date ends the search', () {
+      final closed = {
+        'no schedule yet': <WorkcenterSchedulePeriodSpec>[],
+        'nobody on any shift': [period(newYear, yearEnd, crew: 0)],
+        'a schedule that starts after the need date': [
+          period(DateTime(2026, 9), yearEnd),
+        ],
+        'one that starts too late to finish': [
+          period(DateTime(2026, 8, 19, 12), yearEnd, availability: 0.5),
+        ],
+        'no availability': [period(newYear, yearEnd, availability: 0)],
+      };
+      for (final MapEntry(key: name, value: schedule) in closed.entries) {
+        for (final at in [0, 1, 3]) {
+          reads.reset(limit: 5000, reason: '$name, step $at');
+          final problems = <TheoreticalLeadTimeProblem>[];
+
+          final start = startOf([
+            for (var i = 0; i < 4; i++)
+              i == at ? schedule : [period(newYear, yearEnd)],
+          ], problems: problems);
+
+          expect(start, isNull, reason: '$name, step $at');
+          expect(problems, [TheoreticalLeadTimeProblem.neverOpen]);
+        }
+      }
+    });
+
+    test('and so does a long wait for the last day it can be', () {
+      // One workcenter shut since the start of 2025, which is more than a year
+      // and a half of starts at the others that all end at the same place.
+      for (final at in [0, 1, 3]) {
+        reads.reset(limit: 10000, reason: 'shut at step $at');
+
+        final start = startOf([
+          for (var i = 0; i < 4; i++)
+            [
+              period(newYear, DateTime(2024, 12, 31)),
+              period(DateTime(2025), yearEnd, crew: i == at ? 0 : 1),
+            ],
+        ]);
+
+        expect(start, isNotNull, reason: 'shut at step $at');
+        expect(start!.isBefore(DateTime(2025)), isTrue);
+        expect(start.isAfter(DateTime(2024, 12, 20)), isTrue);
+      }
+    });
+  });
+}
+
+/// How often a schedule was asked anything, and a stop for a walk that asks
+/// without end, which would otherwise hang the suite instead of failing it.
+class _Reads {
+  var _count = 0;
+  var _limit = 0;
+  var _reason = '';
+
+  void reset({required int limit, required String reason}) {
+    _count = 0;
+    _limit = limit;
+    _reason = reason;
+  }
+
+  void add() {
+    if (++_count > _limit) fail('More than $_limit schedule reads: $_reason');
+  }
+}
+
+class _CountedSchedule extends WorkcenterScheduleSpec {
+  _CountedSchedule(super.periods, this.reads);
+
+  final _Reads reads;
+
+  @override
+  List<int> operatorsOn(DateTime date) {
+    reads.add();
+    return super.operatorsOn(date);
+  }
+
+  @override
+  double availabilityOn(DateTime date) {
+    reads.add();
+    return super.availabilityOn(date);
+  }
+
+  @override
+  double reworkOn(DateTime date) {
+    reads.add();
+    return super.reworkOn(date);
+  }
 }
