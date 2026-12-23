@@ -756,9 +756,10 @@ class FlowView {
   /// measurement.** It is 7 ÷ 5 on a Monday-to-Friday pattern and 1 on one that
   /// runs every day, where a working day already is a running day. The field
   /// asked for the convention after seeing the alternative on screen: a
-  /// calendar walk was built first and rejected in use. So the running-days figure here is a restatement of
-  /// the working-days one and the two cannot disagree, which is the point — it
-  /// is the number a planner expects to see beside a working-day lead time.
+  /// calendar walk was built first and rejected in use. So the running-days
+  /// figure here is a restatement of the working-days one and the two cannot
+  /// disagree, which is the point — it is the number a planner expects to see
+  /// beside a working-day lead time.
   ///
   /// **It will not match the simulation**, and that is not a defect in either.
   /// A run walks each workcenter's real calendar (§7.2), so it charges the

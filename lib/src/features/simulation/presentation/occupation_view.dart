@@ -179,9 +179,7 @@ class _OccupationViewState extends State<OccupationView> {
       // has to be told which way round it is. Demand above, capacity below.
       final (String text, String? subtext) = switch (_unit) {
         OccupationUnit.percent => (
-          ratio == null
-              ? (cell.isOver ? '>100%' : '—')
-              : '${(ratio * 100).round()}%',
+          _percent(ratio, isOver: cell.isOver) ?? '—',
           null,
         ),
         OccupationUnit.hours => (
@@ -518,6 +516,12 @@ InlineSpan occupationTooltip({
     ],
   );
 }
+
+/// `147%`, or `>100%` for load with no capacity to divide it by. Null where
+/// there is neither. **One wording for a cell and for the bar above it.**
+String? _percent(double? ratio, {required bool isOver}) => ratio == null
+    ? (isOver ? '>100%' : null)
+    : '${(ratio * 100).round()}%';
 
 /// The two thresholds, named beside the grid they band.
 ///
@@ -909,13 +913,14 @@ class _OccupationPainter extends CustomPainter {
       // for the workcenters in view, counting the neutral segment, so the figure
       // is the workcenters' true load rather than the filter's share of it.
       //
-      // Absent where there is no capacity to divide by: a month every workcenter
-      // was closed for is a real state, and `0 %` would be a claim about a
-      // plant that was not open.
-      if (month.occupation case final ratio?) {
+      // Absent where there is neither load nor capacity: a month every
+      // workcenter was closed for is a real state, and `0 %` would be a claim
+      // about a plant that was not open.
+      if (_percent(month.occupation, isOver: month.isOverloaded)
+          case final occupation?) {
         _paintText(
           canvas,
-          '${(ratio * 100).round()}%',
+          occupation,
           Offset((i + 0.5) * columnWidth, y(month.total.inSeconds) - 14),
           label,
           direction,

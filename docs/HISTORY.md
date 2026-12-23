@@ -69,8 +69,8 @@ what they have (§7.10).
 workcenter open at midnight gain or lose an hour in the last month of a schedule that ends on the day
 the clocks change. No order moves. Runs stored before it keep the hour they were written with. The
 same issue stopped the Occupation grid dropping load from a month with no capacity, and that is read
-at display, so a stored run with such a month shows it, and a higher TOTAL on that row, without
-being run again.
+at display, so a stored run with such a month shows it without being run again: a higher TOTAL on
+that row, and on the TOTAL row too where the month is past every schedule in view.
 
 ---
 

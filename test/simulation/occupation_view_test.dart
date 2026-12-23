@@ -38,23 +38,24 @@ void main() {
   /// is something to scroll at both heights.
   ///
   /// [shutWithLoad] is one more, `HBM-04`: shut in August and asked for forty
-  /// hours in it.
-  FilteredRun slice({bool shutWithLoad = false}) {
+  /// hours in it. [loadPastSchedule] asks for those hours in October instead,
+  /// when every schedule here has ended.
+  FilteredRun slice({bool shutWithLoad = false, bool loadPastSchedule = false}) {
     final ids = [for (var i = 0; i < 20; i++) 'wc-$i'];
     final result = SimRunResult(
       start: DateTime(2026, 8, 3),
       end: DateTime(2026, 9, 28),
       guard: DateTime(2027),
       steps: [
-        if (shutWithLoad)
+        if (shutWithLoad || loadPastSchedule)
           SimOrderStep(
             studyId: 'study-1',
             orderId: 'order-1',
             nodeId: 'node-1',
-            workcenterId: 'HBM-04',
-            queueStart: DateTime(2026, 8, 10),
-            processStart: DateTime(2026, 9, 1),
-            processEnd: DateTime(2026, 9, 3),
+            workcenterId: loadPastSchedule ? 'wc-0' : 'HBM-04',
+            queueStart: DateTime(2026, loadPastSchedule ? 10 : 8, 10),
+            processStart: DateTime(2026, loadPastSchedule ? 10 : 9, 11),
+            processEnd: DateTime(2026, loadPastSchedule ? 10 : 9, 13),
             changeoverIncurred: false,
             changeoverSeconds: 0,
             processSeconds: 40 * 3600,
@@ -100,6 +101,7 @@ void main() {
     WidgetTester tester,
     Size pane, {
     bool shutWithLoad = false,
+    bool loadPastSchedule = false,
   }) async {
     // The width #52 measured at 150 % — narrow enough that the controls'
     // `Wrap` takes a second run, which is what made the header 197 — and at
@@ -118,7 +120,10 @@ void main() {
             child: SizedBox.fromSize(
               size: pane,
               child: OccupationView(
-                slice: slice(shutWithLoad: shutWithLoad),
+                slice: slice(
+                  shutWithLoad: shutWithLoad,
+                  loadPastSchedule: loadPastSchedule,
+                ),
                 project: project,
               ),
             ),
@@ -206,5 +211,19 @@ void main() {
     await tester.tap(find.text('Gap'));
     await tester.pumpAndSettle();
     expect(find.text('-40'), findsOne);
+  });
+
+  testWidgets('the chart marks its month as over too', (tester) async {
+    // Every workcenter's schedule ends in September and the load is October's,
+    // so the month has no capacity anywhere in view.
+    await mount(tester, const Size(900, 700), loadPastSchedule: true);
+
+    expect(find.text('Oct/26'), findsOne);
+    final plot = find.byWidgetPredicate(
+      (w) =>
+          w is CustomPaint && '${w.painter.runtimeType}' == '_OccupationPainter',
+    );
+    // Three month names, and a figure over each: 0%, 0% and >100%.
+    expect(plot, paintsExactlyCountTimes(#drawParagraph, 6));
   });
 }

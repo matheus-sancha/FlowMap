@@ -1843,6 +1843,16 @@ as they stand (`40/0`, `-40` h). It ranks above every ratio, both in the order t
 and when a month is sorted. §8.4 keeps a dash for a shut workcenter because the Summary's ranking
 picks one bottleneck; this grid picks nothing, so it has no real constraint to hide.
 
+**So a month with load is a column, whoever has capacity in it.** The columns run from the first
+month to the last in which any workcenter in view has capacity or was asked for work, and skip none
+between: a quiet month left out would put the overload beside a month it does not follow. They were
+read off the capacity alone, so where every schedule in view ended together the months after it had
+no column and their load left the rows and TOTAL alike, on exactly the runs §11.1 warns about. The
+period then narrows them, as it narrows any other. The chart has the same columns, from the same
+function (`occupationMonths`): there such a month is a bar over a capacity line at zero, marked
+`>100%`, and in the report's chart it is drawn in the error colour like any other month over its
+capacity.
+
 A workcenter with **no schedule in any project is left out entirely**: it is
 *unmodelled*, not idle, and a row of zeroes would invent a machine nobody has
 said anything about. On the live plant that is 24 of 42 workcenters; 18 are
@@ -3394,12 +3404,15 @@ defect. The modal picked *days* while the button beside it printed only year and
 showed. Snapping to whole months makes it say exactly what it takes, and month is the resolution
 every surface downstream buckets by in any case.
 
-**The stops are `runMonths` — the union of the run's need-date months and its capacity months.**
+**The stops are `runMonths` — the union of the run's need-date months and the Occupation grid's own
+columns, which are its capacity months and the months it has load in (§8.4.1).**
 They are not the same span: on the live database the widest run's orders run December 2025 to
 December 2026 while its capacity runs October 2025 to December 2026, so need dates alone would put
 two months of real capacity beyond the left end of the slider and make them unreachable on the
 Occupation grid. Real runs are **10–13 months** of orders (median 12) and **15 months** of capacity,
-so this is a slider of twelve to fifteen stops rather than one of four hundred and fifty days.
+so this is a slider of twelve to fifteen stops rather than one of four hundred and fifty days. The
+load months matter where overdue work outlasts both the need dates and the schedules: without a stop
+there, the opening range below ended before that work and hid it.
 
 - **The whole span is *no filter*, not a filter matching everything**, so `isWholeRun` stays true
   and every surface that asks whether anything narrowed keeps its answer.

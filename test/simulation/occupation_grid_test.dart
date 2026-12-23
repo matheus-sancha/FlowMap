@@ -1213,6 +1213,170 @@ void main() {
       expect(grid.rows.map((r) => r.name), ['MILL02', 'CLAD04']);
     });
   });
+
+  group('load past the end of a schedule', () {
+    /// The two lines of [model], scheduled from July to [cladEnds] and
+    /// [millEnds], with every order needed on [needDate].
+    Future<StoredRun> storedEnding({
+      required DateTime cladEnds,
+      required DateTime millEnds,
+      required DateTime needDate,
+      Duration startBuffer = const Duration(days: 4),
+    }) async {
+      final projectId = await seedProject();
+      final (:studies, plant: _) = model(
+        needDate: needDate,
+        startBuffer: startBuffer,
+      );
+      final plant = {
+        'wc-1': workcenter(
+          'wc-1',
+          'CLAD04',
+          typeId: 'type-clad',
+          typeName: 'Cladding',
+          from: DateTime(2026, 7),
+          to: cladEnds,
+        ),
+        'wc-2': workcenter(
+          'wc-2',
+          'MILL02',
+          typeId: 'type-mill',
+          typeName: 'Milling',
+          from: DateTime(2026, 7),
+          to: millEnds,
+        ),
+      };
+      final result = runSimulation(studies: studies, workcenters: plant);
+      final runId = await runs.saveRun(
+        projectId: projectId,
+        result: result,
+        studies: studies,
+        workcenters: plant,
+      );
+      return (await runs.loadRun(runId))!;
+    }
+
+    final august = DateTime(2026, 8);
+    final september = DateTime(2026, 9);
+    final october = DateTime(2026, 10);
+
+    /// Both schedules end in August and all the work arrives in October.
+    Future<StoredRun> storedAllEnded() => storedEnding(
+      cladEnds: DateTime(2026, 8, 31),
+      millEnds: DateTime(2026, 8, 31),
+      needDate: DateTime(2026, 10, 20),
+    );
+
+    test('has its month when every schedule in view has ended', () async {
+      final run = await storedAllEnded();
+
+      for (final grouping in OccupationGrouping.values) {
+        final grid = occupationGrid(run: run, grouping: grouping)!;
+        // September is quiet, and is a column: without it October would sit
+        // beside August as if it followed it.
+        expect(grid.months, [DateTime(2026, 7), august, september, october]);
+
+        for (final row in [...grid.rows, grid.total]) {
+          final cell = row.cells[october]!;
+          expect(cell.open, Duration.zero, reason: '$grouping ${row.name}');
+          expect(cell.isOver, isTrue, reason: '$grouping ${row.name}');
+          expect(cell.ratio, isNull, reason: '$grouping ${row.name}');
+          expect(row.cells.containsKey(september), isFalse);
+          expect(row.total.asked, cell.asked);
+        }
+        // Six orders of four hours at CLAD04 and of two at MILL02.
+        expect(grid.total.total.asked, const Duration(hours: 36));
+      }
+
+      final grid = occupationGrid(run: run)!;
+      expect(rowFor(grid, 'CLAD04').total.asked, const Duration(hours: 24));
+      expect(rowFor(grid, 'MILL02').total.asked, const Duration(hours: 12));
+    });
+
+    test('has its month when a filter leaves only the ended schedule', () async {
+      final run = await storedEnding(
+        cladEnds: DateTime(2026, 10, 31),
+        millEnds: DateTime(2026, 8, 31),
+        needDate: DateTime(2026, 10, 20),
+      );
+      const onlyMill = RunFilter(workcenterIds: {'wc-2'});
+
+      final whole = rowFor(occupationGrid(run: run)!, 'MILL02');
+      final grid = occupationGrid(run: run, filter: onlyMill)!;
+      final mill = rowFor(grid, 'MILL02');
+
+      expect(mill.cells[october]!.asked, const Duration(hours: 12));
+      expect(mill.cells[october]!.isOver, isTrue);
+      expect(mill.total.asked, whole.total.asked);
+      expect(grid.total.total.asked, const Duration(hours: 12));
+    });
+
+    test('is still narrowed by the period', () async {
+      final run = await storedAllEnded();
+
+      final before = occupationGrid(
+        run: run,
+        filter: RunFilter(to: DateTime(2026, 8, 31, 23, 59, 59)),
+      )!;
+      expect(before.months, [DateTime(2026, 7), august]);
+      expect(before.total.total.asked, Duration.zero);
+
+      final after = occupationGrid(run: run, filter: RunFilter(from: october))!;
+      expect(after.months, [october]);
+      expect(after.total.total.asked, const Duration(hours: 36));
+    });
+
+    test('has its bar in the chart, over its capacity', () async {
+      final run = await storedAllEnded();
+
+      for (final filter in const [
+        RunFilter(),
+        RunFilter(workcenterIds: {'wc-2'}),
+      ]) {
+        final graph = occupationGraph(run: run, filter: filter)!;
+        final grid = occupationGrid(run: run, filter: filter)!;
+        expect(graph.months.map((m) => m.month), grid.months);
+
+        final bar = graph.months.last;
+        expect(bar.total, grid.total.cells[october]!.asked);
+        expect(bar.capacity, Duration.zero);
+        expect(bar.occupation, isNull);
+        expect(bar.isOverloaded, isTrue);
+        expect(bar.workcentersOver, bar.workcenters);
+
+        // And a month with neither is not over.
+        final quiet = graph.months[2];
+        expect(quiet.month, september);
+        expect(quiet.isOverloaded, isFalse);
+        expect(quiet.workcentersOver, 0);
+      }
+    });
+
+    test('is a stop of the slicer, and inside the period it opens on', () async {
+      // Needed as August closes, and the later orders only reach a machine in
+      // September: a month with no need date and no capacity.
+      final run = await storedEnding(
+        cladEnds: DateTime(2026, 8, 31),
+        millEnds: DateTime(2026, 8, 31),
+        needDate: DateTime(2026, 8, 31, 23),
+        startBuffer: Duration.zero,
+      );
+      final stops = runMonths(run);
+      expect(stops, [DateTime(2026, 7), august, september]);
+
+      final period = openingPeriod(stops, run.result.orders)!;
+      final opened = occupationGrid(
+        run: run,
+        filter: RunFilter(from: period.start, to: period.end),
+      )!;
+      expect(opened.months, [august, september]);
+      expect(
+        opened.total.cells[september]!.asked,
+        greaterThan(Duration.zero),
+        reason: 'the overdue work is what a reader opens the view to see',
+      );
+    });
+  });
 }
 
 /// The month a row was actually asked for something in.

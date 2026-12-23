@@ -1543,8 +1543,8 @@ class _FooterMetrics extends StatelessWidget {
             //
             // Both render against the same working-day divisor, so the running
             // figure reads as exactly 1.4× the working one on a five-day
-            // pattern and a reader can check it. PCE divides the working figure, which is also on
-            // screen, so that stays checkable too.
+            // pattern and a reader can check it. PCE divides the working
+            // figure, which is also on screen, so that stays checkable too.
             //
             // **The sum of the rungs, not a walk.** An elapsed calendar span sat
             // in this slot for a while, under a label reading *working days* and

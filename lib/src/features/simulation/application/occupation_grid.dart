@@ -307,9 +307,12 @@ OccupationGrid? occupationGrid({
   // ask for February onward while reading quarters and Q1 would vanish, taking
   // February and March with it. A period is in view when *any* of its months
   // is, which is what filtering the months and then bucketing them means.
-  final keptMonths = <DateTime>{
-    for (final id in inView) ...?monthly[id]?.keys,
-  }.where(filter.includesDate).toSet();
+  //
+  // The months themselves are `occupationMonths`, shared with the chart.
+  final keptMonths = occupationMonths(
+    run,
+    inView,
+  ).where(filter.includesDate).toSet();
   if (keptMonths.isEmpty) return null;
 
   final months = keptMonths.map(granularity.startOf).toSet().toList()..sort();

@@ -100,12 +100,16 @@ class OccupationMonth {
   Duration get total => required + other;
 
   /// [total] over [capacity], or null where there is no capacity to divide by —
-  /// a month every workcenter in view was closed for, which is a real state and is
-  /// drawn as a floor rather than as a bar of infinite height.
+  /// a month every workcenter in view was closed for, or past the end of its
+  /// schedule in. Its bar is the hours it was asked for, over a line on the
+  /// floor.
   double? get occupation =>
       capacity == Duration.zero ? null : total.inSeconds / capacity.inSeconds;
 
-  bool get isOverloaded => (occupation ?? 0) > 1;
+  /// Asked for more than there was, which **any load is in a month with no
+  /// capacity**: there [occupation] has no figure to say so with. The grid's
+  /// `OccupationCell.isOver`, for the bar above it.
+  bool get isOverloaded => total > capacity;
 }
 
 /// One row of the pivot beneath the chart: a production line, and what its own
@@ -294,14 +298,15 @@ OccupationGraph? occupationGraph({
 
   // Every month the run spans at the workcenters in view, whether or not anything
   // arrived in it: a quiet month is a fact about the plan and a gap in the axis
-  // would hide it.
+  // would hide it. `occupationMonths` is the grid's own list.
   // **Filtered monthly, then folded — the grid's order exactly** (#17). The
   // chart is the grid's banner since #16, one bar directly above its own row of
   // cells, so a column the two computed differently would be a bar over the
   // wrong figures.
-  final keptMonths = <DateTime>{
-    for (final id in inView) ...?monthly[id]?.keys,
-  }.where(filter.includesDate).toSet();
+  final keptMonths = occupationMonths(
+    run,
+    inView,
+  ).where(filter.includesDate).toSet();
 
   final capacityByWorkcenter = <String, Map<DateTime, Duration>>{
     for (final entry in monthly.entries) entry.key: <DateTime, Duration>{},
@@ -329,7 +334,7 @@ OccupationGraph? occupationGraph({
           final had = capacityByWorkcenter[id]?[month] ?? Duration.zero;
           capacity += had;
           final asked = loadByWorkcenter[month]?[id] ?? Duration.zero;
-          if (had > Duration.zero && asked > had) over++;
+          if (asked > had) over++;
         }
         return OccupationMonth(
           month: month,
