@@ -13841,7 +13841,7 @@ class SimulationRunStudy extends DataClass
   final String studyId;
   final String name;
 
-  /// The gap between release slots, as resolved at the run's start (§7.2).
+  /// The gap between release slots, as resolved at the study's start (§7.2).
   final int releaseSeconds;
 
   /// Whose open time that interval was measured in — the pace setter.

@@ -86,10 +86,19 @@ class TaktScheduleSpec {
   /// The takt a line opens its first order at when it starts on [date]: the one
   /// covering it, or the next to begin where none does (DESIGN.md §7.2).
   ///
-  /// Null only where the line states no takt at all.
+  /// Past the last period there is no next, and like [taktOn] this answers with
+  /// the last one carried forward, which the line does not open at. Null only
+  /// where the line states no takt at all.
   TaktPeriodSpec? firstTaktFrom(DateTime date) =>
       taktOn(date) ??
       periods.where((period) => period.startDate.isAfter(date)).firstOrNull;
+
+  /// When a line that starts on [date] has its first release slot: [date], or
+  /// the day [firstTaktFrom] begins where that is later.
+  DateTime firstSlotFrom(DateTime date) {
+    final begins = firstTaktFrom(date)?.startDate;
+    return begins != null && begins.isAfter(date) ? begins : date;
+  }
 
   PeriodLookup<TaktPeriodSpec> lookup(DateTime date) => schedule.lookup(date);
 
