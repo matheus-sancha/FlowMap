@@ -2439,7 +2439,7 @@ abstract class AppLocalizations {
   /// No description provided for @simulationUndelivered.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 order was never delivered} other{{count} orders were never delivered}}, and the run had nothing left to do. Either the takt schedule ended before every order opened, or a workcenter still needed never opens again.'**
+  /// **'{count, plural, =1{1 order was never delivered} other{{count} orders were never delivered}}, and the run had nothing left to do. Check whether the takt schedule ended before every order opened, whether a workcenter still needed never opens again, and whether full lanes left workcenters blocking each other.'**
   String simulationUndelivered(int count);
 
   /// No description provided for @simOnTimeDelivery.

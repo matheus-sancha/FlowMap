@@ -95,11 +95,12 @@ class RunsMenu extends ConsumerWidget {
 /// Everything §8 asks a run to report, in **five tabs of one destination**
 /// (#7).
 ///
-/// **The run header, the abort banner and the headline stay put**, because they
-/// describe *the run* rather than a view of it; the strip switches only the body
-/// beneath them. That is what lets the Gantt take the full body height — it was
-/// a section below the production plan in the first draft, which would have
-/// needed a height cap, a second vertical scrollbar and a nested scroll to fit.
+/// **The run header, the incomplete-run banner and the headline stay put**,
+/// because they describe *the run* rather than a view of it; the strip switches
+/// only the body beneath them. That is what lets the Gantt take the full body
+/// height — it was a section below the production plan in the first draft, which
+/// would have needed a height cap, a second vertical scrollbar and a nested
+/// scroll to fit.
 ///
 /// **Five tabs, from three views and a scrolling page.** The production plan and
 /// the float matrix were sections inside the Results view, stacked under three

@@ -1327,7 +1327,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count orders were never delivered',
       one: '1 order was never delivered',
     );
-    return '$_temp0, and the run had nothing left to do. Either the takt schedule ended before every order opened, or a workcenter still needed never opens again.';
+    return '$_temp0, and the run had nothing left to do. Check whether the takt schedule ended before every order opened, whether a workcenter still needed never opens again, and whether full lanes left workcenters blocking each other.';
   }
 
   @override

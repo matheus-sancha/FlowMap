@@ -1343,7 +1343,7 @@ class AppLocalizationsEs extends AppLocalizations {
       other: '$count órdenes nunca se entregaron',
       one: '1 orden nunca se entregó',
     );
-    return '$_temp0 y a la ejecución no le quedaba nada por hacer. O el calendario de takt terminó antes de que se abrieran todas las órdenes, o un centro de trabajo aún necesario no vuelve a abrir.';
+    return '$_temp0 y a la ejecución no le quedaba nada por hacer. Comprueba si el calendario de takt terminó antes de que se abrieran todas las órdenes, si un centro de trabajo aún necesario no vuelve a abrir y si los carriles llenos dejaron centros de trabajo bloqueándose entre sí.';
   }
 
   @override

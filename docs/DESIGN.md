@@ -1355,13 +1355,15 @@ capacity — N orders never completed" rather than looping forever.
 
 **A run can also run dry, and that is not a completed run** (#66). A line whose takt schedule ends
 opens nothing more (§7.2), and an order waiting at a workcenter that never opens again has no event
-left to move it. Nothing fires the guard: the events simply end with orders outstanding. So
-`SimRunResult.completed` asks for both, no abort **and** every order delivered, and the banner that
-states an abort states this too: *"N orders were never delivered, and the run had nothing left to
-do"*, with the two causes there can be. It read as complete before, and the page showed only a low
-on-time figure. **It is read off the orders, not stored**, so a run stored before this says it on
-reopening. _Rejected: an abort reason of its own._ Nothing was aborted, and only new runs could carry
-it.
+left to move it. Lines that cross can also block each other for good, each workcenter holding a
+finished order the other's full lane has no room for. Nothing fires the guard: the events simply end
+with orders outstanding. So `SimRunResult.completed` asks for both, no abort **and** every order
+delivered, and the banner that states an abort states this too: *"N orders were never delivered, and
+the run had nothing left to do"*. The banner lists those three as things to check rather than naming
+one, because the run doesn't know which it was; detecting the mutual block and naming its
+workcenters is #88. Such a run read as complete before, and the page showed only a low on-time
+figure. **It is read off the orders, not stored**, so a run stored before this says it on reopening.
+_Rejected: an abort reason of its own._ Nothing was aborted, and only new runs could carry it.
 
 ### 7.9 Theoretical lead time — one walk, two answers
 

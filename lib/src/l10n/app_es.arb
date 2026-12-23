@@ -574,7 +574,7 @@
     }
   },
   "simulationAbortNothingToRun": "No se pudo empezar nada: el calendario de todos los centros de trabajo está cerrado, o ningún estudio tenía una primera orden costeable.",
-  "simulationUndelivered": "{count, plural, =1{1 orden nunca se entregó} other{{count} órdenes nunca se entregaron}} y a la ejecución no le quedaba nada por hacer. O el calendario de takt terminó antes de que se abrieran todas las órdenes, o un centro de trabajo aún necesario no vuelve a abrir.",
+  "simulationUndelivered": "{count, plural, =1{1 orden nunca se entregó} other{{count} órdenes nunca se entregaron}} y a la ejecución no le quedaba nada por hacer. Comprueba si el calendario de takt terminó antes de que se abrieran todas las órdenes, si un centro de trabajo aún necesario no vuelve a abrir y si los carriles llenos dejaron centros de trabajo bloqueándose entre sí.",
   "@simulationUndelivered": {
     "placeholders": {
       "count": {
