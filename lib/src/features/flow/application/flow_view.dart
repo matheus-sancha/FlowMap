@@ -628,6 +628,7 @@ class FlowView {
     required this.taktMissing,
     required this.taktCarriedForward,
     required this.scheduleVariesInPeriod,
+    this.workingDaysPerWeek = 5,
     this.taktChange,
     this.selectedPartNumber,
     this.demandBatchSize = 1,
@@ -672,6 +673,10 @@ class FlowView {
   /// Reported rather than averaged: the average of a 3-day and a 4-day takt is
   /// a takt the line never runs at.
   final bool scheduleVariesInPeriod;
+
+  /// How many days of an ordinary week the plant's shift pattern works, which
+  /// is what [runningDayFactor] restates the lead time by.
+  final int workingDaysPerWeek;
 
   /// The takt change that falls inside the viewed span, or null when none does
   /// (DESIGN.md §7.7.3).
@@ -747,11 +752,14 @@ class FlowView {
 
   /// What the map multiplies working days by to state running days.
   ///
-  /// **7 ÷ 5 — a planning convention, not a measurement.** The field asked for
-  /// it after seeing the alternative on screen: a calendar walk was built first
-  /// and rejected in use. So the running-days figure here is a restatement of
-  /// the working-days one and the two cannot disagree, which is the point — it
-  /// is the number a planner expects to see beside a working-day lead time.
+  /// **Seven over the days the pattern works — a planning convention, not a
+  /// measurement.** It is 7 ÷ 5 on a Monday-to-Friday pattern and 1 on one that
+  /// runs every day, where a working day already is a running day. The field
+  /// asked for the convention after seeing the alternative on screen: a
+  /// calendar walk was built first and rejected in use. So the running-days
+  /// figure here is a restatement of the working-days one and the two cannot
+  /// disagree, which is the point — it is the number a planner expects to see
+  /// beside a working-day lead time.
   ///
   /// **It will not match the simulation**, and that is not a defect in either.
   /// A run walks each workcenter's real calendar (§7.2), so it charges the
@@ -765,7 +773,11 @@ class FlowView {
   /// `Theoretical LT` is an elapsed span for one order on real dates and
   /// legitimately varies row to row. A calendar walk lived here briefly and put
   /// an elapsed span under a label reading *working days*; §17.2 has the story.
-  static const double runningDayFactor = 1.4;
+  ///
+  /// A pattern that works no weekday at all has no ratio to give, so it keeps
+  /// the five-day one.
+  double get runningDayFactor =>
+      7 / (workingDaysPerWeek == 0 ? 5 : workingDaysPerWeek);
 
   /// [leadTime] restated in running days (§17.2).
   Duration get leadTimeInRunningDays => leadTime * runningDayFactor;
@@ -822,12 +834,22 @@ class FlowView {
   /// consumes. A step where the part is unusually slow should weigh in
   /// proportion to how long that step is.
   ///
+  /// **Work over work: no changeover on either side.** `FE_pt` holds none, and
+  /// what ran before an order is not a property of its part. So this sums the
+  /// steps' own [FlowStepView.processTime], not [processTime], which is the
+  /// ladder's figure and has the changeover in it.
+  ///
   /// Null under [FlowDataSource.flowEquivalent], where it is 1.0 by
   /// construction.
   double? get flowEquivalence {
     if (!dataSource.isDemandPart) return null;
     final yardstick = equivalentProcessTime.inSeconds;
-    return yardstick == 0 ? null : processTime.inSeconds / yardstick;
+    if (yardstick == 0) return null;
+    final work = steps.fold(
+      Duration.zero,
+      (total, step) => total + (step.processTime ?? Duration.zero),
+    );
+    return work.inSeconds / yardstick;
   }
 
   bool get hasBlockingProblems =>
@@ -992,6 +1014,10 @@ FlowView buildFlowView({
     taktMissing: taktLookup.isMissing,
     taktCarriedForward: taktLookup.isCarriedForward,
     scheduleVariesInPeriod: varies,
+    // One pattern per project (§4.1), so any workcenter's calendar has it. A
+    // flow that reaches none keeps the five-day week.
+    workingDaysPerWeek:
+        contexts.values.firstOrNull?.calendar.pattern.workingDaysPerWeek ?? 5,
     taktChange: taktChange,
     selectedPartNumber: dataSource == FlowDataSource.singlePart
         ? demand.selectedPartNumber

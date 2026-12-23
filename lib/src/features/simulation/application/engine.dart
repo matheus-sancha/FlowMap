@@ -1347,9 +1347,12 @@ class _Engine {
         from0 = dateOnly(periods.first.startDate);
         // `endDate` is inclusive (§11.1) and `openTimeBetween` is half-open,
         // so the last day of the schedule needs the day after it as the bound.
-        to0 = dateOnly(
-          periods.map((p) => p.endDate).reduce((a, b) => a.isAfter(b) ? a : b),
-        ).add(const Duration(days: 1));
+        // **The next calendar day, not 24 hours later**: a day the clocks change
+        // on is 23 or 25 hours long, and the bound would land an hour off.
+        final last = periods
+            .map((p) => p.endDate)
+            .reduce((a, b) => a.isAfter(b) ? a : b);
+        to0 = DateTime(last.year, last.month, last.day + 1);
       }
       final months = <DateTime, Duration>{};
       for (var month = DateTime(from0.year, from0.month);

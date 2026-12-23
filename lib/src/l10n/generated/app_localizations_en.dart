@@ -541,7 +541,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get footerEquivalenceHelp =>
-      'This part\'s process time across the flow divided by the flow equivalent\'s. 1.13 means it consumes 1.13 takts of the line\'s capacity.';
+      'This part\'s process time across the flow divided by the flow equivalent\'s. 1.13 means it consumes 1.13 takts of the line\'s capacity. Work only: changeovers are not counted.';
 
   @override
   String get flowSourceNeedsDemand =>
@@ -1192,7 +1192,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get footerLeadTimeRunningHelp =>
-      'The working-day lead time × 1.4, the usual seven-over-five convention. A planning figure rather than a measurement: a simulation walks each workcenter’s real calendar instead, so the two can differ and the run is what happened.';
+      'The working-day lead time × 7 ÷ the days the shift pattern works in a week: 1.4 for Monday to Friday, 1 when it runs every day. A planning figure rather than a measurement: a simulation walks each workcenter’s real calendar instead, so the two can differ and the run is what happened.';
 
   @override
   String get footerPce => 'Process efficiency';

@@ -72,6 +72,13 @@ is summed from the steps on reading, so an older run shows the new figure when i
 that ended with orders undelivered says so in the same way. One thing only new runs have: a
 workcenter still blocked when the run stopped has that last stretch on its step.
 
+**A tenth moves one hour of capacity, on few runs: #67, 2026-12-23.** The monthly capacity rows of a
+workcenter open at midnight gain or lose an hour in the last month of a schedule that ends on the day
+the clocks change. No order moves. Runs stored before it keep the hour they were written with. The
+same issue stopped the Occupation grid dropping load from a month with no capacity, and that is read
+at display, so a stored run with such a month shows it without being run again: a higher TOTAL on
+that row, and on the TOTAL row too where the month is past every schedule in view.
+
 ---
 
 ## The state this file was split at

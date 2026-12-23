@@ -1,3 +1,4 @@
+import 'package:flowmap/src/app/tokens.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/features/simulation/application/run_filter.dart';
 import 'package:flowmap/src/features/simulation/application/run_metrics.dart';
@@ -35,13 +36,32 @@ void main() {
   ///
   /// **Twenty workcenters**, so the grid is taller than any pane here and there
   /// is something to scroll at both heights.
-  FilteredRun slice() {
+  ///
+  /// [shutWithLoad] is one more, `HBM-04`: shut in August and asked for forty
+  /// hours in it. [loadPastSchedule] asks for those hours in October instead,
+  /// when every schedule here has ended.
+  FilteredRun slice({bool shutWithLoad = false, bool loadPastSchedule = false}) {
     final ids = [for (var i = 0; i < 20; i++) 'wc-$i'];
     final result = SimRunResult(
       start: DateTime(2026, 8, 3),
       end: DateTime(2026, 9, 28),
       guard: DateTime(2027),
-      steps: const [],
+      steps: [
+        if (shutWithLoad || loadPastSchedule)
+          SimOrderStep(
+            studyId: 'study-1',
+            orderId: 'order-1',
+            nodeId: 'node-1',
+            workcenterId: loadPastSchedule ? 'wc-0' : 'HBM-04',
+            queueStart: DateTime(2026, loadPastSchedule ? 10 : 8, 10),
+            processStart: DateTime(2026, loadPastSchedule ? 10 : 9, 11),
+            processEnd: DateTime(2026, loadPastSchedule ? 10 : 9, 13),
+            changeoverIncurred: false,
+            changeoverSeconds: 0,
+            processSeconds: 40 * 3600,
+            processSecondsBeforeRework: 40 * 3600,
+          ),
+      ],
       orders: const [],
       emptySlots: const [],
       busyByWorkcenter: {for (final id in ids) id: const Duration(hours: 60)},
@@ -50,6 +70,11 @@ void main() {
         for (final id in ids)
           id: {
             DateTime(2026, 8): const Duration(hours: 100),
+            DateTime(2026, 9): const Duration(hours: 100),
+          },
+        if (shutWithLoad)
+          'HBM-04': {
+            DateTime(2026, 8): Duration.zero,
             DateTime(2026, 9): const Duration(hours: 100),
           },
       },
@@ -72,7 +97,12 @@ void main() {
     return filterRun(run, const RunFilter());
   }
 
-  Future<void> mount(WidgetTester tester, Size pane) async {
+  Future<void> mount(
+    WidgetTester tester,
+    Size pane, {
+    bool shutWithLoad = false,
+    bool loadPastSchedule = false,
+  }) async {
     // The width #52 measured at 150 % — narrow enough that the controls'
     // `Wrap` takes a second run, which is what made the header 197 — and at
     // least that window's height, so a taller pane is not clipped by the view.
@@ -89,7 +119,13 @@ void main() {
             alignment: Alignment.topLeft,
             child: SizedBox.fromSize(
               size: pane,
-              child: OccupationView(slice: slice(), project: project),
+              child: OccupationView(
+                slice: slice(
+                  shutWithLoad: shutWithLoad,
+                  loadPastSchedule: loadPastSchedule,
+                ),
+                project: project,
+              ),
             ),
           ),
         ),
@@ -152,5 +188,42 @@ void main() {
     await tester.drag(find.text('wc-0').first, const Offset(0, -100));
     await tester.pumpAndSettle();
     expect(top(tester, legend), lessThan(before));
+  });
+
+  testWidgets('load in a month with no hours reads as over capacity', (
+    tester,
+  ) async {
+    await mount(tester, const Size(700, 700), shutWithLoad: true);
+
+    final over = find.text('>100%');
+    expect(over, findsOne);
+    final status = FlowStatus.of(tester.element(over));
+    expect(tester.widget<Text>(over).style?.color, status.critical.ink);
+
+    // Sorted by August, it is the worst there and not an absence.
+    await tester.tap(find.text('Aug/26'));
+    await tester.pumpAndSettle();
+    expect(
+      top(tester, find.text('HBM-04')),
+      lessThan(top(tester, find.text('wc-0'))),
+    );
+
+    await tester.tap(find.text('Gap'));
+    await tester.pumpAndSettle();
+    expect(find.text('-40'), findsOne);
+  });
+
+  testWidgets('the chart marks its month as over too', (tester) async {
+    // Every workcenter's schedule ends in September and the load is October's,
+    // so the month has no capacity anywhere in view.
+    await mount(tester, const Size(900, 700), loadPastSchedule: true);
+
+    expect(find.text('Oct/26'), findsOne);
+    final plot = find.byWidgetPredicate(
+      (w) =>
+          w is CustomPaint && '${w.painter.runtimeType}' == '_OccupationPainter',
+    );
+    // Three month names, and a figure over each: 0%, 0% and >100%.
+    expect(plot, paintsExactlyCountTimes(#drawParagraph, 6));
   });
 }

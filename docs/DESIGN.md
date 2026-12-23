@@ -750,6 +750,12 @@ the question the measure exists for — how many takts of the *whole flow's*
 capacity this part consumes. A part that is twice as slow as the takt on a
 half-hour inspection has not made the flow 1.5× harder.
 
+**`Σ part_pt` is work and nothing else: a changeover is on neither side of the ratio.** `FE_pt`
+holds none, and what ran before an order is not a property of its part (§7.6). The footer once
+divided its own `Process time`, which counts the changeover (§5.4), so it read higher than the boxes
+above it and than MM3 (§6.3) wherever a step had a setup or a teardown. It now sums the same work
+they divide.
+
 **A step the selected part has no process time for is a blocking error** (§11),
 not a zero and not a quiet fall-back to the takt. The yardstick is still computed
 there, because it is a property of the workcenter and the reader may need it; what
@@ -1716,8 +1722,13 @@ occupation = required ÷ available
   the same (§7.6) — walked over the whole sequence, so the first order of the month is compared with
   the one that really preceded it rather than starting the month clean. Only the very first order of
   a sequence has nothing before it, and that counts as a change, which is the engine's own rule.
-  **Repeats are summed separately from changes** because each step carries its own percentage and
-  two steps at one workcenter need not agree.
+  **Each visit is charged at its own step's percentage**, because two steps at one workcenter need
+  not agree.
+- **A changeover is paid only at a step the part visits, and a zero is not a visit.** A blank and a
+  zero both say the part does not go there (§6.2.1), and the engine skips the step for either.
+  Only the blank was read that way here, so a part with a zero was charged setups at a workcenter it
+  never reaches and broke the repeat between the orders either side of it. The test is per step, so
+  at a workcenter visited twice a part that takes one of the two passes pays for one.
 - **A pool is measured against the whole pool.** Four lathes are four lathes' worth of hours,
   because an order goes to whichever frees first (§3.1). The first version read every pool figure
   off its first member, so a full pool of four reported four times the occupation it had —
@@ -1841,7 +1852,30 @@ draw a plant with room to spare: a workcenter open all March and idle until June
 used to begin in June, and a machine nobody routed to had no row at all. The grid
 therefore goes **ragged** — a workcenter whose schedule stops a year earlier is
 *blank* past it rather than zero, which is this section's own distinction between
-nobody has said and said zero.
+nobody has said and said zero. The schedule's last day counts whole, up to the midnight that closes
+it, so it holds 23 or 25 hours when the clocks change on it.
+
+**Blank is for a month with nothing in it, never for load with nowhere to go.** Orders still queue at
+a workcenter in a month it is shut, or past the end of its schedule, and dropping those cells took
+the load out of the row and out of the row's TOTAL while the TOTAL row went on counting it. The rows
+stopped adding up, and the overload a shutdown causes was the one the grid could not show. Such a
+cell is drawn. It has no ratio, because there is nothing to divide by, and it is **over by
+definition**: the red band whatever the thresholds are, `>100%` under `%`, and the hours and the gap
+as they stand (`40/0`, `-40` h). It ranks above every ratio, both in the order the grid arrives in
+and when a month is sorted. §8.4 keeps a dash for a shut workcenter because the Summary's ranking
+picks one bottleneck; this grid picks nothing, so it has no real constraint to hide.
+
+**So a month with load is a column, whoever has capacity in it.** The columns run from the first
+month to the last in which any workcenter in view has capacity or was asked for work, and skip none
+between: a quiet month left out would put the overload beside a month it does not follow. They were
+read off the capacity alone, so where every schedule in view ended together the months after it had
+no column and their load left the rows and TOTAL alike, on exactly the runs §11.1 warns about. The
+period then narrows them, as it narrows any other. The chart has the same columns, from the same
+function (`occupationMonths`): there such a month is a bar over a capacity line at zero, marked
+`>100%`, and in the report's chart it is drawn in the error colour like any other month over its
+capacity. A month's capacity is stored as an instant and matched to its column by calendar month, so
+a run opened further east than it was made keeps it. Opened further west, each instant falls in the
+month before, and the capacity still reads one month early.
 
 A workcenter with **no schedule in any project is left out entirely**: it is
 *unmodelled*, not idle, and a row of zeroes would invent a machine nobody has
@@ -3396,12 +3430,15 @@ defect. The modal picked *days* while the button beside it printed only year and
 showed. Snapping to whole months makes it say exactly what it takes, and month is the resolution
 every surface downstream buckets by in any case.
 
-**The stops are `runMonths` — the union of the run's need-date months and its capacity months.**
+**The stops are `runMonths` — the union of the run's need-date months and the Occupation grid's own
+columns, which are its capacity months and the months it has load in (§8.4.1).**
 They are not the same span: on the live database the widest run's orders run December 2025 to
 December 2026 while its capacity runs October 2025 to December 2026, so need dates alone would put
 two months of real capacity beyond the left end of the slider and make them unreachable on the
 Occupation grid. Real runs are **10–13 months** of orders (median 12) and **15 months** of capacity,
-so this is a slider of twelve to fifteen stops rather than one of four hundred and fifty days.
+so this is a slider of twelve to fifteen stops rather than one of four hundred and fifty days. The
+load months matter where overdue work outlasts both the need dates and the schedules: without a stop
+there, the opening range below ended before that work and hid it.
 
 - **The whole span is *no filter*, not a filter matching everything**, so `isWholeRun` stays true
   and every surface that asks whether anything narrowed keeps its answer.
@@ -4161,7 +4198,8 @@ not in the engine at all:
 - Memoising it — verified against each day's real `[midnight, next midnight)` range, so a 23- or
   25-hour daylight-saving day is still exactly one day — and memoising a day's shift windows on the
   immutable calendar took the same run to **2.8 s**, with no behaviour change and all 91 calendar
-  tests still passing.
+  tests still passing. An instant given in UTC is on the **local** day that holds it: a first lookup
+  used to read the UTC fields and a repeated one the cached local day, so the two could differ.
 - Routing `_nextDay`/`_previousDay` through the same cache was tried and **made it worse** (4.4 s):
   the previous-day lookup lands in a different cache slot and thrashes it. Reverted.
 
@@ -4783,7 +4821,15 @@ are one takt of the same workcenter.
 
 The footer states the lead time twice: **`Lead time (working days)`**, which is
 the ladder's own figure summed in each workcenter's productive day, and
-**`Lead time (running days)`**, which is that **× 1.4**.
+**`Lead time (running days)`**, which is that **× 7 ÷ the days the project's shift pattern works in a
+week**: 1.4 on Monday to Friday, and 1 on a pattern that runs every day.
+
+**The 1.4 was a constant, and it is only right for a five-day week.** On a rotating 24/7 pattern a
+working day already is a running day, so the map overstated the lead time by 40 % there. The ratio
+now comes from the pattern's working weekdays (§4.1), and from nothing else: it does not read the
+staffing, the exceptions or the period, so it is still the conversion argued for below and not the
+walk that was rejected. Below, *1.4* is the five-day case. A pattern saved with no weekday ticked
+gives no ratio and keeps 1.4.
 
 **This reverses what this section used to say, and the reversal is the point.**
 The original text read: *"It is a walk, not a conversion (`_walkCalendar`) … the

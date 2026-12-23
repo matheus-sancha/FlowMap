@@ -150,7 +150,11 @@ class _OccupationViewState extends State<OccupationView> {
       // **Three bands, from the project's own two thresholds** (v29) — the
       // float matrix's shape next door. `FlowStatus` is picked rather than
       // derived, so re-seeding the chrome cannot move a band (#8).
+      //
+      // **Load in a month with no hours is over, whatever the red threshold
+      // says**: there is no ratio for it to reach.
       final (Color background, Color foreground) = switch (ratio) {
+        null when cell.isOver => (status.critical.fill, status.critical.ink),
         null => (
           theme.colorScheme.surfaceContainerHighest,
           theme.colorScheme.outline,
@@ -175,7 +179,7 @@ class _OccupationViewState extends State<OccupationView> {
       // has to be told which way round it is. Demand above, capacity below.
       final (String text, String? subtext) = switch (_unit) {
         OccupationUnit.percent => (
-          ratio == null ? '—' : '${(ratio * 100).round()}%',
+          _percent(ratio, isOver: cell.isOver) ?? '—',
           null,
         ),
         OccupationUnit.hours => (
@@ -254,9 +258,10 @@ class _OccupationViewState extends State<OccupationView> {
       rows.sort((a, b) {
         // A row with nothing in that month sorts last either way — it is an
         // absence, not a value of zero, the same call the combined plan makes
-        // about an empty release slot.
-        final ka = a.cells[month]?.ratio;
-        final kb = b.cells[month]?.ratio;
+        // about an empty release slot. Load with no capacity is not an absence
+        // and ranks above every ratio.
+        final ka = a.cells[month]?.severity;
+        final kb = b.cells[month]?.severity;
         if (ka == null || kb == null) {
           return ka == null ? (kb == null ? 0 : 1) : -1;
         }
@@ -511,6 +516,12 @@ InlineSpan occupationTooltip({
     ],
   );
 }
+
+/// `147%`, or `>100%` for load with no capacity to divide it by. Null where
+/// there is neither. **One wording for a cell and for the bar above it.**
+String? _percent(double? ratio, {required bool isOver}) => ratio == null
+    ? (isOver ? '>100%' : null)
+    : '${(ratio * 100).round()}%';
 
 /// The two thresholds, named beside the grid they band.
 ///
@@ -902,13 +913,14 @@ class _OccupationPainter extends CustomPainter {
       // for the workcenters in view, counting the neutral segment, so the figure
       // is the workcenters' true load rather than the filter's share of it.
       //
-      // Absent where there is no capacity to divide by: a month every workcenter
-      // was closed for is a real state, and `0 %` would be a claim about a
-      // plant that was not open.
-      if (month.occupation case final ratio?) {
+      // Absent where there is neither load nor capacity: a month every
+      // workcenter was closed for is a real state, and `0 %` would be a claim
+      // about a plant that was not open.
+      if (_percent(month.occupation, isOver: month.isOverloaded)
+          case final occupation?) {
         _paintText(
           canvas,
-          '${(ratio * 100).round()}%',
+          occupation,
           Offset((i + 0.5) * columnWidth, y(month.total.inSeconds) - 14),
           label,
           direction,
