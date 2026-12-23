@@ -95,11 +95,12 @@ class RunsMenu extends ConsumerWidget {
 /// Everything §8 asks a run to report, in **five tabs of one destination**
 /// (#7).
 ///
-/// **The run header, the abort banner and the headline stay put**, because they
-/// describe *the run* rather than a view of it; the strip switches only the body
-/// beneath them. That is what lets the Gantt take the full body height — it was
-/// a section below the production plan in the first draft, which would have
-/// needed a height cap, a second vertical scrollbar and a nested scroll to fit.
+/// **The run header, the incomplete-run banner and the headline stay put**,
+/// because they describe *the run* rather than a view of it; the strip switches
+/// only the body beneath them. That is what lets the Gantt take the full body
+/// height — it was a section below the production plan in the first draft, which
+/// would have needed a height cap, a second vertical scrollbar and a nested
+/// scroll to fit.
 ///
 /// **Five tabs, from three views and a scrolling page.** The production plan and
 /// the float matrix were sections inside the Results view, stacked under three
@@ -140,8 +141,8 @@ class RunResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The header, the abort banner and the horizon warning describe *the run*
-    // rather than a view of it, so they read the unfiltered one.
+    // The header, the incomplete-run banner and the horizon warning describe
+    // *the run* rather than a view of it, so they read the unfiltered one.
     final run = slice.run;
 
     return Column(
@@ -171,12 +172,13 @@ class RunResults extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              if (run.result.abort != null) ...[
-                _AbortBanner(result: run.result),
+              if (!run.result.completed) ...[
+                _IncompleteBanner(result: run.result),
                 const SizedBox(height: 12),
               ],
-              // Beneath the abort banner and above the headline, because it
-              // qualifies every figure below it rather than replacing them.
+              // Beneath the incomplete-run banner and above the headline,
+              // because it qualifies every figure below it rather than
+              // replacing them.
               if (run.result.ordersPastHorizon.isNotEmpty) ...[
                 _ScheduleTailBanner(result: run.result),
                 const SizedBox(height: 12),
@@ -1122,10 +1124,11 @@ class _Description extends StatelessWidget {
   }
 }
 
-/// Why the run stopped early (§7.8) — stated rather than left for the reader to
+/// Why the run did not deliver everything (§7.8), whether something stopped it
+/// or it ran out of things to do — stated rather than left for the reader to
 /// infer from a low delivery figure.
-class _AbortBanner extends StatelessWidget {
-  const _AbortBanner({required this.result});
+class _IncompleteBanner extends StatelessWidget {
+  const _IncompleteBanner({required this.result});
 
   final SimRunResult result;
 
@@ -1138,11 +1141,12 @@ class _AbortBanner extends StatelessWidget {
       color: theme.colorScheme.errorContainer,
       child: ListTile(
         leading: Icon(Icons.report_outlined, color: theme.colorScheme.error),
-        title: Text(switch (result.abort!) {
+        title: Text(switch (result.abort) {
           SimAbortReason.horizonExceeded => l10n.simulationAbortHorizon(
             '${result.undelivered.length}',
           ),
           SimAbortReason.nothingToRun => l10n.simulationAbortNothingToRun,
+          null => l10n.simulationUndelivered(result.undelivered.length),
         }),
       ),
     );

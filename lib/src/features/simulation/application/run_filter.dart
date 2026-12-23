@@ -685,9 +685,9 @@ FilteredRun filterRun(StoredRun run, RunFilter filter) {
   //
   // This was `keepsStudy(lane.studyId)`, which stopped being right when v19 made
   // a queue belong to the workcenter it stands in front of rather than to a study
-  // (§7.3). One row is written per *target* now, and the study on it is whichever
-  // study happened to be written last — so on the real run eight of ten lanes
-  // carry one study's id and two carry the other's, and filtering to either
+  // (§7.3). One row is written per *target* now, and the study on it is only one
+  // of those that share it — so on the real run eight of ten lanes carry one
+  // study's id and two carry the other's, and filtering to either
   // study dropped most of the queues. The `CLAD Pool` band vanishing on a
   // one-study view is what the field reported; it was never the pool's problem.
   //

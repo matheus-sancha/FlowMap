@@ -1337,6 +1337,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nada pôde começar: o calendário de todos os centros de trabalho está fechado, ou nenhum estudo tinha uma primeira ordem custeável.';
 
   @override
+  String simulationUndelivered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ordens nunca foram entregues',
+      one: '1 ordem nunca foi entregue',
+    );
+    return '$_temp0 e a execução não tinha mais nada a fazer. Verifique se o calendário de takt terminou antes de todas as ordens abrirem, se um centro de trabalho ainda necessário não volta a abrir e se pistas cheias deixaram centros de trabalho bloqueando uns aos outros.';
+  }
+
+  @override
   String get simOnTimeDelivery => 'Entregas no prazo';
 
   @override
@@ -1492,7 +1503,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Tempo ocupado ÷ tempo aberto observado nesta execução. Não é o mesmo que ocupação, que é requerido ÷ disponível antes de simular: onde as duas discordam, o sequenciamento ou a falta de alimentação atrapalhou.';
 
   @override
-  String get simContributed => 'Fila + processo';
+  String get simContributed => 'Fila + processo + bloqueio';
 
   @override
   String get simShareOfFlow => 'Peso no fluxo';

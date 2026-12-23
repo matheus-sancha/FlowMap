@@ -450,6 +450,142 @@ void main() {
       expect(metrics.shareOfFlow(metrics.bottleneck!), greaterThan(0.9));
     });
 
+    /// One visit to each workcenter, ranked from the hours it is given.
+    ///
+    /// Hand-built, because the rankings are arithmetic over the steps and a run
+    /// that lands two workcenters on the same second is a fixture nobody could
+    /// read.
+    RunMetrics ranked(
+      List<({String id, String name, int queue, int work, int blocked})> rows,
+    ) => summariseRun(
+      result: SimRunResult(
+        start: aug1,
+        end: aug1.add(const Duration(days: 9)),
+        guard: aug1.add(const Duration(days: 90)),
+        steps: [
+          for (final row in rows)
+            SimOrderStep(
+              studyId: 'study-1',
+              orderId: 'o-${row.id}',
+              nodeId: 'node-${row.id}',
+              workcenterId: row.id,
+              queueStart: aug1,
+              processStart: aug1.add(Duration(hours: row.queue)),
+              processEnd: aug1.add(Duration(hours: row.queue + row.work)),
+              changeoverIncurred: false,
+              blocked: Duration(hours: row.blocked),
+            ),
+        ],
+        orders: const [],
+        emptySlots: const [],
+        busyByWorkcenter: const {},
+        openByWorkcenter: const {},
+      ),
+      partNumbers: const {},
+      workcenterNames: {for (final row in rows) row.id: row.name},
+      theoreticalByOrder: const {},
+    );
+
+    test('a jammed workcenter is charged the time it held its orders', () {
+      // CLD-03 works one hour and then stands on the order for five. It is
+      // where the order spent six hours, twice what HBM-04 cost it.
+      final metrics = ranked([
+        (id: 'free', name: 'HBM-04', queue: 0, work: 3, blocked: 0),
+        (id: 'jammed', name: 'CLD-03', queue: 0, work: 1, blocked: 5),
+      ]);
+
+      expect(metrics.byContribution.map((w) => w.name), ['CLD-03', 'HBM-04']);
+      expect(
+        metrics.byContribution.first.contributedTime,
+        const Duration(hours: 6),
+      );
+      expect(
+        metrics.shareOfFlow(metrics.byContribution.first),
+        closeTo(6 / 9, 1e-9),
+      );
+    });
+
+    test('what the workcenters are charged is the lead time of the orders', () {
+      // The identity the ranking is a share *of*: an order is queueing, being
+      // worked on or being held, and a buffer costs nothing in between (§5.5).
+      final setup = scenario(
+        nodes: [
+          step(0, 'W'),
+          // One place in front of a slow workcenter, so W has to hold.
+          SimStep(
+            id: 'node-1',
+            position: 1,
+            title: 'X',
+            candidates: const ['X'],
+            demandKey: 'X',
+            queue: const SimQueue(targetId: 'X', capacity: 1),
+          ),
+        ],
+        parts: {
+          'p1': SimPart(
+            id: 'p1',
+            partNumber: 'PN1',
+            processTimes: const {
+              'W': Duration(hours: 1),
+              'X': Duration(hours: 6),
+            },
+          ),
+        },
+        orders: [
+          for (var i = 0; i < 5; i++)
+            SimOrder(
+              id: 'o$i',
+              sequence: i,
+              partId: 'p1',
+              needDate: aug1.add(const Duration(days: 3)),
+            ),
+        ],
+        workcenters: {'W': workcenter('W'), 'X': workcenter('X')},
+        release: const Duration(hours: 1),
+      );
+      final result = runSimulation(
+        studies: setup.studies,
+        workcenters: setup.workcenters,
+        start: aug1,
+      );
+      final metrics = computeRunMetrics(
+        result: result,
+        studies: setup.studies,
+        workcenters: setup.workcenters,
+      );
+
+      expect(result.blockedByWorkcenter['W'], greaterThan(Duration.zero));
+      expect(
+        metrics.workcenters.fold(
+          Duration.zero,
+          (sum, w) => sum + w.contributedTime,
+        ),
+        result.orders.fold(Duration.zero, (sum, o) => sum + o.leadTime!),
+      );
+    });
+
+    test('a tie is ranked by name, then by id', () {
+      // All four contribute four hours. The queues differ so that the list the
+      // second ranking starts from is not already in name order, and two share
+      // a name because nothing stops a plant from having that.
+      final byShare = ranked([
+        (id: 'w4', name: 'TRN-06', queue: 3, work: 1, blocked: 0),
+        (id: 'w3', name: 'HBM-04', queue: 2, work: 2, blocked: 0),
+        (id: 'w2', name: 'HBM-04', queue: 1, work: 3, blocked: 0),
+        (id: 'w1', name: 'CLD-03', queue: 0, work: 4, blocked: 0),
+      ]).byContribution;
+      expect(byShare.map((w) => w.workcenterId), ['w1', 'w2', 'w3', 'w4']);
+
+      // And the queue ranking the same way, where nothing queued at all.
+      final byQueue = ranked([
+        (id: 'w4', name: 'TRN-06', queue: 0, work: 1, blocked: 0),
+        (id: 'w3', name: 'HBM-04', queue: 0, work: 2, blocked: 0),
+        (id: 'w2', name: 'HBM-04', queue: 0, work: 3, blocked: 0),
+        (id: 'w1', name: 'CLD-03', queue: 0, work: 4, blocked: 0),
+      ]).workcenters;
+      expect(byQueue.map((w) => w.workcenterId), ['w1', 'w2', 'w3', 'w4']);
+    });
+
     test('visits and changeovers are counted per workcenter', () {
       final setup = scenario(
         nodes: [step(0, 'W', changeover: const Duration(minutes: 30))],
