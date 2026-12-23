@@ -38,7 +38,9 @@ void main() {
   /// One workcenter, eight orders of eight hours each, released every four
   /// hours against need dates a day apart from the first — so the queue grows
   /// and the tail of the sequence is late.
-  Future<StoredRun> stored() async {
+  ///
+  /// [scheduleEnds] before August leaves all of it with no capacity.
+  Future<StoredRun> stored({DateTime? scheduleEnds}) async {
     final now = DateTime.now();
     await db
         .into(db.plants)
@@ -81,7 +83,7 @@ void main() {
     final schedule = WorkcenterScheduleSpec([
       WorkcenterSchedulePeriodSpec(
         startDate: DateTime(2026),
-        endDate: DateTime(2026, 12, 31),
+        endDate: scheduleEnds ?? DateTime(2026, 12, 31),
         operatorsPerShift: const [1],
         availability: 1,
       ),
@@ -142,6 +144,18 @@ void main() {
     return (await runs.loadRun(runId))!;
   }
 
+  // The chart's two bar colours, #1F5C8B and #B3261E, as a PDF writes them.
+  const plain = '0.12157 0.36078 0.5451';
+  const error = '0.70196 0.14902 0.11765';
+
+  /// The colour of every filled rectangle in [streams]: the chart's bars, its
+  /// legend and the tables' headings.
+  List<String> rectangleFills(List<String> streams) => [
+    for (final stream in streams)
+      for (final match in RegExp(r' re ([\d. ]+) rg f\b').allMatches(stream))
+        match.group(1)!,
+  ];
+
   test('late orders are every order not on time, worst first', () async {
     final slice = filterRun(await stored(), const RunFilter());
     final late = lateOrders(slice.plan);
@@ -195,5 +209,44 @@ void main() {
     final streams = contentStreams(bytes);
     expect(operatorCount(streams, 're'), greaterThan(0));
     expect(operatorCount(streams, 'c'), greaterThanOrEqualTo(2));
+    // August has room for all of it, so its bar is not in the error colour.
+    expect(rectangleFills(streams), contains(plain));
+    expect(rectangleFills(streams), isNot(contains(error)));
+  });
+
+  test('a month past the schedule is on the chart, and over', () async {
+    await initializeDateFormatting('en');
+    final slice = filterRun(
+      await stored(scheduleEnds: DateTime(2026, 6, 30)),
+      const RunFilter(),
+    );
+    final report = runReportFor(
+      slice: slice,
+      projectName: 'H2 2026',
+      l10n: lookupAppLocalizations(const Locale('en')),
+      locale: 'en',
+      date: (d) => d == null ? '' : '${d.day}/${d.month}/${d.year}',
+      now: '13/09/2026 15:00',
+    );
+
+    final months = report.chart!.months;
+    expect(months.map((m) => m.label).toList(), [
+      for (final month in 'Jan Feb Mar Apr May Jun Jul Aug'.split(' '))
+        '$month 2026',
+    ]);
+    expect(months.last.demand, greaterThan(0));
+    expect(months.last.capacity, 0);
+    expect(months.last.over, isTrue);
+    // June has room and July has nothing at all: neither is over.
+    expect(months.take(7).any((m) => m.over), isFalse);
+
+    final bytes = await buildRunReportPdf(
+      theme: testPdfTheme(),
+      report: report,
+    );
+    // August is the only bar, and it is drawn as what it is.
+    final fills = rectangleFills(contentStreams(bytes));
+    expect(fills.where((colour) => colour == error), hasLength(1));
+    expect(fills, isNot(contains(plain)));
   });
 }

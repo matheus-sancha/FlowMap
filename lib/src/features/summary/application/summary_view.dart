@@ -31,6 +31,8 @@ class TargetOccupation {
     required this.availableProductive,
     required this.operatorsAllocated,
     required this.partsWithoutTimes,
+    this.labourPaced = false,
+    this.crew = 1,
   });
 
   final String targetId;
@@ -44,16 +46,35 @@ class TargetOccupation {
   /// [availableProductive], and applying it twice is §4.4's oldest trap.
   final Duration work;
 
-  /// Orders whose part differed from the one before them at this workcenter
-  /// (§7.6). Sequence-dependent, and the sequence is known, so it is charged
-  /// rather than ignored.
+  /// Visits by an order whose part differed from the one before it at this
+  /// workcenter (§7.6). Sequence-dependent, and the sequence is known, so it is
+  /// charged rather than ignored.
   final int changeovers;
 
+  /// What those cost, in the unit of [availableProductive]: the time they hold
+  /// the workcenter, times [crew].
   final Duration changeoverTime;
 
   /// `open time across the span × availability` — the hours the workcenter can
   /// actually run. A walk of real dates, so a shutdown in the period reduces it.
+  ///
+  /// In **operator-hours** where [labourPaced], as the Occupation grid's
+  /// capacity is (§7.5).
   final Duration availableProductive;
+
+  /// Whether the operators set the pace here, which is what makes this row's
+  /// hours operator-hours (§7.5).
+  final bool labourPaced;
+
+  /// The people each open hour of [availableProductive] is counted for — see
+  /// [FlowStepView.crewInPeriod]. 1 unless [labourPaced].
+  final double crew;
+
+  /// [availableProductive] on the clock: how long the workcenter is open, however
+  /// many people stand at it. What a takt is measured in (§8.2).
+  Duration get availableClock => Duration(
+    microseconds: (availableProductive.inMicroseconds / crew).round(),
+  );
 
   /// The crew the schedule buys per day: `1/1/1` is three.
   final int operatorsAllocated;
@@ -84,11 +105,12 @@ class TargetOccupation {
 
   /// The headcount this load implies, against [operatorsAllocated] (§7.5).
   ///
-  /// **This is occupation restated in people**, and deliberately so. A
-  /// workcenter is a single server (§7.5) — a second operator on one CNC does
-  /// not double its output — so the only honest thing "operators needed" can
-  /// mean is the crew the current staffing pattern would have to become to
-  /// carry this load. Putting it in headcount is what makes it actionable.
+  /// **This is occupation restated in people**, and deliberately so. At a
+  /// machine-paced workcenter a second operator does not double the output, so
+  /// the only honest thing "operators needed" can mean is the crew the current
+  /// staffing pattern would have to become to carry this load. At an
+  /// operator-paced one it is the crew that would carry it. Putting it in
+  /// headcount is what makes it actionable.
   double? get operatorsNeeded {
     final ratio = occupation;
     return ratio == null ? null : operatorsAllocated * ratio;
@@ -103,6 +125,7 @@ class DemandTaktView {
   const DemandTaktView({
     required this.paceSetterTitle,
     required this.paceSetterWorkingDay,
+    required this.paceSetterLabourPaced,
     required this.available,
     required this.orders,
     required this.equivalents,
@@ -114,7 +137,12 @@ class DemandTaktView {
   final String paceSetterTitle;
   final Duration paceSetterWorkingDay;
 
-  /// Available productive time at the pace-setter across the period.
+  /// Whether its own row is in operator-hours (§7.5), which [available] never
+  /// is, so the two figures differ and the page has to say why.
+  final bool paceSetterLabourPaced;
+
+  /// Available productive time at the pace-setter across the period, on the
+  /// clock (§8.2).
   final Duration available;
 
   /// Orders with a need date in the period.
@@ -252,34 +280,36 @@ SummaryView buildSummary({
     // does not (§7.6). Walked over the whole sequence so the first order of the
     // period is compared with the one that really preceded it.
     //
+    // **A blank and a zero both say the part does not go there** (§9.7), which is
+    // the engine's own test for a step it skips. So neither pays a changeover at
+    // that step, and a part with no time at any step here never came between the
+    // orders either side of it.
+    //
     // **No previous order counts as a change**, which is the engine's rule since
     // v17: an empty workcenter is set up for nothing. Only the very first order of
     // a sequence takes that branch.
     var changeovers = 0;
-    var repeats = 0;
+    var changeoverTime = Duration.zero;
     String? previousPart;
     for (final order in orders) {
-      // Does this order come here at all? Any costed visit says yes (§9).
-      if (steps.every((s) => demand.times[order.partId]?[s.node.id] == null)) {
-        continue;
-      }
+      final times = demand.times[order.partId];
+      final visited = [
+        for (final step in steps)
+          if ((times?[step.node.id] ?? Duration.zero) > Duration.zero) step,
+      ];
+      if (visited.isEmpty) continue;
       if (dueInPeriod(order)) {
-        if (previousPart == order.partId) {
-          repeats++;
-        } else {
-          changeovers++;
+        final repeated = previousPart == order.partId;
+        for (final step in visited) {
+          if (repeated) {
+            changeoverTime += step.changeover * step.samePartFraction;
+          } else {
+            changeovers++;
+            changeoverTime += step.changeover;
+          }
         }
       }
       previousPart = order.partId;
-    }
-
-    // Repeats are charged separately rather than folded into one count, because
-    // each step carries its own percentage and they need not agree.
-    var changeoverTime = Duration.zero;
-    for (final step in steps) {
-      changeoverTime +=
-          step.changeover * changeovers +
-          step.changeover * (repeats * step.samePartFraction);
     }
 
     targets.add(
@@ -288,13 +318,17 @@ SummaryView buildSummary({
         title: first.title,
         visits: steps.length,
         work: work,
-        changeovers: changeovers * steps.length,
-        changeoverTime: changeoverTime,
+        changeovers: changeovers,
+        // **A changeover holds the whole crew** (§7.5), so at an operator-paced
+        // workcenter it spends its time once per person, as the run stores it.
+        changeoverTime: changeoverTime * first.crewInPeriod,
         // The whole target's hours, so a pool of four lathes is measured
         // against four lathes rather than against one of them.
         availableProductive: first.capacityInPeriod,
         operatorsAllocated: first.operatorsAllocated,
         partsWithoutTimes: missing,
+        labourPaced: first.labourPaced,
+        crew: first.crewInPeriod,
       ),
     );
   }
@@ -324,6 +358,11 @@ SummaryView buildSummary({
 /// a set of workcenters with different calendars and no single figure of its own;
 /// picking the constraint is the reading that makes the comparison with the
 /// configured takt mean something. Recorded as an open assumption (§18.8).
+///
+/// **On the clock, even where the operators set the pace** (§7.5). A takt is the
+/// time between two orders and the configured one is resolved against this
+/// workcenter's working day, so dividing operator-hours by orders would show a
+/// crew of three a takt three times too long.
 DemandTaktView? _demandTakt({
   required FlowView flow,
   required DemandTable demand,
@@ -351,7 +390,8 @@ DemandTaktView? _demandTakt({
   return DemandTaktView(
     paceSetterTitle: paceSetter.title,
     paceSetterWorkingDay: step.productivePerWorkingDay,
-    available: paceSetter.availableProductive,
+    paceSetterLabourPaced: paceSetter.labourPaced,
+    available: paceSetter.availableClock,
     orders: orders.length,
     equivalents: equivalents,
     configured: _configuredTakt(flow.takt, step.productivePerWorkingDay),

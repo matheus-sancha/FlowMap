@@ -157,12 +157,16 @@ class SimulationRunsRepository {
     // (§7.10): the queue lives on the project and can be retuned tomorrow, and
     // a run that read it back would silently change what it claims to have
     // done. Keyed by workcenter rather than by target, because that is what the
-    // row is — a pool's members all carry the pool's queue.
-    final queues = <String, SimQueue>{
-      for (final study in studies)
-        for (final step in study.nodes)
-          for (final candidate in step.candidates) candidate: step.queue,
-    };
+    // row is — a pool's members all carry the pool's queue. A workcenter that
+    // stands behind two queues reports the first a study names, as a lane does.
+    final queues = <String, SimQueue>{};
+    for (final study in studies) {
+      for (final step in study.nodes) {
+        for (final candidate in step.candidates) {
+          queues.putIfAbsent(candidate, () => step.queue);
+        }
+      }
+    }
 
     // One transaction: a run half-written is worse than one not written at
     // all, because the second is visibly missing and the first reads as real.
@@ -368,31 +372,27 @@ class SimulationRunsRepository {
         // **One row per target now, not per study.** A queue belongs to the
         // workcenter it stands in front of (§5.5), so two studies feeding CLAD07
         // store the one queue they share — and `node_id` holds the *target* id,
-        // which is what a lane is identified by since v19. The first study to
-        // name a target writes it; the second finds it already there.
+        // which is what a lane is identified by since v19. **Copied from the
+        // result**, which already settled which study reports a shared one.
         b.insertAll(_db.simulationRunLanes, [
-          for (final entry in {
-            for (final study in studies)
-              for (final node in study.nodes)
-                node.queue.targetId: (study: study, node: node),
-          }.entries)
+          for (final lane in result.lanes)
             SimulationRunLanesCompanion.insert(
               runId: runId,
-              studyId: entry.value.study.id,
-              nodeId: entry.key,
+              studyId: lane.studyId,
+              nodeId: lane.nodeId,
               // **Null since v27** (#5). The 147 runs stored before it keep the
               // caption they were saved with and draw it; a run stored now
               // derives one from `rule` and the workcenter's name, both of which
               // this table and `simulation_run_workcenters` already carry.
               name: const Value(null),
-              position: entry.value.node.position,
+              position: lane.position,
               // **Null stays null** (v28). This is what phase 1's drive
               // found: the default was applied at load, so all 15 lanes of run
               // `e0d93a45` stored `fifo` while the project held 8 and 7, and
               // the seven untyped ones captioned `FIFO · CEU27` on a Gantt
               // whose map said `Queue · CEU27`.
-              rule: Value(entry.value.node.queue.rule?.name),
-              capacity: Value(entry.value.node.queue.capacity),
+              rule: Value(lane.rule?.name),
+              capacity: Value(lane.capacity),
             ),
         ]);
 

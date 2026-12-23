@@ -65,7 +65,34 @@ lost a day of releases, and one reaching the end of the last period stopped a da
 now opens those slots; a run that stays inside one period is unchanged. Runs stored before it keep
 what they have (§7.10).
 
-**A ninth moves only some runs of several studies, and runs that could not have ended: #84,
+**A ninth changes what a run reports without changing what it computes, stored runs included: #66,
+2026-12-23.** The share-of-flow ranking counts blocked time, which it used to leave out, so a figure
+read off it before this date is lower for a workcenter that stood blocked and higher for the rest. It
+is summed from the steps on reading, so an older run shows the new figure when it is reopened. A run
+that ended with orders undelivered says so in the same way. One thing only new runs have: a
+workcenter still blocked when the run stopped has that last stretch on its step.
+
+**A tenth moves one hour of capacity, on few runs: #67, 2026-12-23.** The monthly capacity rows of a
+workcenter open at midnight gain or lose an hour in the last month of a schedule that ends on the day
+the clocks change. No order moves. Runs stored before it keep the hour they were written with. The
+same issue stopped the Occupation grid dropping load from a month with no capacity, and that is read
+at display, so a stored run with such a month shows it without being run again: a higher TOTAL on
+that row, and on the TOTAL row too where the month is past every schedule in view.
+
+**An eleventh changes what a run writes down for a changeover, and only where the operators set the
+pace: #68, 2026-12-23.** A changeover there is stored once per person on the crew, because it holds
+the crew whole, where before it was stored once and added to operator-hours. The Occupation grid and
+its chart read higher at those workcenters by the changeover × the crew less one. No order moves and
+no date changes. Runs stored before it keep what they have (§7.10), and no marker tells the two apart.
+The Summary's figures for the same workcenters move on the day it lands, with no run needed: it had
+been weighing one operator's work against the workcenter's clock times its units, and now weighs it
+against the crew. For work alone, its occupation falls where the crew is larger than *Orders at once*
+and rises where it is smaller: one person at a bench that runs two orders at once reads twice what it
+did. A setup changes that where *Orders at once* is above 1, because its hours used to be spread over
+the units and no longer are: with a crew no larger any setup raises the figure, and with a larger one
+it still rises if setups are long next to the work.
+
+**A twelfth moves only some runs of several studies, and runs that could not have ended: #84,
 2026-12-23.** Each study's stated takt, and the working day its takts in days are measured in, used to
 be read at the run's start, and are now read at the study's own first slot. The two differ where a line
 changes takt, or a workcenter its shifts, availability or rework, between them. Such a run states the

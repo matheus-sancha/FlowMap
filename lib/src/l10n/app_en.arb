@@ -74,7 +74,7 @@
   "workcenterCapacityType": "Workcenter Capacity Type",
   "workcenterCapacityMachine": "Machine Pace",
   "workcenterCapacityOperator": "Operator Pace",
-  "workcenterTypeLabourPacedHelp": "Machine Pace: the machine runs at its own rate whoever is standing at it, and the crew only opens the shift — a second operator on one CNC does not double its output. Operator Pace: a bench, a booth or an inspection table, where the crew on shift is the throughput. Process times are entered as one operator's work either way.",
+  "workcenterTypeLabourPacedHelp": "Machine Pace: the machine runs at its own rate whoever is standing at it, and the crew only opens the shift — a second operator on one CNC does not double its output. Operator Pace: a bench, a booth or an inspection table, where the crew on shift is the throughput. Process times are entered as one operator's work either way. Setup and teardown are not: they take the time entered however many people are on shift, and hold the whole crew for it.",
   "workcenterTypeNone": "No icon",
   "workcenterTypeEdit": "Workcenter type",
   "iconMachining": "Machining",
@@ -206,7 +206,7 @@
   "stepProblemNoProcessTime": "This part has no process time here.",
   "stepEquivalence": "Equivalent",
   "footerEquivalence": "Equivalent",
-  "footerEquivalenceHelp": "This part's process time across the flow divided by the flow equivalent's. 1.13 means it consumes 1.13 takts of the line's capacity.",
+  "footerEquivalenceHelp": "This part's process time across the flow divided by the flow equivalent's. 1.13 means it consumes 1.13 takts of the line's capacity. Work only: changeovers are not counted.",
   "flowSourceNeedsDemand": "Needs at least one part in the Demand tab",
   "mm3": "MM3",
   "mm3Column": "MM3",
@@ -292,6 +292,7 @@
       }
     }
   },
+  "summaryOperatorHoursHelp": "Counted in operator-hours where operators set the pace: there, each open hour counts once per person on shift, and a changeover takes the whole crew.",
   "summaryPaceSetter": "Measured at {name}, the busiest workcenter, which has {available} available this period.",
   "@summaryPaceSetter": {
     "placeholders": {
@@ -303,6 +304,7 @@
       }
     }
   },
+  "summaryPaceSetterClock": "That is time on the clock, not the operator-hours in its row below, because a takt is the time between two orders.",
   "summaryTaktConfigured": "Configured takt",
   "summaryTaktConfiguredHelp": "The takt this line is set to run at, resolved at the pace-setting workcenter.",
   "summaryTaktRaw": "Raw demand takt",
@@ -577,7 +579,7 @@
   "laneCapacity": "Lane capacity (orders)",
   "laneCapacityHelp": "How many orders fit here. Leave blank for unlimited. When it is full the workcenter behind cannot put its finished order down and stops, which is how congestion reaches back up the line. Separate from the pieces above: that figure is what is standing here today, this is what the floor allows.",
   "workcenterParallelCapacity": "Orders at once",
-  "workcenterParallelCapacityHelp": "How many orders this workcenter runs side by side. One is a single machine. Above one it has that many independent units, each paying its own changeovers — and twice the capacity everywhere it is measured. Use a pool instead when the machines are really separate and you want to see which ran what.",
+  "workcenterParallelCapacityHelp": "How many orders this workcenter runs side by side. One is a single machine. Above one it has that many independent units, each paying its own changeovers — and twice the capacity everywhere it is measured, unless operators set the pace: then the crew is the capacity. Use a pool instead when the machines are really separate and you want to see which ran what.",
   "studyStartBuffer": "Start buffer (calendar days)",
   "studyStartBufferHelp": "Extra margin ahead of the calculated start. A run begins at the first order's need date, less its theoretical lead time, less this. Calendar days, because slippage happens whether or not the plant is open.",
   "studyPaceSetter": "Pacemaker",
@@ -612,7 +614,7 @@
   "footerProcessTime": "Process time",
   "footerLeadTime": "Lead time (working days)",
   "footerLeadTimeRunning": "Lead time (running days)",
-  "footerLeadTimeRunningHelp": "The working-day lead time × 1.4, the usual seven-over-five convention. A planning figure rather than a measurement: a simulation walks each workcenter’s real calendar instead, so the two can differ and the run is what happened.",
+  "footerLeadTimeRunningHelp": "The working-day lead time × 7 ÷ the days the shift pattern works in a week: 1.4 for Monday to Friday, 1 when it runs every day. A planning figure rather than a measurement: a simulation walks each workcenter’s real calendar instead, so the two can differ and the run is what happened.",
   "footerPce": "Process efficiency",
   "exportGenerated": "FlowMap {build} · generated {timestamp}",
   "@exportGenerated": {
@@ -680,6 +682,14 @@
     }
   },
   "simulationAbortNothingToRun": "Nothing could be started: every workcenter’s calendar is shut, or no study had a costable first order.",
+  "simulationUndelivered": "{count, plural, =1{1 order was never delivered} other{{count} orders were never delivered}}, and the run had nothing left to do. Check whether the takt schedule ended before every order opened, whether a workcenter still needed never opens again, and whether full lanes left workcenters blocking each other.",
+  "@simulationUndelivered": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "simOnTimeDelivery": "On-time delivery",
   "simOnTimeOfOrders": "{onTime} of {orders} orders on time",
   "@simOnTimeOfOrders": {
@@ -762,7 +772,7 @@
   "simChangeovers": "Changeovers",
   "utilization": "Utilization",
   "simUtilizationHelp": "Busy ÷ open time observed in this run. Not the same as occupation, which is required ÷ available before any run — where the two disagree, sequencing or starvation got in the way.",
-  "simContributed": "Queue + processing",
+  "simContributed": "Queue + processing + blocked",
   "simShareOfFlow": "Share of flow",
   "simPerPart": "Per part number",
   "simOrders": "Orders",
