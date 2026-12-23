@@ -997,6 +997,8 @@ void main() {
       expect(takt.available, const Duration(hours: 310));
       expect(takt.raw, const Duration(hours: 10));
       expect(takt.configured, const Duration(hours: 10));
+      // And the page is told its row reads differently.
+      expect(takt.paceSetterLabourPaced, isTrue);
     });
 
     test('a machine with the same crew is still measured on the clock', () {
