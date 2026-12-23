@@ -1080,6 +1080,9 @@ period may well open inside one, and on the study's own start rather than the ru
 clock may begin months before that line does. The takt a study states as its first (§7.10) is read at
 that same start. Where no study of the run has a start, because no first order could be made by its need
 date, the run opens nothing whatever period begins later: a study is then judged on that need date.
+A study with no start of its own beside one that has one is put at the run's start, and judged from its
+first order's material date where that is later, since no slot before it can open anything; a takt that
+covers that day but has no slot left after it still passes, and the study then opens nothing.
 Readiness used to carry the last takt forward where the engine did not, so a study past it passed, ran,
 and released nothing; and it asked for a takt at the run's start, so a study the engine would have run
 was refused.

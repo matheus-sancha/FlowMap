@@ -828,12 +828,22 @@ void main() {
 
   group('the working day a takt in days is measured in (§7.2)', () {
     // Three shifts are open 22:40 a day, so three days of them are 68 hours.
-    // Every interval is asserted before the run is started: a run at a zero one
-    // with an order waiting for material never ends, and would hang the suite.
+    // No interval may be zero, and [ready] asserts it before a run is started: a
+    // run at a zero one with an order waiting for material never ends, and would
+    // hang the suite. The engine paces by the periods' and not by the stated one.
 
     Future<SimRunInput> ready() async {
       final input = await simulation.assembleRun(projectId);
       expect(input.readiness.expand((r) => r.problems), isEmpty);
+      for (final study in input.studies) {
+        expect(
+          [
+            study.releaseInterval,
+            for (final period in study.taktPeriods) period.interval,
+          ],
+          everyElement(greaterThan(Duration.zero)),
+        );
+      }
       return input;
     }
 
@@ -953,11 +963,19 @@ void main() {
     });
 
     test('and skips a period with nobody on shift', () async {
+      // One shift to the end of May, nobody in June, when the study starts, and
+      // three from July. The crew that has already left sets nothing.
       final late = await workcenterFrom(DateTime(2026, 7));
       await staff(
         late,
-        crew: const [0, 0, 0],
+        crew: const [1, 0, 0],
         from: DateTime(2026),
+        until: DateTime(2026, 5, 31),
+      );
+      await staff(
+        late,
+        crew: const [0, 0, 0],
+        from: DateTime(2026, 6),
         until: DateTime(2026, 6, 30),
       );
       await taktFor(lineId, days: 3);
@@ -1098,6 +1116,54 @@ void main() {
       final study = (await ready()).studies.last;
       final part = study.parts.values.single;
       final takt = study.taktKeyAt(DateTime(2026, 8, 19));
+      expect(
+        [
+          for (final step in study.steps)
+            step.processTimeFor(part.id, part, takt: takt),
+        ],
+        const [Duration(hours: 4), Duration(hours: 6)],
+      );
+    });
+
+    test('and a balance is of the period the start waits for', () async {
+      // Two like machines share ten hours at one day of takt, from July. The
+      // study starts in June, when both have three full shifts and no rework.
+      // From July they have one of 8:48, half of it available, a tenth of it
+      // done again: 4:24 of work, and room for four hours at the first.
+      final type = await resources.createWorkcenterType('Lathe');
+      final pair = [
+        for (final name in ['LAT01', 'LAT02'])
+          await resources.createWorkcenter(
+            plantId: plantId,
+            name: name,
+            typeId: type,
+            lineIds: {lineId},
+          ),
+      ];
+      for (final id in pair) {
+        await staff(id, from: DateTime(2026), until: DateTime(2026, 6, 30));
+        await staff(
+          id,
+          crew: const [1, 0, 0],
+          from: DateTime(2026, 7),
+          until: DateTime(2026, 12, 31),
+          availability: 0.5,
+          rework: 0.1,
+        );
+      }
+      await taktFor(lineId, days: 1, from: DateTime(2026, 7));
+      await seedStudy(
+        name: 'Current state',
+        line: lineId,
+        targets: pair,
+        time: const Duration(hours: 5),
+        firstNeed: DateTime(2026, 7, 6),
+        startBufferDays: 14,
+      );
+
+      final study = (await ready()).studies.single;
+      final part = study.parts.values.single;
+      final takt = study.taktKeyAt(DateTime(2026, 7));
       expect(
         [
           for (final step in study.steps)
