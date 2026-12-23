@@ -168,8 +168,9 @@ class SortableResultTable<T> extends StatefulWidget {
 }
 
 class _SortableResultTableState<T> extends State<SortableResultTable<T>> {
-  /// The column the rows are ordered by, and **never its position** (#98): a
-  /// position kept across a column going named the next one along, or none.
+  /// The column the rows are ordered by: **its id, or its position where it has
+  /// none** (#98). A position kept across a column going named the next one
+  /// along, or none, so a table whose columns come and go gives them ids.
   late Object _sortedBy = _idOf(widget.initialColumn);
   late bool _ascending = widget.initialAscending;
 
