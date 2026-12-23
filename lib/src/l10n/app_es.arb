@@ -280,6 +280,7 @@
       }
     }
   },
+  "summaryPaceSetterClock": "Es tiempo de reloj, no las horas-operario de su fila de abajo, porque un takt es el tiempo entre dos pedidos.",
   "summaryTaktConfigured": "Takt configurado",
   "summaryTaktConfiguredHelp": "El takt al que está configurada esta línea, resuelto en el centro de trabajo que marca el ritmo.",
   "summaryTaktRaw": "Takt de demanda bruto",

@@ -125,6 +125,7 @@ class DemandTaktView {
   const DemandTaktView({
     required this.paceSetterTitle,
     required this.paceSetterWorkingDay,
+    required this.paceSetterLabourPaced,
     required this.available,
     required this.orders,
     required this.equivalents,
@@ -136,7 +137,12 @@ class DemandTaktView {
   final String paceSetterTitle;
   final Duration paceSetterWorkingDay;
 
-  /// Available productive time at the pace-setter across the period.
+  /// Whether its own row is in operator-hours (§7.5), which [available] never
+  /// is, so the two figures differ and the page has to say why.
+  final bool paceSetterLabourPaced;
+
+  /// Available productive time at the pace-setter across the period, on the
+  /// clock (§8.2).
   final Duration available;
 
   /// Orders with a need date in the period.
@@ -384,6 +390,7 @@ DemandTaktView? _demandTakt({
   return DemandTaktView(
     paceSetterTitle: paceSetter.title,
     paceSetterWorkingDay: step.productivePerWorkingDay,
+    paceSetterLabourPaced: paceSetter.labourPaced,
     available: paceSetter.availableClock,
     orders: orders.length,
     equivalents: equivalents,

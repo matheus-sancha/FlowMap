@@ -231,7 +231,12 @@ class _OccupationTable extends StatelessWidget {
               ),
               child: Text(_hours(target.required)),
             ),
-            2 => Text(_hours(target.availableProductive)),
+            2 => target.labourPaced
+                ? Tooltip(
+                    message: l10n.summaryOperatorHoursHelp,
+                    child: Text(_hours(target.availableProductive)),
+                  )
+                : Text(_hours(target.availableProductive)),
             3 => Tooltip(
               message: inItsUnit(
                 l10n.summaryOccupationHelp(
@@ -290,10 +295,13 @@ class _DemandTaktCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              l10n.summaryPaceSetter(
-                view.paceSetterTitle,
-                format(view.available),
-              ),
+              [
+                l10n.summaryPaceSetter(
+                  view.paceSetterTitle,
+                  format(view.available),
+                ),
+                if (view.paceSetterLabourPaced) l10n.summaryPaceSetterClock,
+              ].join(' '),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.outline,
               ),

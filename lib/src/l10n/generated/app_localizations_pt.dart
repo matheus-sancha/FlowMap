@@ -674,6 +674,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get summaryPaceSetterClock =>
+      'É tempo de relógio, não as horas-operador da sua linha abaixo, porque um takt é o tempo entre dois pedidos.';
+
+  @override
   String get summaryTaktConfigured => 'Takt configurado';
 
   @override

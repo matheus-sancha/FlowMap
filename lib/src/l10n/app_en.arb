@@ -304,6 +304,7 @@
       }
     }
   },
+  "summaryPaceSetterClock": "That is time on the clock, not the operator-hours in its row below, because a takt is the time between two orders.",
   "summaryTaktConfigured": "Configured takt",
   "summaryTaktConfiguredHelp": "The takt this line is set to run at, resolved at the pace-setting workcenter.",
   "summaryTaktRaw": "Raw demand takt",

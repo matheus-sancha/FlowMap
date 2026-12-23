@@ -581,7 +581,8 @@ class FlowStepView {
 
   /// How many hours of [capacityInPeriod] one open hour is worth: the crew at an
   /// operator-paced step, averaged over the open time where the shifts differ,
-  /// and 1 at every other.
+  /// and 1 at every other. In a pool it is averaged over the members as well,
+  /// a machine-paced one counting as 1.
   ///
   /// What a changeover is multiplied by to be weighed against that capacity,
   /// because it holds the whole crew for as long as it lasts (§7.5).

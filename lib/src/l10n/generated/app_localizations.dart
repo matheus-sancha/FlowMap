@@ -1302,6 +1302,12 @@ abstract class AppLocalizations {
   /// **'Measured at {name}, the busiest workcenter, which has {available} available this period.'**
   String summaryPaceSetter(String name, String available);
 
+  /// No description provided for @summaryPaceSetterClock.
+  ///
+  /// In en, this message translates to:
+  /// **'That is time on the clock, not the operator-hours in its row below, because a takt is the time between two orders.'**
+  String get summaryPaceSetterClock;
+
   /// No description provided for @summaryTaktConfigured.
   ///
   /// In en, this message translates to:

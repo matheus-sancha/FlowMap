@@ -102,12 +102,14 @@ void main() {
   FlowView flowOf({
     required List<FlowNode> nodes,
     required Map<String, WorkcenterContext> contexts,
+    Map<String, WorkcenterPool> pools = const {},
+    Map<String, List<String>> poolMembers = const {},
   }) => buildFlowView(
     study: study(),
     nodes: nodes,
     contexts: contexts,
-    pools: const {},
-    poolMembers: const {},
+    pools: pools,
+    poolMembers: poolMembers,
     taktSchedule: TaktScheduleSpec([
       TaktPeriodSpec(
         startDate: DateTime(2026, 1, 1),
@@ -887,10 +889,100 @@ void main() {
 
       // The run's own rule: two benches with one crew between them are not two
       // crews.
+      final summary = summaryOf(
+        bench: bench(2),
+        changeover: const Duration(hours: 1),
+      );
       expect(
-        summaryOf(bench: bench(2)).targets.single.availableProductive,
+        summary.targets.single.availableProductive,
         const Duration(hours: 930),
       );
+      // Nor are they half a crew each: a changeover still holds three people,
+      // and the clock the takt is read off is one bench's.
+      expect(summary.targets.single.changeoverTime, const Duration(hours: 30));
+      expect(summary.demandTakt!.available, const Duration(hours: 310));
+    });
+
+    /// The same ten orders, sent to a pool of [members] instead.
+    TargetOccupation poolOf(Map<String, WorkcenterContext> members) =>
+        buildSummary(
+          flow: flowOf(
+            nodes: [
+              FlowNode(
+                id: 'node-0',
+                studyId: 'study-1',
+                position: 0,
+                kind: FlowNodeKind.step,
+                poolId: 'pool-1',
+                changeoverSeconds: 0,
+                setupValue: 1,
+                setupUnit: TaktUnit.hours,
+                inventoryUsesWorkingTime: false,
+                createdAt: now,
+                updatedAt: now,
+              ),
+            ],
+            contexts: members,
+            pools: {
+              'pool-1': WorkcenterPool(
+                id: 'pool-1',
+                plantId: 'plant-1',
+                name: 'Inspection',
+                createdAt: now,
+                updatedAt: now,
+              ),
+            },
+            poolMembers: {'pool-1': members.keys.toList()},
+          ),
+          demand: DemandTable(
+            parts: [part('p1', 'PN1'), part('p2', 'PN2')],
+            columns: const [
+              DemandColumn(
+                nodeId: 'node-0',
+                targetId: 'pool-1',
+                title: 'Inspection',
+              ),
+            ],
+            times: {
+              for (final id in ['p1', 'p2'])
+                id: {'node-0': const Duration(hours: 31)},
+            },
+          ),
+          orders: [
+            for (var i = 0; i < 10; i++) order('o$i', i, 'p${i % 2 + 1}'),
+          ],
+        ).targets.single;
+
+    test('a pool of benches has the hours of every crew in it', () {
+      final pool = poolOf({
+        for (final id in ['INS-01', 'INS-02'])
+          id: context(id, operators: const [3], labourPaced: true),
+      });
+
+      // Two crews of three for 310 h each. A changeover holds the one bench it
+      // is on, so it takes that bench's three and not all six.
+      expect(pool.labourPaced, isTrue);
+      expect(pool.availableProductive, const Duration(hours: 1860));
+      expect(pool.changeoverTime, const Duration(hours: 30));
+      expect(pool.occupation, closeTo(340 / 1860, 0.0001));
+      expect(pool.operatorsNeeded, closeTo(6 * 340 / 1860, 0.0001));
+    });
+
+    test('a machine in a pool with a bench keeps its own clock', () {
+      // The machine first, because the first member is the one a pool's other
+      // figures are read off.
+      final pool = poolOf({
+        'HBM-04': context('HBM-04', operators: const [3]),
+        'INS-01': context('INS-01', operators: const [3], labourPaced: true),
+      });
+
+      // 310 h of the machine, whatever its crew, and 930 h of the bench's three.
+      expect(pool.labourPaced, isTrue);
+      expect(pool.availableProductive, const Duration(hours: 1240));
+      // Which of them a changeover lands on is a run's to say. One hour on the
+      // machine and three on the bench average two.
+      expect(pool.changeoverTime, const Duration(hours: 20));
+      expect(pool.occupation, closeTo(330 / 1240, 0.0001));
     });
 
     test('the demand takt it sets is time on the clock', () {

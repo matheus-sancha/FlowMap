@@ -77,8 +77,10 @@ pace: #68, 2026-12-23.** A changeover there is stored once per person on the cre
 the crew whole, where before it was stored once and added to operator-hours. The Occupation grid and
 its chart read higher at those workcenters by the changeover × the crew less one. No order moves and
 no date changes. Runs stored before it keep what they have (§7.10), and no marker tells the two apart.
-The Summary's figures for the same workcenters move the other way, on the day it lands: it had been
-weighing one operator's work against the workcenter's clock.
+The Summary's figures for the same workcenters move on the day it lands, with no run needed: it had
+been weighing one operator's work against the workcenter's clock times its units, and now weighs it
+against the crew. So its occupation falls where the crew is larger than *Orders at once* and rises
+where it is smaller: one person at a bench that runs two orders at once reads twice what it did.
 
 ---
 

@@ -221,6 +221,9 @@ yardstick alone. So §8.4's occupation halves for two units while §6.1's flow e
 one machine — which is what a pool of three already does, reporting 63 % occupation against an
 equivalent of 0.99.
 
+**Except where the operators set the pace** (§7.5). There the capacity is the crew, two units share
+it, and a second one leaves both the capacity and §8.4's occupation where they were.
+
 **Units multiply capacity and never the clock.** §7.2 measures a takt given in days on the pace
 setter's *productive day*, so folding units into that figure would stretch the release cadence — and
 how many machines a workcenter has is not how long its day is. Utilization's denominator does take
@@ -1686,7 +1689,11 @@ adjusted one is what actually matters under a mixed part mix.
 **Available time here is always on the clock**, also where the busiest workcenter is operator-paced and
 its row in the table is in operator-hours (§7.5). A takt is the time between two orders, and the
 configured one is resolved against that workcenter's working day, so operator-hours over orders would
-show a crew of three a takt three times too long.
+show a crew of three a takt three times too long. The sentence under the demand takt says so, because
+the row below it shows the other figure. Units do not count in it there, as they do not in the row
+(§3.1): at a machine-paced pace setter two units still give twice the open time, and at an
+operator-paced one they give it once. Whether several units, or a pool, should count in a takt at all
+is #70.
 
 ### 8.3 Capacity glossary — three distinct terms
 
@@ -1724,7 +1731,9 @@ occupation = required ÷ available
   hours of work by the workcenter's open time, so a bench with a crew of three read three times too
   busy, could be named the bottleneck for it, and then set the pace the demand takt is measured at.
   Where shifts carry different crews the Summary charges a changeover at the period's average crew,
-  because which shift it falls in is something only a run knows. The row's tooltips name the unit.
+  because which shift it falls in is something only a run knows. In a pool it charges the average over
+  the members, a machine-paced one counting as one, because which member takes an order is the run's to
+  say as well. The tooltips on the row's hours name the unit.
 - **Ranked by target, not by step.** Two steps of a flow may visit the same workcenter, and the
   workcenter has one calendar and one set of hours: its load is the sum of both visits, and both
   process boxes report that same figure. A `×2` on the row says why.
