@@ -1536,14 +1536,15 @@ class _FooterMetrics extends StatelessWidget {
               help: l10n.footerProcessTimeHelp,
             ),
             // Two lead times, and the second is the first restated. The map
-            // states the seven-over-five planning convention rather than
-            // measuring the calendar — a walk was built first and rejected in
-            // use, and `FlowView.runningDayFactor` records why.
+            // states the planning convention, seven over the days the pattern
+            // works, rather than measuring the calendar — a walk was built
+            // first and rejected in use, and `FlowView.runningDayFactor` records
+            // why.
             //
             // Both render against the same working-day divisor, so the running
-            // figure reads as exactly 1.4× the working one and a reader can
-            // check it. PCE divides the working figure, which is also on
-            // screen, so that stays checkable too.
+            // figure reads as exactly 1.4× the working one on a five-day
+            // pattern and a reader can check it. PCE divides the working
+            // figure, which is also on screen, so that stays checkable too.
             //
             // **The sum of the rungs, not a walk.** An elapsed calendar span sat
             // in this slot for a while, under a label reading *working days* and

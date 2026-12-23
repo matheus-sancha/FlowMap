@@ -37,6 +37,7 @@
 /// down rather than the reason to fix it first.
 library;
 
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:material_ui/material_ui.dart';
 
 import 'horizontal_scroll.dart';
@@ -172,13 +173,19 @@ class _SortableResultTableState<T> extends State<SortableResultTable<T>> {
         ? false
         : widget.sortKeyOf(widget.rows.first, _column) != null;
     if (sortable) {
-      rows.sort((a, b) {
-        final ka = widget.sortKeyOf(a, _column);
-        final kb = widget.sortKeyOf(b, _column);
-        if (ka == null || kb == null) return 0;
-        final order = ka.compareTo(kb);
-        return _ascending ? order : -order;
-      });
+      // **A stable sort, so rows that tie keep the caller's order.** The two
+      // rankings settle their own ties (§8.1.1), and `List.sort` undid that on
+      // any table longer than thirty-two rows.
+      mergeSort(
+        rows,
+        compare: (a, b) {
+          final ka = widget.sortKeyOf(a, _column);
+          final kb = widget.sortKeyOf(b, _column);
+          if (ka == null || kb == null) return 0;
+          final order = ka.compareTo(kb);
+          return _ascending ? order : -order;
+        },
+      );
     }
 
     return resultTable(

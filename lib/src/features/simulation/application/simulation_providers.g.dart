@@ -162,7 +162,7 @@ final class SimulationRunnerProvider
   }
 }
 
-String _$simulationRunnerHash() => r'09669dbe3db786716c4c490825c2bf988c54bc51';
+String _$simulationRunnerHash() => r'1eb79bff8491d09eddb316d5116b5cecaf448ef3';
 
 /// The run being looked at, and the button that makes a new one.
 ///

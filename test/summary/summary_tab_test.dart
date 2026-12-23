@@ -32,16 +32,19 @@ void main() {
     int operators = 3,
     int visits = 1,
     int missing = 0,
+    double? labourPacedCrew,
   }) => TargetOccupation(
     targetId: id,
     title: id,
     visits: visits,
     work: work,
     changeovers: 2,
-    changeoverTime: const Duration(hours: 1),
+    changeoverTime: const Duration(hours: 1) * (labourPacedCrew ?? 1),
     availableProductive: available,
     operatorsAllocated: operators,
     partsWithoutTimes: missing,
+    labourPaced: labourPacedCrew != null,
+    crew: labourPacedCrew ?? 1,
   );
 
   Future<void> pump(WidgetTester tester, SummaryView summary) async {
@@ -80,6 +83,7 @@ void main() {
         demandTakt: DemandTaktView(
           paceSetterTitle: 'CLAD04',
           paceSetterWorkingDay: const Duration(hours: 10),
+          paceSetterLabourPaced: false,
           available: const Duration(hours: 310),
           orders: 20,
           equivalents: 24,
@@ -95,6 +99,60 @@ void main() {
     expect(find.text('TTAT'), findsOneWidget);
     expect(find.text('20 orders due'), findsOneWidget);
     expect(find.text('Raw demand takt'), findsOneWidget);
+    // Its row and the takt are both on the clock, so there is nothing to tell
+    // apart.
+    expect(find.textContaining('on the clock'), findsNothing);
+  });
+
+  testWidgets('only an operator-paced row says its hours are operator-hours', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      SummaryView(
+        start: DateTime(2026, 8, 1),
+        end: DateTime(2026, 8, 31),
+        ordersInPeriod: 20,
+        targets: [
+          target(
+            'INS-01',
+            work: const Duration(hours: 349),
+            available: const Duration(hours: 930),
+            labourPacedCrew: 3,
+          ),
+          target(
+            'HBM-04',
+            work: const Duration(hours: 99),
+            available: const Duration(hours: 310),
+          ),
+        ],
+        demandTakt: DemandTaktView(
+          paceSetterTitle: 'INS-01',
+          paceSetterWorkingDay: const Duration(hours: 10),
+          paceSetterLabourPaced: true,
+          available: const Duration(hours: 310),
+          orders: 20,
+          equivalents: 24,
+          configured: const Duration(hours: 10),
+        ),
+      ),
+    );
+
+    // On each of the three figures of the one row that are in it, §7.5.
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Tooltip &&
+            (widget.message ?? '').contains('operator-hours'),
+      ),
+      findsNWidgets(3),
+    );
+    // The takt above gives the same bench 31 days of ten hours where its row
+    // says 930 h, so it says which of the two it is.
+    expect(
+      find.textContaining('31.0 d available this period. That is time on the'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a takt change in the span is named, not left to an icon', (

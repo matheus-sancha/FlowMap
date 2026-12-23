@@ -577,15 +577,16 @@ class SimStudy {
     return soonest;
   }
 
-  /// Whether the line has no takt at [instant] and none after it, so a study at
-  /// that point opens nothing ever again (§7.2, §11.1).
+  /// Whether the line has no takt at [instant] and none that begins by [guard],
+  /// where the run gives up, so a study at that point opens nothing (§7.2).
   ///
   /// **What readiness blocks on**, asked of the lookups the engine stops on, so
-  /// a run the panel lets through is one that opens at least its first slot.
-  bool cadenceIsOverAt(DateTime instant) =>
-      taktPeriods.isNotEmpty &&
-      taktAt(instant) == null &&
-      cadenceResumesAfter(instant) == null;
+  /// a study the panel lets through is one whose first slot comes round.
+  bool cadenceIsOverAt(DateTime instant, {required DateTime guard}) {
+    if (taktPeriods.isEmpty || taktAt(instant) != null) return false;
+    final resumes = cadenceResumesAfter(instant);
+    return resumes == null || resumes.isAfter(guard);
+  }
 
   /// The takt this study **first released at**, as it was typed (§7.7.2, §7.9).
   ///

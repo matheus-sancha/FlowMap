@@ -44,6 +44,14 @@ screen, for people who cannot be walked through recovery. Every write is whole, 
 sibling, then renamed atomically — a zipped document is only safe in a synced folder because it is
 never observed half-written.
 
+**`saved` means the file has the last edit, however slow the folder is.** On a network or synced
+folder a write can outlast the two-second pause, so an edit can come due while the one before it is
+still being written. It waits, and everything due by the end of that write goes out in one more, not
+one each. Until then the indicator stays on `saving…`: the write that just ended does not hold the
+edit, so it does not get to say `saved`. Before this (#93) the waiting save took its own spent timer
+for a newer save and gave way to it, so the edit reached the file only with the next one or on
+close, and a crash in between lost it from the file under an indicator reading `saved`.
+
 **Closing waits, and the wait is the point.** The close button does not end the process: `CloseGuard`
 refuses it, flushes the document, releases the lock, and only then destroys the window — bounded at
 eight seconds, because a close button that never closes is worse than the lock it was protecting.
@@ -220,6 +228,9 @@ workcenter's units raise its capacity exactly as a pool's members do, and leave 
 yardstick alone. So §8.4's occupation halves for two units while §6.1's flow equivalent still reads
 one machine — which is what a pool of three already does, reporting 63 % occupation against an
 equivalent of 0.99.
+
+**Except where the operators set the pace** (§7.5). There the capacity is the crew, two units share
+it, and a second one leaves both the capacity and §8.4's occupation where they were.
 
 **Units multiply capacity and never the clock.** §7.2 measures a takt given in days on the pace
 setter's *productive day*, so folding units into that figure would stretch the release cadence — and
@@ -750,6 +761,12 @@ the question the measure exists for — how many takts of the *whole flow's*
 capacity this part consumes. A part that is twice as slow as the takt on a
 half-hour inspection has not made the flow 1.5× harder.
 
+**`Σ part_pt` is work and nothing else: a changeover is on neither side of the ratio.** `FE_pt`
+holds none, and what ran before an order is not a property of its part (§7.6). The footer once
+divided its own `Process time`, which counts the changeover (§5.4), so it read higher than the boxes
+above it and than MM3 (§6.3) wherever a step had a setup or a teardown. It now sums the same work
+they divide.
+
 **A step the selected part has no process time for is a blocking error** (§11),
 not a zero and not a quiet fall-back to the takt. The yardstick is still computed
 there, because it is a property of the workcenter and the reader may need it; what
@@ -1044,8 +1061,9 @@ study — a deleted node should not read as a broken study.
 The workcenter is the **busiest step by work content across the whole demand** — `Σ (part_pt × batch)`
 at each step, over every order in the sequence. Deliberately not §8.2's occupation-based bottleneck,
 which is the right answer to a different question: occupation is *per period*, and a run spans years.
-This one needs no period and cannot change under the run's own feet. Ties break by id, so two runs
-of the same study cannot disagree.
+This one needs no period and cannot change under the run's own feet. Ties break by position, so two
+runs of the same study cannot disagree: a step's position is unique within its study (§5.1), where a
+workcenter's id is not, because a flow may visit one machine twice.
 
 **A takt period says how often orders open in it**, so the takt is resolved for every period the
 line states and the slot walk reads the one in force at each slot (§7.9). An order takes the takt it
@@ -1060,18 +1078,41 @@ year at 4 and no run could reach the second period at all.
 
 **An instant no takt period covers has no cadence, and a line with no cadence opens nothing.** The
 study looks again at the start of the next period; where there is none, it stops releasing and its
-remaining orders surface as §7.8's *"N orders never completed"*. That is what
+remaining orders surface as §7.8's *"N orders were never delivered"*. That is what
 `WorkcenterScheduleSpec` already does one level down — a workcenter whose schedule has run out is
 closed, not still staffed as it last was — and it is why the takt is not carried forward instead:
 §9.2's rule is that forgiving is not guessing.
 
-**Readiness asks the same question, at each study's own start** (#64). A study whose cold start
-(§7.8) falls past its line's last takt period would open nothing at all, so it is not ready:
-*"No takt period covers the day this study would start."* It is judged on the start and not on the
-need date, because an order needed after the last period may well open inside it, and on the study's
-own start rather than the run's, because a run's clock may begin months before that line does.
-Readiness used to carry the last takt forward where the engine did not, so such a study passed,
-ran, and released nothing.
+**Readiness asks the same question, at each study's own start** (#64, #84), and it is one rule
+wherever that start falls. A study is blocked only where the engine would open nothing for it: no takt
+period covers its cold start (§7.8) **and** none begins before the run gives up.
+
+- **Before the first period, or in a gap**, the study is ready and its first order opens when the
+  next period begins. The exception is a period that begins past the run's guard (§7.8): the run
+  would stop first, with nothing opened, and call it demand over capacity.
+- **Past the last period** there is nothing to wait for, so it is not ready: *"No takt period covers
+  the day this study would start."*
+
+It is judged on the start and not on the need date, because an order needed in a gap or after the last
+period may well open inside one, and on the study's own start rather than the run's, because a run's
+clock may begin months before that line does. The takt a study states as its first (§7.10) is read at
+that same start. Where no study of the run has a start, because no first order could be made by its need
+date, the run opens nothing whatever period begins later: a study is then judged on that need date.
+A study with no start of its own beside one that has one is put at the run's start, and judged from its
+first order's material date where that is later, since no slot before it can open anything; a takt that
+covers that day but has no slot left after it still passes, and the study then opens nothing.
+Readiness used to carry the last takt forward where the engine did not, so a study past it passed, ran,
+and released nothing; and it asked for a takt at the run's start, so a study the engine would have run
+was refused.
+
+**The working day behind a takt in days is read at the study's first slot** (#84): its own start, or the
+first day of the period it waits for. One reading serves the study's whole run, so a workcenter whose
+shifts change later keeps the day it had there. **A gap between slots is never zero.** Where the pace
+setter has nobody on shift at that slot, the first day after it that has a crew sets the gap; where none
+ever has, its slots fall on the wall clock and a day is a calendar day. A gap of nothing opened every
+order at one instant, and with the head of the sequence waiting for its material the run stayed at that
+instant and never reached the guard (§7.8). Only the gap looks ahead for a crew. What a workcenter can
+*do* in a takt is still nothing where nobody is on shift, so a balance (§7.4) gives it no share there.
 
 **A takt period covers its last day to the end.** Periods are typed as days, inclusive at both ends;
 the engine compares instants. So the assembler hands it the midnight that *closes* the last day, and
@@ -1215,9 +1256,25 @@ would divide the crew out twice.
 denominator stays workcenter-hours: it asks a question about the machine, and gets the machine's clock
 on both sides. Occupation asks whether there is enough resource, and gets the resource's.
 
-Every type defaults to Machine Pace, so nothing moved when this shipped. *Changeover is not divided
-by the crew* and stays in workcenter-hours — 3.4 % of the demand on the live plant, and recorded here
-rather than solved.
+Every type defaults to Machine Pace, so nothing moved when this shipped.
+
+**A changeover holds the whole crew, for the time that was typed** (#68). Setup and teardown are not
+divided by the crew: `1 h` holds the workcenter for an hour whoever is there, as it does at every
+other workcenter (§7.6), and what somebody typed keeps its meaning. While it lasts nobody on the crew
+can start the next order, because the workcenter is a single server, so it spends that hour once per
+person: a crew of three gives three operator-hours. That is what a run stores and what the Occupation
+grid and the Summary weigh against a capacity in operator-hours. It was stored in workcenter-hours and
+added to operator-hours, which understated it by the crew: a bench of three doing nothing but
+changeovers all month read 33 % occupied and could not have taken another order.
+
+So at an operator-paced workcenter with one unit, work and changeover together are the crew × the time
+it was held, and occupation is the share of its open time that is spoken for, as it is at a machine.
+
+_Rejected: setup takes one person, and the others are free._ The clock is the same, and occupation
+would then count hours as room that no order can use. It is right only where the rest of the crew
+works somewhere else meanwhile, which needs the shared operator pool rejected below.
+_Rejected: the crew shares the setup, as it shares the work._ It would make every setup already typed
+at such a workcenter shorter by the crew, and move the dates of every run.
 
 **The crew is read where the work starts and held for the whole job**, exactly as availability is,
 and for the reason §4.4 gives for availability: a rate that changes mid-process is a different
@@ -1351,6 +1408,18 @@ a multi-study run was reporting queueing that could not happen.
 The run ends when every order in every selected study is delivered,
 with a hard guard (≈5× the horizon implied by demand) that aborts and reports "demand exceeds
 capacity — N orders never completed" rather than looping forever.
+
+**A run can also run dry, and that is not a completed run** (#66). A line whose takt schedule ends
+opens nothing more (§7.2), and an order waiting at a workcenter that never opens again has no event
+left to move it. Lines that cross can also block each other for good, each workcenter holding a
+finished order the other's full lane has no room for. Nothing fires the guard: the events simply end
+with orders outstanding. So `SimRunResult.completed` asks for both, no abort **and** every order
+delivered, and the banner that states an abort states this too: *"N orders were never delivered, and
+the run had nothing left to do"*. The banner lists those three as things to check rather than naming
+one, because the run doesn't know which it was; detecting the mutual block and naming its
+workcenters is #88. Such a run read as complete before, and the page showed only a low on-time
+figure. **It is read off the orders, not stored**, so a run stored before this says it on reopening.
+_Rejected: an abort reason of its own._ Nothing was aborted, and only new runs could carry it.
 
 ### 7.9 Theoretical lead time — one walk, two answers
 
@@ -1549,8 +1618,9 @@ something could not be answered without them:
   there. Null is *ungrouped*, never *every pool*, which is the rule below applied a third time.
 - **Per override**: the workcenters that dispatched by something other than the run's rule (§7.4).
   Without them the header would report one rule for a run in which three workcenters used another.
-- **Per step, since v17: what the changeover cost** in seconds, not merely that one happened. The
-  bool was enough while the answer was all-or-nothing; a repeat charged at a percentage (§7.6) is
+- **Per step, since v17: what the changeover cost** in seconds, not merely that one happened, and
+  once per person at an operator-paced workcenter since #68 (§7.5). The bool was enough while the
+  answer was all-or-nothing; a repeat charged at a percentage (§7.6) is
   neither incurred nor not, and the run is the only place the setup rule can be checked against what
   it actually did. `changeover_incurred` survives beside it, because a run made before v17 can
   answer that and can never answer the seconds.
@@ -1609,6 +1679,15 @@ workcenter that queued most — so the pool is a suffix on the Workcenter cell, 
 `DataTable` row is a fixed height. The Gantt does group, because flow order has already put a pool's
 machines together and it has no ranking to lose (§8.6).
 
+- **What an order spent at a workcenter is queue + processing + blocked** (#66). Blocked is the order
+  held after its work because the lane ahead was full (§5.5), and with it the three add up to the
+  order's whole lead time. Leaving it out ranked a jammed workcenter below ones that cost the flow
+  less, in the one ranking that exists to show it. It is read off the steps, so on a filtered view it
+  is the slice's, where the Queue table's Blocked column is the whole run's (§12.1). A workcenter
+  still holding an order when the run stops has that time on the step as well as on its total. An
+  order still *waiting* then has no step, so its wait is in neither ranking.
+- **A tie in either ranking goes by name, then id**, so a list cannot reorder itself between two reads
+  of one run.
 - **OTD counts over every order, not the delivered ones.** An order that never came out is not on
   time, whatever its need date says. Averaging float over the delivered ones alone, on the other
   hand, is right: an undelivered order has no float, and inventing one would flatter the run.
@@ -1660,6 +1739,15 @@ Two rows on the Summary, per takt-schedule period, with a month/quarter view tog
 Both compared against the line's configured takt. The raw figure is what a visitor expects; the
 adjusted one is what actually matters under a mixed part mix.
 
+**Available time here is always on the clock**, also where the busiest workcenter is operator-paced and
+its row in the table is in operator-hours (§7.5). A takt is the time between two orders, and the
+configured one is resolved against that workcenter's working day, so operator-hours over orders would
+show a crew of three a takt three times too long. The sentence under the demand takt says so, because
+the row below it shows the other figure. Units do not count in it there, as they do not in the row
+(§3.1): at a machine-paced pace setter two units still give twice the open time, and at an
+operator-paced one they give it once. Whether several units, or a pool, should count in a takt at all
+is #70.
+
 ### 8.3 Capacity glossary — three distinct terms
 
 | Term | Kind | Meaning |
@@ -1669,7 +1757,9 @@ adjusted one is what actually matters under a mixed part mix.
 | **Utilization** | simulated output | busy time ÷ open time observed in a run |
 
 Both denominators are **unit-hours**: a workcenter with `parallel_capacity` 2 has twice the available
-time and twice the open time, because both numerators are summed across its units (§3.1).
+time and twice the open time, because both numerators are summed across its units (§3.1). The exception
+is Occupation where the operators set the pace: its hours are **operator-hours**, on the Summary and on
+the grid alike, and units do not multiply them (§7.5).
 
 Occupation and Utilization differ whenever sequencing or starvation gets in the way. Defined once
 in an in-app glossary and translated consistently across en/es/pt.
@@ -1686,6 +1776,17 @@ occupation = required ÷ available
 
 - **Availability appears once, in the denominator.** The part's own time is left alone. Applying it
   to both sides is §4.4's oldest trap and would square the loss.
+- **In operator-hours where the operators set the pace** (§7.5, #68). There `available` weights each
+  open hour by the crew on it, and a changeover counts once per person, exactly as the run's grid
+  counts both, so the two give one occupation for one load. (What still parts them, there as at a
+  machine, is availability: the formula above derates a changeover by it and a run does not, #70.)
+  The Summary used to divide one operator's
+  hours of work by the workcenter's open time, so a bench with a crew of three read three times too
+  busy, could be named the bottleneck for it, and then set the pace the demand takt is measured at.
+  Where shifts carry different crews the Summary charges a changeover at the period's average crew,
+  because which shift it falls in is something only a run knows. In a pool it charges the average over
+  the members, a machine-paced one counting as one, because which member takes an order is the run's to
+  say as well. The tooltips on the row's hours name the unit.
 - **Ranked by target, not by step.** Two steps of a flow may visit the same workcenter, and the
   workcenter has one calendar and one set of hours: its load is the sum of both visits, and both
   process boxes report that same figure. A `×2` on the row says why.
@@ -1694,8 +1795,13 @@ occupation = required ÷ available
   the same (§7.6) — walked over the whole sequence, so the first order of the month is compared with
   the one that really preceded it rather than starting the month clean. Only the very first order of
   a sequence has nothing before it, and that counts as a change, which is the engine's own rule.
-  **Repeats are summed separately from changes** because each step carries its own percentage and
-  two steps at one workcenter need not agree.
+  **Each visit is charged at its own step's percentage**, because two steps at one workcenter need
+  not agree.
+- **A changeover is paid only at a step the part visits, and a zero is not a visit.** A blank and a
+  zero both say the part does not go there (§6.2.1), and the engine skips the step for either.
+  Only the blank was read that way here, so a part with a zero was charged setups at a workcenter it
+  never reaches and broke the repeat between the orders either side of it. The test is per step, so
+  at a workcenter visited twice a part that takes one of the two passes pays for one.
 - **A pool is measured against the whole pool.** Four lathes are four lathes' worth of hours,
   because an order goes to whichever frees first (§3.1). The first version read every pool figure
   off its first member, so a full pool of four reported four times the occupation it had —
@@ -1715,11 +1821,10 @@ occupation = required ÷ available
 - **Operators needed is occupation restated in people**, and deliberately so. A workcenter is a
   single server (§7.5) — a second operator on one CNC does not double its output — so the only
   honest meaning of "operators needed" is the crew the current pattern would have to become to
-  carry this load. Headcount is what makes it actionable. *Note the CNC in that sentence:* §7.5 now
-  distinguishes machine-paced from labour-paced workcenters, and at a labour-paced one the crew
-  genuinely is the throughput. This figure is unaffected either way — it restates the load as
-  people, which is the same restatement whichever paces the work — but the reasoning behind it only
-  holds for the machine-paced case, and the sentence should not be read as denying the other.
+  carry this load. Headcount is what makes it actionable. *Note the CNC in that sentence:* at an
+  operator-paced workcenter (§7.5) the crew genuinely is the throughput, and the same formula gives
+  the crew that would carry the load. It was too high by the crew there for as long as the occupation
+  under it was.
 - **Available working time for the demand takt is the bottleneck's.** A line is a set of workcenters
   with different calendars and no single figure of its own; the constraint is what sets the pace,
   so its hours are the ones demand has to fit into, and the configured takt is resolved at that
@@ -1819,7 +1924,39 @@ draw a plant with room to spare: a workcenter open all March and idle until June
 used to begin in June, and a machine nobody routed to had no row at all. The grid
 therefore goes **ragged** — a workcenter whose schedule stops a year earlier is
 *blank* past it rather than zero, which is this section's own distinction between
-nobody has said and said zero.
+nobody has said and said zero. The schedule's last day counts whole, up to the midnight that closes
+it, so it holds 23 or 25 hours when the clocks change on it.
+
+**Blank is for a month with nothing in it, never for load with nowhere to go.** Orders still queue at
+a workcenter in a month it is shut, or past the end of its schedule, and dropping those cells took
+the load out of the row and out of the row's TOTAL while the TOTAL row went on counting it. The rows
+stopped adding up, and the overload a shutdown causes was the one the grid could not show. Such a
+cell is drawn. It has no ratio, because there is nothing to divide by, and it is **over by
+definition**: the red band whatever the thresholds are, `>100%` under `%`, and the hours and the gap
+as they stand (`40/0`, `-40` h). It ranks above every ratio, both in the order the grid arrives in
+and when a month is sorted. §8.4 keeps a dash for a shut workcenter because the Summary's ranking
+picks one bottleneck; this grid picks nothing, so it has no real constraint to hide.
+
+**So a month with load is a column, whoever has capacity in it.** The columns run from the first
+month to the last in which any workcenter in view has capacity or was asked for work, and skip none
+between: a quiet month left out would put the overload beside a month it does not follow. They were
+read off the capacity alone, so where every schedule in view ended together the months after it had
+no column and their load left the rows and TOTAL alike, on exactly the runs §11.1 warns about. The
+period then narrows them, as it narrows any other. The chart has the same columns, from the same
+function (`occupationMonths`): there such a month is a bar over a capacity line at zero, marked
+`>100%`, and in the report's chart it is drawn in the error colour like any other month over its
+capacity. A month's capacity is stored as an instant and matched to its column by calendar month, so
+a run opened further east than it was made keeps it. Opened further west, each instant falls in the
+month before, and the capacity still reads one month early.
+
+**A sort is by a month, not by a position** ([#94](https://github.com/matheus-sancha/FlowMap/issues/94)).
+The period and the granularity (§12.8) both move the columns, so the grid remembers the month it was
+sorted by and finds its column again. It used to remember the column's number, and narrowing the
+period either sorted by a different month without saying so or read past the last column and drew
+nothing. When the sorted month is not a column, no heading carries the arrow and the rows are in
+their default order, worst first; the sort comes back with the month. A quarter, a semester or a year
+is another column even where it starts on the same day as the sorted month, so changing the
+granularity never moves the sort onto one.
 
 A workcenter with **no schedule in any project is left out entirely**: it is
 *unmodelled*, not idle, and a row of zeroes would invent a machine nobody has
@@ -2573,8 +2710,9 @@ Duplication *within* a project is a deep copy with ids intact — no binding nee
 Every study shows a **live readiness panel** splitting issues into:
 
 - **Blocking errors** — a step with no bound workcenter; a date in the demand horizon not covered
-  by a takt or workcenter schedule period; overlapping schedule periods; a part with no process
-  time at a step it must visit; a demand row referencing an unknown part.
+  by a workcenter schedule period; a study with no takt to open its first order at (§7.2);
+  overlapping schedule periods; a part with no process time at a step it must visit; a demand row
+  referencing an unknown part.
 - **Warnings** — occupation > 100 %, need date before material delivery date, unusually large
   changeover.
 
@@ -2594,7 +2732,8 @@ period covering an instant has no cadence there, so it opens nothing: the study 
 period and stops for good where there is none. Carrying the last takt forward would be a guess about
 what the planner meant, which §9.2 forbids, and it would make the takt table the one schedule in this
 app that outlives its own last row. **Readiness follows the same rule** (§7.2): a study that would
-start past its line's last takt period is a blocking error, not a run with nothing in it.
+start past its line's last takt period is a blocking error, not a run with nothing in it, and one that
+would start in a gap waits for the next period as the engine does.
 
 **That failure has its own record on the run**, because this warning cannot carry it:
 `simulation_run_studies.cadence_ended_at` (v22), stated in the header by study, with the date and how
@@ -2709,8 +2848,8 @@ apart at a glance.
 **The results are five tabs**: Simulation Overview, Production Plan, Production Gantt, Occupation,
 Delivery Float. The destination is *Simulation results* and its first tab is *Simulation Overview*,
 deliberately not the same words, so the way in and the first thing inside never read as one thing.
-The run header, the abort banner and the headline stay above the strip, because they describe *the
-run* rather than a view of it.
+The run header, the incomplete-run banner and the headline stay above the strip, because they
+describe *the run* rather than a view of it.
 
 **Readiness is a strip under the app bar**, whenever any study cannot run, naming each study and its
 first problem. It replaces `_RunSettingsButton` — a badge over a panel, two clicks from the disabled
@@ -2866,8 +3005,8 @@ they narrow the same set of orders the period already did.
 
 **A lane is kept by the steps that name it, not by its study.** A queue belongs to the workcenter it
 stands in front of since v19 (§7.3), so `simulation_run_lanes` writes one row per *target* and stamps
-it with whichever study was written last — on the real run eight of ten lanes carry one study's id
-and two carry the other's. Filtering by study therefore took most of the queues away, which the field
+it with only one of the studies that share it — on the real run eight of ten lanes carry one
+study's id and two carry the other's. Filtering by study therefore took most of the queues away, which the field
 reported as *"when filtering one study, I can't see the CLAD pool queue"*. A step records the lane
 the order actually waited in and is the same thing the band is placed by, so a lane is in the slice
 exactly when an order in the slice queued there. Open stays follow their order, since an order the
@@ -2925,8 +3064,8 @@ be a chart lying to whoever opened the app next.
 
 **A run has two views of it, switched by a segmented control**: Results and Gantt (§8.6). What sits
 *above* the control is what describes the run rather than a view of it — the timestamp and dispatch
-line, the abort banner and the headline — so those stay put across the switch and only the body
-beneath them changes. The Gantt then takes the full body height, which is what removes the height
+line, the incomplete-run banner and the headline — so those stay put across the switch and only the
+body beneath them changes. The Gantt then takes the full body height, which is what removes the height
 cap, the second vertical scrollbar and the nested scroll it would have needed as one more section
 under the production plan.
 
@@ -3091,13 +3230,15 @@ Start Date ascending is its honest default. #7 and #10 do not disagree; the tab 
 
 **Sorting lives in one widget**, `SortableResultTable` in `result_table.dart`, rather than in each
 of the five call sites — which would otherwise be five copies of the same toggle and five chances to
-get it subtly different. Two of its rules are worth stating because both fail quietly:
+get it subtly different. Three of its rules are worth stating because all fail quietly:
 
 - **A new column starts ascending** rather than inheriting the previous column's direction, or the
   first press sorts it the way nobody asked and the second press is the one that looks like it
   worked.
 - **A column whose sort key is null does not sort and shows no arrow.** A heading that reorders
   nothing is worse than one that cannot be pressed.
+- **Rows that tie keep the order they arrived in**, in both directions. The rankings settle their own
+  ties (§8.1.1), and Dart's `List.sort` undoes that past thirty-two rows.
 
 **And one hazard the parts table has that the others do not.** Its swatch is the Gantt's legend
 (§8.6), keyed on a part's position in `metrics.parts` — so handing `_PartSwatch` the *displayed* row
@@ -3372,12 +3513,15 @@ defect. The modal picked *days* while the button beside it printed only year and
 showed. Snapping to whole months makes it say exactly what it takes, and month is the resolution
 every surface downstream buckets by in any case.
 
-**The stops are `runMonths` — the union of the run's need-date months and its capacity months.**
+**The stops are `runMonths` — the union of the run's need-date months and the Occupation grid's own
+columns, which are its capacity months and the months it has load in (§8.4.1).**
 They are not the same span: on the live database the widest run's orders run December 2025 to
 December 2026 while its capacity runs October 2025 to December 2026, so need dates alone would put
 two months of real capacity beyond the left end of the slider and make them unreachable on the
 Occupation grid. Real runs are **10–13 months** of orders (median 12) and **15 months** of capacity,
-so this is a slider of twelve to fifteen stops rather than one of four hundred and fifty days.
+so this is a slider of twelve to fifteen stops rather than one of four hundred and fifty days. The
+load months matter where overdue work outlasts both the need dates and the schedules: without a stop
+there, the opening range below ended before that work and hid it.
 
 - **The whole span is *no filter*, not a filter matching everything**, so `isWholeRun` stays true
   and every surface that asks whether anything narrowed keeps its answer.
@@ -4137,7 +4281,8 @@ not in the engine at all:
 - Memoising it — verified against each day's real `[midnight, next midnight)` range, so a 23- or
   25-hour daylight-saving day is still exactly one day — and memoising a day's shift windows on the
   immutable calendar took the same run to **2.8 s**, with no behaviour change and all 91 calendar
-  tests still passing.
+  tests still passing. An instant given in UTC is on the **local** day that holds it: a first lookup
+  used to read the UTC fields and a repeated one the cached local day, so the two could differ.
 - Routing `_nextDay`/`_previousDay` through the same cache was tried and **made it worse** (4.4 s):
   the previous-day lookup lands in a different cache slot and thrashes it. Reverted.
 
@@ -4168,16 +4313,16 @@ Simulation tab (§12.1) is the first thing in the app that can start one.
 - **Enums are stored as plain names, not `textEnum`.** Drift's typed version throws on a value it
   does not know, so a single run written by a later build would stop an older one from opening the
   list at all. The repository parses and falls back to the default.
-- **The run is assembled twice.** §7.2 resolves the takt at the run's start, and §7.8 puts that
-  start a theoretical lead time before the first need date — which cannot be walked until the study
-  has been assembled. So the first pass uses the need date, the plan it produces gives the real
-  start, and the second resolves the cadence there. There is no third: chasing a fixed point would be
-  the mid-flight re-cadencing §18.3 rules out (§7.7).
+- **The run is assembled twice.** §7.2 reads a study's first takt, and the working day behind it, at
+  the study's own start, and §7.8 puts that start a theoretical lead time before its first need date —
+  which cannot be walked until the study has been assembled. So the first pass uses the need date, the
+  plan it produces gives each study's real start, and the second reads both there. There is no third:
+  chasing a fixed point would be the mid-flight re-cadencing §18.3 rules out (§7.7).
 
   **What the second pass settles is smaller since §7.9**: the engine reads the takt at each slot from
   the schedule it was handed, so a run spanning a change no longer depends on this pass to notice
-  one. What it still fixes is each workcenter's productive day and the takt a study reports as its first
-  release's.
+  one. What it still fixes is each workcenter's working day and the takt a study reports as its first
+  release's, both at the study's own start (#84).
 - **Readiness is carried per study, and `canRun` requires all of them.** "A step has no workcenter"
   is not actionable until you know whose step it is, and a run the user asked for over three studies
   that quietly ran two would report a plant that was never contended for (§7.7).
@@ -4537,8 +4682,9 @@ would corrupt.
   nothing and every workcenter of a v19 run speaks for itself; the 35 runs made before v19 keep the
   single rule they really were made with, and it fills in for them per workcenter.
 - **`SimLane.study_id` and `SimLane.position` are kept and no longer read.** v19 made a queue belong
-  to a target, so a lane's study is whichever one was written last — on the newest stored run, eight
-  of ten lanes carry one study's id and two carry the other's. Two surfaces went on asking it and
+  to a target, so a lane's study is only one of those that share it: the first to name the target,
+  and on a run stored before #66 the last — on one of those, eight of ten lanes carry one study's id
+  and two carry the other's. Two surfaces went on asking it and
   both were wrong (§7.5). They are **recovery-only**: they say which node a lane was and where it sat
   on that study's spine at the time, which is the only way back to a pre-v19 run's shape. Nothing may
   read either for behaviour.
@@ -4758,7 +4904,15 @@ are one takt of the same workcenter.
 
 The footer states the lead time twice: **`Lead time (working days)`**, which is
 the ladder's own figure summed in each workcenter's productive day, and
-**`Lead time (running days)`**, which is that **× 1.4**.
+**`Lead time (running days)`**, which is that **× 7 ÷ the days the project's shift pattern works in a
+week**: 1.4 on Monday to Friday, and 1 on a pattern that runs every day.
+
+**The 1.4 was a constant, and it is only right for a five-day week.** On a rotating 24/7 pattern a
+working day already is a running day, so the map overstated the lead time by 40 % there. The ratio
+now comes from the pattern's working weekdays (§4.1), and from nothing else: it does not read the
+staffing, the exceptions or the period, so it is still the conversion argued for below and not the
+walk that was rejected. Below, *1.4* is the five-day case. A pattern saved with no weekday ticked
+gives no ratio and keeps 1.4.
 
 **This reverses what this section used to say, and the reversal is the point.**
 The original text read: *"It is a walk, not a conversion (`_walkCalendar`) … the

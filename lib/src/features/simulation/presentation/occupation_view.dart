@@ -93,7 +93,12 @@ class _OccupationViewState extends State<OccupationView> {
   /// Which month the rows are ordered by, or **null for the arrival order** —
   /// worst month first, which is the question the view exists to answer and so
   /// the order it should already be in (#10).
-  int? _sortedMonth;
+  ///
+  /// **The column itself, never its position** (#94). The period slicer and the
+  /// granularity both move the columns, and a position kept across that named
+  /// another month or none at all. The width is part of which column it is: July
+  /// and the third quarter start on the same day.
+  ({DateTime start, PeriodGranularity granularity})? _sortedBy;
   bool _sortAscending = false;
 
   @override
@@ -150,7 +155,11 @@ class _OccupationViewState extends State<OccupationView> {
       // **Three bands, from the project's own two thresholds** (v29) — the
       // float matrix's shape next door. `FlowStatus` is picked rather than
       // derived, so re-seeding the chrome cannot move a band (#8).
+      //
+      // **Load in a month with no hours is over, whatever the red threshold
+      // says**: there is no ratio for it to reach.
       final (Color background, Color foreground) = switch (ratio) {
+        null when cell.isOver => (status.critical.fill, status.critical.ink),
         null => (
           theme.colorScheme.surfaceContainerHighest,
           theme.colorScheme.outline,
@@ -175,7 +184,7 @@ class _OccupationViewState extends State<OccupationView> {
       // has to be told which way round it is. Demand above, capacity below.
       final (String text, String? subtext) = switch (_unit) {
         OccupationUnit.percent => (
-          ratio == null ? '—' : '${(ratio * 100).round()}%',
+          _percent(ratio, isOver: cell.isOver) ?? '—',
           null,
         ),
         OccupationUnit.hours => (
@@ -248,15 +257,24 @@ class _OccupationViewState extends State<OccupationView> {
     // **Sorted here rather than in the model** (#10): which month a reader is
     // ranking by is a way of reading the grid, not a fact about the run.
     // Descending first, because the row you came for is the overloaded one.
+    //
+    // **A column no longer shown sorts nothing**, and the rows keep the order
+    // they arrived in. It is remembered rather than forgotten, so widening the
+    // period again brings the reader's own order back.
+    final sortedAt = _sortedBy?.granularity == _granularity
+        ? grid.months.indexOf(_sortedBy!.start)
+        : -1;
+    final sortedMonth = sortedAt < 0 ? null : sortedAt;
     final rows = [...grid.rows];
-    if (_sortedMonth case final index?) {
-      final month = grid.months[index];
+    if (sortedMonth != null) {
+      final month = grid.months[sortedMonth];
       rows.sort((a, b) {
         // A row with nothing in that month sorts last either way — it is an
         // absence, not a value of zero, the same call the combined plan makes
-        // about an empty release slot.
-        final ka = a.cells[month]?.ratio;
-        final kb = b.cells[month]?.ratio;
+        // about an empty release slot. Load with no capacity is not an absence
+        // and ranks above every ratio.
+        final ka = a.cells[month]?.severity;
+        final kb = b.cells[month]?.severity;
         if (ka == null || kb == null) {
           return ka == null ? (kb == null ? 0 : 1) : -1;
         }
@@ -384,13 +402,13 @@ class _OccupationViewState extends State<OccupationView> {
           PeriodMatrixRow(label: row.name, qualifier: row.qualifier),
       ],
       cellAt: (row, month) => cellOf(rows[row], month),
-      sortedMonth: _sortedMonth,
+      sortedMonth: sortedMonth,
       sortAscending: _sortAscending,
       onSortMonth: (index) => setState(() {
-        if (_sortedMonth == index) {
+        if (sortedMonth == index) {
           _sortAscending = !_sortAscending;
         } else {
-          _sortedMonth = index;
+          _sortedBy = (start: grid.months[index], granularity: _granularity);
           _sortAscending = false;
         }
       }),
@@ -511,6 +529,12 @@ InlineSpan occupationTooltip({
     ],
   );
 }
+
+/// `147%`, or `>100%` for load with no capacity to divide it by. Null where
+/// there is neither. **One wording for a cell and for the bar above it.**
+String? _percent(double? ratio, {required bool isOver}) => ratio == null
+    ? (isOver ? '>100%' : null)
+    : '${(ratio * 100).round()}%';
 
 /// The two thresholds, named beside the grid they band.
 ///
@@ -902,13 +926,14 @@ class _OccupationPainter extends CustomPainter {
       // for the workcenters in view, counting the neutral segment, so the figure
       // is the workcenters' true load rather than the filter's share of it.
       //
-      // Absent where there is no capacity to divide by: a month every workcenter
-      // was closed for is a real state, and `0 %` would be a claim about a
-      // plant that was not open.
-      if (month.occupation case final ratio?) {
+      // Absent where there is neither load nor capacity: a month every
+      // workcenter was closed for is a real state, and `0 %` would be a claim
+      // about a plant that was not open.
+      if (_percent(month.occupation, isOver: month.isOverloaded)
+          case final occupation?) {
         _paintText(
           canvas,
-          '${(ratio * 100).round()}%',
+          occupation,
           Offset((i + 0.5) * columnWidth, y(month.total.inSeconds) - 14),
           label,
           direction,

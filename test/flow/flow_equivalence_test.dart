@@ -333,6 +333,39 @@ void main() {
       expect(view.flowEquivalence, closeTo(1.28, 0.005));
     });
 
+    test('flow equivalence is work over work, and leaves the changeover out', () {
+      // Two steps worth one takt of 68 h each. The part's work is 34 h and
+      // 68 h, so it consumes 102 ÷ 136 = 0.75 takts of the flow's capacity.
+      // The first step is also set up for 14 h and stripped for 6 h, which the
+      // footer's process time counts and a part's equivalence never has (§6.2).
+      final view = build(
+        nodes: [
+          step(
+            0,
+            workcenterId: 'CLD-10',
+            setupValue: 14,
+            setupUnit: TaktUnit.hours,
+            teardownValue: 6,
+            teardownUnit: TaktUnit.hours,
+          ),
+          step(1, workcenterId: 'HBM-04'),
+        ],
+        contexts: {'CLD-10': context('CLD-10'), 'HBM-04': context('HBM-04')},
+        dataSource: FlowDataSource.singlePart,
+        demand: const FlowDemandInput(
+          processTimes: {
+            'p1': {'node-0': Duration(hours: 34), 'node-1': Duration(hours: 68)},
+          },
+          selectedPartId: 'p1',
+        ),
+      );
+
+      expect(view.processTime, const Duration(hours: 34 + 68 + 20));
+      expect(view.steps.first.equivalence, closeTo(0.5, 0.0001));
+      expect(view.steps.last.equivalence, closeTo(1.0, 0.0001));
+      expect(view.flowEquivalence, closeTo(0.75, 0.0001));
+    });
+
     test('a step the part has no time for is a blocking problem', () {
       final view = build(
         nodes: [

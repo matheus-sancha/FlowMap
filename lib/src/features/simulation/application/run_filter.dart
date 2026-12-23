@@ -177,6 +177,47 @@ class RunFilter {
   }
 }
 
+/// Every month the run spans at [workcenters], ascending and with none skipped:
+/// the columns of the Occupation grid and of its chart, before the period
+/// narrows them (DESIGN.md §8.4.1).
+///
+/// **Capacity and load both make a month.** Orders still queue at a workcenter
+/// after its schedule has ended, and columns read off the capacity alone had
+/// nowhere to put them: where every schedule in view ends together, the hours
+/// past that date left the rows, their totals and the TOTAL row at once.
+///
+/// **Resolved once, for the reason [workcentersInView] is**: the chart is the
+/// grid's header, and a column only one of them had would shift every bar off
+/// its cells.
+List<DateTime> occupationMonths(StoredRun run, Set<String> workcenters) {
+  DateTime? first;
+  DateTime? last;
+  void reach(DateTime at) {
+    final month = DateTime(at.year, at.month);
+    if (first == null || month.isBefore(first!)) first = month;
+    if (last == null || month.isAfter(last!)) last = month;
+  }
+
+  for (final id in workcenters) {
+    run.result.openByWorkcenterMonth[id]?.keys.forEach(reach);
+  }
+  for (final step in run.result.steps) {
+    if (!workcenters.contains(step.workcenterId)) continue;
+    final asked = (step.processSeconds ?? 0) + (step.changeoverSeconds ?? 0);
+    if (step.processSeconds != null && asked > 0) reach(step.queueStart);
+  }
+
+  if (first == null) return const [];
+  return [
+    for (
+      var month = first!;
+      !month.isAfter(last!);
+      month = DateTime(month.year, month.month + 1)
+    )
+      month,
+  ];
+}
+
 /// Every month the run holds anything for, ascending — the slicer's stops.
 ///
 /// **The union of two spans, and it has to be** (#17). Need dates and monthly
@@ -187,13 +228,16 @@ class RunFilter {
 /// the Occupation grid. Taking capacity alone fails the other way on a run made
 /// before v25, which has none.
 ///
+/// **The second span is [occupationMonths]**, so every column the grid can draw
+/// is a stop. Load past the last schedule's end and the last need date was
+/// outside both, and [openingPeriod] then opened the view with it filtered out.
+///
 /// Empty only when the run has neither, which is a run with no orders.
 List<DateTime> runMonths(StoredRun run) {
   final months = <DateTime>{
     for (final outcome in run.result.orders)
       DateTime(outcome.needDate.year, outcome.needDate.month),
-    for (final byMonth in run.result.openByWorkcenterMonth.values)
-      for (final month in byMonth.keys) DateTime(month.year, month.month),
+    ...occupationMonths(run, workcentersInView(run, const RunFilter())),
   }.toList()..sort();
   return months;
 }
@@ -685,9 +729,9 @@ FilteredRun filterRun(StoredRun run, RunFilter filter) {
   //
   // This was `keepsStudy(lane.studyId)`, which stopped being right when v19 made
   // a queue belong to the workcenter it stands in front of rather than to a study
-  // (§7.3). One row is written per *target* now, and the study on it is whichever
-  // study happened to be written last — so on the real run eight of ten lanes
-  // carry one study's id and two carry the other's, and filtering to either
+  // (§7.3). One row is written per *target* now, and the study on it is only one
+  // of those that share it — so on the real run eight of ten lanes carry one
+  // study's id and two carry the other's, and filtering to either
   // study dropped most of the queues. The `CLAD Pool` band vanishing on a
   // one-study view is what the field reported; it was never the pool's problem.
   //
