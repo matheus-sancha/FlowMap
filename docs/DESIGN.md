@@ -750,6 +750,12 @@ the question the measure exists for — how many takts of the *whole flow's*
 capacity this part consumes. A part that is twice as slow as the takt on a
 half-hour inspection has not made the flow 1.5× harder.
 
+**`Σ part_pt` is work and nothing else: a changeover is on neither side of the ratio.** `FE_pt`
+holds none, and what ran before an order is not a property of its part (§7.6). The footer once
+divided its own `Process time`, which counts the changeover (§5.4), so it read higher than the boxes
+above it and than MM3 (§6.3) wherever a step had a setup or a teardown. It now sums the same work
+they divide.
+
 **A step the selected part has no process time for is a blocking error** (§11),
 not a zero and not a quiet fall-back to the takt. The yardstick is still computed
 there, because it is a property of the workcenter and the reader may need it; what

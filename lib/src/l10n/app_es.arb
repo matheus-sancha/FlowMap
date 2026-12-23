@@ -182,7 +182,7 @@
   "stepProblemNoProcessTime": "Esta pieza no tiene tiempo de proceso aquí.",
   "stepEquivalence": "Equivalente",
   "footerEquivalence": "Equivalente",
-  "footerEquivalenceHelp": "El tiempo de proceso de esta pieza en todo el flujo dividido por el del equivalente de flujo. 1,13 significa que consume 1,13 takts de la capacidad de la línea.",
+  "footerEquivalenceHelp": "El tiempo de proceso de esta pieza en todo el flujo dividido por el del equivalente de flujo. 1,13 significa que consume 1,13 takts de la capacidad de la línea. Solo trabajo: los cambios de formato no se cuentan.",
   "flowSourceNeedsDemand": "Necesita al menos una pieza en la pestaña Demanda",
   "mm3": "MM3",
   "mm3Column": "MM3",

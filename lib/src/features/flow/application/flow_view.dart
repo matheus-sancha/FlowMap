@@ -822,12 +822,22 @@ class FlowView {
   /// consumes. A step where the part is unusually slow should weigh in
   /// proportion to how long that step is.
   ///
+  /// **Work over work: no changeover on either side.** `FE_pt` holds none, and
+  /// what ran before an order is not a property of its part. So this sums the
+  /// steps' own [FlowStepView.processTime], not [processTime], which is the
+  /// ladder's figure and has the changeover in it.
+  ///
   /// Null under [FlowDataSource.flowEquivalent], where it is 1.0 by
   /// construction.
   double? get flowEquivalence {
     if (!dataSource.isDemandPart) return null;
     final yardstick = equivalentProcessTime.inSeconds;
-    return yardstick == 0 ? null : processTime.inSeconds / yardstick;
+    if (yardstick == 0) return null;
+    final work = steps.fold(
+      Duration.zero,
+      (total, step) => total + (step.processTime ?? Duration.zero),
+    );
+    return work.inSeconds / yardstick;
   }
 
   bool get hasBlockingProblems =>

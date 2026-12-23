@@ -1111,7 +1111,7 @@ abstract class AppLocalizations {
   /// No description provided for @footerEquivalenceHelp.
   ///
   /// In en, this message translates to:
-  /// **'This part\'s process time across the flow divided by the flow equivalent\'s. 1.13 means it consumes 1.13 takts of the line\'s capacity.'**
+  /// **'This part\'s process time across the flow divided by the flow equivalent\'s. 1.13 means it consumes 1.13 takts of the line\'s capacity. Work only: changeovers are not counted.'**
   String get footerEquivalenceHelp;
 
   /// No description provided for @flowSourceNeedsDemand.

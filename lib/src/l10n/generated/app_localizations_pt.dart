@@ -550,7 +550,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get footerEquivalenceHelp =>
-      'O tempo de processo desta peça em todo o fluxo dividido pelo do equivalente de fluxo. 1,13 significa que consome 1,13 takts da capacidade da linha.';
+      'O tempo de processo desta peça em todo o fluxo dividido pelo do equivalente de fluxo. 1,13 significa que consome 1,13 takts da capacidade da linha. Só trabalho: as trocas não são contadas.';
 
   @override
   String get flowSourceNeedsDemand =>
