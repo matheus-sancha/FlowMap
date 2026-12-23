@@ -50,15 +50,14 @@ dependencies:
   # Formatting and locales. Durations render as HH:MM:SS, dates per app locale
   # (DESIGN.md §12.4).
   intl: ^0.20.3
-  flutter_localizations:
-    sdk: flutter
 
   # Windows remembers nothing about an application's window on its own.
   # **Held below 0.6 and 0.3**, which are rewrites on another native library.
   # There, `Display.id` on Windows is a counter in the order the displays are
   # found, not the monitor's PnP DeviceID, which is the key each display's
   # scale is stored under (DESIGN.md §12.10, #56). Every stored scale would be
-  # lost, and new ones would follow the plug order instead of the monitor (#62).
+  # lost, and new ones would follow the plug order instead of the monitor. #87
+  # moves them.
   window_manager: ^0.5.2
   screen_retriever: ^0.2.2
 
