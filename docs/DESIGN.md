@@ -1851,7 +1851,9 @@ no column and their load left the rows and TOTAL alike, on exactly the runs §11
 period then narrows them, as it narrows any other. The chart has the same columns, from the same
 function (`occupationMonths`): there such a month is a bar over a capacity line at zero, marked
 `>100%`, and in the report's chart it is drawn in the error colour like any other month over its
-capacity.
+capacity. A month's capacity is stored as an instant and matched to its column by calendar month, so
+a run opened further east than it was made keeps it. Opened further west, each instant falls in the
+month before, and the capacity still reads one month early.
 
 A workcenter with **no schedule in any project is left out entirely**: it is
 *unmodelled*, not idle, and a row of zeroes would invent a machine nobody has

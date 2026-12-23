@@ -144,6 +144,18 @@ void main() {
     return (await runs.loadRun(runId))!;
   }
 
+  // The chart's two bar colours, #1F5C8B and #B3261E, as a PDF writes them.
+  const plain = '0.12157 0.36078 0.5451';
+  const error = '0.70196 0.14902 0.11765';
+
+  /// The colour of every filled rectangle in [streams]: the chart's bars, its
+  /// legend and the tables' headings.
+  List<String> rectangleFills(List<String> streams) => [
+    for (final stream in streams)
+      for (final match in RegExp(r' re ([\d. ]+) rg f\b').allMatches(stream))
+        match.group(1)!,
+  ];
+
   test('late orders are every order not on time, worst first', () async {
     final slice = filterRun(await stored(), const RunFilter());
     final late = lateOrders(slice.plan);
@@ -197,6 +209,9 @@ void main() {
     final streams = contentStreams(bytes);
     expect(operatorCount(streams, 're'), greaterThan(0));
     expect(operatorCount(streams, 'c'), greaterThanOrEqualTo(2));
+    // August has room for all of it, so its bar is not in the error colour.
+    expect(rectangleFills(streams), contains(plain));
+    expect(rectangleFills(streams), isNot(contains(error)));
   });
 
   test('a month past the schedule is on the chart, and over', () async {
@@ -224,5 +239,14 @@ void main() {
     expect(months.last.over, isTrue);
     // June has room and July has nothing at all: neither is over.
     expect(months.take(7).any((m) => m.over), isFalse);
+
+    final bytes = await buildRunReportPdf(
+      theme: testPdfTheme(),
+      report: report,
+    );
+    // August is the only bar, and it is drawn as what it is.
+    final fills = rectangleFills(contentStreams(bytes));
+    expect(fills.where((colour) => colour == error), hasLength(1));
+    expect(fills, isNot(contains(plain)));
   });
 }

@@ -314,7 +314,11 @@ OccupationGraph? occupationGraph({
   for (final entry in monthly.entries) {
     final folded = capacityByWorkcenter[entry.key]!;
     for (final month in entry.value.entries) {
-      if (!keptMonths.contains(month.key)) continue;
+      // By calendar month, as the grid: a stored month is midnight only in the
+      // zone the run was made in.
+      if (!keptMonths.contains(DateTime(month.key.year, month.key.month))) {
+        continue;
+      }
       folded.update(
         granularity.startOf(month.key),
         (had) => had + month.value,

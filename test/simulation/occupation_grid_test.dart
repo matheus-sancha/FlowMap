@@ -1216,12 +1216,13 @@ void main() {
 
   group('load past the end of a schedule', () {
     /// The two lines of [model], scheduled from July to [cladEnds] and
-    /// [millEnds], with every order needed on [needDate].
+    /// [millEnds], with every order needed on [needDate], and [idle] beside them.
     Future<StoredRun> storedEnding({
       required DateTime cladEnds,
       required DateTime millEnds,
       required DateTime needDate,
       Duration startBuffer = const Duration(days: 4),
+      Map<String, SimWorkcenter> idle = const {},
     }) async {
       final projectId = await seedProject();
       final (:studies, plant: _) = model(
@@ -1245,6 +1246,7 @@ void main() {
           from: DateTime(2026, 7),
           to: millEnds,
         ),
+        ...idle,
       };
       final result = runSimulation(studies: studies, workcenters: plant);
       final runId = await runs.saveRun(
@@ -1309,6 +1311,29 @@ void main() {
       expect(mill.cells[october]!.isOver, isTrue);
       expect(mill.total.asked, whole.total.asked);
       expect(grid.total.total.asked, const Duration(hours: 12));
+    });
+
+    test('has no month at a workcenter it never came to', () async {
+      final run = await storedEnding(
+        cladEnds: DateTime(2026, 10, 31),
+        millEnds: DateTime(2026, 10, 31),
+        needDate: DateTime(2026, 10, 20),
+        idle: {
+          'wc-3': workcenter(
+            'wc-3',
+            'CLAD09',
+            from: DateTime(2026, 7),
+            to: DateTime(2026, 8, 31),
+          ),
+        },
+      );
+      const onlyIdle = RunFilter(workcenterIds: {'wc-3'});
+
+      expect(occupationGrid(run: run)!.months.last, october);
+      expect(occupationGrid(run: run, filter: onlyIdle)!.months, [
+        DateTime(2026, 7),
+        august,
+      ]);
     });
 
     test('is still narrowed by the period', () async {
