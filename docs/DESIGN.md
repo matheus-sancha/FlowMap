@@ -1350,8 +1350,8 @@ accumulates two figures in one traversal:
 
 **Theoretical LT is a standard, not a floor.** It is what an order takes if it flows through the
 plant as the plant stands today — waiting behind the stock that is really in front of each machine,
-and paying a full cold changeover at every step. A run charges **neither** (§5.5 for stock, §7.6's
-repeat discount for changeover), so **an actual lead time shorter than the theoretical one is a
+and paying a full cold changeover at every step it visits. A run charges **neither** (§5.5 for
+stock, §7.6's repeat discount for changeover), so **an actual lead time shorter than the theoretical one is a
 normal result**, not a defect: the flow beat the standard because the standard assumed a queue the
 run did not have.
 
@@ -1364,11 +1364,29 @@ changeover, which a run *does* spend, so it is not a floor either without adding
 back. Nothing needs one today. Do not reintroduce the claim without deciding which of the three
 spans it is about.
 
+**A step the part skips is not walked.** A blank or a zero is a step the engine passes over without a
+queue, a server or a changeover, so the standard charges it nothing either: no work, no setup, no
+teardown, no stock. Both walks used to go on charging the last three at a zero, and refused to cost
+the order at all at a blank. The first put an order with a two-hour setup on a step it goes around at
+3 h against the 1 h a run took — an efficiency of 300 % that no flow had earned — and began the study
+that much too early. The second left the order out of the efficiency, and left a study whose *first*
+order has a blank with no cold start of its own. The skip is judged under the order's own takt, since
+§6.2.1 may empty a step at one takt and fill it at another.
+
+**Rates are read at the instant the step's work begins.** Availability, rework, the crew (§7.5) and
+the productive day a changeover in `days` resolves against are all read once the stock is waited out
+and the workcenter is open, which is where the engine reads them. They used to be read at the end of
+the step before, commonly a closed hour, and no crew stands in a closed hour: a labour-paced
+workcenter with three people was costed at one. Going backwards the start is the unknown, so the rates
+are read at the head of the last open window before the step's end and read again wherever that puts
+the start, until the two agree.
+
 **Stock is counted once per target, at the same step in both directions.** Two steps of one flow on
 one workcenter share a floor space, and the map dedupes it the same way — charging it twice is the
-doubling §7.3 exists to undo. The step it is charged at is the **first** in flow order to reach that
-target, and `coldStartDate` walking backwards must use that same step rather than the first one it
-happens to meet, which is the last in flow order.
+doubling §7.3 exists to undo. The step it is charged at is the **first the part visits**, in flow
+order, to reach that target — a run never stands an order in the queue of a step it skips — and
+`coldStartDate` walking backwards must use that same step rather than the first one it happens to
+meet, which is the last in flow order.
 
 That is not pedantry. Stock is spent on the **wall clock** and work on the **calendar**, so moving
 a two-day jump from the front of a flow to the back changes which weekends the following work
@@ -1377,7 +1395,14 @@ stock at A, the forward walk made 5 Jun → 10 Jun while the backward walk made 
 first order's start date and its stated lead time then do not add up to its need date — visible on
 row 1 of the production plan, and it shifts the release of every order in the study behind it
 (§7.8). **The invariant, and it is worth a test:** walking forward from `coldStartDate(need)` lands
-exactly on `need`. It holds for any flow, and it is the only thing that would have caught this.
+exactly on `need`. It is the only thing that would have caught this.
+
+**Except where no start can**, and this said *"it holds for any flow"* until crews were read properly.
+Where a crew drops from three to one on Monday, fifteen hours of labour begun on Friday is done on
+Friday and begun on Monday is done on Tuesday, and nothing in between ends on Monday morning. The step
+takes the early start, because late is the one answer a cold start may not give. The same gap opens
+wherever the walk back leaves a step ending at an hour its workcenter is shut: behind stock that spans
+a weekend, or ahead of a workcenter that keeps longer hours.
 
 **The map and the plan deliberately answer different questions**, and §17.2 already said so before
 this section briefly claimed otherwise. The map is a **generic** view of a flow: the calendar's only
@@ -1395,9 +1420,11 @@ the same day count despite the map working in productive hours and the engine in
 The fifth — the map shows the toolbar's batch, the plan each order's own — is accepted and known.
 **A sixth was added deliberately when §5.5.1 landed**: the map counts the stock at the flow's two
 ends and the plan does not, because nothing dispatches out of those piles and the engine never sees
-them. So the map's lead time exceeds the plan's `Theoretical LT` by exactly the end stock. Converted
-to the same unit and with the ends taken off, the two should agree to within the calendar's weekends
-— which is a cross-check worth a test so they cannot silently drift again.
+them. So the map's lead time exceeds the plan's `Theoretical LT` by exactly the end stock, for a part
+that visits every step. **A seventh follows from the steps a part skips**: the map draws the whole flow
+and counts the changeover and the stock at each of its boxes, and the plan walks the part's own route.
+Converted to the same unit, with the ends taken off and on a part that skips nothing, the two should
+agree to within the calendar's weekends — which is a cross-check worth a test so they cannot silently drift again.
 
 ### 7.9.1 The original statement
 

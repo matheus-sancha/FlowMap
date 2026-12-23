@@ -2499,7 +2499,7 @@ abstract class AppLocalizations {
   /// No description provided for @simTheoreticalLeadTimeHelp.
   ///
   /// In en, this message translates to:
-  /// **'What these orders would take flowing through the plant as it stands — the work, a full changeover at every step and the stock standing in each queue — walked from each order\'s own release through the real calendars.'**
+  /// **'What these orders would take flowing through the plant as it stands — the work, a full changeover at every step they visit and the stock standing in each queue — walked from each order\'s own release through the real calendars.'**
   String get simTheoreticalLeadTimeHelp;
 
   /// No description provided for @simLeadTimeEfficiency.

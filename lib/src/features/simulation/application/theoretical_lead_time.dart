@@ -23,9 +23,20 @@
 /// cannot happen. Keeping both out of one traversal is what stops them drifting
 /// while keeping each honest about its own question.
 ///
-/// **Stock is counted once per target.** Two steps of one flow on one workcenter
-/// share a floor space, and the map dedupes it the same way — charging it twice
-/// is the doubling §7.3 exists to undo.
+/// **Only the steps the part visits are walked** (§8.1, §9.7). A blank or a zero
+/// is a step the engine passes over without a queue, a changeover or a server,
+/// so the standard charges none of them either — a changeover counted here and
+/// never run read as an efficiency above 100 % that nobody had earned.
+///
+/// **Stock is counted once per target**, at the first *visited* step to reach
+/// it. Two steps of one flow on one workcenter share a floor space, and the map
+/// dedupes it the same way — charging it twice is the doubling §7.3 exists to
+/// undo.
+///
+/// **Rates are read where the step's work begins** — availability, rework, crew
+/// and the productive day behind a changeover in `days` — which is the open
+/// instant the engine reads them at (§7.5). Never at a closed one, where there
+/// is no crew to read.
 ///
 /// Walked through the working calendar rather than summed, so it lands on real
 /// dates: forty open hours off a Monday morning is the previous Tuesday, not
@@ -40,10 +51,6 @@ import 'sim_model.dart';
 enum TheoreticalLeadTimeProblem {
   /// A step whose target is not in the run's resource model.
   unknownWorkcenter,
-
-  /// The part has no process time at a step it must visit — a blocking
-  /// readiness error (§11), reported rather than treated as free.
-  noProcessTime,
 
   /// A calendar that can never open: every shift unstaffed.
   neverOpen,
@@ -68,6 +75,78 @@ class TheoreticalLeadTime {
   Duration get elapsed => end.difference(start);
 }
 
+/// A step [_visits] found the part really goes through.
+typedef _Visit = ({SimStep step, Duration perPiece, bool chargesStock});
+
+/// The steps this part visits, in flow order, each with whether it is the one
+/// its queue's stock is charged at.
+///
+/// **One list for both walks**, because they invert each other only while they
+/// agree on it. The skip is the engine's own test (`_nextStep`, §8.1), under the
+/// same takt: a balance may empty a step at one takt and fill it at another.
+///
+/// The stock belongs to the first visited step to reach each target, in *flow*
+/// order. Going backwards, the first step to *meet* a target is the last one in
+/// flow order, so charging it where it is met puts the stock at the wrong end of
+/// the flow. That is not a rounding difference. Stock is spent on the wall clock
+/// and work on the calendar (§7.9), so moving a two-day jump from the front of a
+/// flow to the back changes which weekends the work after it crosses: for
+/// `A → B → A` with two days at A, the walks landed 5 Jun → 10 Jun forwards and
+/// 10 Jun → 4 Jun backwards. The first order's start date and its stated lead
+/// time then do not add up to its need date.
+List<_Visit> _visits(List<SimStep> nodes, SimPart part, SimTakt? takt) {
+  // One floor space per target, however many steps of this flow feed it.
+  final counted = <String>{};
+  return [
+    for (final step in nodes)
+      if (step.processTimeFor(part.id, part, takt: takt) case final perPiece?
+          when perPiece > Duration.zero)
+        (
+          step: step,
+          perPiece: perPiece,
+          chargesStock: counted.add(step.queue.targetId),
+        ),
+  ];
+}
+
+/// What [visit] costs begun at [at], an instant [workcenter] is open: the work
+/// alone, and how long the workcenter is held for it with the changeover on.
+({Duration work, Duration held}) _costAt(
+  DateTime at,
+  _Visit visit,
+  SimWorkcenter workcenter,
+  int batchSize,
+) {
+  // Read on the day the step starts, not once for the whole run: a walk may
+  // cross a schedule boundary where availability changes.
+  final availability = workcenter.schedule.availabilityOn(at);
+
+  // A changeover typed in `days` means this workcenter's productive day (§7.6),
+  // so it has to be resolved before either half is charged. **Charged in full**:
+  // an order walking a plant it has to itself starts cold, so nothing repeats.
+  final productiveDay =
+      workcenter.calendar.openTimePerWorkingDay(at) * availability;
+
+  final work = effectiveProcessTime(
+    processTimePerPiece: visit.perPiece,
+    batchSize: batchSize,
+    availability: availability,
+    rework: workcenter.schedule.reworkOn(at),
+    // The crew divides the work at a labour-paced workcenter (§7.5), and the
+    // theoretical walk has to charge what the run will or the two disagree about
+    // the same order — which is what §8.2's efficiency ratio is the ratio *of*.
+    operators: workcenter.labourPaced ? workcenter.calendar.operatorsAt(at) : 1,
+  );
+
+  return (
+    work: work,
+    held:
+        work +
+        visit.step.setupAt(productiveDay, repeated: false) +
+        visit.step.teardownAt(productiveDay, repeated: false),
+  );
+}
+
 /// Walks one order forward from [from] with no queueing.
 ///
 /// Returns null when it cannot be walked; [problems] then says why. A null is
@@ -81,78 +160,37 @@ TheoreticalLeadTime? theoreticalLeadTime({
   SimTakt? takt,
   List<TheoreticalLeadTimeProblem>? problems,
 }) {
-  void report(TheoreticalLeadTimeProblem problem) => problems?.add(problem);
-
   var cursor = from;
   var working = Duration.zero;
-  // One floor space per target, however many steps of this flow feed it.
-  final counted = <String>{};
 
   try {
-    for (final node in nodes) {
-      switch (node) {
-        case SimStep():
-          // A pool step is costed on the member that would run it if the pool
-          // were empty — its first, which is the same workcenter the map draws
-          // its capacity from. Members are interchangeable (§3.1), so which
-          // one is not a question this measure has to answer.
-          final workcenter = workcenters[node.candidates.firstOrNull];
-          if (workcenter == null) {
-            report(TheoreticalLeadTimeProblem.unknownWorkcenter);
-            return null;
-          }
-
-          final perPiece = node.processTimeFor(part.id, part, takt: takt);
-          if (perPiece == null) {
-            report(TheoreticalLeadTimeProblem.noProcessTime);
-            return null;
-          }
-
-          // A changeover typed in `days` means this workcenter's productive day
-          // (§7.6), so it has to be resolved before either half is charged.
-          // **Charged in full**: an order walking a plant it has to itself
-          // starts cold, so nothing repeats.
-          final productiveDay =
-              workcenter.calendar.openTimePerWorkingDay(cursor) *
-              workcenter.schedule.availabilityOn(cursor);
-
-          // Read on the day the step starts, not once for the whole run: a
-          // walk may cross a schedule boundary where availability changes.
-          final occupancy = effectiveProcessTime(
-            processTimePerPiece: perPiece,
-            batchSize: batchSize,
-            availability: workcenter.schedule.availabilityOn(cursor),
-            rework: workcenter.schedule.reworkOn(cursor),
-            // The crew divides the work at a labour-paced workcenter (§7.5), and
-            // the theoretical walk has to charge what the run will or the two
-            // disagree about the same order — which is what §8.2's efficiency
-            // ratio is the ratio *of*.
-            operators: workcenter.labourPaced
-                ? workcenter.calendar.operatorsAt(cursor)
-                : 1,
-          );
-
-          // The queue first: an order joins the line in front of the workcenter
-          // before the workcenter touches it. On the wall clock, because stock
-          // stands there whether or not the plant is open.
-          if (counted.add(node.queue.targetId)) {
-            cursor = cursor.add(node.queueStock);
-          }
-
-          cursor = workcenter.calendar.advance(
-            cursor,
-            occupancy +
-                node.setupAt(productiveDay, repeated: false) +
-                node.teardownAt(productiveDay, repeated: false),
-          );
-          // **The floor counts the work and nothing else.** Not the changeover,
-          // which depends on what ran before and is not a property of the part;
-          // not the stock, which a run never charges.
-          working += occupancy;
+    for (final visit in _visits(nodes, part, takt)) {
+      // A pool step is costed on the member that would run it if the pool were
+      // empty — its first, which is the same workcenter the map draws its
+      // capacity from. Members are interchangeable (§3.1), so which one is not a
+      // question this measure has to answer.
+      final workcenter = workcenters[visit.step.candidates.firstOrNull];
+      if (workcenter == null) {
+        problems?.add(TheoreticalLeadTimeProblem.unknownWorkcenter);
+        return null;
       }
+
+      // The queue first: an order joins the line in front of the workcenter
+      // before the workcenter touches it. On the wall clock, because stock
+      // stands there whether or not the plant is open.
+      if (visit.chargesStock) cursor = cursor.add(visit.step.queueStock);
+
+      final start = workcenter.calendar.nextOpen(cursor);
+      final cost = _costAt(start, visit, workcenter, batchSize);
+      cursor = workcenter.calendar.advance(start, cost.held);
+
+      // **The floor counts the work and nothing else.** Not the changeover,
+      // which depends on what ran before and is not a property of the part; not
+      // the stock, which a run never charges.
+      working += cost.work;
     }
   } on StateError {
-    report(TheoreticalLeadTimeProblem.neverOpen);
+    problems?.add(TheoreticalLeadTimeProblem.neverOpen);
     return null;
   }
 
@@ -179,69 +217,18 @@ DateTime? coldStartDate({
 }) {
   var cursor = needDate;
 
-  // **The steps the forward walk charges stock at**, worked out from the
-  // un-reversed list: the first step in flow order to reach each target.
-  //
-  // Going backwards, the first step to *meet* a target is the last one in flow
-  // order, so charging it where it is met puts the stock at the wrong end of
-  // the flow. That is not a rounding difference. Stock is spent on the wall
-  // clock and work on the calendar (§7.9), so moving a two-day jump from the
-  // front of a flow to the back changes which weekends the work after it
-  // crosses: for `A → B → A` with two days at A, the walks landed 5 Jun → 10
-  // Jun forwards and 10 Jun → 4 Jun backwards. The first order's start date and
-  // its stated lead time then do not add up to its need date.
-  final chargesStock = <int>{};
-  final seen = <String>{};
-  for (var i = 0; i < nodes.length; i++) {
-    if (seen.add(nodes[i].queue.targetId)) chargesStock.add(i);
-  }
-
   try {
-    for (var i = nodes.length - 1; i >= 0; i--) {
-      final node = nodes[i];
-      switch (node) {
-        case SimStep():
-          final workcenter = workcenters[node.candidates.firstOrNull];
-          if (workcenter == null) {
-            problems?.add(TheoreticalLeadTimeProblem.unknownWorkcenter);
-            return null;
-          }
-
-          final perPiece = node.processTimeFor(part.id, part, takt: takt);
-          if (perPiece == null) {
-            problems?.add(TheoreticalLeadTimeProblem.noProcessTime);
-            return null;
-          }
-
-          final productiveDay =
-              workcenter.calendar.openTimePerWorkingDay(cursor) *
-              workcenter.schedule.availabilityOn(cursor);
-
-          cursor = workcenter.calendar.retreat(
-            cursor,
-            effectiveProcessTime(
-              processTimePerPiece: perPiece,
-              batchSize: batchSize,
-              // Read at the far end of the step, which is where the cursor is
-              // on the way back. A schedule boundary inside one order's time
-              // at one workcenter is not a case worth splitting a step over.
-              availability: workcenter.schedule.availabilityOn(cursor),
-              rework: workcenter.schedule.reworkOn(cursor),
-              operators: workcenter.labourPaced
-                  ? workcenter.calendar.operatorsAt(cursor)
-                  : 1,
-            ) +
-                node.setupAt(productiveDay, repeated: false) +
-                node.teardownAt(productiveDay, repeated: false),
-          );
-
-          // And back through the queue it came out of, on the wall clock — at
-          // the step the forward walk charges it at, so the two walks invert
-          // each other exactly.
-          if (chargesStock.contains(i)) {
-            cursor = cursor.subtract(node.queueStock);
-          }
+    for (final visit in _visits(nodes, part, takt).reversed) {
+      final workcenter = workcenters[visit.step.candidates.firstOrNull];
+      if (workcenter == null) {
+        problems?.add(TheoreticalLeadTimeProblem.unknownWorkcenter);
+        return null;
       }
+
+      cursor = _startToEndAt(cursor, visit, workcenter, batchSize);
+
+      // And back through the queue it came out of, on the wall clock.
+      if (visit.chargesStock) cursor = cursor.subtract(visit.step.queueStock);
     }
   } on StateError {
     problems?.add(TheoreticalLeadTimeProblem.neverOpen);
@@ -249,4 +236,45 @@ DateTime? coldStartDate({
   }
 
   return cursor;
+}
+
+/// When [visit] has to begin for [workcenter] to be done with it at [end].
+///
+/// **The rates belong to the start, and the start is what is being asked.** So
+/// they are read at the head of the last open window before [end], and read
+/// again wherever that puts the start, until the two agree — a step that began
+/// under another shift's crew is costed at that crew, as the forward walk and
+/// the engine both cost it.
+///
+/// They need not agree. Where the rate drops, a start just before the drop ends
+/// early and one just after it ends late, with nothing between. The earliest
+/// start tried is the answer then: it is the one costed at the longest hold, so
+/// whatever rate it really runs at, it is not late.
+DateTime _startToEndAt(
+  DateTime end,
+  _Visit visit,
+  SimWorkcenter workcenter,
+  int batchSize,
+) {
+  final calendar = workcenter.calendar;
+  final lastOpen = calendar.retreat(end, const Duration(seconds: 1));
+
+  var held = _costAt(
+    calendar.openWindowFrom(lastOpen)!.start,
+    visit,
+    workcenter,
+    batchSize,
+  ).held;
+  var earliest = end;
+  // Ends because a hold tried twice is a cycle, and a schedule has only so many
+  // rates to offer.
+  final tried = <Duration>{};
+  while (tried.add(held)) {
+    final start = calendar.retreat(end, held);
+    final actual = _costAt(start, visit, workcenter, batchSize).held;
+    if (actual == held) return start;
+    if (start.isBefore(earliest)) earliest = start;
+    held = actual;
+  }
+  return earliest;
 }
