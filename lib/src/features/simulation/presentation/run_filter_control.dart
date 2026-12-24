@@ -86,12 +86,11 @@ class _RunFilterControlState extends State<RunFilterControl> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    String summary({required bool qualified}) => runFilterSummary(
+    final summary = runFilterSummary(
       l10n,
       widget.run,
       widget.filter,
       Localizations.localeOf(context).toString(),
-      qualified: qualified,
     );
 
     return Row(
@@ -102,9 +101,9 @@ class _RunFilterControlState extends State<RunFilterControl> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _summaryWidth),
             child: Tooltip(
-              message: summary(qualified: true),
+              message: summary.qualified,
               child: Text(
-                summary(qualified: false),
+                summary.words,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -150,17 +149,18 @@ class _RunFilterControlState extends State<RunFilterControl> {
 /// What [filter] leaves of [run], in words: the name of what is chosen where one
 /// thing is, and how many where several are.
 ///
-/// A study is named with its cell and line (#29) when [qualified], and by its bare
-/// name otherwise: they are two thirds of its length, and would leave no room for
+/// A study goes by its bare name in `words`, and with its cell and line (#29) in
+/// `qualified`: they are two thirds of its length, and would leave no room for
 /// what else is filtered.
-String runFilterSummary(
+({String words, String qualified}) runFilterSummary(
   AppLocalizations l10n,
   StoredRun run,
   RunFilter filter,
-  String locale, {
-  required bool qualified,
-}) {
-  if (filter.isWholeRun) return l10n.simFilterNothing;
+  String locale,
+) {
+  if (filter.isWholeRun) {
+    return (words: l10n.simFilterNothing, qualified: l10n.simFilterNothing);
+  }
 
   // Unfiltered, so that every choice has its name here whatever the others are.
   final names = runFilterOptions(run, const RunFilter());
@@ -171,14 +171,8 @@ String runFilterSummary(
         final count => '$label: $count',
       };
 
-  return [
-    ?chosen(
-      l10n.simFilterStudies,
-      filter.studyIds,
-      qualified
-          ? names.studies
-          : {for (final study in run.studies) study.studyId: study.name},
-    ),
+  String withStudies(Map<String, String> studies) => [
+    ?chosen(l10n.simFilterStudies, filter.studyIds, studies),
     ?chosen(l10n.simFilterCells, filter.cellIds, names.cells),
     ?chosen(l10n.simFilterLines, filter.lineIds, names.lines),
     ?chosen(l10n.occupationType, filter.typeIds, names.types),
@@ -195,6 +189,13 @@ String runFilterSummary(
       // Not `yMMM`, which is `jul. de 2025` in Portuguese and as long as a study.
       _monthSpan(DateFormat('MMM y', locale), from, to),
   ].join(', ');
+
+  return (
+    words: withStudies({
+      for (final study in run.studies) study.studyId: study.name,
+    }),
+    qualified: withStudies(names.studies),
+  );
 }
 
 String _monthSpan(DateFormat month, DateTime from, DateTime to) =>

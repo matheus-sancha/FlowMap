@@ -85,7 +85,7 @@ class _OccupationViewState extends State<OccupationView> {
   /// **A view setting, not a filter** (#17). It sits beside grouping and unit
   /// because it does what they do — rewrite these columns and nothing else —
   /// and like them it stays out of the URL, which §12.1 reserves for `?study=`.
-  /// The period *slicer* in the shared bar is the filter; this is the
+  /// The period *slicer* in the *Filter* panel is the filter; this is the
   /// resolution the filtered span is read at.
   PeriodGranularity _granularity = PeriodGranularity.month;
 

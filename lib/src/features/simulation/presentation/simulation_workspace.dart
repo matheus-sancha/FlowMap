@@ -147,7 +147,7 @@ class SimulationWorkspaceState extends ConsumerState<SimulationWorkspace> {
       children: [
         if (slice == null)
           // Nothing to say about a run that is not here, and still the way to an
-          // earlier one, which is what a run that failed leaves behind.
+          // earlier one where the newest cannot be read.
           Align(
             alignment: Alignment.centerRight,
             child: RunsMenu(projectId: widget.project.id),

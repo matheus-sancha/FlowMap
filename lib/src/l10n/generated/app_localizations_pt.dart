@@ -1628,7 +1628,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get simRunQueuesMixed => 'misto';
 
   @override
-  String get simRunRulesMixed => 'As regras de despacho são mistas.';
+  String get simRunRulesMixed => 'Regras mistas.';
 
   @override
   String simRunQueueRow(String name, String rule) {

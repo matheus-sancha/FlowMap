@@ -1,10 +1,12 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flowmap/src/app/app_scale.dart';
 import 'package:flowmap/src/app/tokens.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
 import 'package:flowmap/src/common/date_input.dart';
+import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/features/projects/presentation/workspace_header.dart';
 import 'package:flowmap/src/features/settings/data/settings_repository.dart';
 import 'package:flowmap/src/features/simulation/application/gantt_chart.dart';
@@ -14,6 +16,7 @@ import 'package:flowmap/src/features/simulation/presentation/gantt_painter.dart'
 import 'package:flowmap/src/features/simulation/presentation/gantt_view.dart';
 import 'package:flowmap/src/features/simulation/presentation/occupation_view.dart';
 import 'package:flowmap/src/features/simulation/presentation/order_squares.dart';
+import 'package:flowmap/src/features/simulation/presentation/run_bar.dart';
 import 'package:flowmap/src/features/simulation/presentation/run_filter_control.dart';
 import 'package:flowmap/src/features/simulation/presentation/run_overview.dart';
 import 'package:flowmap/src/features/simulation/presentation/run_report_pdf.dart';
@@ -72,6 +75,12 @@ void main() {
     }
   }
 
+  bool isCut(WidgetTester tester, Finder words) => tester
+      .renderObject<RenderParagraph>(
+        find.descendant(of: words, matching: find.byType(RichText)),
+      )
+      .didExceedMaxLines;
+
   group('the answer', () {
     testWidgets('is on screen as soon as a run is made', (tester) async {
       await app.pump(tester, location: at('simulation/overview'));
@@ -125,11 +134,7 @@ void main() {
         expect(words, findsOneWidget);
         expect(tester.widget<Text>(words).data, endsWith(' 2026'));
         expect(
-          tester
-              .renderObject<RenderParagraph>(
-                find.descendant(of: words, matching: find.byType(RichText)),
-              )
-              .didExceedMaxLines,
+          isCut(tester, words),
           isFalse,
           reason: 'the study and its months are cut',
         );
@@ -142,8 +147,38 @@ void main() {
       });
     }
 
+    // A mixed run says so in words of its own, on the same one line.
+    for (final language in ['en', 'es', 'pt']) {
+      for (final dates in [
+        DateFormatSetting.locale,
+        DateFormatSetting.isoDate,
+      ]) {
+        testWidgets('is as high over mixed dispatch rules in $language, '
+            '${dates.name}', (tester) async {
+          final locale = Locale(language);
+          final l10n = lookupAppLocalizations(locale);
+          await SettingsRepository(app.db).setDateFormat(dates);
+          await app.storeRun();
+          await app.db.customStatement(
+            "UPDATE simulation_run_workcenters SET queue_type = 'lifo' "
+            "WHERE name = 'INS-01'",
+          );
+          await app.pump(
+            tester,
+            location: at('simulation/overview'),
+            locale: locale,
+          );
+          expect(find.textContaining(l10n.simRunRulesMixed), findsOneWidget);
+          expectAnswerFirst(tester, l10n);
+          expect(isCut(tester, find.textContaining(' → ')), isFalse);
+        });
+      }
+    }
+
     testWidgets('has the six figures of the run', (tester) async {
       await open(tester);
+      // And what the run ran at, which left the row above the tabs (§12.1).
+      expect(inPage(find.textContaining('Ran at ')), findsOneWidget);
       for (final (label, value) in [
         (l10n.simDelivered, '250 of 250'),
         (l10n.simAverageFloat, '7.4 d'),
@@ -411,6 +446,100 @@ void main() {
         expect(find.text(l10n.simFilterNothing), findsOneWidget);
       });
     }
+  });
+
+  group('Earlier runs', () {
+    /// A run of 5 January 2025, older than any other here. Returns its id.
+    Future<String> storeOlderRun() async {
+      final db = app.db;
+      await app.storeRun();
+      final run = await db.select(db.simulationRuns).getSingle();
+      await (db.update(
+        db.simulationRuns,
+      )..where((r) => r.id.equals(run.id))).write(
+        SimulationRunsCompanion(createdAt: Value(DateTime(2025, 1, 5, 9, 30))),
+      );
+      return run.id;
+    }
+
+    // In the menu a run goes by its studies and the time too.
+    final rows = find.byType(PopupMenuItem<({String runId, bool delete})>);
+    final inMenu = find.ancestor(
+      of: find.textContaining(' · 1/5/2025 09:30'),
+      matching: rows,
+    );
+    final onScreen = find.textContaining('Run of 1/5/2025.');
+
+    testWidgets('opens one, and deletes it', (tester) async {
+      final older = await storeOlderRun();
+      await open(tester);
+      expect(onScreen, findsNothing);
+
+      await app.tap(tester, find.text(l10n.simEarlierRuns));
+      expect(rows, findsNWidgets(2));
+      await app.tap(tester, inMenu);
+      expect(onScreen, findsOneWidget);
+      expect(inPage(find.text('62%')), findsOneWidget);
+
+      await app.tap(tester, find.text(l10n.simEarlierRuns));
+      await app.tap(
+        tester,
+        find.descendant(of: inMenu, matching: find.byTooltip('Delete')),
+      );
+      // Asks first, by the name it had in the menu.
+      Future<List<String>> stored() async => [
+        for (final run in await app.db.select(app.db.simulationRuns).get())
+          run.id,
+      ];
+      expect(find.textContaining('· 1/5/2025 09:30?'), findsOneWidget);
+      expect(await stored(), contains(older));
+      await app.tap(tester, find.widgetWithText(FilledButton, 'Delete'));
+      expect(await stored(), allOf(hasLength(1), isNot(contains(older))));
+      expect(onScreen, findsNothing);
+      expect(inPage(find.text('62%')), findsOneWidget);
+    });
+
+    /// The page over a newest run that cannot be read, which has the menu alone.
+    /// What it holds instead of a number is an error Riverpod does not try again.
+    Future<void> openUnreadable(WidgetTester tester) async {
+      final older = await storeOlderRun();
+      await app.storeRun();
+      await app.db.customStatement(
+        "UPDATE simulation_run_orders SET takt_value = 'none' WHERE run_id <> ?",
+        [older],
+      );
+      await app.pump(tester, location: at('simulation/overview'));
+      expect(find.byType(RunBar), findsNothing);
+    }
+
+    testWidgets('is the way out of a run that cannot be read', (tester) async {
+      await openUnreadable(tester);
+      await app.tap(tester, find.text(l10n.simEarlierRuns));
+      await app.tap(tester, inMenu);
+      expect(onScreen, findsOneWidget);
+      expect(inPage(find.text('62%')), findsOneWidget);
+    });
+
+    testWidgets('may be open when a run finishes', (tester) async {
+      await openUnreadable(tester);
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pump();
+      await tester.tap(find.text(l10n.simEarlierRuns));
+      await tester.pump();
+      for (var i = 0; i < 2000 && find.byType(RunBar).evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      await app.settle(tester);
+
+      // The page it was opened from is gone, and the new run stays.
+      await app.tap(tester, inMenu);
+      expect(tester.takeException(), isNull);
+      expect(onScreen, findsNothing);
+      expect(inPage(find.text('62%')), findsOneWidget);
+    });
   });
 
   testWidgets('a filter nothing matches says so, and not 0%', (tester) async {

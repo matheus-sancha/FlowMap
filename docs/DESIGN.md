@@ -2279,7 +2279,7 @@ the chart had nothing that told them apart.
 
 The period is neither: it narrows the **columns**, and capacity with them.
 
-**The two workcenter filters live on the shared bar**, not on this view. They were
+**The two workcenter filters are in the *Filter* panel** (§12.1), not on this view. They were
 `OccupationWorkcenters`, owned here and reaching nothing else — so narrowing to one
 workcenter narrowed a chart while the Gantt and the queue tables went on drawing
 the whole plant. Every surface whose rows are workcenters obeys them now; the plan
@@ -3435,7 +3435,10 @@ they do has not changed, only where they are.
   nothing is. A study goes by its bare name here, since with its cell and line (#29) it left no room
   for the months after it; the tooltip has both, and all of what is cut. The words are cut at 280 px,
   and sooner where the row is short of room: **they give way before the row takes a second line**,
-  which pushed the answer down in Spanish and Portuguese for whoever came from a study. *Clear* stands
+  which pushed the answer down in Spanish and Portuguese for whoever came from a study. At 1440 px the
+  row is one line in the three languages, in every date format and whatever the run dispatched by. A
+  run whose workcenters differ says so there in two words in Spanish and Portuguese, *Reglas mixtas.*:
+  as a whole sentence it took their room, and with ISO dates in Spanish a second line. *Clear* stands
   beside them whenever anything narrows the run, which on arrival is the opening period (§12.8).
 - **The panel stays open while filters change** and the page behind it follows each one, because a slice
   is usually found in more than one step. A press beside it or Esc closes it, and Esc gives the focus
