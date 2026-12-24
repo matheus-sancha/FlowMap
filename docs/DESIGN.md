@@ -68,7 +68,9 @@ people who cannot be walked through recovery.
 - **If it cannot be made, the file is not saved over.** The project still opens, and the message says
   so. Every save tries the copy again first, and has failed like any other if that fails. *Save a
   copy* over the project's own file waits for it too. A project left with nothing changed then leaves
-  its file alone.
+  its file alone, unless somebody has deleted it, and trying to open another in vain is no change.
+  The message begins with what matters to whoever reads it: their changes are not being saved.
+- A file name too long for the copy's to fit in 255 bytes is cut in the copy's name.
 
 **The project and its studies are never lost to this.** By those rules one missing cell deletes every
 study in it, which in the shipped example is all three and their 250 orders, for want of a name. Where
@@ -85,7 +87,9 @@ couple of seconds later; the indicator under the nav rail reads `saved 14:22` or
 never had a Save and this does not introduce one: unsaved work would be new vocabulary on every
 screen, for people who cannot be walked through recovery. Every write is whole, to a temporary
 sibling, then renamed atomically — a zipped document is only safe in a synced folder because it is
-never observed half-written.
+never observed half-written. When a save has failed the indicator says that the latest changes are
+not in the file and that closing could lose them. It used to call them safe, which they are only
+until then: closing tries once more, and what it cannot write is lost.
 
 **The temporary file's name is used once** (#75): `<file>.<8 hex digits>.saving`. It was
 `<file>.saving` for everybody, so two saves into one folder could write into the same one and rename
@@ -151,8 +155,8 @@ what it loaded, within the same eight seconds. A window closed just before or ju
 can still leave that lock: before it, while *New project* or *Save a copy* is writing the file it is
 about to open, and after it, while the document that was open lets go of its own lock.
 
-**An edit made during the last write is written too.** The document is listened to until that write
-is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
+**An edit made during the last write is written too.** The document is still listened to during that
+write, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
 when that is where the work is going. An edit is heard only once it has committed, so after each
 write the database is asked one thing more: it answers in order, and by then every edit already sent
 to it has been heard. What is sent after that question is not waited for: an edit begun once the

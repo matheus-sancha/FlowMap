@@ -359,6 +359,96 @@ void main() {
     await DocumentStore.writeAtomically(File(pathB), b.write());
   }
 
+  group('with a file that could not be kept as it was,', () {
+    late Uint8List original;
+
+    /// No copy can be made of B as it was; anything else can be written.
+    Future<T> withoutRoom<T>(Future<T> Function() body) => renaming(
+      body,
+      onRename: (temp) => !temp.contains('(original'),
+      code: 112, // the disk is full
+    );
+
+    setUp(() async {
+      original = leaveOutThePlantOfB();
+      final outcome = await withoutRoom(
+        () => notifier().open(pathB, user: user, machine: machine),
+      );
+      expect(outcome.originalCopy, isNull);
+    });
+
+    Future<OpenOutcome> openA() => withoutRoom(
+      () => notifier().open(pathA, user: user, machine: machine),
+    );
+
+    for (final saved in [true, false]) {
+      test('a project nobody edited can be left after another fails to open'
+          '${saved ? '' : ', and a save before it'}', () async {
+        final session = container.read(openDocumentProvider)!;
+        if (!saved) await withoutRoom(session.save);
+        final damaged = p.join(dir.path, 'a', 'Damaged.flowmap');
+        File(damaged).writeAsBytesSync([1]);
+        await expectLater(
+          notifier().open(damaged, user: user, machine: machine),
+          throwsA(anything),
+        );
+        expect(
+          session.state,
+          saved ? SaveState.saved : SaveState.saving,
+          reason: 'only a save that failed is tried again',
+        );
+
+        expect((await openA()).unsaved, isFalse);
+
+        expect(await projectNames(), ['Plan Q1']);
+        expect(File(pathB).readAsBytesSync(), original);
+      });
+    }
+
+    test('a project nobody edited can be left after a new one fails to open',
+        () async {
+      final path = p.join(dir.path, 'c', 'New.flowmap');
+      Directory(
+        p.join(DocumentLock.lockPathFor(path), 'in the way'),
+      ).createSync(recursive: true);
+      await expectLater(
+        notifier().create(
+          path,
+          projectName: 'New',
+          plantName: 'Demo Plant',
+          user: user,
+          machine: machine,
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect((await openA()).unsaved, isFalse);
+      expect(File(pathB).readAsBytesSync(), original);
+    });
+
+    test('an edit made while another fails to open is not left behind',
+        () async {
+      final broken = onDisk(pathA);
+      broken.project['projects']!.single['name'] = null;
+      final pathC = p.join(dir.path, 'a', 'Broken.flowmap');
+      File(pathC).writeAsBytesSync(broken.write());
+      final pc = LockPc();
+      final (:reached, :go) = pc.hold('read');
+      final opening = pc.run(
+        () => notifier().open(pathC, user: user, machine: machine),
+      );
+      await reached;
+      await renameProject('Typed in between');
+      go.complete();
+      await expectLater(opening, throwsA(anything));
+
+      expect((await openA()).unsaved, isTrue);
+
+      expect(await projectNames(), ['Typed in between']);
+      expect(File(pathB).readAsBytesSync(), original);
+    });
+  });
+
   test('an edit made just before another fails to load is kept and saved',
       () async {
     await breakB();

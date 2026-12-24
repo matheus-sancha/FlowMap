@@ -618,7 +618,6 @@ void main() {
       () async {
     final first = leaveOutThePlant();
     await (await open()).close();
-    // Of the same length, so that only what is in it tells them apart.
     final second = leaveOutThePlant(projectName: 'Plan Q2');
     expect(second, isNot(first));
 
@@ -629,6 +628,51 @@ void main() {
       unorderedEquals([first, second]),
     );
   });
+
+  test('a kept file as long as this one, but not the same, is not taken for it',
+      () async {
+    // Documents a digit apart are often equally long: only what is in them
+    // tells them apart.
+    final original = leaveOutThePlant();
+    final other = Uint8List.fromList(original);
+    other[other.length ~/ 2] ^= 1;
+    File(
+      path.replaceFirst('.flowmap', ' (original 2026-09-13 2031).flowmap'),
+    ).writeAsBytesSync(other);
+
+    await (await open()).close();
+
+    expect(
+      originals().map((file) => file.readAsBytesSync()),
+      unorderedEquals([other, original]),
+    );
+  });
+
+  for (final (what, stem) in [
+    // 239 characters with its ending, the longest name that can be saved.
+    ('letters', 'a' * 231),
+    // Four bytes each and two halves in memory, which a cut must not part.
+    ('symbols', 'a${'\u{1F527}' * 57}'),
+  ]) {
+    test('a file whose name is as long as can be, in $what, is kept too',
+        () async {
+      final original = leaveOutThePlant();
+      path = File(path).renameSync(p.join(dir.path, '$stem.flowmap')).path;
+
+      await (await open()).close();
+      final copy = originals().single;
+      expect(copy.readAsBytesSync(), original);
+      expect(File(path).readAsBytesSync(), isNot(original), reason: 'saved');
+      final kept = p.basename(copy.path).split(' (original ').first;
+      expect(stem, startsWith(kept));
+      expect(kept.length, greaterThan(90));
+
+      // And it is known again under the shorter name.
+      File(path).writeAsBytesSync(original);
+      closeAtEnd(await open());
+      expect(originals(), hasLength(1));
+    });
+  }
 
   test('a file that took the name meanwhile is not written over', () async {
     final original = leaveOutThePlant();
@@ -702,6 +746,18 @@ void main() {
 
     expect(File(path).readAsBytesSync(), original);
     expect(dir.listSync().map((e) => p.basename(e.path)), [p.basename(path)]);
+  });
+
+  test('a file that could not be kept, deleted meanwhile, is written again',
+      () async {
+    final original = leaveOutThePlant();
+    final session = await withoutRoom(open);
+    File(path).deleteSync();
+
+    await session.close();
+
+    expect(nameOnDisk(), 'Plan Q1');
+    expect(originals().single.readAsBytesSync(), original);
   });
 
   test('a file that cannot be replaced is kept once and stays as it was',
@@ -1248,6 +1304,24 @@ void main() {
 
     expect(nameOnDisk(), 'While nobody listened');
   });
+
+  for (final reload in [false, true]) {
+    test('a document put back ${reload ? 'from its file ' : ''}is saved again '
+        'when it is edited, not before', () async {
+      final session = await open();
+      closeAtEnd(session);
+      await rename('First');
+      await debounceRunsOut(session);
+      expect(await session.detach(), isTrue);
+
+      await resume(session, reload: reload);
+      await expectQuiet(session);
+
+      await rename('Second');
+      await debounceRunsOut(session);
+      expect(nameOnDisk(), 'Second');
+    });
+  }
 
   test('a document put back over one that had lost its project saves again',
       () async {
