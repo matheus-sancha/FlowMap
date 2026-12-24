@@ -2,7 +2,7 @@ import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/features/demand/application/demand_providers.dart';
 import 'package:flowmap/src/features/demand/application/demand_table.dart';
 import 'package:flowmap/src/features/flow/application/flow_providers.dart';
-import 'package:flowmap/src/features/flow/application/flow_view.dart';
+import 'package:flowmap/src/features/flow/application/flow_data_source.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

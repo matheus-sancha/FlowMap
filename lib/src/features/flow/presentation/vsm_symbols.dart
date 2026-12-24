@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../common/vector_pen.dart';
 import '../application/flow_layout.dart';
-import '../application/flow_view.dart';
+import '../application/flow_step_view.dart';
 
 /// The standard VSM symbols, drawn rather than imported.
 ///

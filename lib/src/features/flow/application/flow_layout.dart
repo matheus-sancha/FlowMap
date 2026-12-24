@@ -13,6 +13,7 @@ import 'dart:ui' show Offset, Rect, Size;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
+import 'flow_step_view.dart';
 import 'flow_view.dart';
 
 /// Fixed sizes, in logical pixels. Tuned so a six-step flow fits a 1600px

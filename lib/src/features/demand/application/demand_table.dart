@@ -8,7 +8,7 @@ library;
 
 import '../../../data/database/database.dart';
 import '../../../data/database/enums.dart';
-import '../../flow/application/flow_view.dart' show flowStepTitle;
+import '../../flow/application/flow_step_view.dart' show flowStepTitle;
 
 /// One column of the grid: a flow step, and the id its process times are keyed
 /// by.

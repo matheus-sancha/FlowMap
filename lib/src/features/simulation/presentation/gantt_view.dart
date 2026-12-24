@@ -33,7 +33,7 @@ import '../../../common/horizontal_scroll.dart';
 import '../../../common/part_palette.dart';
 import '../../../common/unit_labels.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../flow/application/flow_view.dart' show flowQueueCaption;
+import '../../flow/application/flow_step_view.dart' show flowQueueCaption;
 import '../application/gantt_layout.dart';
 import '../application/run_filter.dart';
 import '../data/simulation_runs_repository.dart';
