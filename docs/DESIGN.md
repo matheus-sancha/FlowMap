@@ -69,7 +69,9 @@ people who cannot be walked through recovery.
 - **If it cannot be made, the file is not saved over.** The project still opens, and the message says
   so. Every save tries the copy again first, and has failed like any other if that fails. *Save a
   copy* over the project's own file waits for it too. A project left with nothing changed then leaves
-  its file alone.
+  its file alone, unless somebody has deleted it, and trying to open another in vain is no change.
+  The message begins with what matters to whoever reads it: their changes are not being saved.
+- A file name too long for the copy's to fit in 255 bytes is cut in the copy's name.
 
 **The project and its studies are never lost to this.** By those rules one missing cell deletes every
 study in it, which in the shipped example is all three and their 250 orders, for want of a name. Where
@@ -86,7 +88,9 @@ couple of seconds later; the indicator under the nav rail reads `saved 14:22` or
 never had a Save and this does not introduce one: unsaved work would be new vocabulary on every
 screen, for people who cannot be walked through recovery. Every write is whole, to a temporary
 sibling, then renamed atomically — a zipped document is only safe in a synced folder because it is
-never observed half-written.
+never observed half-written. When a save has failed the indicator says that the latest changes are
+not in the file and that closing could lose them. It used to call them safe, which they are only
+until then: closing tries once more, and what it cannot write is lost.
 
 **A document is packed and unpacked on a background isolate** (#74). Every autosave used to turn all
 the tables into JSON and zip them where the app draws, and every opening did the reverse. Only
@@ -175,8 +179,8 @@ what it loaded, within the same eight seconds. A window closed just before or ju
 can still leave that lock: before it, while *New project* or *Save a copy* is writing the file it is
 about to open, and after it, while the document that was open lets go of its own lock.
 
-**An edit made during the last write is written too.** The document is listened to until that write
-is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
+**An edit made during the last write is written too.** The document is still listened to during that
+write, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
 when that is where the work is going. An edit is heard only once it has committed, so after each
 write the database is asked one thing more: it answers in order, and by then every edit already sent
 to it has been heard. What is sent after that question is not waited for: an edit begun once the
@@ -2061,10 +2065,11 @@ it was. The machine is that same first member, so the two figures always describ
 it has no hours in the period there is no demand takt, rather than one of zero. The sentence under the
 figure says it is one of several.
 
-> **To confirm: Matheus has not answered this one.** Built as recommended on #70. The other reading, the
-> whole pool's time, is right if the configured takt is meant as the rate of the pool: three machines
-> each on a 3-day takt send out an order a day. It is one line, `_machineTime` in `summary_view.dart`,
-> and turning it round leaves the configured takt beside it to be divided by the machines as well.
+Asked whose hours set the demand takt when the bottleneck is a pool of machines, Matheus chose _"One
+machine's day"_ (decision card, 2026-12-24). _Rejected: the whole pool's time._ That is the rate of the
+pool, three machines each on a 3-day takt sending out an order a day, and it would be read against a
+configured takt that is one machine's. A workcenter of several units is a pool by itself (§3.1), so it
+follows the same answer.
 
 **An equivalent includes the rework**, and it is §6.2's, by the same function MM3 calls (§6.3, #70). The
 Summary had a sum of its own that left the rework out, so it said the demand was worth fewer takts than
@@ -3046,8 +3051,8 @@ judgeable against what it produces, and a preview with no way back to the mappin
   password look the same from here), damaged, or too large. The limits are 100 MB unpacked, checked
   before unpacking, and five million cells: past those a small file could take all the memory.
 - **It is read on a background isolate** (#74), with the window covered as an export covers it (§13).
-  Two thousand rows of fifteen columns held the app for 152 ms and now hold it for 2, and twenty
-  thousand for 1.4 s and now 11 ms.
+  Compiled ahead of time as a release build is (§2), two thousand rows of fifteen columns held the
+  app for 152 ms and now hold it for 2, and twenty thousand for 1.4 s and now 11 ms.
 
 ---
 
@@ -4262,7 +4267,8 @@ All exports stamped with app version, project/study name and run timestamp.
   provider or a database handle cannot cross. The fonts are loaded first and go along as bytes,
   because an isolate has no asset bundle.
 - **The window is covered until the file is ready to be named.** The app stays awake, so a second
-  click would land and ask for a second file. Half a second in, a bar says that the first one did.
+  click would land and ask for a second file. Half a second in, a bar says that the first one did,
+  with words under it, because a bar alone tells a screen reader nothing.
 
 The simulation report of the shipped example held the app for 64 ms and now holds it for 4, its flow
 map for 9 and now 1, and a plan of 2,000 orders for 62 and now 15, all in a debug build.
@@ -5366,11 +5372,12 @@ what it last showed, so the whole workspace opens on those two queries.
 **A map is never drawn from two documents.** Opening another version of a document fills every table and
 announces them all at once, but each provider then reads its own and answers in its own time. While they
 did, for some 50 ms on the example, the map was drawn with the new takt beside the old machines. So
-everything that reads the open document reads it through `documentDatabaseProvider`, which says when it
-holds another one: each of them is then loading until it has read it, and a map with an input still
-loading is a map still loading. An edit goes nowhere near this. A load in one transaction would not have
-been enough, because the reads come after it. Showing or hiding archived resources reads the plant again
-in the same way, so the map loads again after it too.
+everything the map and the run are assembled from is read through `documentDatabaseProvider`, which says
+when it holds another document: each input is then loading until it has read it, and a map with an input
+still loading is a map still loading. If one cannot be read the map shows that error, because what the
+input still holds may be the previous document's. An edit goes nowhere near this. A load in one
+transaction would not have been enough, because the reads come after it. Showing or hiding archived
+resources reads the plant again in the same way, so the map loads again after it too.
 
 What one edit does to two tables can still show for a moment, because each table's provider speaks for
 itself: a workcenter deleted from a pool draws the pool once at no process time before it is right.
@@ -5643,6 +5650,6 @@ it.
    therefore visible to the one tool that should see it, and M4 releases against the same reading.
    (§6.3, M3)
 8. ~~Demand takt denominator~~ — **confirmed 2026-08-04**: measured at the bottleneck's available
-   hours. A line has no single calendar of its own, and the constraint is what sets the pace.
-   (§8.2, M3)
+   hours. A line has no single calendar of its own, and the constraint is what sets the pace. Where
+   that is a pool, one machine's hours: **confirmed 2026-12-24**. (§8.2, M3)
 9. **One plant per project**, per the spec; a project cannot span plants. (§3, M1)

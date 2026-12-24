@@ -32,6 +32,9 @@ class Selects extends QueryInterceptor {
 
   void release() => _release!.complete();
 
+  /// The table whose every SELECT fails, if any.
+  String? failing;
+
   @override
   Future<List<Map<String, Object?>>> runSelect(
     QueryExecutor executor,
@@ -40,6 +43,7 @@ class Selects extends QueryInterceptor {
   ) async {
     seen.add(statement);
     if (statement.contains('FROM "$_held"')) await _release!.future;
+    if (statement.contains('FROM "$failing"')) throw StateError(failing!);
     return super.runSelect(executor, statement, args);
   }
 

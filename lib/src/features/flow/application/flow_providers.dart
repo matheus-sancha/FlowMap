@@ -208,6 +208,7 @@ final flowDemandProvider = Provider.family<FlowDemandInput, String>((
 /// Null once loaded when the study or its project is gone. An input still
 /// loading, or being read again because another document was opened, is a map
 /// still loading: never one drawn without it, nor from two documents at once.
+/// One that could not be read is that error, and not a map of what it said last.
 final flowViewProvider = Provider.family<AsyncValue<FlowView?>, String>((
   ref,
   studyId,
@@ -253,12 +254,13 @@ final flowViewProvider = Provider.family<AsyncValue<FlowView?>, String>((
   // Whether the demand has arrived and nothing more of it: an edit to it reaches
   // the map as the figures [flowDemandProvider] makes of it. Asked under every
   // source, so that choosing another one does not load the map again.
-  final demandLoading = [
-    ref.watch(demandOrdersProvider(studyId).select((rows) => rows.isLoading)),
-    ref.watch(demandPartsProvider(studyId).select((rows) => rows.isLoading)),
-    ref.watch(processTimesProvider(studyId).select((rows) => rows.isLoading)),
-  ];
-  if (demandLoading.contains(true)) return const AsyncLoading();
+  for (final waiting in [
+    ref.watch(demandOrdersProvider(studyId).select(_unready)),
+    ref.watch(demandPartsProvider(studyId).select(_unready)),
+    ref.watch(processTimesProvider(studyId).select(_unready)),
+  ]) {
+    if (waiting != null) return waiting;
+  }
 
   final period = ref.watch(viewedPeriodProvider(studyId));
 
@@ -309,9 +311,12 @@ final flowViewProvider = Provider.family<AsyncValue<FlowView?>, String>((
 
 /// What the map is while [input] is loading or has failed, or null once there is
 /// something to draw from it.
+///
+/// Riverpod keeps the last value beside a failure, which after another document
+/// was opened is the previous one's.
 AsyncValue<FlowView?>? _unready(AsyncValue<Object?> input) => switch (input) {
-  AsyncValue(hasValue: false) => input.whenData((_) => null),
   AsyncValue(isLoading: true) => const AsyncLoading(),
+  AsyncValue(hasError: true) => input.whenData((_) => null),
   _ => null,
 };
 
