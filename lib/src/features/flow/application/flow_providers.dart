@@ -11,6 +11,7 @@ import '../../schedules/application/schedules_providers.dart';
 import '../../studies/application/studies_providers.dart';
 import '../data/flow_queues_repository.dart';
 import 'flow_view.dart';
+import 'takt_balance.dart' show averageBatchSize;
 
 part 'flow_providers.g.dart';
 
@@ -119,19 +120,34 @@ int modalBatchSize(Iterable<int> batches) {
   return best;
 }
 
+/// How many pieces a study's orders hold on average, which is what a pile of stock
+/// is divided by to say how many orders it is (§5.5).
+///
+/// A provider of its own so the map redraws when this figure moves and not at
+/// every edit to an order.
+final averageBatchSizeProvider = Provider.family<double, String>(
+  (ref, studyId) => averageBatchSize([
+    for (final order in ref.watch(demandOrdersProvider(studyId)).value ??
+        const <DemandOrder>[])
+      order.batchSize,
+  ]),
+);
+
 /// What the map reads out of the demand table for a study at one period.
 ///
-/// Empty under [FlowDataSource.flowEquivalent] — assembling a mix nothing will
-/// read would make every map redraw on every demand edit.
+/// Empty but for that average under [FlowDataSource.flowEquivalent] — assembling a
+/// mix nothing will read would make every map redraw on every demand edit.
 final flowDemandProvider = Provider.family<FlowDemandInput, String>((
   ref,
   studyId,
 ) {
   final source = ref.watch(flowDataSourceSelectionProvider(studyId));
-  if (!source.isDemandPart) return const FlowDemandInput();
+  final stockBatch = ref.watch(averageBatchSizeProvider(studyId));
+  final empty = FlowDemandInput(stockBatchSize: stockBatch);
+  if (!source.isDemandPart) return empty;
 
   final table = ref.watch(demandTableProvider(studyId));
-  if (table == null) return const FlowDemandInput();
+  if (table == null) return empty;
 
   // Null means "the first part", resolved here rather than stored, so a
   // deleted part cannot leave the map pointing at nothing.
@@ -176,6 +192,7 @@ final flowDemandProvider = Provider.family<FlowDemandInput, String>((
     selectedPartId: selected?.id,
     selectedPartNumber: selected?.partNumber,
     batchSize: batch,
+    stockBatchSize: stockBatch,
   );
 });
 

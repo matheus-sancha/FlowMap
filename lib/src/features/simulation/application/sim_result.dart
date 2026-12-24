@@ -155,8 +155,16 @@ class SimOrderOutcome {
   /// When it finished its last semantic step (§18.1). Null if it never did.
   final DateTime? delivered;
 
-  /// Delivery float — slack against the need date: **positive is early**, with
-  /// that much time in hand, and negative is late by that much (§8).
+  /// The midnight that closes [needDate], from which on the order is late.
+  ///
+  /// **A need date is a day, and any hour of it is on time** (§8.5, #70). It is
+  /// stored at the day's first instant, so comparing with that called an order
+  /// due on the 10th and delivered at ten that morning late.
+  DateTime get dueBy =>
+      DateTime(needDate.year, needDate.month, needDate.day + 1);
+
+  /// Delivery float — slack against [dueBy]: **positive is early**, with that
+  /// much time in hand, and negative is late by that much (§8).
   ///
   /// This was `delivered − need date` until the Production Plan put the figure
   /// in front of a planner, for whom float has meant slack since long before
@@ -165,9 +173,21 @@ class SimOrderOutcome {
   /// meant the exact opposite. Defined once here, so the plan's column and the
   /// Simulation tab's headline cannot disagree about which way is good.
   Duration? get float =>
-      delivered == null ? null : needDate.difference(delivered!);
+      delivered == null ? null : dueBy.difference(delivered!);
 
-  bool get isOnTime => delivered != null && !delivered!.isAfter(needDate);
+  /// Days from the date it was delivered to its need date: 0 on the day itself,
+  /// and below 0 as soon as it is late, by an hour or by most of a day.
+  int? get daysEarly => switch (delivered) {
+    null => null,
+    // In UTC, where every day has 24 hours.
+    final day => DateTime.utc(
+      needDate.year,
+      needDate.month,
+      needDate.day,
+    ).difference(DateTime.utc(day.year, day.month, day.day)).inDays,
+  };
+
+  bool get isOnTime => delivered != null && delivered!.isBefore(dueBy);
 
   /// Wall-clock time in the flow.
   Duration? get leadTime => (released == null || delivered == null)
@@ -327,6 +347,7 @@ class SimRunResult {
     this.scheduleHorizon,
     this.abort,
     this.cadenceEndedByStudy = const {},
+    this.theoreticalByOrder = const {},
   });
 
   /// Study id → when its cadence ran out, for the studies whose did (§7.9.2).
@@ -340,6 +361,14 @@ class SimRunResult {
   /// Absent for every study that released its whole sequence, which is every
   /// study on a plant whose takt table covers its demand.
   final Map<String, DateTime> cadenceEndedByStudy;
+
+  /// Order id → its theoretical lead time (§7.9), for the orders that finished.
+  ///
+  /// On the result because the walk needs the plant and is not cheap: it is made
+  /// where the run is, on the background isolate (§7.1). **Only a fresh run has
+  /// it here**, like [cadenceEndedByStudy]. A stored one keeps it on its order
+  /// rows, which is where the plan and the metrics read it.
+  final Map<String, Duration> theoreticalByOrder;
 
   /// Cold start: the plant is empty here (§7.8).
   final DateTime start;

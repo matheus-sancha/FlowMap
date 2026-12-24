@@ -671,7 +671,9 @@ class _StepDialogState extends State<_StepDialog> {
                 typeName: widget.existing?.typeName,
                 filled: widget.existing?.processTime,
                 capacity: widget.existing?.equivalentProcessTime,
-                rework: widget.existing?.rework,
+                rework: widget.existing?.dataSource.isDemandPart ?? false
+                    ? widget.existing?.rework
+                    : null,
                 onChanged: (value) => setState(() => _rebalances = value),
               ),
               const SizedBox(height: 16),
@@ -681,6 +683,7 @@ class _StepDialogState extends State<_StepDialog> {
                 controller: _setup,
                 unit: _setupUnit,
                 label: l10n.stepSetup,
+                help: l10n.stepSetupHelp,
                 invalid: _invalid(_setup),
                 onChanged: () => setState(() {}),
                 onUnitChanged: (unit) => setState(() => _setupUnit = unit),
@@ -806,7 +809,7 @@ class _StepDialogState extends State<_StepDialog> {
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       labelText: l10n.inventoryPieces,
-                      // pieces × takt is the classic "days of stock" reading.
+                      // How a pile becomes days of stock (§5.5).
                       suffixIcon: helpIcon(context, l10n.inventoryPiecesHelp),
                     ),
                     onChanged: (_) => setState(() {}),
@@ -976,13 +979,12 @@ class _RebalanceField extends StatelessWidget {
   /// What the balance filled this workcenter to, what one takt of its capacity is,
   /// and the rework between them (§9.8).
   ///
-  /// **Carried so the caption can explain a gap the box cannot.** A balanced
-  /// workcenter shows a derived share *below* its flow equivalent — 87.9 h against
-  /// 91.1 h on the plant this was found on — and that reads as the balance
-  /// stopping short. It is not: 87.9 h of content is charged 91.1 h once 3.7 %
-  /// rework is paid, which is exactly one takt. The box shows two figures and
-  /// the reason they differ is a sentence, so it goes here rather than becoming
-  /// a third row (§2.5, §6.4 each spent a round taking rows off that box).
+  /// **Carried so the caption can say what the box cannot.** A workcenter filled
+  /// to its takt shows one whole takt, and with 3.7 % rework only 87.9 h of a
+  /// 91.1 h takt is work moved here. [filled] is the box's own figure, rework in
+  /// it, so the caption takes the rework out again to name the 87.9 (#69).
+  ///
+  /// [rework] is null where the box shows the flow equivalent, which pays none.
   final Duration? filled;
   final Duration? capacity;
   final double? rework;
@@ -1003,7 +1005,7 @@ class _RebalanceField extends StatelessWidget {
           ? l10n.stepRebalanceOn(typeName ?? '')
           : l10n.stepRebalanceOnWithRework(
               typeName ?? '',
-              _hours(filled!),
+              _hours(filled! * (1 / (1 + rework!))),
               _hours(capacity!),
               (rework! * 100).toStringAsFixed(1),
             ),
@@ -1016,9 +1018,9 @@ class _RebalanceField extends StatelessWidget {
       filled == null || capacity == null
           ? l10n.stepRebalanceOn(typeName ?? '')
           // Over when the *charged* content passes a takt, not the measured
-          // content: rework is what the workcenter pays on top, and comparing the
-          // two raw figures would call a workcenter over that is not.
-          : (filled!.inSeconds * (1 + (rework ?? 0)) > capacity!.inSeconds
+          // content: rework is what the workcenter pays on top, and it is in
+          // [filled] already (#69).
+          : (filled! > capacity!
                 ? l10n.stepRebalanceRemainderOver
                 : l10n.stepRebalanceRemainder)(
               typeName ?? '',

@@ -3,6 +3,8 @@ import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dar
 import 'package:flowmap/src/features/calendar/application/working_calendar.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'offered_time.dart';
+
 /// Every expected value here is hand-computed from the clock readings, not
 /// produced by running the code. The calendar is what every other number in
 /// FlowMap is built on (DESIGN.md §15), so its tests must be able to disagree
@@ -599,6 +601,10 @@ void main() {
         DateTime(2026, 8, 5, 10, 0),
       );
     });
+  });
+
+  test('open and operator time count every instant of a span', () {
+    expectSumsCountEveryInstant(around: DateTime(2026, 6, 10), calendars: 300);
   });
 
   group('openTimeBetween', () {

@@ -2,37 +2,40 @@ import 'package:flowmap/src/features/calendar/application/effective_time.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a setup is usable hours too, so it holds longer than it says', () {
+    // 80 % of 1:15 is the hour that was typed (§4.4, #70).
+    expect(
+      effectiveChangeover(
+        changeover: const Duration(hours: 1),
+        availability: 0.8,
+      ),
+      const Duration(hours: 1, minutes: 15),
+    );
+    // And a workcenter that loses nothing is held for what was typed.
+    expect(
+      effectiveChangeover(
+        changeover: const Duration(hours: 13),
+        availability: 1,
+      ),
+      const Duration(hours: 13),
+    );
+  });
+
   group('effectiveProcessTime', () {
     test('the worked example from the design: 10 h at 74 % / 3.7 %', () {
       // 10 × 1.037 ÷ 0.74 = 14.0135… h = 14 h 00 m 48.6 s
       final effective = effectiveProcessTime(
-        processTimePerPiece: const Duration(hours: 10),
-        batchSize: 1,
+        work: const Duration(hours: 10),
         availability: 0.74,
         rework: 0.037,
       );
       expect(effective.inSeconds, closeTo(50448, 1));
     });
 
-    test('scales linearly with batch size', () {
-      final one = effectiveProcessTime(
-        processTimePerPiece: const Duration(hours: 2),
-        batchSize: 1,
-        availability: 0.8,
-      );
-      final ten = effectiveProcessTime(
-        processTimePerPiece: const Duration(hours: 2),
-        batchSize: 10,
-        availability: 0.8,
-      );
-      expect(ten.inMicroseconds, one.inMicroseconds * 10);
-    });
-
     test('perfect availability and no rework is the process time itself', () {
       expect(
         effectiveProcessTime(
-          processTimePerPiece: const Duration(hours: 3),
-          batchSize: 1,
+          work: const Duration(hours: 3),
           availability: 1,
         ),
         const Duration(hours: 3),
@@ -43,8 +46,7 @@ void main() {
       const base = Duration(hours: 1);
       expect(
         effectiveProcessTime(
-          processTimePerPiece: base,
-          batchSize: 1,
+          work: base,
           availability: 1,
           rework: 0.5,
         ).inMinutes,
@@ -52,8 +54,7 @@ void main() {
       );
       expect(
         effectiveProcessTime(
-          processTimePerPiece: base,
-          batchSize: 1,
+          work: base,
           availability: 0.5,
         ).inMinutes,
         120,
@@ -66,32 +67,21 @@ void main() {
         const base = Duration(hours: 1);
         expect(
           () => effectiveProcessTime(
-            processTimePerPiece: base,
-            batchSize: 0,
-            availability: 1,
-          ),
-          throwsArgumentError,
-        );
-        expect(
-          () => effectiveProcessTime(
-            processTimePerPiece: base,
-            batchSize: 1,
+            work: base,
             availability: 0,
           ),
           throwsArgumentError,
         );
         expect(
           () => effectiveProcessTime(
-            processTimePerPiece: base,
-            batchSize: 1,
+            work: base,
             availability: 1.2,
           ),
           throwsArgumentError,
         );
         expect(
           () => effectiveProcessTime(
-            processTimePerPiece: base,
-            batchSize: 1,
+            work: base,
             availability: 1,
             rework: -0.1,
           ),
@@ -106,13 +96,11 @@ void main() {
       // A process time is one operator's labour content, so this is the whole
       // of the model: three people on one part is the same part, sooner.
       final alone = effectiveProcessTime(
-        processTimePerPiece: const Duration(hours: 12),
-        batchSize: 1,
+        work: const Duration(hours: 12),
         availability: 1,
       );
       final crewed = effectiveProcessTime(
-        processTimePerPiece: const Duration(hours: 12),
-        batchSize: 1,
+        work: const Duration(hours: 12),
         availability: 1,
         operators: 3,
       );
@@ -127,15 +115,13 @@ void main() {
       for (final hours in const [1, 7, 12]) {
         expect(
           effectiveProcessTime(
-            processTimePerPiece: Duration(hours: hours),
-            batchSize: 2,
+            work: Duration(hours: hours),
             availability: 0.74,
             rework: 0.037,
             operators: 1,
           ),
           effectiveProcessTime(
-            processTimePerPiece: Duration(hours: hours),
-            batchSize: 2,
+            work: Duration(hours: hours),
             availability: 0.74,
             rework: 0.037,
           ),
@@ -148,8 +134,7 @@ void main() {
       // All four terms are one division, so the order they are applied in
       // cannot matter and no pair of them can be double-counted.
       final full = effectiveProcessTime(
-        processTimePerPiece: const Duration(hours: 10),
-        batchSize: 1,
+        work: const Duration(hours: 10),
         availability: 0.5,
         rework: 1,
         operators: 4,
@@ -164,8 +149,7 @@ void main() {
       // work starts in it - but the function is total or it is not.
       expect(
         () => effectiveProcessTime(
-          processTimePerPiece: const Duration(hours: 1),
-          batchSize: 1,
+          work: const Duration(hours: 1),
           availability: 1,
           operators: 0,
         ),

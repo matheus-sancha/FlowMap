@@ -14,7 +14,6 @@ library;
 import 'sim_assembly.dart' show simWorkcenterPools;
 import 'sim_model.dart';
 import 'sim_result.dart';
-import 'theoretical_lead_time.dart';
 
 /// How one part fared across the run.
 class PartMetrics {
@@ -258,9 +257,8 @@ class RunMetrics {
 
 /// Measures a finished run.
 ///
-/// [studies] and [workcenters] are the same objects the run was given: the
-/// theoretical lead time is walked per order from them, because it is a
-/// property of the part and the plant rather than of the run.
+/// [studies] and [workcenters] are the same objects the run was given, and are
+/// read only for the names in them.
 RunMetrics computeRunMetrics({
   required SimRunResult result,
   required List<SimStudy> studies,
@@ -279,58 +277,8 @@ RunMetrics computeRunMetrics({
   // repository copies into the run, so a fresh run and the same run read back
   // group their workcenters identically (§7.10).
   pools: simWorkcenterPools(studies),
-  theoreticalByOrder: theoreticalLeadTimes(
-    result: result,
-    studies: studies,
-    workcenters: workcenters,
-  ),
+  theoreticalByOrder: result.theoreticalByOrder,
 );
-
-/// §7.9's queue-free figure for each order that completed, keyed by order id.
-///
-/// Walked from the order's **own release instant**, so the comparison is like
-/// with like: the same order, in the same plant, minus the queueing. An order
-/// that never came out is absent rather than zero — inventing a figure for it
-/// would flatter the run.
-///
-/// Split out from [computeRunMetrics] because it is the one part of a run's
-/// arithmetic that needs the plant rather than the result: a run read back out
-/// of storage has the numbers but not the calendars that produced them
-/// (§7.10), so it is stored per order and handed to [summariseRun] directly.
-Map<String, Duration> theoreticalLeadTimes({
-  required SimRunResult result,
-  required List<SimStudy> studies,
-  required Map<String, SimWorkcenter> workcenters,
-}) {
-  final studiesById = {for (final study in studies) study.id: study};
-  final walked = <String, Duration>{};
-
-  for (final outcome in result.orders) {
-    final released = outcome.released;
-    if (released == null || outcome.leadTime == null) continue;
-
-    final study = studiesById[outcome.studyId];
-    final part = study?.parts[outcome.partId];
-    final order = study?.orders.where((o) => o.id == outcome.orderId).firstOrNull;
-    if (study == null || part == null || order == null) continue;
-
-    final theoretical = theoreticalLeadTime(
-      nodes: study.nodes,
-      workcenters: workcenters,
-      part: part,
-      batchSize: order.batchSize,
-      from: released,
-      // **The takt this order opened under** (§7.9), so its standard is built
-      // from the same work split the run charged it. Read off the release
-      // instant the engine recorded rather than carried on the outcome: it is
-      // the same lookup the engine made and cannot drift from it.
-      takt: study.taktKeyAt(released),
-    );
-    if (theoretical != null) walked[outcome.orderId] = theoretical.elapsed;
-  }
-
-  return walked;
-}
 
 /// Everything §8 asks, from a result and the three things that name it.
 ///

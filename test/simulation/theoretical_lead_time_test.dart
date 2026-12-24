@@ -110,6 +110,19 @@ void main() {
       expect(result!.workingTime, const Duration(hours: 10));
     });
 
+    test('and moves the start back by as much', () {
+      // Ten hours is the whole of Wednesday, due when it closes.
+      final start = coldStartDate(
+        nodes: [step(0, 'TRN-06')],
+        workcenters: {'TRN-06': workcenter('TRN-06')},
+        part: part({'TRN-06': const Duration(hours: 1)}),
+        batchSize: 10,
+        needDate: DateTime(2026, 8, 5, 16),
+      );
+
+      expect(start, wednesday);
+    });
+
     test('availability and rework inflate the occupancy exactly once', () {
       final result = theoreticalLeadTime(
         nodes: [step(0, 'CLAD04')],
@@ -511,9 +524,9 @@ void main() {
           queue: const SimQueue(targetId: 'B'),
           setupValue: 2,
           setupUnit: TaktUnit.hours,
-          balancedProcessTimes: {
-            five: const {'p1': Duration.zero},
-            four: const {'p1': Duration(hours: 3)},
+          balancedWork: {
+            five: const {(partId: 'p1', batchSize: 1): Duration.zero},
+            four: const {(partId: 'p1', batchSize: 1): Duration(hours: 3)},
           },
         ),
       ];
@@ -870,8 +883,8 @@ void main() {
       ];
       final pn1 = part({'A': const Duration(hours: 2)});
 
-      // One productive day of setup is 10 × 0.5 = 5 hours, and the work is
-      // 2 × 1.25 ÷ 0.5 = 5: all of Monday.
+      // One day of setup is 10 × 0.5 = 5 usable hours, which take all of Monday,
+      // and the work is 2 × 1.25 ÷ 0.5 = 5: Tuesday until eleven.
       expect(
         theoreticalLeadTime(
           nodes: nodes,
@@ -880,7 +893,7 @@ void main() {
           batchSize: 1,
           from: DateTime(2026, 8, 7, 16),
         )!.end,
-        DateTime(2026, 8, 10, 16),
+        DateTime(2026, 8, 11, 11),
       );
       expect(
         coldStartDate(
@@ -888,10 +901,87 @@ void main() {
           workcenters: workcenters,
           part: pn1,
           batchSize: 1,
-          needDate: DateTime(2026, 8, 10, 16),
+          needDate: DateTime(2026, 8, 11, 11),
         ),
         DateTime(2026, 8, 10, 6),
       );
+    });
+
+    test('a setup is held for as long as the run holds it', () {
+      // Five steps at five workcenters, whose availability, rework and crew
+      // change every few days, each with a setup typed in a unit of its own. The
+      // walk charges a teardown too, which an order that runs first never pays,
+      // so none is typed here.
+      for (var seed = 0; seed < 200; seed++) {
+        final random = Random(seed);
+        T any<T>(List<T> of) => of[random.nextInt(of.length)];
+        final ids = ['A', 'B', 'C', 'D', 'E'];
+
+        final workcenters = {
+          for (final id in ids)
+            id: () {
+              final made = crewedFrom({
+                for (var day = 1; day < 31; day += 3)
+                  DateTime(2026, 8, day): [1 + random.nextInt(3)],
+              }, availability: (_) => any([0.4, 0.74, 0.8, 1]));
+              return SimWorkcenter(
+                id: id,
+                name: id,
+                calendar: made.calendar,
+                schedule: made.schedule,
+                labourPaced: random.nextBool(),
+              );
+            }(),
+        };
+        final nodes = [
+          for (final (i, id) in ids.indexed)
+            SimStep(
+              id: 'node-$i',
+              position: i,
+              title: id,
+              candidates: [id],
+              demandKey: id,
+              queue: SimQueue(targetId: id),
+              setupValue: any([null, 0.5, 1, 2]),
+              setupUnit: any([TaktUnit.days, TaktUnit.hours]),
+            ),
+        ];
+        final pn1 = part({
+          for (final id in ids) id: Duration(minutes: 30 + random.nextInt(900)),
+        });
+        final released = DateTime(2026, 8, 3, random.nextInt(48));
+
+        final walked = theoreticalLeadTime(
+          nodes: nodes,
+          workcenters: workcenters,
+          part: pn1,
+          batchSize: 1,
+          from: released,
+        )!;
+        final run = runSimulation(
+          studies: [
+            SimStudy(
+              id: 's1',
+              name: 'Current state',
+              nodes: nodes,
+              parts: {'p1': pn1},
+              orders: [
+                SimOrder(
+                  id: 'o1',
+                  sequence: 0,
+                  partId: 'p1',
+                  needDate: DateTime(2026, 12, 20),
+                ),
+              ],
+              releaseInterval: const Duration(hours: 10),
+            ),
+          ],
+          workcenters: workcenters,
+          start: released,
+        );
+
+        expect(run.orders.single.delivered, walked.end, reason: 'flow $seed');
+      }
     });
 
     test('an exact start is found between two crews that both miss it', () {
@@ -1268,6 +1358,19 @@ void main() {
               slow,
               (rework: 0.8, availability: 1.0),
               (rework: 2.0, availability: 1.0),
+            ],
+          ),
+        // Twelve usable hours as in the second, most of them a changeover: it is
+        // held as much longer at 20 % as the work is.
+        for (final setup in [11, 0])
+          (
+            hours: 1,
+            setup: setup,
+            teardown: 11 - setup,
+            rates: [
+              (rework: 0.0, availability: 0.2),
+              (rework: 0.0, availability: 0.5),
+              (rework: 0.0, availability: 0.3),
             ],
           ),
       ]) {

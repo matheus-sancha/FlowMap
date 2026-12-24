@@ -87,56 +87,75 @@ void main() {
   );
 
   group('delivery', () {
-    test('float, OTD and the late count', () {
-      // Two orders, one hour of work each, released ten hours apart. The first
-      // is wanted well after it finishes; the second is wanted before it does.
+    /// Orders of two hours, released [releases] after the 1st begins, all wanted
+    /// on [needDate].
+    RunMetrics delivering(DateTime needDate, List<Duration> releases) {
       final setup = scenario(
         nodes: [step(0, 'W')],
         parts: {
           'p1': SimPart(
             id: 'p1',
             partNumber: 'PN1',
-            processTimes: const {'W': Duration(hours: 1)},
+            processTimes: const {'W': Duration(hours: 2)},
           ),
         },
         orders: [
-          SimOrder(
-            id: 'o0',
-            sequence: 0,
-            partId: 'p1',
-            needDate: aug1.add(const Duration(hours: 5)),
-          ),
-          SimOrder(
-            id: 'o1',
-            sequence: 1,
-            partId: 'p1',
-            needDate: aug1.add(const Duration(hours: 5)),
-          ),
+          for (var i = 0; i < releases.length; i++)
+            SimOrder(id: 'o$i', sequence: i, partId: 'p1', needDate: needDate),
         ],
         workcenters: {'W': workcenter('W')},
+        // One interval is all a study has, so the first order names the start
+        // and the second its distance.
+        release: releases.length < 2
+            ? const Duration(hours: 1)
+            : releases[1] - releases[0],
       );
-
-      final result = runSimulation(
+      return computeRunMetrics(
+        result: runSimulation(
+          studies: setup.studies,
+          workcenters: setup.workcenters,
+          start: aug1.add(releases.first),
+        ),
         studies: setup.studies,
         workcenters: setup.workcenters,
-        start: aug1,
       );
-      final metrics = computeRunMetrics(
-        result: result,
-        studies: setup.studies,
-        workcenters: setup.workcenters,
-      );
+    }
 
-      // o0 finishes at +1 h against a +5 h need date: four hours early.
-      // o1 releases at +10 h and finishes at +11 h: six hours late.
+    test('float, OTD and the late count', () {
+      // Wanted on the 1st. One ends that morning at ten and the other at four
+      // the next: fourteen hours of the day in hand, and four hours late.
+      final metrics = delivering(aug1, const [
+        Duration(hours: 8),
+        Duration(hours: 26),
+      ]);
+
       expect(metrics.orders, 2);
       expect(metrics.delivered, 2);
       expect(metrics.onTime, 1);
       expect(metrics.late, 1);
       expect(metrics.onTimeDelivery, 0.5);
-      // Float is slack, so early is positive: (+4 h − 6 h) ÷ 2 = −1 h. The two
-      // orders are unchanged; only which way the sign points is.
-      expect(metrics.averageFloat, const Duration(hours: -1));
+      // Float is slack, so early is positive: (+14 h − 4 h) ÷ 2.
+      expect(metrics.averageFloat, const Duration(hours: 5));
+    });
+
+    test('any hour of the need date is on time, and midnight ends it', () {
+      void expectOnTime(Duration release, int onTime, Duration float) {
+        final metrics = delivering(aug1, [release]);
+        expect(metrics.onTime, onTime, reason: 'released at $release');
+        expect(metrics.late, 1 - onTime, reason: 'released at $release');
+        expect(metrics.averageFloat, float, reason: 'released at $release');
+      }
+
+      // Two hours of work from eight: ten in the morning of the day.
+      expectOnTime(const Duration(hours: 8), 1, const Duration(hours: 14));
+      // The day's last second.
+      expectOnTime(
+        const Duration(hours: 21, minutes: 59, seconds: 59),
+        1,
+        const Duration(seconds: 1),
+      );
+      // The first instant of the next day is that day.
+      expectOnTime(const Duration(hours: 22), 0, Duration.zero);
     });
 
     test('an order that never came out is not on time', () {
@@ -197,6 +216,42 @@ void main() {
   });
 
   group('lead time', () {
+    test('an order cut off half way has no standard to be held to', () {
+      final setup = scenario(
+        nodes: [step(0, 'W')],
+        parts: {
+          'p1': SimPart(
+            id: 'p1',
+            partNumber: 'PN1',
+            processTimes: const {'W': Duration(hours: 1)},
+          ),
+        },
+        orders: [
+          for (var i = 0; i < 2; i++)
+            SimOrder(
+              id: 'o$i',
+              sequence: i,
+              partId: 'p1',
+              needDate: aug1.add(const Duration(days: 2)),
+            ),
+        ],
+        workcenters: {'W': workcenter('W')},
+      );
+
+      final result = runSimulation(
+        studies: setup.studies,
+        workcenters: setup.workcenters,
+        start: aug1,
+        // The second is released at ten and would be out at eleven.
+        guard: aug1.add(const Duration(hours: 10, minutes: 30)),
+      );
+
+      final late = result.orders.singleWhere((o) => o.orderId == 'o1');
+      expect(late.released, isNotNull);
+      expect(late.leadTime, isNull);
+      expect(result.theoreticalByOrder, {'o0': const Duration(hours: 1)});
+    });
+
     test('efficiency is 1.0 when nothing queues', () {
       final setup = scenario(
         nodes: [step(0, 'W'), step(1, 'X')],

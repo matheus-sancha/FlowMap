@@ -16,6 +16,7 @@
 library;
 
 import '../../calendar/application/effective_time.dart';
+import '../../calendar/application/local_dates.dart';
 import '../../calendar/application/shift_pattern_spec.dart' show dateOnly;
 import '../../calendar/application/working_calendar.dart';
 import 'sim_model.dart';
@@ -235,7 +236,15 @@ enum _EventKind {
 }
 
 class _Event implements Comparable<_Event> {
-  _Event(this.at, this.kind, this.seq, {this.orderId, this.key, this.index});
+  _Event(
+    this.at,
+    this.kind,
+    this.seq, {
+    this.study,
+    this.order,
+    this.index,
+    this.server,
+  });
 
   final DateTime at;
   final _EventKind kind;
@@ -243,12 +252,16 @@ class _Event implements Comparable<_Event> {
   /// Insertion order, so two events that tie on everything else still order.
   final int seq;
 
-  final String? orderId;
+  /// Whose slot came round, or whose [order] arrived.
+  final SimStudy? study;
 
-  /// Study id, or workcenter id, depending on [kind].
-  final String? key;
+  final SimOrder? order;
 
+  /// Where on the flow [order] looks for its next step from.
   final int? index;
+
+  /// The server that finished, or whose shift opened.
+  final _Server? server;
 
   @override
   int compareTo(_Event other) {
@@ -263,26 +276,37 @@ class _Event implements Comparable<_Event> {
 /// A binary heap, written rather than imported.
 ///
 /// Forty lines against a dependency to keep current, and it puts the ordering
-/// rule that makes the run deterministic in the same file as the run.
-class _EventQueue {
-  final List<_Event> _heap = [];
+/// rules that make the run deterministic in the same file as the run. Two
+/// things use it: the events, and the orders standing in each lane.
+class _Heap<T> {
+  _Heap(this._compare);
+
+  /// Must never tie, or what comes out first depends on what went in first.
+  final int Function(T a, T b) _compare;
+
+  final List<T> _heap = [];
 
   bool get isEmpty => _heap.isEmpty;
 
-  _Event get first => _heap.first;
+  int get length => _heap.length;
 
-  void add(_Event event) {
-    _heap.add(event);
+  T get first => _heap.first;
+
+  /// Everything in it, in no order a reader may rely on.
+  Iterable<T> get items => _heap;
+
+  void add(T item) {
+    _heap.add(item);
     var child = _heap.length - 1;
     while (child > 0) {
       final parent = (child - 1) ~/ 2;
-      if (_heap[child].compareTo(_heap[parent]) >= 0) break;
+      if (_compare(_heap[child], _heap[parent]) >= 0) break;
       _swap(child, parent);
       child = parent;
     }
   }
 
-  _Event removeFirst() {
+  T removeFirst() {
     final first = _heap.first;
     final last = _heap.removeLast();
     if (_heap.isNotEmpty) {
@@ -292,12 +316,11 @@ class _EventQueue {
         final left = parent * 2 + 1;
         final right = left + 1;
         var smallest = parent;
-        if (left < _heap.length &&
-            _heap[left].compareTo(_heap[smallest]) < 0) {
+        if (left < _heap.length && _compare(_heap[left], _heap[smallest]) < 0) {
           smallest = left;
         }
         if (right < _heap.length &&
-            _heap[right].compareTo(_heap[smallest]) < 0) {
+            _compare(_heap[right], _heap[smallest]) < 0) {
           smallest = right;
         }
         if (smallest == parent) break;
@@ -329,6 +352,19 @@ class _Server {
 
   final SimWorkcenter workcenter;
 
+  /// The lanes it may pull from: its own workcenter's, and one for each pool it
+  /// is a member of. In the order the studies' flows reach them.
+  final List<_Lane> lanes = [];
+
+  /// What chooses between the heads of [lanes] (§7.4): the rule they are all on,
+  /// or [_byArrival] when they are not all on one.
+  ///
+  /// **Every lane counts, whether or not anyone is standing in it**, so this is
+  /// settled once, when the first choice comes up, and holds for the run.
+  late final int Function(_Waiting a, _Waiting b) betweenHeads = _between({
+    for (final lane in lanes) lane.queue.effectiveRule,
+  });
+
   /// Null when idle.
   DateTime? busyUntil;
 
@@ -355,7 +391,7 @@ class _Server {
 
   Duration busy = Duration.zero;
 
-  /// A wake already scheduled, so a settle pass does not queue a second.
+  /// The last wake scheduled, so a settle pass does not queue it twice.
   DateTime? wakeAt;
 
   /// The open window this server is in, or the next one ahead of it.
@@ -394,7 +430,7 @@ class _Waiting {
     required this.nodeIndex,
     required this.step,
     required this.since,
-    required this.perPiece,
+    required this.work,
     required this.lane,
   });
 
@@ -404,14 +440,115 @@ class _Waiting {
   final SimStep step;
   final DateTime since;
 
-  /// Per-piece process time at this step, kept for the SPT rule.
-  final Duration perPiece;
-
   /// The queue it is standing in — the one belonging to the step's target, and
   /// shared with every other step that names it (§5.5).
-  final SimQueue lane;
+  final _Lane lane;
 
-  Duration get work => perPiece * order.batchSize;
+  /// What the whole batch costs at this step, before any rework.
+  final Duration work;
+
+  /// When it entered its lane, counted over every lane in the run, so whatever
+  /// is still standing at the end is reported in the order it queued.
+  late int entered;
+}
+
+/// The queue in front of one dispatch target, while the run fills and empties it
+/// (§5.5, §7.4).
+///
+/// **One per target, across every study.** Two lines feeding one workcenter had a
+/// floor space each while this was counted by `(study, step)`. One lane is what
+/// makes a shared queue actually shared: an order from line B fills a slot line A
+/// can then not have, which is the contention §7.7 exists to model.
+class _Lane {
+  _Lane(this.queue) : orders = _Heap(_inOrderOf(queue.effectiveRule));
+
+  final SimQueue queue;
+
+  /// Who is standing in it, the next to be served first.
+  ///
+  /// **Kept in the lane's own order**, by [SimQueue.effectiveRule], which is
+  /// where the FIFO default lives (v28). A server used to look for its next
+  /// order through everyone waiting anywhere, for every free server, after every
+  /// event: nine tenths of a run with queues in it (§14).
+  final _Heap<_Waiting> orders;
+
+  /// Every server that may pull from it, one per unit of each candidate.
+  final List<_Server> servers = [];
+
+  /// Whether it can take one more. An order is in the lane from the moment it
+  /// enters until a server pulls it out.
+  bool get hasRoom {
+    final capacity = queue.capacity;
+    return capacity == null || orders.length < capacity;
+  }
+}
+
+/// How a lane under [rule] orders what stands in it (§7.4).
+///
+/// Each rule adds its own first key; all of them fall through to [_byArrival].
+int Function(_Waiting a, _Waiting b) _inOrderOf(DispatchRule rule) =>
+    switch (rule) {
+      DispatchRule.fifo => _byArrival,
+      DispatchRule.earliestDueDate => (a, b) {
+        final due = a.order.needDate.compareTo(b.order.needDate);
+        return due != 0 ? due : _byArrival(a, b);
+      },
+      DispatchRule.shortestProcessing => (a, b) {
+        final work = a.work.compareTo(b.work);
+        return work != 0 ? work : _byArrival(a, b);
+      },
+      // **The one rule that inverts the fall-through rather than adding a
+      // key.** Every other rule breaks ties by arrival ascending; a stack is
+      // arrival descending, so the last order to reach the queue is the one
+      // on top of it.
+      DispatchRule.lifo => (a, b) {
+        final last = b.since.compareTo(a.since);
+        return last != 0 ? last : _byArrival(a, b);
+      },
+    };
+
+/// How a server whose lanes are on [rules] orders their heads (§7.4).
+int Function(_Waiting a, _Waiting b) _between(Set<DispatchRule> rules) =>
+    rules.length == 1 ? _inOrderOf(rules.single) : _byArrival;
+
+/// Arrival, then **need date**, then sequence number, then order id — so
+/// contention between two studies over a shared workcenter is reproducible.
+///
+/// What every rule falls through to, and what chooses between the heads of two
+/// lanes on different rules (§7.4).
+///
+/// **The need date refills the slot study priority held** (#6, v28). Priority
+/// sat here, below arrival, which is why it could never expedite anything:
+/// two orders reaching a workcenter at different times never get this far. What
+/// the slot actually decides is a *tie* on arrival — 78 of them in the live
+/// database's 189,623 step rows, and **27 were settled by comparing two
+/// UUIDs**, so *"why did this order go first?"* was unanswerable a third of
+/// the time.
+///
+/// It is a **no-op on an EDD lane**, where the need date is already the first
+/// key, and on every pair that does not tie on arrival. So it fires exactly
+/// where FIFO, LIFO and SPT have nothing left to say, and makes the answer a
+/// planner's sentence: *"both arrived at 09:00; that one was due first."*
+///
+/// The cost, stated plainly: a FIFO lane is no longer purely FIFO in its
+/// residue. Accepted, because that residue is a UUID today, which is not FIFO
+/// either — and §4.4 wants a run's output explicable, not merely repeatable.
+/// *Rejected: the study name*, which is editable, so fixing a typo in one could
+/// silently reorder a run.
+int _byArrival(_Waiting a, _Waiting b) {
+  final arrival = a.since.compareTo(b.since);
+  if (arrival != 0) return arrival;
+
+  final due = a.order.needDate.compareTo(b.order.needDate);
+  if (due != 0) return due;
+
+  final sequence = a.order.sequence.compareTo(b.order.sequence);
+  if (sequence != 0) return sequence;
+
+  // Two orders of one study cannot share a sequence number, so this only
+  // separates orders of two studies that tied on arrival and are due the
+  // same day.
+  return a.order.id.compareTo(b.order.id);
 }
 
 class _Engine {
@@ -443,16 +580,32 @@ class _Engine {
   /// Carried, never read: §11.1's horizon is reported rather than obeyed.
   final DateTime? scheduleHorizon;
 
-  final _EventQueue _queue = _EventQueue();
+  final _Heap<_Event> _queue = _Heap((a, b) => a.compareTo(b));
   final Map<String, _Server> _servers = {};
 
-  /// Studies and orders by id. Built once: an arrival event carries ids, and
-  /// looking them up by scanning would make the run quadratic in the demand —
-  /// sixteen thousand arrivals against two thousand orders at the scale
-  /// target (§14).
-  final Map<String, SimStudy> _studies = {};
-  final Map<String, SimOrder> _orders = {};
-  final List<_Waiting> _waiting = [];
+  /// Every lane the flows reach, by target.
+  final Map<String, _Lane> _lanes = {};
+
+  /// The lane in front of each study's pacemaker, by study id. Absent where the
+  /// study names none, or one that is no longer in its flow.
+  final Map<String, _Lane> _paceSetterLanes = {};
+
+  /// Servers the next settle has to look at: the ones just freed, the ones
+  /// whose shift just opened, and the ones a lane of theirs gained an order.
+  ///
+  /// **Nobody else can have anything to do.** An idle server that is not here
+  /// had nothing waiting when it was last looked at, or was closed and has its
+  /// wake booked.
+  final Set<_Server> _toVisit = {};
+
+  /// Servers holding a finished order the lane ahead has no room for (§5.5).
+  final Set<_Server> _blocked = {};
+
+  /// A full lane has given up an order since [_blocked] was last tried.
+  bool _roomMade = false;
+
+  /// Orders let into a lane so far, for [_Waiting.entered].
+  int _entries = 0;
 
   final List<SimOrderStep> _rows = [];
   final List<SimEmptySlot> _empties = [];
@@ -501,18 +654,15 @@ class _Engine {
       // workcenter-keyed event could not say which had ended.
       final units = entry.value.units < 1 ? 1 : entry.value.units;
       for (var unit = 0; unit < units; unit++) {
-        _servers['${entry.key}#$unit'] = _Server(
-          '${entry.key}#$unit',
-          entry.value,
-        );
+        final id = '${entry.key}#$unit';
+        _servers[id] = _Server(id, entry.value);
       }
     }
+    _layLanes();
     for (final study in studies) {
-      _studies[study.id] = study;
       _open[study.id] = 0;
       _head[study.id] = 0;
       for (final order in study.orders) {
-        _orders['${study.id}/${order.id}'] = order;
         _released[order.id] = null;
         _delivered[order.id] = null;
       }
@@ -522,7 +672,7 @@ class _Engine {
         _schedule(
           startByStudy[study.id] ?? start,
           _EventKind.slot,
-          key: study.id,
+          study: study,
         );
       }
     }
@@ -549,13 +699,13 @@ class _Engine {
         final event = _queue.removeFirst();
         switch (event.kind) {
           case _EventKind.slot:
-            _onSlot(_studyById(event.key!));
+            _onSlot(event.study!);
           case _EventKind.arrive:
-            _onArrive(event);
+            _onArrive(event.study!, event.order!, event.index!);
           case _EventKind.finish:
-            _onFinish(event.key!);
+            _onFinish(event.server!);
           case _EventKind.wake:
-            _servers[event.key!]?.wakeAt = null;
+            _toVisit.add(event.server!);
         }
       }
 
@@ -565,16 +715,53 @@ class _Engine {
     return _result(abort);
   }
 
-  SimStudy _studyById(String id) => _studies[id]!;
+  /// Puts a lane in front of every target the flows name, and tells each server
+  /// which of them it may pull from (§3.1, §5.5).
+  ///
+  /// The first step to name a target lays its lane. Every other step naming it
+  /// carries the same queue and the same candidates, because both belong to the
+  /// target.
+  void _layLanes() {
+    final serversOf = <String, List<_Server>>{};
+    for (final server in _servers.values) {
+      (serversOf[server.workcenter.id] ??= []).add(server);
+    }
+    for (final study in studies) {
+      for (final step in study.nodes) {
+        final lane = _lanes.putIfAbsent(step.queue.targetId, () {
+          final lane = _Lane(step.queue);
+          for (final candidate in step.candidates) {
+            for (final server in serversOf[candidate] ?? const <_Server>[]) {
+              lane.servers.add(server);
+              server.lanes.add(lane);
+            }
+          }
+          return lane;
+        });
+        if (step.id == study.paceSetterNodeId) {
+          _paceSetterLanes[study.id] = lane;
+        }
+      }
+    }
+  }
 
   void _schedule(
     DateTime at,
     _EventKind kind, {
-    String? key,
-    String? orderId,
+    SimStudy? study,
+    SimOrder? order,
     int? index,
+    _Server? server,
   }) => _queue.add(
-    _Event(at, kind, _seq++, key: key, orderId: orderId, index: index),
+    _Event(
+      at,
+      kind,
+      _seq++,
+      study: study,
+      order: order,
+      index: index,
+      server: server,
+    ),
   );
 
   // --- Release ---------------------------------------------------------------
@@ -599,7 +786,7 @@ class _Engine {
       if (resumes == null) {
         _cadenceEnded[study.id] = _now;
       } else {
-        _schedule(resumes, _EventKind.slot, key: study.id);
+        _schedule(resumes, _EventKind.slot, study: study);
       }
       return;
     }
@@ -644,7 +831,7 @@ class _Engine {
       _released[order.id] = _now;
       // **The takt it opened under, fixed here and never read again** (§7.9).
       _takt[order.id] = study.taktKeyAt(_now);
-      _schedule(_now, _EventKind.arrive, key: study.id, orderId: order.id, index: 0);
+      _schedule(_now, _EventKind.arrive, study: study, order: order, index: 0);
     }
 
     // The next slot comes whether this one was used or not — strict takt slots,
@@ -658,7 +845,7 @@ class _Engine {
         // unused, and there is no cadence left to bring one round.
         _cadenceEnded[study.id] = _now;
       } else {
-        _schedule(next, _EventKind.slot, key: study.id);
+        _schedule(next, _EventKind.slot, study: study);
       }
     }
   }
@@ -695,28 +882,8 @@ class _Engine {
 
   // --- Movement --------------------------------------------------------------
 
-  /// How many orders are standing in the queue of [targetId].
-  ///
-  /// **By target, across every study.** This counted `(study, stepIndex)` and so
-  /// gave two lines feeding CLAD07 a floor space each. Counting by target is
-  /// what makes a shared queue actually shared: an order from line B fills a
-  /// slot line A can then not have, which is the contention §7.7 exists to
-  /// model.
-  ///
-  /// Counted off `_waiting` rather than tracked separately, because that list
-  /// *is* the queue: an order is in it from the moment it enters until a server
-  /// pulls it out. A second counter would be a second truth to keep in step, and
-  /// the run is small enough that scanning is not the cost — the events are
-  /// (§16.9).
-  int _queued(String targetId) =>
-      _waiting.where((w) => w.lane.targetId == targetId).length;
-
-  /// Whether the queue in front of [stepIndex] has room for one more.
-  bool _hasRoom(SimStudy study, int stepIndex) {
-    final queue = study.nodes[stepIndex].queue;
-    final capacity = queue.capacity;
-    return capacity == null || _queued(queue.targetId) < capacity;
-  }
+  /// The queue in front of [step] (§5.5).
+  _Lane _laneOf(SimStep step) => _lanes[step.queue.targetId]!;
 
   /// The first step [order] lands on when it is released — not necessarily
   /// node 0, since §8.1 skips the steps its part does not visit.
@@ -737,26 +904,17 @@ class _Engine {
   /// someone types one.
   bool _gateIsFull(SimStudy study, SimOrder order, SimTakt? takt) {
     if (_entry(study, order, takt) case final first?
-        when !_hasRoom(study, first)) {
+        when !_laneOf(study.nodes[first]).hasRoom) {
       return true;
     }
-    final pacemaker = _paceSetterIndex(study);
-    return pacemaker != null && !_hasRoom(study, pacemaker);
-  }
-
-  /// Where the pacemaker sits in the flow, or null when the study names none.
-  int? _paceSetterIndex(SimStudy study) {
-    final nodeId = study.paceSetterNodeId;
-    if (nodeId == null) return null;
-    final index = study.nodes.indexWhere((n) => n.id == nodeId);
-    return index < 0 ? null : index;
+    return !(_paceSetterLanes[study.id]?.hasRoom ?? true);
   }
 
   /// The next step [order] must visit from [from] on, or null when it has
   /// finished the flow.
   ///
   /// Buffers still cost nothing to pass through (§2.12): what they cost is
-  /// *room*, and that is charged by [_hasRoom] at the step they feed rather
+  /// *room*, and that is charged by [_Lane.hasRoom] at the step they feed rather
   /// than as a delay here.
   ///
   /// **A step worth zero to this order is not a step it visits** (§8.1). Zero
@@ -769,12 +927,10 @@ class _Engine {
   /// CEU30 on a chart of a line that runs CEU30 first.
   ///
   /// **Judged under [takt], because zero-ness is not a property of the step.**
-  /// `processTimeFor` prefers `balancedProcessTimes[takt]` over the part's own
-  /// figure, and §7.4's rebalance is free to empty a workcenter out of a routing
-  /// at one takt and fill it at another — §7.9 measured exactly that, CEU32 at
-  /// 0.0 h under a five-day takt and busy under four. So the takt an order
-  /// opened under decides which steps it has, and it is fixed for that order's
-  /// whole journey (§7.9).
+  /// `orderWork` prefers `balancedWork[takt]` over the part's own figure, and
+  /// §7.4's rebalance is free to empty a workcenter out of a routing at one takt
+  /// and fill it at another (§7.9). So the takt an order opened under decides
+  /// which steps it has, and it is fixed for that order's whole journey (§7.9).
   ///
   /// **A blank is a zero, since §9.7.** It used to be returned rather than
   /// skipped: null meant "the part is missing a figure it needs", [_admit]
@@ -795,20 +951,19 @@ class _Engine {
   int? _nextStep(SimStudy study, SimOrder order, SimTakt? takt, int from) {
     final part = study.parts[order.partId];
     for (var index = from; index < study.nodes.length; index++) {
-      final perPiece = study.nodes[index].processTimeFor(
+      final work = study.nodes[index].orderWork(
         order.partId,
         part,
+        batchSize: order.batchSize,
         takt: takt,
       );
-      if (perPiece != null && perPiece > Duration.zero) return index;
+      if (work != null && work > Duration.zero) return index;
     }
     return null;
   }
 
-  void _onArrive(_Event event) {
-    final study = _studyById(event.key!);
-    final order = _orders['${study.id}/${event.orderId}']!;
-    final index = _nextStep(study, order, _takt[order.id], event.index!);
+  void _onArrive(SimStudy study, SimOrder order, int from) {
+    final index = _nextStep(study, order, _takt[order.id], from);
 
     if (index == null) {
       _deliver(study, order);
@@ -823,12 +978,13 @@ class _Engine {
   /// The caller has already established there is room; this is the write.
   void _admit(SimStudy study, SimOrder order, int index) {
     final step = study.nodes[index];
-    final perPiece = step.processTimeFor(
+    final work = step.orderWork(
       order.partId,
       study.parts[order.partId],
+      batchSize: order.batchSize,
       takt: _takt[order.id],
     );
-    if (perPiece == null) {
+    if (work == null) {
       // **Unreachable through [_nextStep], which skips a blank as a zero
       // (§9.7).** Kept as the guard it always was rather than removed: nothing
       // else may call this with a step the part has no figure for, and a
@@ -836,17 +992,25 @@ class _Engine {
       return;
     }
 
-    _waiting.add(
+    _enqueue(
       _Waiting(
         study: study,
         order: order,
         nodeIndex: index,
         step: step,
         since: _now,
-        perPiece: perPiece,
-        lane: step.queue,
+        work: work,
+        lane: _laneOf(step),
       ),
     );
+  }
+
+  /// Stands [waiting] in its lane, and has every server that could take it
+  /// looked at.
+  void _enqueue(_Waiting waiting) {
+    waiting.entered = _entries++;
+    waiting.lane.orders.add(waiting);
+    _toVisit.addAll(waiting.lane.servers);
   }
 
   void _deliver(SimStudy study, SimOrder order) {
@@ -861,28 +1025,23 @@ class _Engine {
   /// Free servers are tried in a deterministic order — least busy first, then
   /// by name — which is §3.1's pool tie-break: whichever member frees first
   /// takes the order, and a genuine tie goes to the least utilised.
+  ///
+  /// **Only the servers something has happened to** ([_toVisit]), so an event
+  /// costs what it touches rather than the size of the plant (§14).
   void _settle() {
-    var progressed = true;
-    while (progressed) {
-      progressed = false;
-
+    while (_roomMade || _toVisit.isNotEmpty) {
       // **Unload before dispatching.** Taking an order out of a lane is what
       // makes room in it, so a workcenter blocked on that lane can move the moment
       // the pick happens — and it must be offered the space before the next
       // order is admitted, or a jam would clear only when something else
       // happened to arrive. Held in the same settle loop as dispatch so one
       // release can cascade back up a line of blocked workcenters at one instant.
-      for (final server in _servers.values.toList()) {
-        if (server.blockedSince == null) continue;
-        final waiting = _running[server.id];
-        if (waiting == null) continue;
-        _tryUnload(server, waiting);
-        if (server.blockedSince == null) progressed = true;
+      if (_roomMade) {
+        _roomMade = false;
+        _unloadBlocked();
       }
 
-      final idle = _servers.values
-          .where((s) => s.isIdle && !s.dead)
-          .toList()
+      final idle = _toVisit.where((s) => s.isIdle && !s.dead).toList()
         ..sort((a, b) {
           final busy = a.busy.compareTo(b.busy);
           if (busy != 0) return busy;
@@ -892,42 +1051,61 @@ class _Engine {
           // genuine tie between them being resolved by map order (§4.4).
           return a.id.compareTo(b.id);
         });
-
-      for (final server in idle) {
-        if (!_waiting.any((w) => w.step.candidates.contains(server.workcenter.id))) {
-          continue;
-        }
-
-        var window = server.window;
-        if (window == null || !window.end.isAfter(_now)) {
-          window = server.workcenter.calendar.openWindowFrom(_now);
-          if (window == null) {
-            // Never opens again — recorded once rather than rediscovered on
-            // every pass.
-            server.dead = true;
-            continue;
-          }
-          server.window = window;
-        }
-
-        final openAt = window.start;
-        if (openAt.isAfter(_now)) {
-          // Not open yet. Decide *then* rather than committing now, so an order
-          // arriving overnight is not beaten to the shift by one that happened
-          // to be queued first.
-          if (server.wakeAt != openAt) {
-            server.wakeAt = openAt;
-            _schedule(openAt, _EventKind.wake, key: server.id);
-          }
-          continue;
-        }
-
-        final chosen = _pick(server);
-        if (chosen == null) continue;
-        _start(server, chosen);
-        progressed = true;
-      }
+      _toVisit.clear();
+      idle.forEach(_offerWork);
     }
+  }
+
+  /// Offers the room that has been made to whoever has been blocked longest
+  /// (§5.5).
+  ///
+  /// **By [_Server.blockedSince], then server id.** Several servers can be
+  /// blocked on one lane and one slot frees for one of them. It used to go to
+  /// whichever workcenter the plant happened to be loaded with first, so an
+  /// order finished on Monday could be passed by one finished on Tuesday, and
+  /// nothing on screen could say why (§4.4).
+  void _unloadBlocked() {
+    final longestFirst = _blocked.toList()
+      ..sort((a, b) {
+        final since = a.blockedSince!.compareTo(b.blockedSince!);
+        return since != 0 ? since : a.id.compareTo(b.id);
+      });
+    for (final server in longestFirst) {
+      _tryUnload(server, _running[server.id]!);
+    }
+  }
+
+  /// Has an idle [server] take its next order, or book a wake for when its
+  /// shift opens.
+  void _offerWork(_Server server) {
+    final chosen = _pick(server);
+    if (chosen == null) return;
+
+    var window = server.window;
+    if (window == null || !window.end.isAfter(_now)) {
+      window = server.workcenter.calendar.openWindowFrom(_now);
+      if (window == null) {
+        // Never opens again — recorded once rather than rediscovered on
+        // every pass.
+        server.dead = true;
+        return;
+      }
+      server.window = window;
+    }
+
+    final openAt = window.start;
+    if (openAt.isAfter(_now)) {
+      // Not open yet. Decide *then* rather than committing now, so an order
+      // arriving overnight is not beaten to the shift by one that happened
+      // to be queued first.
+      if (server.wakeAt != openAt) {
+        server.wakeAt = openAt;
+        _schedule(openAt, _EventKind.wake, server: server);
+      }
+      return;
+    }
+
+    _start(server, chosen);
   }
 
   /// The order this server takes next, by the rule of the lane it is taking it
@@ -936,88 +1114,26 @@ class _Engine {
   /// **The comparator comes from the queue, not from the machine.** A server may
   /// be a candidate for its own step and for a pool's, so it can face two
   /// queues; each is governed by the lane in front of *it*, and the two are
-  /// compared only after their own rules have chosen a head. Ordering stays
-  /// total because a step has at most one lane (§5.1) and a lane has one rule.
+  /// compared only after their own rules have chosen a head.
+  ///
+  /// **Between two heads it is the rule all its lanes share, and arrival when
+  /// they do not share one** ([_Server.betweenHeads]). Under two rules neither may
+  /// speak for the other's order, and an order that has waited longer is an
+  /// answer both lanes can give.
   _Waiting? _pick(_Server server) {
     _Waiting? best;
-    for (final candidate in _waiting) {
-      if (!candidate.step.candidates.contains(server.workcenter.id)) continue;
-      if (best == null || _prefers(candidate, best, _ruleFor(candidate))) {
-        best = candidate;
-      }
+    for (final lane in server.lanes) {
+      if (lane.orders.isEmpty) continue;
+      final head = lane.orders.first;
+      if (best == null || server.betweenHeads(head, best) < 0) best = head;
     }
     return best;
   }
 
-  /// How the lane this order stands in actually dispatches (§7.4).
-  ///
-  /// **[SimQueue.effectiveRule], which is where the FIFO default now lives**
-  /// (v28). It used to be applied when the project was loaded, which erased the
-  /// difference between a lane someone typed FIFO on and one nobody typed
-  /// anything on before the run could copy it in. The engine is the only reader
-  /// that wants the default, so it is the only one that applies it.
-  DispatchRule _ruleFor(_Waiting waiting) => waiting.lane.effectiveRule;
-
-  /// Whether [a] should run before [b] under [rule] (§7.4).
-  ///
-  /// Each rule adds its own first key; all of them fall through to arrival,
-  /// then **need date**, then sequence number, so contention between two
-  /// studies over a shared workcenter is reproducible.
-  ///
-  /// **The need date refills the slot study priority held** (#6, v28). Priority
-  /// sat here, below arrival, which is why it could never expedite anything:
-  /// two orders reaching a workcenter at different times never get this far. What
-  /// the slot actually decides is a *tie* on arrival — 78 of them in the live
-  /// database's 189,623 step rows, and **27 were settled by comparing two
-  /// UUIDs**, so *"why did this order go first?"* was unanswerable a third of
-  /// the time.
-  ///
-  /// It is a **no-op on an EDD lane**, where the need date is already the first
-  /// key, and on every pair that does not tie on arrival. So it fires exactly
-  /// where FIFO, LIFO and SPT have nothing left to say, and makes the answer a
-  /// planner's sentence: *"both hit CEU27 at 09:00; that one was due first."*
-  ///
-  /// The cost, stated plainly: a FIFO lane is no longer purely FIFO in its
-  /// residue. Accepted, because that residue is a UUID today, which is not FIFO
-  /// either — and §4.4 wants a run's output explicable, not merely repeatable.
-  /// *Rejected: the study name*, which is editable, so fixing a typo in
-  /// `Célula 11C` could silently reorder a run.
-  bool _prefers(_Waiting a, _Waiting b, DispatchRule rule) {
-    switch (rule) {
-      case DispatchRule.earliestDueDate:
-        final due = a.order.needDate.compareTo(b.order.needDate);
-        if (due != 0) return due < 0;
-      case DispatchRule.shortestProcessing:
-        final work = a.work.compareTo(b.work);
-        if (work != 0) return work < 0;
-      case DispatchRule.lifo:
-        // **The one rule that inverts the fall-through rather than adding a
-        // key.** Every other rule breaks ties by arrival ascending; a stack is
-        // arrival descending, so the last order to reach the queue is the one
-        // on top of it.
-        final last = b.since.compareTo(a.since);
-        if (last != 0) return last < 0;
-      case DispatchRule.fifo:
-        break;
-    }
-
-    final arrival = a.since.compareTo(b.since);
-    if (arrival != 0) return arrival < 0;
-
-    final due = a.order.needDate.compareTo(b.order.needDate);
-    if (due != 0) return due < 0;
-
-    final sequence = a.order.sequence.compareTo(b.order.sequence);
-    if (sequence != 0) return sequence < 0;
-
-    // Two orders of one study cannot share a sequence number, so this only
-    // separates orders of two studies that tied on arrival and are due the
-    // same day.
-    return a.order.id.compareTo(b.order.id) < 0;
-  }
-
   void _start(_Server server, _Waiting waiting) {
-    _waiting.remove(waiting);
+    // [waiting] is the head of its lane: that is the only order [_pick] offers.
+    if (!waiting.lane.hasRoom) _roomMade = true;
+    waiting.lane.orders.removeFirst();
 
     final schedule = server.workcenter.schedule;
     final availability = schedule.availabilityOn(_now);
@@ -1048,24 +1164,24 @@ class _Engine {
     // start is set up for nothing.
     final repeated = server.lastPartId == waiting.order.partId;
 
-    final changeover =
-        (server.teardownOwed?.teardownAt(productiveDay, repeated: repeated) ??
-            Duration.zero) +
-        waiting.step.setupAt(productiveDay, repeated: repeated);
+    // **Availability is charged on it as it is on the work** (§4.4): both spend
+    // the hours this server can be used. That is once in every unit, because
+    // `days` above only says how many usable hours were typed. Rework attaches to
+    // the part's work only.
+    final changeover = effectiveChangeover(
+      changeover:
+          (server.teardownOwed?.teardownAt(productiveDay, repeated: repeated) ??
+              Duration.zero) +
+          waiting.step.setupAt(productiveDay, repeated: repeated),
+      availability: availability,
+    );
 
-    // **Availability no longer derates the changeover.** It is applied exactly
-    // once (§6.1), and since v17 it is applied inside `days` — a setup typed in
-    // productive days has already had the loss taken out of the day it is
-    // measured in, so derating the result as well would count it twice, which is
-    // the trap §6.1 warns about from the capacity side. Rework attaches to the
-    // part's work only.
     // Kept apart from the changeover rather than only summed, because the work
     // is what §7.4's balance moves between workcenters and a run had no way to
     // state it: the step rows bracket the work on the calendar, so a bigger
     // share and a longer weekend look identical (§7.10, v21).
     final work = effectiveProcessTime(
-      processTimePerPiece: waiting.perPiece,
-      batchSize: waiting.order.batchSize,
+      work: waiting.work,
       availability: availability,
       rework: schedule.reworkOn(_now),
       operators: operators,
@@ -1083,8 +1199,7 @@ class _Engine {
     // `processStart → processEnd`, which is what the Gantt draws and what
     // `busyByWorkcenter` sums, so nothing that measures occupancy reads this.
     final labour = effectiveProcessTime(
-      processTimePerPiece: waiting.perPiece,
-      batchSize: waiting.order.batchSize,
+      work: waiting.work,
       availability: availability,
       rework: schedule.reworkOn(_now),
     );
@@ -1092,8 +1207,7 @@ class _Engine {
     // back out of `work`: the two differ by a rounding otherwise, and a stacked
     // bar whose segments do not sum to the whole is the §7.6 failure again.
     final labourBeforeRework = effectiveProcessTime(
-      processTimePerPiece: waiting.perPiece,
-      batchSize: waiting.order.batchSize,
+      work: waiting.work,
       availability: availability,
     );
     final occupancy = work + changeover;
@@ -1103,7 +1217,7 @@ class _Engine {
       end = server.workcenter.calendar.advance(_now, occupancy);
     } on StateError {
       server.dead = true;
-      _waiting.add(waiting);
+      _enqueue(waiting);
       return;
     }
 
@@ -1134,10 +1248,10 @@ class _Engine {
         // new rule can be checked against what it did.
         //
         // **For the whole crew** at an operator-paced workcenter (§7.5): the
-        // setup holds the workcenter for as long as it was typed, and nobody on
-        // the crew can start the next order until it is over. So it spends that
-        // time once per person, which is the unit `processSeconds` and the
-        // capacity are both in. `occupancy` above keeps the typed time.
+        // setup holds the workcenter, and nobody on the crew can start the next
+        // order until it is over. So it spends that time once per person, which
+        // is the unit `processSeconds` and the capacity are both in. `occupancy`
+        // above counts it once.
         changeoverSeconds: (changeover * operators).inSeconds,
         processSecondsBeforeRework: labourBeforeRework.inSeconds,
         // And what the work itself cost, which is the half §7.4 moves and the
@@ -1146,24 +1260,16 @@ class _Engine {
         processSeconds: labour.inSeconds,
         // The lane it was pulled out of, so the run can say where it stood
         // without joining back to a flow that may have been edited (§7.10).
-        laneNodeId: waiting.lane.targetId,
+        laneNodeId: waiting.lane.queue.targetId,
       ),
     );
 
-    _schedule(end, _EventKind.finish, key: server.id);
+    _schedule(end, _EventKind.finish, server: server);
   }
 
   /// A server has finished. It puts the order down if it can, and holds it if
   /// it cannot (§5.5).
-  void _onFinish(String serverId) {
-    final server = _servers[serverId]!;
-    final waiting = _running[serverId];
-    if (waiting == null) {
-      server.busyUntil = null;
-      return;
-    }
-    _tryUnload(server, waiting);
-  }
+  void _onFinish(_Server server) => _tryUnload(server, _running[server.id]!);
 
   /// Moves the order a server has finished on to its next queue, or blocks.
   ///
@@ -1184,8 +1290,9 @@ class _Engine {
     // Nothing ahead: the flow is finished and the customer is an unlimited
     // sink, so the last workcenter can never block. That is also why a linear
     // spine cannot deadlock — the head of the chain always drains (§5.1).
-    if (next != null && !_hasRoom(study, next)) {
+    if (next != null && !_laneOf(study.nodes[next]).hasRoom) {
       server.blockedSince ??= _now;
+      _blocked.add(server);
       return;
     }
 
@@ -1193,12 +1300,14 @@ class _Engine {
       final held = _now.difference(since);
       server.blocked += held;
       server.blockedSince = null;
+      _blocked.remove(server);
       _recordHeld(server, held);
     }
 
     _running.remove(server.id);
     _rowOfServer.remove(server.id);
     server.busyUntil = null;
+    _toVisit.add(server);
 
     if (next == null) {
       _deliver(study, waiting.order);
@@ -1281,6 +1390,11 @@ class _Engine {
     // utilised, and a denominator counting one clock would report it at 200 %.
     // Asked once per workcenter rather than once per server — the calendar walk is
     // the expensive part (§16.9) and every unit of a workcenter shares one.
+    //
+    // **And every workcenter shares its midnights**: fifty calendars over twenty
+    // years are asked about the same seven thousand dates.
+    final dates = LocalDates();
+
     /// What a workcenter offers between two instants, in the unit its pacing
     /// measures capacity in (§7.5, v30).
     ///
@@ -1300,8 +1414,8 @@ class _Engine {
       DateTime to,
       int units,
     ) => workcenter.labourPaced
-        ? workcenter.calendar.operatorTimeBetween(from, to)
-        : workcenter.calendar.openTimeBetween(from, to) * units;
+        ? workcenter.calendar.operatorTimeBetween(from, to, dates: dates)
+        : workcenter.calendar.openTimeBetween(from, to, dates: dates) * units;
 
     // **One workcenter set, and it is a union** (phase 9). This used to be
     // [workcenters] — what the routings reach — so capacity existed only where
@@ -1326,7 +1440,8 @@ class _Engine {
         // count the machine's clock. Occupation asks the other question and
         // gets the other unit, in the monthly rows below.
         open[entry.key] =
-            entry.value.calendar.openTimeBetween(start, _now) * units;
+            entry.value.calendar.openTimeBetween(start, _now, dates: dates) *
+            units;
       } on StateError {
         open[entry.key] = Duration.zero;
       }
@@ -1361,10 +1476,10 @@ class _Engine {
         to0 = DateTime(last.year, last.month, last.day + 1);
       }
       final months = <DateTime, Duration>{};
-      for (var month = DateTime(from0.year, from0.month);
+      for (var month = dates.monthStart(from0.year, from0.month);
           month.isBefore(to0);
-          month = DateTime(month.year, month.month + 1)) {
-        final next = DateTime(month.year, month.month + 1);
+          month = dates.monthStart(month.year, month.month + 1)) {
+        final next = dates.monthStart(month.year, month.month + 1);
         final from = month.isBefore(from0) ? from0 : month;
         final to = next.isAfter(to0) ? to0 : next;
         if (!to.isAfter(from)) continue;
@@ -1428,6 +1543,11 @@ class _Engine {
       orders: outcomes,
       emptySlots: _empties,
       cadenceEndedByStudy: Map.unmodifiable(_cadenceEnded),
+      theoreticalByOrder: theoreticalLeadTimes(
+        outcomes: outcomes,
+        studies: studies,
+        workcenters: capacityWorkcenters,
+      ),
       busyByWorkcenter: busy,
       openByWorkcenter: open,
       openByWorkcenterMonth: openByMonth,
@@ -1446,14 +1566,16 @@ class _Engine {
             capacity: entry.value.node.queue.capacity,
           ),
       ],
-      // Whatever is still standing in a lane. `_waiting` is the queue itself,
-      // so what is left in it at the end is exactly what never got pulled.
+      // Whatever is still standing in a lane, in the order it queued: what is
+      // left at the end is exactly what never got pulled.
       openLaneVisits: [
-        for (final waiting in _waiting)
+        for (final waiting in [
+          for (final lane in _lanes.values) ...lane.orders.items,
+        ]..sort((a, b) => a.entered.compareTo(b.entered)))
           SimOpenLaneVisit(
             studyId: waiting.study.id,
             orderId: waiting.order.id,
-            laneNodeId: waiting.lane.targetId,
+            laneNodeId: waiting.lane.queue.targetId,
             stepNodeId: waiting.step.id,
             enteredAt: waiting.since,
           ),

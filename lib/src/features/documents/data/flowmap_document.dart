@@ -125,7 +125,7 @@ class FlowmapDocument {
     add(manifestEntry, manifest.toJson());
     add(plantEntry, plant);
     add(projectEntry, project);
-    return Uint8List.fromList(ZipEncoder().encode(archive)!);
+    return Uint8List.fromList(ZipEncoder().encode(archive));
   }
 
   /// Reads the manifest **alone**, without parsing the payloads.

@@ -301,6 +301,8 @@ class _DemandTaktCard extends StatelessWidget {
                   format(view.available),
                 ),
                 if (view.paceSetterLabourPaced) l10n.summaryPaceSetterClock,
+                if (view.paceSetterIsOneOfSeveral)
+                  l10n.summaryPaceSetterOneMachine,
               ].join(' '),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.outline,

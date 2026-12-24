@@ -12,7 +12,9 @@ library;
 import '../../../data/database/database.dart';
 import '../../calendar/application/shift_pattern_spec.dart' show dateOnly;
 import '../../demand/application/demand_table.dart';
+import '../../demand/application/mm3.dart' show mm3StepsOf, partEquivalence;
 import '../../flow/application/flow_view.dart';
+import '../../flow/application/takt_balance.dart' show OrderLot, withRework;
 import '../../schedules/application/takt_schedule.dart';
 
 /// One workcenter or pool's load in the viewed period (DESIGN.md §8.1, §8.3).
@@ -32,7 +34,6 @@ class TargetOccupation {
     required this.operatorsAllocated,
     required this.partsWithoutTimes,
     this.labourPaced = false,
-    this.crew = 1,
   });
 
   final String targetId;
@@ -42,7 +43,8 @@ class TargetOccupation {
   final int visits;
 
   /// `Σ part_pt × batch × (1 + rework)` over the orders due in the period, once
-  /// per visit. Availability is **not** applied here — it is in
+  /// per visit — each order's balanced share where the step is in a run of like
+  /// machines (§6.2.1). Availability is **not** applied here — it is in
   /// [availableProductive], and applying it twice is §4.4's oldest trap.
   final Duration work;
 
@@ -51,8 +53,12 @@ class TargetOccupation {
   /// charged rather than ignored.
   final int changeovers;
 
-  /// What those cost, in the unit of [availableProductive]: the time they hold
-  /// the workcenter, times [crew].
+  /// What those cost, in the unit of [availableProductive]: **usable hours**, as
+  /// typed, once per person where [labourPaced].
+  ///
+  /// Not how long they hold the workcenter, which is longer by its availability
+  /// (§4.4). A run stores that, against hours that are longer in the same
+  /// proportion, so the two occupations agree.
   final Duration changeoverTime;
 
   /// `open time across the span × availability` — the hours the workcenter can
@@ -65,16 +71,6 @@ class TargetOccupation {
   /// Whether the operators set the pace here, which is what makes this row's
   /// hours operator-hours (§7.5).
   final bool labourPaced;
-
-  /// The people each open hour of [availableProductive] is counted for — see
-  /// [FlowStepView.crewInPeriod]. 1 unless [labourPaced].
-  final double crew;
-
-  /// [availableProductive] on the clock: how long the workcenter is open, however
-  /// many people stand at it. What a takt is measured in (§8.2).
-  Duration get availableClock => Duration(
-    microseconds: (availableProductive.inMicroseconds / crew).round(),
-  );
 
   /// The crew the schedule buys per day: `1/1/1` is three.
   final int operatorsAllocated;
@@ -126,6 +122,7 @@ class DemandTaktView {
     required this.paceSetterTitle,
     required this.paceSetterWorkingDay,
     required this.paceSetterLabourPaced,
+    required this.paceSetterIsOneOfSeveral,
     required this.available,
     required this.orders,
     required this.equivalents,
@@ -141,15 +138,19 @@ class DemandTaktView {
   /// is, so the two figures differ and the page has to say why.
   final bool paceSetterLabourPaced;
 
-  /// Available productive time at the pace-setter across the period, on the
-  /// clock (§8.2).
+  /// Whether its row adds up several machines, a pool's or a workcenter's own
+  /// units, where [available] is one of them. The page says that too.
+  final bool paceSetterIsOneOfSeveral;
+
+  /// Productive time of **one machine** at the pace-setter across the period, on
+  /// the clock (§8.2).
   final Duration available;
 
   /// Orders with a need date in the period.
   final int orders;
 
-  /// `Σ eq(part, flow) × batch` over those orders — the demand measured in
-  /// takts rather than in units.
+  /// `Σ eq(part, flow) × batch` over those orders, rework in it (§6.2) — the
+  /// demand measured in takts rather than in units.
   final double equivalents;
 
   /// The line's configured takt, resolved at the pace-setter so all three
@@ -157,13 +158,16 @@ class DemandTaktView {
   final Duration? configured;
 
   /// What a visitor expects: time available divided by units wanted.
-  Duration? get raw => orders == 0
+  ///
+  /// Null, as [adjusted] is, where the machine it is measured at has no hours in
+  /// the period: a pool can be the busiest on its other members' alone.
+  Duration? get raw => orders == 0 || available == Duration.zero
       ? null
       : Duration(seconds: available.inSeconds ~/ orders);
 
   /// What actually matters under a mixed part mix: an order worth two takts of
   /// work counts twice.
-  Duration? get adjusted => equivalents <= 0
+  Duration? get adjusted => equivalents <= 0 || available == Duration.zero
       ? null
       : Duration(seconds: (available.inSeconds / equivalents).round());
 }
@@ -238,6 +242,17 @@ SummaryView buildSummary({
     (byTarget[targetId] ??= []).add(step);
   }
 
+  // **The split the map draws and the run makes** (§6.2.1), one per part and
+  // batch: a lot of ten fills the first of a run of like machines no further than
+  // a lot of one does. Kept because a month of orders repeats a few of them.
+  final splits = <OrderLot, Map<String, Duration>>{};
+  Map<String, Duration> workOf(DemandOrder order) =>
+      splits[(partId: order.partId, batchSize: order.batchSize)] ??= flow
+          .orderWork(
+            demand.times[order.partId] ?? const {},
+            batchSize: order.batchSize,
+          );
+
   final targets = <TargetOccupation>[];
   for (final entry in byTarget.entries) {
     final targetId = entry.key;
@@ -258,14 +273,12 @@ SummaryView buildSummary({
       var orderWork = Duration.zero;
       var costedEvery = true;
       for (final step in steps) {
-        final stored = demand.times[order.partId]?[step.node.id];
-        if (stored == null) {
+        final share = workOf(order)[step.id];
+        if (share == null) {
           costedEvery = false;
           continue;
         }
-        orderWork +=
-            Duration(seconds: (stored.inSeconds * (1 + rework)).round()) *
-            order.batchSize;
+        orderWork += withRework(share, rework);
       }
       // **A part is reported once if any of its visits is uncosted**, not only
       // when all of them are: a second pass nobody has typed a time for is
@@ -283,7 +296,8 @@ SummaryView buildSummary({
     // **A blank and a zero both say the part does not go there** (§9.7), which is
     // the engine's own test for a step it skips. So neither pays a changeover at
     // that step, and a part with no time at any step here never came between the
-    // orders either side of it.
+    // orders either side of it. A step the balance has emptied is the same to the
+    // engine, so it is asked of the share rather than of the measurement.
     //
     // **No previous order counts as a change**, which is the engine's rule since
     // v17: an empty workcenter is set up for nothing. Only the very first order of
@@ -292,10 +306,10 @@ SummaryView buildSummary({
     var changeoverTime = Duration.zero;
     String? previousPart;
     for (final order in orders) {
-      final times = demand.times[order.partId];
+      final work = workOf(order);
       final visited = [
         for (final step in steps)
-          if ((times?[step.node.id] ?? Duration.zero) > Duration.zero) step,
+          if ((work[step.id] ?? Duration.zero) > Duration.zero) step,
       ];
       if (visited.isEmpty) continue;
       if (dueInPeriod(order)) {
@@ -328,7 +342,6 @@ SummaryView buildSummary({
         operatorsAllocated: first.operatorsAllocated,
         partsWithoutTimes: missing,
         labourPaced: first.labourPaced,
-        crew: first.crewInPeriod,
       ),
     );
   }
@@ -363,6 +376,8 @@ SummaryView buildSummary({
 /// time between two orders and the configured one is resolved against this
 /// workcenter's working day, so dividing operator-hours by orders would show a
 /// crew of three a takt three times too long.
+///
+/// **And one machine's, however many share the load** ([_machineTime]).
 DemandTaktView? _demandTakt({
   required FlowView flow,
   required DemandTable demand,
@@ -375,28 +390,35 @@ DemandTaktView? _demandTakt({
     (s) => demandTargetOf(s.node) == paceSetter.targetId,
   );
 
-  final yardstick = flow.equivalentProcessTime.inSeconds;
+  final steps = mm3StepsOf(flow);
   var equivalents = 0.0;
   for (final order in orders) {
-    if (yardstick == 0) break;
-    var work = 0.0;
-    for (final column in demand.columns) {
-      final stored = demand.timeFor(order.partId, column.nodeId);
-      if (stored != null) work += stored.inSeconds;
-    }
-    equivalents += work / yardstick * order.batchSize;
+    final each = partEquivalence(demand.times[order.partId], steps);
+    equivalents += (each ?? 0) * order.batchSize;
   }
+
+  final machine = _machineTime(step);
+  final all = step.capacityInPeriod * (1 / step.crewInPeriod);
 
   return DemandTaktView(
     paceSetterTitle: paceSetter.title,
     paceSetterWorkingDay: step.productivePerWorkingDay,
     paceSetterLabourPaced: paceSetter.labourPaced,
-    available: paceSetter.availableClock,
+    // To the second, because dividing the crew back out rounds.
+    paceSetterIsOneOfSeveral: all - machine >= const Duration(seconds: 1),
+    available: machine,
     orders: orders.length,
     equivalents: equivalents,
     configured: _configuredTakt(flow.takt, step.productivePerWorkingDay),
   );
 }
+
+/// The time the demand takt divides, at the pace setter [step].
+///
+/// **One machine's: the one its configured takt is resolved at** (§8.2, #70).
+/// The two are read against each other, and a pool of three gave three times the
+/// hours against one machine's takt, so it looked three times as easy as it was.
+Duration _machineTime(FlowStepView step) => step.productiveInPeriod;
 
 Duration? _configuredTakt(TaktPeriodSpec? takt, Duration productivePerDay) =>
     takt?.equivalentAt(productivePerDay);

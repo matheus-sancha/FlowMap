@@ -567,10 +567,10 @@ class AppDatabase extends _$AppDatabase {
         // `changeover_seconds` was canonical seconds and `seconds` is a literal
         // TaktUnit that resolves identically at every workcenter (§6.1), so this
         // preserves the typed figure exactly. What it does not preserve is the
-        // charge: §7.6 stops derating setup by availability in the same round,
-        // so a 90-minute setup on a 74 % workcenter occupies 90 minutes rather than
-        // 121.6. That is the point of the change and it is why every stored run
-        // is invalidated by it.
+        // charge: v17 also stopped derating setup by availability, so a
+        // 90-minute setup on a 74 % workcenter went from occupying 121.6 minutes to
+        // 90, which is why every stored run was invalidated. #70 put the 121.6
+        // back (§4.4), and this migration has no part in that.
         //
         // **A zero carries as null, not as zero.** They mean the same thing —
         // nothing charged — and null is what an untouched node reads as, so the
