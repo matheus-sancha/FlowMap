@@ -1163,7 +1163,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get stepEquivalentHelp =>
-      'O takt próprio desta etapa, usado pelo equivalente do fluxo no lugar do takt da linha. Onde centros de trabalho vizinhos do mesmo tipo dividem o seu trabalho, este também é preenchido até ele, no mapa, no Resumo e em uma corrida. Deixe em branco para seguir o takt da linha. Preencha quando um takt inteiro distorceria o balanceamento — uma inspeção que vale só uma fração dele. Dias são dias produtivos deste centro de trabalho, então 1 dia equivale a um dia de takt.';
+      'O takt próprio desta etapa, usado pelo equivalente do fluxo no lugar do takt da linha. Onde centros de trabalho vizinhos do mesmo tipo dividem o seu trabalho, este também é preenchido até ele, no mapa, no Resumo e em uma corrida, a menos que seja o último deles, que fica com o resto. Deixe em branco para seguir o takt da linha. Preencha quando um takt inteiro distorceria o balanceamento — uma inspeção que vale só uma fração dele. Dias são dias produtivos deste centro de trabalho, então 1 dia equivale a um dia de takt.';
 
   @override
   String get stepProblemUnbound =>
