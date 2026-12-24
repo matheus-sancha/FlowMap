@@ -1,5 +1,5 @@
 import '../../../data/database/database.dart';
-import '../data/simulation_runs_repository.dart';
+import '../data/stored_run.dart';
 import 'occupation_grid.dart';
 import 'run_filter.dart';
 import 'run_metrics.dart';

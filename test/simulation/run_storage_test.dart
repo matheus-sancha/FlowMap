@@ -10,6 +10,7 @@ import 'package:flowmap/src/features/simulation/application/run_metrics.dart';
 import 'package:flowmap/src/features/simulation/application/sim_model.dart';
 import 'package:flowmap/src/features/simulation/application/sim_result.dart';
 import 'package:flowmap/src/features/simulation/data/simulation_runs_repository.dart';
+import 'package:flowmap/src/features/simulation/data/stored_run.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'run_dump.dart';

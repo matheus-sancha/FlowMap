@@ -17,6 +17,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../diagnostics/application/diagnostics.dart';
 import '../application/occupation_graph.dart';
 import '../application/run_filter.dart';
+import '../application/run_filter_options.dart';
 import '../application/run_report.dart';
 import 'occupation_chart_scale.dart';
 

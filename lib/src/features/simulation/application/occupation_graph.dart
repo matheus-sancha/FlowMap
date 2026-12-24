@@ -10,7 +10,7 @@
 /// Pure and free of Drift, so what a bar means is a unit test.
 library;
 
-import '../data/simulation_runs_repository.dart';
+import '../data/stored_run.dart';
 import 'run_filter.dart';
 import '../../../common/period_granularity.dart';
 

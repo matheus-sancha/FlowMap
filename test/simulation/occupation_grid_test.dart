@@ -11,6 +11,7 @@ import 'package:flowmap/src/features/simulation/application/occupation_grid.dart
 import 'package:flowmap/src/features/simulation/application/run_filter.dart';
 import 'package:flowmap/src/features/simulation/application/sim_model.dart';
 import 'package:flowmap/src/features/simulation/data/simulation_runs_repository.dart';
+import 'package:flowmap/src/features/simulation/data/stored_run.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Demand against capacity, workcenter by workcenter and month by month (§10.3, #9).

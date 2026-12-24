@@ -1,12 +1,16 @@
 import 'package:flowmap/src/common/part_palette.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/enums.dart';
+import 'package:flowmap/src/features/simulation/application/gantt_chart.dart';
+import 'package:flowmap/src/features/simulation/application/gantt_chart_builder.dart';
 import 'package:flowmap/src/features/simulation/application/gantt_layout.dart';
 import 'package:flowmap/src/features/simulation/application/run_metrics.dart';
 import 'package:flowmap/src/features/simulation/application/sim_model.dart'
     show SimWorkcenterPool;
 import 'package:flowmap/src/features/simulation/application/sim_result.dart';
-import 'package:flowmap/src/features/simulation/data/simulation_runs_repository.dart';
+import 'package:flowmap/src/features/simulation/data/stored_run.dart';
+import 'package:flowmap/src/features/simulation/presentation/gantt_labels.dart';
+import 'package:flowmap/src/features/simulation/presentation/gantt_painter.dart';
 import 'package:flowmap/src/features/simulation/presentation/gantt_view.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
 import 'package:flutter/gestures.dart';

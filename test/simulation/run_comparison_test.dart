@@ -2,7 +2,7 @@ import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/simulation/application/run_comparison.dart';
 import 'package:flowmap/src/features/simulation/application/run_metrics.dart';
-import 'package:flowmap/src/features/simulation/data/simulation_runs_repository.dart';
+import 'package:flowmap/src/features/simulation/data/stored_run.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The comparison is arithmetic over two studies' sides of their latest runs,

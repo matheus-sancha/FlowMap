@@ -1,6 +1,6 @@
 import 'package:flowmap/src/features/simulation/application/run_metrics.dart';
 import 'package:flowmap/src/features/simulation/application/sim_result.dart';
-import 'package:flowmap/src/features/simulation/data/simulation_runs_repository.dart';
+import 'package:flowmap/src/features/simulation/data/stored_run.dart';
 
 /// Everything a [StoredRun] says, as lists and maps that compare by value, in
 /// the order it says them.

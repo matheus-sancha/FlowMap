@@ -14,7 +14,7 @@ import '../../flow/application/flow_step_view.dart' show flowStepTitle;
 import '../../flow/application/flow_view_builder.dart' show oneTaktAt;
 import '../../flow/application/takt_balance.dart';
 import '../../schedules/application/takt_schedule.dart';
-import 'engine.dart' show RunPlan;
+import 'run_plan.dart' show RunPlan;
 import 'sim_model.dart';
 
 /// Why a study cannot be run.

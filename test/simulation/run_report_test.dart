@@ -12,6 +12,7 @@ import 'package:flowmap/src/features/simulation/application/run_filter.dart';
 import 'package:flowmap/src/features/simulation/application/run_report.dart';
 import 'package:flowmap/src/features/simulation/application/sim_model.dart';
 import 'package:flowmap/src/features/simulation/data/simulation_runs_repository.dart';
+import 'package:flowmap/src/features/simulation/data/stored_run.dart';
 import 'package:flowmap/src/features/simulation/presentation/run_report_pdf.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
 import 'package:flutter/widgets.dart' show Locale;
