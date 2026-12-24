@@ -4802,9 +4802,9 @@ interrupted run had already dropped — so the replay died before it could reach
 genuinely outstanding. One interrupted upgrade had locked the user out of their own data
 permanently, and no amount of restarting would help.
 
-**Every step now asks the database what it has rather than inferring it from `from`.** `_hasTable`,
-`_hasColumn`, `_ensureTable` and `_ensureColumn` make a step that has already run a no-op instead of
-an error. That also retires the `from >= 2` and `from >= 6` guards this replaces: those were the
+**Every step now asks the database what it has rather than inferring it from `from`.** `hasTable`,
+`hasColumn`, `ensureTable` and `ensureColumn` make a step that has already run a no-op instead of
+an error. They are in `migrations/schema_questions.dart`, beside one file per step. That also retires the `from >= 2` and `from >= 6` guards this replaces: those were the
 same lesson, learned one column at a time and re-derived by hand each time a column was added, and
 they could only ever express what a *complete* earlier upgrade would have left behind.
 
@@ -4891,7 +4891,7 @@ than a decision being re-litigated.
 - **No rebuild, and no hostage.** `simulation_run_orders` is never touched by a `TableMigration`,
   so §16.13's closing warning — every future column on `demand_orders` needs a constant in the v9
   step's `columnTransformer` — does not reach this table. `addColumn` through the idempotent
-  `_ensureColumn` is the whole step, so an upgrade interrupted here replays cleanly (§16.11).
+  `ensureColumn` is the whole step, so an upgrade interrupted here replays cleanly (§16.11).
 - **Two tests, one per link of the chain**, because §16.13's own experience was a column that
   existed and nothing wrote: the assembly test asserts a `DemandPart`'s description reaches
   `SimPart`, and the run-storage test asserts it survives `saveRun` → `loadRun` and comes back on
@@ -4977,10 +4977,10 @@ versions in their future. This is §16.13's rule and §16.15's restatement of it
 time, now on a second table: **every column added to `workcenters` or `demand_orders` needs a line
 in the old steps that rebuild them.**
 
-**`_ensureColumn` now asks whether the table exists**, not only whether the column does. A step adds
+**`ensureColumn` now asks whether the table exists**, not only whether the column does. A step adds
 columns to tables an earlier step creates, and `from` says only where the counter stopped — a
 database whose upgrade died between the two has the version of the second and the tables of neither.
-`_ensureTable` had always asked; this is the same rule applied to the other half, and it is what the
+`ensureTable` had always asked; this is the same rule applied to the other half, and it is what the
 note at the top of `onUpgrade` requires. Skipping is safe rather than quiet: whatever creates the
 table later builds it from the current definition, which already carries the column.
 

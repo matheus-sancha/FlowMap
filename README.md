@@ -67,6 +67,25 @@ workflow below, so a change to how a path is read is not proved by a green pull 
 Every user-facing string lands in all three locales (`app_en.arb`, `app_es.arb`, `app_pt.arb`) in
 the same commit; `l10n_test.dart` fails the build if `lib/src/l10n/untranslated.json` is not empty.
 
+### Changing the schema
+
+A change to a Drift table is a new schema version:
+
+1. Raise `_schemaVersion` in `lib/src/data/database/database.dart`.
+2. Add the step as `migrations/stepNN.dart` beside it, and its `if (from < NN)` line at the end of the
+   list in `onUpgrade`. Ask the database what it has (`ensureColumn`, `hasColumn`, …) rather than
+   trusting `from`; the note at the top of `onUpgrade` says why. A new column on a table that an
+   older step rebuilds needs a line in that step too (DESIGN.md §16.13).
+3. Run build_runner, then write down the new shape:
+
+   ```bash
+   dart run drift_dev schema dump lib/src/data/database/database.dart drift_schemas/
+   ```
+
+`drift_schemas/` keeps one file per version, from v32 on. Never regenerate an old one: it is the
+record of what that version was. `schema_dump_test.dart` fails if the tables changed and the dump for
+the current version did not.
+
 ## Shipping a drop
 
 From a clean tree, after `flutter analyze` and `flutter test`:
@@ -137,7 +156,7 @@ public.
 lib/src/
   app/         router, shell, theme, window geometry, build label
   common/      widgets and formatters more than one feature uses
-  data/        the database, the schema, the one app directory
+  data/        the database, the schema, one file per migration step, the one app directory
   features/<feature>/
     data/          repositories — the only code that touches Drift
     application/   providers and every calculation
