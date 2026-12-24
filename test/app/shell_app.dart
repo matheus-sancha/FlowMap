@@ -8,6 +8,7 @@ import 'package:flowmap/src/app/app_scale.dart';
 import 'package:flowmap/src/app/drop_files.dart';
 import 'package:flowmap/src/app/router.dart';
 import 'package:flowmap/src/app/theme.dart';
+import 'package:flowmap/src/app/window_geometry.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/database_providers.dart';
 import 'package:flowmap/src/features/documents/application/document_session.dart';
@@ -161,8 +162,17 @@ class ShellApp {
   ///
   /// Not `pumpAndSettle`: a screen waiting on a file, which never comes while a
   /// test holds the clock, spins for ever. In real time in between, because
-  /// `window.json` is a real file.
+  /// `window.json` is a real file, and first until what was asked of it is
+  /// done: on a busy machine that takes longer than any fixed number of turns.
   Future<void> settle(WidgetTester tester) async {
+    var written = false;
+    unawaited(WindowGeometry.written.whenComplete(() => written = true));
+    for (var i = 0; !written && i < 1000; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1)),
+      );
+      await tester.pump();
+    }
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump(const Duration(milliseconds: 200));
