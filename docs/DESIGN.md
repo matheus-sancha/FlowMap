@@ -69,6 +69,12 @@ to be opened next is then not opened, because its lock would outlive the window;
 for a close in the same way, because that close still reads its last write out of the tables. A last
 write that fails or never ends changes nothing about the eight seconds.
 
+**And for one that is still loading** (#76). A document has its lock from before it is loaded, so a
+window that went meanwhile left it locked for five minutes. Closing waits for the load, then closes
+what it loaded, within the same eight seconds. A window closed just before or just after the load
+can still leave that lock: before it, while *New project* or *Save a copy* is writing the file it is
+about to open, and after it, while the document that was open lets go of its own lock.
+
 **An edit made during the last write is written too.** The document is listened to until that write
 is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
 when that is where the work is going. An edit is heard only once it has committed, so after each
@@ -99,6 +105,44 @@ who has it and offered a read-only copy; once the stamp stops being refreshed th
 opens it. Nobody has to understand locks or decide to break one, so a crash or a dropped VPN heals
 itself in minutes. Concurrent editing is out of scope (§16.x, #37) — that is a server and a merge
 rule, not a storage choice.
+
+**A lock is believed only once it has been read back** (#76). Whoever finds none creates the file,
+and only one can where the share honours that; some let two machines create the same file, and taking
+over a stale lock is not a single step anywhere. So whoever takes it writes their name, waits 300 ms
+and reads: of two who tried at once, the last to write has it and the other is told so. The document
+loads during that wait, so it adds nothing to an opening that takes longer than that, and a refusal
+that comes after the load puts the document that was open back, as any refusal does. A lock file
+that is empty or half written is probably being written that moment, so it is read again after the
+same wait; if it still names nobody, it stands in nobody's way. The wait has to outlast the few round
+trips between a rival's look and the rival's write. It cannot outlast a sync client that carries the
+lock to another machine in its own time: there two people can both be let in, and the replacement
+check above is what keeps both their work.
+
+**Every lock is one length, filled up with spaces to 1024 bytes** (#76). Writing a file empties it
+and then fills it, so two machines taking over one lock can both empty it before either fills it.
+The second name then lands on top of the first, and the end of a longer first one stayed behind it:
+nobody could read that, so both were refused. At one length the last to write covers the other
+whole. Any reader passes over the spaces, 2.2.0's too, which is why this and not a reader that puts
+up with a tail: 2.2.0 would still have taken such a lock for none. Writing a second file and
+renaming it over the lock would do it too, but Windows can refuse that while anybody is reading the
+lock, and a sync client carries it as a delete and a new file. Trying again after a random wait
+makes the collision rarer and the opening longer.
+
+**A lock is refreshed and deleted only by the session that took it.** Each opening writes an id of
+its own into the lock, and reads it before touching it. A laptop that wakes after somebody took over
+its stale lock leaves theirs alone and stops refreshing; its own window stays open, and the
+replacement check decides where its next save goes. Letting go waits for a refresh already under
+way, which could otherwise write the lock back after it was deleted. A lock of its own that has gone
+stale is left lying there: somebody may be taking it over that moment, the delete would land on
+theirs, and a stale one stands in nobody's way. Before this, two people opening
+at once both got the document, and an old holder's heartbeat overwrote the new holder's lock and its
+close deleted it.
+
+**The stamp is in UTC.** It was local time with no offset, so on a machine in another time zone a
+live lock could read as stale, or a dead one as held for hours. A lock written by 2.2.0 or earlier
+still says it that way and is read as this machine's local time, as before; those versions read the
+new stamp correctly and pass over the id. They still take a lock without reading it back, and refresh
+and delete it without looking, so beside one of them the two rules above hold only for this version.
 
 **A document carries its plant and never its runs.** Resources are ~135 rows against ~630 of project
 data, so the plant travels and a document opened anywhere produces the same numbers — which is the

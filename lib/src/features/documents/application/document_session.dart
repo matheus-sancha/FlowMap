@@ -127,7 +127,9 @@ class DocumentSession {
   /// Opens [path] into the working database and begins following it.
   ///
   /// Returns null when someone else holds the lock — the caller offers a
-  /// read-only copy rather than a way to force it.
+  /// read-only copy rather than a way to force it. The tables may have been
+  /// replaced by then: they are filled while the lock settles, and somebody who
+  /// took it at the same moment can still turn out to be the one who has it.
   static Future<DocumentSession?> open(
     String path, {
     required GeneratedDatabase db,
@@ -145,22 +147,14 @@ class DocumentSession {
       );
     }
 
+    final store = DocumentStore(db);
     final lock = await DocumentLock.acquire(
       path,
       user: user,
       machine: machine,
+      meanwhile: () => store.load(document),
     );
     if (lock == null) return null;
-
-    final store = DocumentStore(db);
-    try {
-      await store.load(document);
-    } catch (_) {
-      // A document that could not be opened is not left locked against
-      // everyone else until the heartbeat goes stale.
-      await lock.release();
-      rethrow;
-    }
     announceLoad(db);
 
     final session = DocumentSession._(
