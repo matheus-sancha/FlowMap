@@ -92,7 +92,8 @@ class _StepDialogState extends State<StepDialog> {
   /// What the queue section held when it was last loaded from a target.
   ///
   /// Compared on save so an untouched queue is not written at all — see
-  /// `_saveQueue` for why a shared row must not be rewritten by a label edit.
+  /// `flow_node_editor.dart` for why a shared row must not be rewritten by a
+  /// label edit.
   QueueDraft? _loadedQueue;
 
   static String _formatNumber(double value) =>
@@ -611,7 +612,7 @@ class _StepDialogState extends State<StepDialog> {
                       // blank one, so "no findings here" and "a finding that
                       // happens to be empty" stay the same thing.
                       notes: notes.isEmpty ? null : notes,
-                      // Null unless a queue field moved. `_saveQueue` writes
+                      // Null unless a queue field moved. The caller writes
                       // nothing then, so a target nobody has described keeps no
                       // row and one study cannot revert another's by saving a
                       // label (§7.3, §12.6).

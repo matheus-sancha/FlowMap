@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../common/cell_parsers.dart';
 import '../../../common/data_grid.dart';
+import '../../../common/data_grid_column.dart';
 import '../../../common/date_input.dart';
 import '../../../common/date_style_scope.dart';
 import '../../../common/dialogs.dart';

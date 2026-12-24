@@ -10,7 +10,7 @@ import 'package:flutter/widgets.dart';
 /// **The lie is the whole design.** The tree is told the window is
 /// `size / scale` and the result is drawn back through a [Transform], so at
 /// 80 % a 1280x720 window lays out as 1600x900 — and every hardcoded pixel in
-/// the app multiplies for free. `simulation_tab.dart`'s `maxWidth < 1100`
+/// the app multiplies for free. `run_overview.dart`'s `maxWidth < 1100`
 /// branch, `result_table.dart`'s 110-150 column widths and `gantt_view.dart`'s
 /// `_labelWidth` all behave as they do on a large monitor without being
 /// touched. *Rejected: scaling the design tokens*, which would have reached

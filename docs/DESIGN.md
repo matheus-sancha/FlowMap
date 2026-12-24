@@ -2604,7 +2604,7 @@ order, which is the one thing §7.7 exists to model.
   where it turned out that a Gantt is read as a flow and a ranked chart makes an order's path
   zig-zag. The bottleneck is still ranked, in the Queue table, which is where a ranking belongs.
 
-#### Geometry, in `gantt_layout.dart`
+#### Geometry, in `gantt_chart_builder.dart` and `gantt_layout.dart`
 
 Pure, widget-free and under `application/`, in **two functions rather than one**: `buildGanttChart`
 resolves rows and bars in `DateTime` terms — the join, once per run — and `layoutGantt` turns that
@@ -2665,8 +2665,9 @@ selection, the floored count and the hit test; widget tests for the view; then i
 
 #### The view, in `gantt_view.dart`
 
-Its own view rather than a section of the results (§12.1), and **nothing in it decides a position**:
-it reads the layout, paints it, and hands the pointer straight back to `barAt`.
+Its own view rather than a section of the results (§12.1), and **nothing in it decides a position**,
+nor in the `gantt_*.dart` widgets and painter beside it: it reads the layout, paints it, and hands the
+pointer straight back to `barAt`.
 
 - **A real scroll view, not drag-to-pan.** §12.6's rule is that a wide thing must scroll *and say
   so*, and a bare drag re-creates the complaint that rule exists to answer — nothing on screen would
@@ -4208,7 +4209,7 @@ Occupation's header squeezes its grid at 150 % (#54). **Fixed without unpinning 
 fits**: below a pane height of 360 the controls stop being pinned and the pane scrolls as one, so they
 leave with the grid but stay directly over the rows they reorder, and the legend moved into the
 scroll beside the chart it keys, which it should always have been. Nothing else needed touching, which is the
-claim at the top of this section holding up: `simulation_tab.dart`'s `maxWidth < 1100` branch,
+claim at the top of this section holding up: `run_overview.dart`'s `maxWidth < 1100` branch,
 `result_table.dart`'s column widths and the Gantt's label width were never edited and never
 misbehaved, because none of them can tell anything changed. **Clipping is not breakage**: the
 results filter bar and both tab strips all run out of room at 150 % and all three scroll, because

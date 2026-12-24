@@ -156,7 +156,7 @@ FloatMatrix buildFloatMatrix({
 
   final months = byMonth.keys.toList()..sort();
   // **Ranked within the month by need date, earliest first** — not by the demand
-  // `sequence`, which `gantt_layout.dart` and §8.5's plan already use for a
+  // `sequence`, which `gantt_chart_builder.dart` and §8.5's plan already use for a
   // global 1-based order number. The same `#3` would otherwise name two
   // different orders on two screens.
   for (final orders in byMonth.values) {
