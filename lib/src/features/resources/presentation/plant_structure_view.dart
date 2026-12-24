@@ -44,7 +44,7 @@ class PlantStructureView extends ConsumerWidget {
     }
     // A workcenter is drawn under every line it belongs to, and under
     // "Not filed under a line" when it belongs to none. Membership is a set,
-    // so `CLAD04` shared by two lines appears twice — which is the point.
+    // so `CLD-01` shared by two lines appears twice — which is the point.
     final membership = ref.watch(workcenterLinesProvider(plantId)).value ?? {};
     final workcentersByLine = <String?, List<Workcenter>>{};
     for (final workcenter in workcenterList) {

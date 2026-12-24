@@ -355,7 +355,7 @@ class ComparableLine {
   final String cellId;
   final String lineId;
 
-  /// `Célula 11 · Fluxo 11B`, from the latest run's snapshot.
+  /// `Cell 2 · Line 2B`, from the latest run's snapshot.
   final String label;
 
   /// Newest run first, so the default pair is the two most recently simulated.

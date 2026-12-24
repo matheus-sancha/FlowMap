@@ -23,7 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// a stacked bar: three segments summing to the required time, a neutral
 /// segment for load outside the filter, a per-month count of workcenters over, and
 /// a pivot of lines against types. The chart was deleted (#9) and so were they.
-/// What survived is the fixture — two lines sharing MILL02, which is the shape
+/// What survived is the fixture — two lines sharing MIL-02, which is the shape
 /// every rule here is still about — and the three claims that were never about
 /// the bar: bucketing by arrival, a pre-v25 run drawing nothing, and a filter
 /// never shrinking what a machine was asked for.
@@ -125,7 +125,7 @@ void main() {
     );
   }
 
-  /// Two lines that share MILL02, which is the shape every rule here is about.
+  /// Two lines that share MIL-02, which is the shape every rule here is about.
   ({List<SimStudy> studies, Map<String, SimWorkcenter> plant}) model({
     double rework = 0,
     DateTime? needDate,
@@ -134,14 +134,14 @@ void main() {
     final plant = {
       'wc-1': workcenter(
         'wc-1',
-        'CLAD04',
+        'CLD-01',
         rework: rework,
         typeId: 'type-clad',
         typeName: 'Cladding',
       ),
       'wc-2': workcenter(
         'wc-2',
-        'MILL02',
+        'MIL-02',
         rework: rework,
         typeId: 'type-mill',
         typeName: 'Milling',
@@ -153,7 +153,7 @@ void main() {
           id: id,
           name: name,
           productionCellId: 'cell-1',
-          productionCellName: 'Cell 11',
+          productionCellName: 'Cell 2',
           productionLineId: lineId,
           productionLineName: lineName,
           nodes: [
@@ -200,8 +200,8 @@ void main() {
 
     return (
       studies: [
-        study('study-a', 'Line A', 'line-a', 'Fluxo A'),
-        study('study-b', 'Line B', 'line-b', 'Fluxo B'),
+        study('study-a', 'Line A', 'line-a', 'Line 1A'),
+        study('study-b', 'Line B', 'line-b', 'Line 1B'),
       ],
       plant: plant,
     );
@@ -250,8 +250,8 @@ void main() {
     'a structural filter never shrinks what a machine was asked for',
     () async {
       // **The rule the whole design turns on**, and the one the chart got wrong.
-      // MILL02 is shared by both lines: filtered to one, the *cell* must still
-      // read everyone's demand over MILL02's full capacity, or no workcenter would
+      // MIL-02 is shared by both lines: filtered to one, the *cell* must still
+      // read everyone's demand over MIL-02's full capacity, or no workcenter would
       // ever be over 100 % under a filter and the view would stop finding
       // overloads the moment anyone used it.
       final run = await stored();
@@ -261,8 +261,8 @@ void main() {
         filter: const RunFilter(studyIds: {'study-a'}),
       )!;
 
-      final before = rowFor(whole, 'MILL02');
-      final after = rowFor(oneLine, 'MILL02');
+      final before = rowFor(whole, 'MIL-02');
+      final after = rowFor(oneLine, 'MIL-02');
       for (final month in before.cells.keys) {
         expect(
           after.cells[month]!.asked,
@@ -282,7 +282,7 @@ void main() {
     () async {
       // The other half: project, part and order number cannot choose workcenters, so
       // capacity is untouched and the cell dims instead. This is what tells
-      // "CEU27 is at 100 % and 80 of it is yours" from "CEU32 is at 147 % and
+      // "HBM-06 is at 100 % and 80 of it is yours" from "HBM-12 is at 147 % and
       // none of it is" — same colour, opposite action.
       final run = await stored();
       final whole = occupationGrid(run: run)!;
@@ -291,8 +291,8 @@ void main() {
         filter: const RunFilter(partNumbers: {'PN-study-a'}),
       )!;
 
-      final before = rowFor(whole, 'MILL02');
-      final after = rowFor(mine, 'MILL02');
+      final before = rowFor(whole, 'MIL-02');
+      final after = rowFor(mine, 'MIL-02');
 
       // **Only where there is work to take a share of** (phase 9). The plant is
       // scheduled far wider than this run, so most months now carry capacity
@@ -385,11 +385,11 @@ void main() {
         filter: const RunFilter(workcenterIds: {'wc-1'}),
       )!;
 
-      expect(whole.rows.map((r) => r.name), containsAll(['CLAD04', 'MILL02']));
-      expect(one.rows.map((r) => r.name), ['CLAD04']);
+      expect(whole.rows.map((r) => r.name), containsAll(['CLD-01', 'MIL-02']));
+      expect(one.rows.map((r) => r.name), ['CLD-01']);
 
       // **And the TOTAL row now totals what is left** (#14) rather than
-      // vanishing: with CLAD04 alone in view, the aggregate is CLAD04's own
+      // vanishing: with CLD-01 alone in view, the aggregate is CLD-01's own
       // demand, not the two workcenters' — which is the whole point of it
       // surviving a filter.
       final onlyRow = one.rows.single;
@@ -467,7 +467,7 @@ void main() {
 
       expect(
         byLine.rows.map((r) => r.name),
-        containsAll(['Fluxo A', 'Fluxo B']),
+        containsAll(['Line 1A', 'Line 1B']),
       );
       for (final row in byLine.rows) {
         for (final month in row.cells.keys) {
@@ -748,7 +748,7 @@ void main() {
       final plant = {
         'wc-1': workcenter(
           'wc-1',
-          'CLAD04',
+          'CLD-01',
           typeId: 't',
           typeName: 'T',
           from: year.from,
@@ -756,7 +756,7 @@ void main() {
         ),
         'wc-2': workcenter(
           'wc-2',
-          'MILL02',
+          'MIL-02',
           typeId: 't',
           typeName: 'T',
           from: year.from,
@@ -768,9 +768,9 @@ void main() {
           id: 'study-a',
           name: 'Line A',
           productionCellId: 'cell-1',
-          productionCellName: 'Cell 11',
+          productionCellName: 'Cell 2',
           productionLineId: 'line-a',
-          productionLineName: 'Fluxo A',
+          productionLineName: 'Line 1A',
           nodes: [
             SimStep(
               id: 'n0',
@@ -842,8 +842,8 @@ void main() {
         granularity: PeriodGranularity.year,
       )!;
 
-      final before = rowFor(monthly, 'MILL02');
-      final after = rowFor(yearly, 'MILL02');
+      final before = rowFor(monthly, 'MIL-02');
+      final after = rowFor(yearly, 'MIL-02');
       expect(before.cells.length, greaterThan(1));
 
       var asked = Duration.zero;
@@ -951,8 +951,8 @@ void main() {
         granularity: PeriodGranularity.quarter,
       )!;
       expect(
-        rowFor(fromSecond, 'MILL02').cells[quarter]!.open,
-        lessThan(rowFor(whole, 'MILL02').cells[quarter]!.open),
+        rowFor(fromSecond, 'MIL-02').cells[quarter]!.open,
+        lessThan(rowFor(whole, 'MIL-02').cells[quarter]!.open),
       );
     });
 
@@ -1051,7 +1051,7 @@ void main() {
       final run = await storedWith({
         'wc-3': workcenter(
           'wc-3',
-          'CLAD09',
+          'CLD-07',
           typeId: 'type-clad',
           typeName: 'Cladding',
         ),
@@ -1075,7 +1075,7 @@ void main() {
       final busyOnly = occupationGrid(
         run: run,
         grouping: OccupationGrouping.workcenter,
-      )!.rows.firstWhere((r) => r.name == 'CLAD04');
+      )!.rows.firstWhere((r) => r.name == 'CLD-01');
 
       expect(
         cladding.cells[month]!.open,
@@ -1091,7 +1091,7 @@ void main() {
       // would leave a TOTAL that does not add up, which is the fault #14 spent
       // its whole argument preventing.
       final run = await storedWith({
-        'wc-3': workcenter('wc-3', 'CEU31'),
+        'wc-3': workcenter('wc-3', 'HBM-10'),
       });
 
       final byType = occupationGrid(
@@ -1112,7 +1112,7 @@ void main() {
   });
 
   group('a month with load and no capacity', () {
-    /// The two lines of [model], with MILL02 unstaffed until September: every
+    /// The two lines of [model], with MIL-02 unstaffed until September: every
     /// order reaches it in August and waits out the month in front of it.
     Future<StoredRun> storedWithMillShutInAugust() async {
       final projectId = await seedProject();
@@ -1135,7 +1135,7 @@ void main() {
       final plant = {
         'wc-1': workcenter(
           'wc-1',
-          'CLAD04',
+          'CLD-01',
           typeId: 'type-clad',
           typeName: 'Cladding',
           from: DateTime(2026, 7),
@@ -1143,7 +1143,7 @@ void main() {
         ),
         'wc-2': SimWorkcenter(
           id: 'wc-2',
-          name: 'MILL02',
+          name: 'MIL-02',
           calendar: WorkingCalendar.scheduled(
             pattern: always,
             staffing: schedule,
@@ -1167,7 +1167,7 @@ void main() {
 
     test('keeps its cell, with no ratio, and is over', () async {
       final grid = occupationGrid(run: await storedWithMillShutInAugust())!;
-      final mill = rowFor(grid, 'MILL02');
+      final mill = rowFor(grid, 'MIL-02');
 
       // Six orders of two hours each.
       final cell = mill.cells[august]!;
@@ -1200,7 +1200,7 @@ void main() {
         }
         expect(
           grid.rows.fold(Duration.zero, (sum, row) => sum + row.total.asked),
-          // Six orders of four hours at CLAD04 and of two at MILL02.
+          // Six orders of four hours at CLD-01 and of two at MIL-02.
           const Duration(hours: 36),
           reason: '$grouping',
         );
@@ -1210,7 +1210,7 @@ void main() {
 
     test('puts its row first, above any that had something to give', () async {
       final grid = occupationGrid(run: await storedWithMillShutInAugust())!;
-      expect(grid.rows.map((r) => r.name), ['MILL02', 'CLAD04']);
+      expect(grid.rows.map((r) => r.name), ['MIL-02', 'CLD-01']);
     });
   });
 
@@ -1232,7 +1232,7 @@ void main() {
       final plant = {
         'wc-1': workcenter(
           'wc-1',
-          'CLAD04',
+          'CLD-01',
           typeId: 'type-clad',
           typeName: 'Cladding',
           from: DateTime(2026, 7),
@@ -1240,7 +1240,7 @@ void main() {
         ),
         'wc-2': workcenter(
           'wc-2',
-          'MILL02',
+          'MIL-02',
           typeId: 'type-mill',
           typeName: 'Milling',
           from: DateTime(2026, 7),
@@ -1286,13 +1286,13 @@ void main() {
           expect(row.cells.containsKey(september), isFalse);
           expect(row.total.asked, cell.asked);
         }
-        // Six orders of four hours at CLAD04 and of two at MILL02.
+        // Six orders of four hours at CLD-01 and of two at MIL-02.
         expect(grid.total.total.asked, const Duration(hours: 36));
       }
 
       final grid = occupationGrid(run: run)!;
-      expect(rowFor(grid, 'CLAD04').total.asked, const Duration(hours: 24));
-      expect(rowFor(grid, 'MILL02').total.asked, const Duration(hours: 12));
+      expect(rowFor(grid, 'CLD-01').total.asked, const Duration(hours: 24));
+      expect(rowFor(grid, 'MIL-02').total.asked, const Duration(hours: 12));
     });
 
     test('has its month when a filter leaves only the ended schedule', () async {
@@ -1303,9 +1303,9 @@ void main() {
       );
       const onlyMill = RunFilter(workcenterIds: {'wc-2'});
 
-      final whole = rowFor(occupationGrid(run: run)!, 'MILL02');
+      final whole = rowFor(occupationGrid(run: run)!, 'MIL-02');
       final grid = occupationGrid(run: run, filter: onlyMill)!;
-      final mill = rowFor(grid, 'MILL02');
+      final mill = rowFor(grid, 'MIL-02');
 
       expect(mill.cells[october]!.asked, const Duration(hours: 12));
       expect(mill.cells[october]!.isOver, isTrue);
@@ -1321,7 +1321,7 @@ void main() {
         idle: {
           'wc-3': workcenter(
             'wc-3',
-            'CLAD09',
+            'CLD-07',
             from: DateTime(2026, 7),
             to: DateTime(2026, 8, 31),
           ),

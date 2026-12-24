@@ -896,7 +896,7 @@ class _Engine {
   /// schedule at the pacemaker, so the question "may another order start" is
   /// really "can the pacemaker take one" — and gating there makes the
   /// constraint govern the line directly rather than through a chain of blocked
-  /// workcenters propagating backwards, which on célula 11B is four workcenters deep.
+  /// workcenters propagating backwards, which on cell 2B is four workcenters deep.
   /// The entry lane is checked too because nothing upstream of it can be
   /// blocked on its behalf.
   ///
@@ -923,8 +923,8 @@ class _Engine {
   /// to queue the order there anyway: it took a slot on the lane, occupied the
   /// workcenter for no time, and stored a step row. On a capped lane that slot is
   /// one a real order needed, and on the Gantt those rows pushed every workcenter
-  /// behind them one place later, which is how CEU32 came to be drawn above
-  /// CEU30 on a chart of a line that runs CEU30 first.
+  /// behind them one place later, which is how HBM-12 came to be drawn above
+  /// HBM-09 on a chart of a line that runs HBM-09 first.
   ///
   /// **Judged under [takt], because zero-ness is not a property of the step.**
   /// `orderWork` prefers `balancedWork[takt]` over the part's own figure, and

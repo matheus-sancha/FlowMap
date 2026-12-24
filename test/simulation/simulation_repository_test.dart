@@ -60,12 +60,12 @@ void main() {
     otherLineId = await resources.createLine(cellId: cellId, name: 'Line 2');
     cladId = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'CLAD04',
+      name: 'CLD-01',
       lineIds: {lineId},
     );
     millId = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'MILL02',
+      name: 'MIL-02',
       lineIds: {lineId},
     );
 
@@ -127,7 +127,7 @@ void main() {
   Future<String> workcenterFrom(DateTime from, {DateTime? until}) async {
     final id = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'CLAD07',
+      name: 'CLD-05',
       lineIds: {lineId, otherLineId},
     );
     await staff(id, from: from, until: until ?? DateTime(2026, 12, 31));
@@ -212,7 +212,7 @@ void main() {
     expect(input.workcenters.keys, unorderedEquals([cladId, millId]));
     expect(
       input.workcenters.values.map((w) => w.name),
-      unorderedEquals(['CLAD04', 'MILL02']),
+      unorderedEquals(['CLD-01', 'MIL-02']),
     );
 
     // And it actually runs: two orders in, two orders out.
@@ -275,7 +275,7 @@ void main() {
     final input = await simulation.assembleRun(projectId);
 
     expect(input.studies, hasLength(2));
-    // The point of §7.7: CLAD04 exists once however many studies point at it,
+    // The point of §7.7: CLD-01 exists once however many studies point at it,
     // which is what makes line A's orders genuinely delay line B's.
     expect(input.workcenters.keys, unorderedEquals([cladId, millId]));
     expect(input.canRun, isTrue);
@@ -285,12 +285,12 @@ void main() {
     await taktFor(lineId);
     final lathe1 = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'LAT01',
+      name: 'TRN-11',
       lineIds: {lineId},
     );
     final lathe2 = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'LAT02',
+      name: 'TRN-12',
       lineIds: {lineId},
     );
     for (final id in [lathe1, lathe2]) {
@@ -423,7 +423,7 @@ void main() {
     await taktFor(otherLineId);
     final spare = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'DRIL01',
+      name: 'DRL-01',
       lineIds: {otherLineId},
     );
     await schedules.createWorkcenterSchedulePeriod(
@@ -997,7 +997,7 @@ void main() {
       // put every one of them at the same instant.
       final unstaffed = await resources.createWorkcenter(
         plantId: plantId,
-        name: 'DRIL01',
+        name: 'DRL-01',
         lineIds: {lineId},
       );
       await taktFor(lineId, days: 3);
@@ -1082,7 +1082,7 @@ void main() {
       // from July, and the run starts in March.
       final type = await resources.createWorkcenterType('Lathe');
       final pair = [
-        for (final name in ['LAT01', 'LAT02'])
+        for (final name in ['TRN-11', 'TRN-12'])
           await resources.createWorkcenter(
             plantId: plantId,
             name: name,
@@ -1132,7 +1132,7 @@ void main() {
       // done again: 4:24 of work, and room for four hours at the first.
       final type = await resources.createWorkcenterType('Lathe');
       final pair = [
-        for (final name in ['LAT01', 'LAT02'])
+        for (final name in ['TRN-11', 'TRN-12'])
           await resources.createWorkcenter(
             plantId: plantId,
             name: name,
@@ -1306,7 +1306,7 @@ void main() {
     // to the day somebody is there.
     final type = await resources.createWorkcenterType('Lathe');
     final pair = [
-      for (final name in ['LAT01', 'LAT02'])
+      for (final name in ['TRN-11', 'TRN-12'])
         await resources.createWorkcenter(
           plantId: plantId,
           name: name,
@@ -1398,7 +1398,7 @@ void main() {
     Future<String> idleWorkcenter() async {
       final id = await resources.createWorkcenter(
         plantId: plantId,
-        name: 'IDLE01',
+        name: 'IDL-01',
         lineIds: {lineId},
       );
       await schedules.createWorkcenterSchedulePeriod(
@@ -1436,7 +1436,7 @@ void main() {
       // zeroes for it would invent a machine no one has said anything about.
       await resources.createWorkcenter(
         plantId: plantId,
-        name: 'UNKNOWN01',
+        name: 'UNK-01',
         lineIds: {lineId},
       );
 
@@ -1444,7 +1444,7 @@ void main() {
 
       expect(
         input.scheduledWorkcenters.values.map((w) => w.name),
-        isNot(contains('UNKNOWN01')),
+        isNot(contains('UNK-01')),
       );
     });
 

@@ -172,16 +172,16 @@ rather than of one round. §4's Gantt item is only partly closed:
 the fit, ten zoom presses, the changeover stroke, both themes, es and pt — has still not been
 looked at, nor has §2.8's file been opened in Excel.
 
-**Célula 11B was re-run on 2026-08-09** — nine runs that evening, the last `01e61863` at 18:59.
+**Cell 2B was re-run on 2026-08-09** — nine runs that evening, the last `01e61863` at 18:59.
 §2.12's prediction held: the 14 days of buffer delay are gone and the wait reappeared at the plant,
-almost all of it at CEU27. The demand has also grown from 33 orders to **60**, so every figure
+almost all of it at HBM-06. The demand has also grown from 33 orders to **60**, so every figure
 recorded in §1 and §2 describes a smaller problem than the one on the screen now. §3.0 has the
 measurements. (The header said 2026-08-10 until 2026-08-11; the runs are dated 08-09 in the file.)
 
 **§3 is the plan that came out of that session**, settled by interview. Round one has landed and
 moved the dispatch rule off the workcenter onto the inventory node, which invalidated those nine runs
 — and they have since been superseded by four v15 runs. **Read figures against `2f4c8db4`**
-(2026-08-11, capacity 2 on `FIFO CEU27`, pacemaker CEU27, 30-day buffer — the configuration the
+(2026-08-11, capacity 2 on `FIFO HBM-06`, pacemaker HBM-06, 30-day buffer — the configuration the
 round was arguing for), with `676fb0e3` as the capped-but-ungated comparison and `5bf76ac1` as the
 v15 baseline with nothing set.
 
@@ -212,7 +212,7 @@ with `--tags live` and `FLOWMAP_LIVE_DB` pointing at a **copy**.
 `0.1.0-2026-08-11b` and `d` that no item below mentions. The run count went 32 → 35. What they were
 for is not known, so nothing is claimed about them; they are noted because an unrecorded run is
 exactly what §2.0 and the rebuild paragraph below exist to stop. **The stored configuration is still
-`2f4c8db4`'s** — `FIFO CEU27` capped at 2, TTAT at two units, Célula 11B on a 30-day buffer with a
+`2f4c8db4`'s** — `FIFO HBM-06` capped at 2, HTR-02 at two units, Cell 2B on a 30-day buffer with a
 named pacemaker — so whatever those runs were, the confounder run §4 still owes has not been done.
 
 **The v14 → v15 migration has run against the real database** — in the Debug build on 2026-08-10,
@@ -222,10 +222,10 @@ Verified on a copy on 2026-08-11 by `test/data/live_v15_check_test.dart`, which 
 both superseded tables gone, 60 orders and 32 runs intact.
 
 **The carry-over landed on two lanes, not the three §3.1 predicted**, and the difference is
-instructive rather than a defect. §3.1 said CEU26, CLAD04 and CLAD Pool would migrate onto the lane
-in front of each target. In the file, `FIFO CLAD09` (which feeds the CLAD Pool step) and
-`FIFO CEU26` carry `fifo`; **CLAD04's rule went nowhere, because CLAD04 is a pool member and never a
-step target of its own**, so it has no lane in front of it — the same reason CLAD09's was dropped.
+instructive rather than a defect. §3.1 said HBM-05, CLD-01 and Cladding pool would migrate onto the lane
+in front of each target. In the file, `FIFO CLD-07` (which feeds the Cladding pool step) and
+`FIFO HBM-05` carry `fifo`; **CLD-01's rule went nowhere, because CLD-01 is a pool member and never a
+step target of its own**, so it has no lane in front of it — the same reason CLD-07's was dropped.
 All four stored rules were `fifo`, so no behaviour changed either way.
 
 **The Release bundle was rebuilt 2026-08-11 under label `0.1.0-2026-08-11`**, after round one, and
@@ -274,7 +274,7 @@ Landed as described, plus two things only doing it could show, both in §16.13:
 | Change | Why |
 |---|---|
 | `demand_orders.batch_number` — nullable text | The identifier of a part number's batch within a customer project. A **free-text label**: no unique key, no validation, blank allowed. It is the planner's number from their own system, the way a works order number would be — and unlike `customer_project` it is not part of what identifies anything, because the order already has an identity in its sequence position. |
-| `simulation_run_orders` + `customer_project`, `batch_number`, `batch_size`, `material_date` — all nullable | The Production Plan (§1.5) needs them, and §7.10's rule is that a run copies values in rather than joining, so it stays readable after the demand beneath it is edited. **Nullable, and not backfilled**: the existing Célula 11B run predates them and shows blanks, which is true. Backfilling from today's demand would make one stored run a hybrid of two moments, which is exactly what the copy-in rule exists to prevent. |
+| `simulation_run_orders` + `customer_project`, `batch_number`, `batch_size`, `material_date` — all nullable | The Production Plan (§1.5) needs them, and §7.10's rule is that a run copies values in rather than joining, so it stays readable after the demand beneath it is edited. **Nullable, and not backfilled**: the existing Cell 2B run predates them and shows blanks, which is true. Backfilling from today's demand would make one stored run a hybrid of two moments, which is exactly what the copy-in rule exists to prevent. |
 | New `workcenter_dispatch(project_id, target_id, rule)` | §1.3's per-workcenter queue discipline. |
 | New `simulation_run_dispatch(run_id, target_id, name, rule)` | §1.3's snapshot. |
 
@@ -319,7 +319,7 @@ defaulting to the run's, so nothing changes until something is changed.
   shared effect is stated rather than discovered.
 - **Recorded in the run.** `simulation_runs.dispatch` alone would report "FIFO" for a run in which
   three workcenters ran EDD. One row per overridden workcenter with its name copied in, as
-  `simulation_run_workcenters` copies `CLAD04`; the run label reads `FIFO (3 workcenters overridden)`.
+  `simulation_run_workcenters` copies `CLD-01`; the run label reads `FIFO (3 workcenters overridden)`.
   Without this, M5's run comparison could not tell you that the dispatch is what changed.
 
 Ties still break by (arrival, study priority, sequence #), so a run of the same inputs still
@@ -525,7 +525,7 @@ the header now records the evidence so this is not re-done a third time. What wa
   `migration_test.dart:595`.
 
 **Still owed, and it needs a human at the GUI:** the readiness panel against a real gap. Unbind a
-step or clear a takt period on `Célula 11B` and check the panel names the study and greys Simulate.
+step or clear a takt period on `Cell 2B` and check the panel names the study and greys Simulate.
 Narrower than it looks — `SimRunInput.canRun` is covered eight ways in
 `simulation_repository_test.dart` and `simulation_tab_test.dart:150` already mounts an unready study
 and asserts the panel names it and states the problem. What has never been seen is the wiring
@@ -767,11 +767,11 @@ Three things worth keeping:
   batch number was sitting beside it, lost the whole time. Both are copied now, and both asserted.
 - **The twin case is the whole risk of the migration**, so it is fixtured: two parts differing only
   by project, each with its own process times, one order for each. Both survive, the later renamed
-  `PN2 (Wing 9)`, and every order still points where it pointed. Merging them would have handed
+  `PN2 (Project D)`, and every order still points where it pointed. Merging them would have handed
   every order of one the other's process times without saying so.
 
 Left standing: a rename that collides with a part number already in the study would fail the new
-unique key. It needs a part literally named `PN2 (Wing 9)` alongside the twins, and is not worth the
+unique key. It needs a part literally named `PN2 (Project D)` alongside the twins, and is not worth the
 SQL to prevent.
 
 515 tests.
@@ -814,7 +814,7 @@ from the history menu opens its Gantt with it — §8.5's rule for the plan, app
   `run_metrics.dart:196` records exactly that, and `simulation_run_workcenters` keeps only a total
   `openSeconds`. The workcenter's utilization and open time sit in the Queue table, which is where "how
   much of that gap was even available" is answered.
-- **Queue spans are not drawn.** CEU27 holds 4487 days of queue, which is dozens of orders waiting at
+- **Queue spans are not drawn.** HBM-06 holds 4487 days of queue, which is dozens of orders waiting at
   once, and drawing those would smear the row solid over the bars underneath. Queue is reported per
   workcenter in the Queue table, per order by §2.3's two columns, and per step in the hover card.
 - **Rows follow `metrics.workcenters`**, in the Queue table's own order, so the bottleneck is the
@@ -1072,7 +1072,7 @@ All three commits landed the same day. 525 tests, `flutter analyze` clean.
 ### 2.11 The Gantt, driven — **done 2026-08-08**
 
 The first three things looking at it said. Kept in §2 the way §2.6b and §2.10 were, because it is
-the same "driving the build by hand" round — the Debug build, against the real célula 11B run, the
+the same "driving the build by hand" round — the Debug build, against the real cell 2B run, the
 day §2.7 landed.
 
 - **Rows go in flow order, not the Queue table's ranking.** This reverses what §2.7 settled by
@@ -1108,8 +1108,8 @@ Field feedback, from the same session: *"the inventories hold the orders even if
 is not processing any order."* Correct, and it was §5.5 working as specified — "in simulation an
 order simply waits that long between steps." The spec was wrong for what the field models.
 
-**What the model showed.** Célula 11B's six inventory nodes are named `FIFO CLAD09`, `FIFO TTAT`,
-`FIFO CEU27`, `FIFO CEU26`, `FIFO BAN`, `FIFO END`, `FIFO COATING`, five of them DURATION at
+**What the model showed.** Cell 2B's six inventory nodes are named `FIFO CLD-07`, `FIFO HTR-02`,
+`FIFO HBM-06`, `FIFO HBM-05`, `FIFO DBR`, `FIFO INS-03`, `FIFO COATING`, five of them DURATION at
 3/3/3/2/2/1 days in calendar time. The names are the tell: what is being modelled is the **queue
 between workcenters**, and a queue is an outcome. Measured on the stored run, per order: **14.0 d of
 buffer delay**, 5.9 d of queueing at workcenters, 19.9 d of processing, 39.8 d of lead time. So 35 % of
@@ -1134,14 +1134,14 @@ take its time whether or not the next workcenter is free, and nothing now expres
 cooling rack is modelled as free. It needs a per-node switch saying which of the two a buffer is;
 the day a plant has one is the day to add it. Recorded in §5.5.
 
-**The stored célula 11B run now describes a rule the engine no longer follows.** Re-run it before
+**The stored cell 2B run now describes a rule the engine no longer follows.** Re-run it before
 reading its figures against anything.
 
 ---
 
 ## 3. Field feedback, 2026-08-10
 
-Nine items from driving the build by hand against a re-run Célula 11B, each settled by interview
+Nine items from driving the build by hand against a re-run Cell 2B, each settled by interview
 before any of it was written. Ordered the way §1 and §2 were — the schema lands once and the UI sits
 on top of it — and split into **four rounds with a hand-driven pass between them**, which is §2.0's
 rule and §16.11 is the record of what ignoring it costs.
@@ -1156,28 +1156,28 @@ none of §2's recorded figures carry over.
 
 | Workcenter | Bars | Max waiting at once | Avg wait |
 |---|---|---|---|
-| CEU27 | 60 | **8** | **21.3 d** |
-| CLAD08 | 28 | 1 | 2.7 d |
-| CLAD04 | 32 | 2 | 2.3 d |
+| HBM-06 | 60 | **8** | **21.3 d** |
+| CLD-06 | 28 | 1 | 2.7 d |
+| CLD-01 | 32 | 2 | 2.3 d |
 | Coating | 60 | 1 | 0.1 d |
-| TTAT | 60 | 1 | 0.0 d |
-| BAN11 | 60 | 1 | 0.0 d |
-| CEU26, END | 60 | 0 | 0.0 d |
+| HTR-02 | 60 | 1 | 0.0 d |
+| DBR-02 | 60 | 1 | 0.0 d |
+| HBM-05, INS-03 | 60 | 0 | 0.0 d |
 
 Four things it settles before any of the work below, and each of them moved a decision:
 
-- **CEU27 holds the whole queue** — 1 275 order-days of it. Every other workcenter is starved rather
+- **HBM-06 holds the whole queue** — 1 275 order-days of it. Every other workcenter is starved rather
   than congested, which is what §2.12 predicted would happen once the buffers stopped charging their
   14 days: the wait did not vanish, it moved to where the plant actually causes it.
-- **TTAT is not a constraint.** Zero average wait, never more than one order queued. §3.2 is a
+- **HTR-02 is not a constraint.** Zero average wait, never more than one order queued. §3.2 is a
   fidelity fix and will not move the lead time, and it is worth knowing that before it is built.
-- **The sequence is scrambled by the pool, not by the dispatch rule.** TTAT ran order 4 before 3, 8
-  before 7, 17 before 16, 19 before 18, 28 before 27 — and TTAT is strictly FIFO and never reorders
+- **The sequence is scrambled by the pool, not by the dispatch rule.** HTR-02 ran order 4 before 3, 8
+  before 7, 17 before 16, 19 before 18, 28 before 27 — and HTR-02 is strictly FIFO and never reorders
   anything. Cladding is a pool of two running at different speeds, so orders leave it out of
   sequence and every workcenter downstream faithfully serves them in the order they turn up. **The
   dispatch rule was not the problem**, which is why §3.1 is about governance rather than about
   comparators.
-- **The map claims 21 days the run ignores.** All seven 11B inventory nodes are DURATION —
+- **The map claims 21 days the run ignores.** All seven 2B inventory nodes are DURATION —
   4/3/4/4/2/2/2 days — and §2.12 made the engine walk straight over every one. The lead-time ladder
   says 21 days of inventory and the run says nothing at all, and both are right by their own rules.
   That gap is what the field feedback was really pointing at.
@@ -1197,7 +1197,7 @@ Landed in three commits, written up as **§16.16** (the schema), **§5.5** (what
   It collapses to the last — the lane the workcenter actually pulls from — and the earlier ones stay
   free to pass through. Two in a row is a modelling oddity rather than a case with an agreed
   meaning, and summing capacities while recording occupancy on one node would have been incoherent.
-  11B alternates strictly, so nothing real is affected.
+  2B alternates strictly, so nothing real is affected.
 - **A full lane at the *head* of a flow had to do something**, which the interview also had not
   covered: there is no workcenter behind it to block, so it sends the release slot out empty under its
   own reason. §3.4's pacemaker gate then sits on top of that rather than replacing it.
@@ -1221,8 +1221,8 @@ complaint.
   under the name the floor uses — the need date *is* the expiry here — so it is not a fifth rule and
   no expiry column is stored. Whether the picker reads `FEFO` or `Earliest due date` is a wording
   call for the day it is built.
-- **`workcenter_dispatch` goes.** Its four stored rows are all `fifo`: CEU26, CLAD04 and CLAD Pool
-  migrate onto the lane immediately upstream of each target, and CLAD09 — which is in no flow —
+- **`workcenter_dispatch` goes.** Its four stored rows are all `fifo`: HBM-05, CLD-01 and Cladding pool
+  migrate onto the lane immediately upstream of each target, and CLD-07 — which is in no flow —
   migrates to nothing and is dropped. `simulation_run_dispatch` becomes lane-keyed; it is empty
   today, so nothing is lost.
 - **This reverses §1.3**, knowingly. That item put the rule on the workcenter and flattened pool
@@ -1230,7 +1230,7 @@ complaint.
   pool's,"* and a rule travelling with the step would leave two orders at one machine governed by
   different comparators. §5.1's spine is what makes the reversal safe: a step has **at most one lane
   in front of it**, so there is exactly one comparator per queue. A step with no lane before it —
-  Teste's CEU19 — falls back to the run's rule.
+  Teste's HBM-01 — falls back to the run's rule.
 - **A capacity, in orders, nullable, null meaning unlimited.** The engine's unit of flow is the
   order, so a lane holding "up to 3 orders" is countable without inventing a piece-level model that
   the spine does not have. **Its own column, not `inventory_quantity`**: that figure means *N pieces
@@ -1239,7 +1239,7 @@ complaint.
 - **Blocking after service, recorded separately.** A workcenter that finishes an order into a full lane
   holds it and stays occupied until room appears — physical, and the only version that needs no
   clairvoyance. Blocked seconds are stored per step and per workcenter and kept **out of
-  `busySeconds`**, or a jammed CEU27 at 86 % utilization would report as a productive one and §8.3's
+  `busySeconds`**, or a jammed HBM-06 at 86 % utilization would report as a productive one and §8.3's
   three capacity terms would stop meaning what they say. Its own column in the Queue table.
 - **§5.5's deadlock objection does not apply.** That rejection — *"it couples the engine, can
   deadlock, and needs blocking-time metrics to be interpretable"* — was written against a general
@@ -1251,8 +1251,8 @@ complaint.
   `awaitingMaterial` slots, so the shape is proven.
 - **The lane that gates release is the pace setter's**, not the first step's. Lean puts the schedule
   in at the pacemaker, and it makes the constraint govern the line directly rather than through a
-  chain of blocked workcenters propagating backwards. In 11B those are different lanes: the first step
-  is the CLAD Pool, the pace setter is CEU27.
+  chain of blocked workcenters propagating backwards. In 2B those are different lanes: the first step
+  is the Cladding pool, the pace setter is HBM-06.
 - **So the pace setter becomes user-selectable**, defaulting to the derivation `_paceSetter` does
   today and shown on the Flow tab. It now decides both the release cadence and when the line stops,
   and a gate that can move to another workcenter because someone edited a batch size is a gate nobody
@@ -1269,7 +1269,7 @@ part that comes out is not the order that went in, and the upstream segment stop
 §7.2's takt release. It needs stock levels, a replenishment trigger and stockout metrics, and it
 changes what an order *is* through a buffer. Its own round. §5.2 keeps it decorative until then.
 
-_Rejected: defaulting a lane's capacity from its stored figure._ Every 11B lane would have a limit on
+_Rejected: defaulting a lane's capacity from its stored figure._ Every 2B lane would have a limit on
 day one with no typing — by reading an observation as a rule, which is §2.12 arriving from the other
 direction.
 
@@ -1291,10 +1291,10 @@ and none on two**, because the units settle onto one part each. That is only tru
 `lastPartId` lives on the unit rather than on the workcenter.
 
 
-*"TTAT can process two orders at the same time."* Workcenters gain a nullable parallel capacity,
+*"HTR-02 can process two orders at the same time."* Workcenters gain a nullable parallel capacity,
 default 1, and the engine builds that many servers for the workcenter rather than one.
 
-**Two independent units, not a batch process** — and the run says which: TTAT's process times are
+**Two independent units, not a batch process** — and the run says which: HTR-02's process times are
 0.3, 0.4, 0.7, 1.4 and 3.4 days across different orders, so they scale with batch size. An oven or
 autoclave curing a load takes the same time whether one order goes in or three, and would need a
 loading policy and a process time that belongs to the load rather than to the batch — which
@@ -1302,11 +1302,11 @@ contradicts §7.6's per-piece model. That is a different feature, and this is no
 
 **Capacity means the same thing everywhere.** §8.4's occupation is `load ÷ available`, §6.1's flow
 equivalent divides by a workcenter's productive day, and utilization's denominator is `openSeconds` —
-all three assume one unit, so a two-unit TTAT would read 200 % loaded on the Summary while the run
+all three assume one unit, so a two-unit HTR-02 would read 200 % loaded on the Summary while the run
 reported it comfortable. All of them take the capacity. **Any workcenter given one has its existing
 Summary figures change**, correctly but visibly, so it wants a line in the release note.
 
-_Rejected: a pool of TTAT-A and TTAT-B._ Works today with no code — by inventing two machines that
+_Rejected: a pool of HTR-02-A and HTR-02-B._ Works today with no code — by inventing two machines that
 do not exist, which the Summary, the Queue table and the Gantt would then report forever.
 
 ### 3.3 A start buffer per study — **done 2026-08-10**
@@ -1362,7 +1362,7 @@ Strictly additional: a bar between the two widths reads exactly as it did before
 looked off, and a real one: **a workcenter running two or more orders at once drew them on top of each
 other.** Not a drawing bug but a stale premise. §8.6 said bars tile without overlapping because every
 workcenter was its own server, which **§3.2 made false this round** without anything coming back to
-the chart; TTAT is the two-unit workcenter, which is where it showed. Workcenter bars take a sub-row each
+the chart; HTR-02 is the two-unit workcenter, which is where it showed. Workcenter bars take a sub-row each
 now, by the same greedy pass the lane stacks use, and §8.6 records what happened. Four tests, 643 in
 all.
 
@@ -1370,8 +1370,8 @@ all.
 
 - [ ] **Look at it again in `0.1.0-2026-08-11c`.** The overlap fix changes every band's height, so
       the things already looked at are worth a second glance rather than being taken as still true.
-- [ ] **Drive it against célula 11B.** `2f4c8db4` is the run to open: `FIFO CEU27` is capped at 2
-      and the band should be visibly full while TTAT's 4.6 d of blocking sits in the row above it.
+- [ ] **Drive it against cell 2B.** `2f4c8db4` is the run to open: `FIFO HBM-06` is capped at 2
+      and the band should be visibly full while HTR-02's 4.6 d of blocking sits in the row above it.
       Nothing in the suite renders a pixel — §2.5's rule, and the lane bands, the wash-out fill and
       the two rails have never been looked at. In es and pt as well; `El carril admite 2 pedidos` is
       the longest of the three new strings.
@@ -1384,7 +1384,7 @@ _Original wording, for the record:_
   infers. Same part colours, drawn hatched or outlined so a waiting order never reads as a running
   one. Uncapped lanes need a height rule — the open question in this item.
 - **This is what makes drawing the queue affordable at all.** §2.7 rejected queue spans because
-  *"CEU27 holds dozens of orders waiting at once, and drawing those would smear the row solid"* — and
+  *"HBM-06 holds dozens of orders waiting at once, and drawing those would smear the row solid"* — and
   it would, on a workcenter row. A capacity bounds the height by a number the user typed, which is the
   premise that rejection did not have.
 - **Row placement needs the stored lane visits** from §3.1. `routingRanks` derives workcenter order from
@@ -1545,16 +1545,16 @@ here; what is still owed stayed behind in the plan.
       upgrade that had died part-way, and the app could not open it at all; §16.11 has the fix and
       the fixture. It now migrates v6 → v11 with everything intact. A backup of the pre-migration
       file is beside it as `flowmap.sqlite.backup-20260805-054746`.
-- [x] ~~**A real run.**~~ Done 2026-08-05. `Célula 11B` flagged, readiness clean, Simulate ran 33
+- [x] ~~**A real run.**~~ Done 2026-08-05. `Cell 2B` flagged, readiness clean, Simulate ran 33
       orders through 231 steps in 1432 ms and stored it; reopening the tab after a restart shows the
       same run without recomputing it. The result says the sequence is badly over-committed — 3 %
       on time, average float +230.7 d (−230.7 d under §1.2's sign), lead-time efficiency 2.39×, 63
-      empty release slots, CEU27 at 86 % utilization holding 4487 d of queue and 58 % of the flow's
+      empty release slots, HBM-06 at 86 % utilization holding 4487 d of queue and 58 % of the flow's
       total time. Worth reading as a finding rather than a smoke test.
 - [x] ~~**MM3's two columns.**~~ Confirmed: `Equivalent` is per part (PN3 is 0.70 at every batch
       size) and `Slot load` is equivalent × batch, which is what MM3 averages.
 - [x] ~~The canvas.~~ Confirmed: push arrows meeting the triangle, the triangle centred on the
-      spine, the `#3` chip on the CLAD Pool box, the `Takt C/T` row, the sidebar toggle on the
+      spine, the `#3` chip on the Cladding pool box, the `Takt C/T` row, the sidebar toggle on the
       left. Two defects found and fixed while looking — §16.12. A second pass on 2026-08-05 found
       the three in §1.7.
 - [x] ~~**§2.10's tables and grid, in the real app.**~~ Done 2026-08-08, in Debug and then in
@@ -1565,13 +1565,13 @@ here; what is still owed stayed behind in the plan.
 - [x] ~~**The v14 → v15 migration on the real database.**~~ Ran 2026-08-10; verified on a copy
       2026-08-11. Two rules carried, not the three predicted — a consequence of §3.1's own rule
       rather than a defect.
-- [x] ~~**Give `FIFO CEU27` a capacity** and re-run.~~ Set to **2**, run twice — `7f541565` and
+- [x] ~~**Give `FIFO HBM-06` a capacity** and re-run.~~ Set to **2**, run twice — `7f541565` and
       `676fb0e3`, against `5bf76ac1` as the uncapped v15 baseline. **Blocked time appeared exactly
-      where it should and nowhere else: TTAT 216.4 d, every other workcenter 0.0 d.** TTAT is the
+      where it should and nowhere else: HTR-02 216.4 d, every other workcenter 0.0 d.** HTR-02 is the
       workcenter immediately behind the capped lane, and nothing propagated past it because
-      `FIFO TTAT` above it is uncapped. **Utilization stayed at 20 %**, which is §3.1's requirement
+      `FIFO HTR-02` above it is uncapped. **Utilization stayed at 20 %**, which is §3.1's requirement
       observed rather than asserted.
-- [x] ~~**Name CEU27 the pacemaker.**~~ Done 2026-08-11 in Release `0.1.0-2026-08-11`, run
+- [x] ~~**Name HBM-06 the pacemaker.**~~ Done 2026-08-11 in Release `0.1.0-2026-08-11`, run
       `2f4c8db4`, together with a 30-day buffer. **`laneFull = 7`** — the first time
       `EmptySlotReason.laneFull` has been observed outside a test, and §18.5's *no material* versus
       *nowhere to put it* is now a distinction the app has actually drawn. `awaitingMaterial` went
@@ -1579,18 +1579,18 @@ here; what is still owed stayed behind in the plan.
 - [x] ~~**A start buffer.**~~ 30 days, and it behaved as predicted: it moves the dates and leaves
       the lead times alone, because a uniform shift of every release cannot change
       `delivered − released`.
-- [x] ~~**Set TTAT to two units.**~~ Set, and it is in the file.
+- [x] ~~**Set HTR-02 to two units.**~~ Set, and it is in the file.
 - [x] ~~**And the WIP fell, once the gate was on the capped lane.**~~ Against `676fb0e3`:
 
       | | `676fb0e3` capped only | `2f4c8db4` capped + gated |
       |---|---|---|
       | avg lead time | 47.2 d | **31.1 d** |
-      | TTAT blocked | 216.4 d | **4.6 d** |
+      | HTR-02 blocked | 216.4 d | **4.6 d** |
       | empty slots | 6 material | 8 material + **7 lane-full** |
 
       This is what the round was for, and it corrects an assumption the list was built on: **the
       capacity does nothing to WIP until the gate is on the capped lane.** Capping alone moved the
-      queue out of the lane and onto TTAT (216 d of blocking) without removing it, because release
+      queue out of the lane and onto HTR-02 (216 d of blocking) without removing it, because release
       runs on the takt and only the pace setter's lane gates it (§3.1). Gating it stopped the line
       being stuffed: blocking nearly vanished and 16 days came out of the average order.
 - [x] ~~**Drive the v15 → v16 migration against the real database.**~~ Done 2026-08-15 under label
@@ -1636,7 +1636,7 @@ that follows it.
 
 The schema lands once and the rest sits on top of it (§2.0). One migration carries all of it.
 
-**Every stored run is invalidated by §1.2 and §1.3.** Re-run célula 11B before reading any figure
+**Every stored run is invalidated by §1.2 and §1.3.** Re-run cell 2B before reading any figure
 against anything, and do it after §0 rather than before.
 
 #### 1.1 Setup and teardown replace changeover
@@ -1816,7 +1816,7 @@ observed on real data instead of asserted in a fixture.
 **So the claim that v17 invalidates every stored run needs qualifying, and this is where it is
 qualified.** It is true of the arithmetic and the design notes are right to say so — a 90-minute
 setup at 74 % moved from 121.6 minutes to 90. It is **not** true of *this* database, where the
-arithmetic that changed only ever multiplied zero. Célula 11B's figures stay comparable across v17,
+arithmetic that changed only ever multiplied zero. Cell 2B's figures stay comparable across v17,
 and the first run that will not be comparable is the first run made after a setup is typed — which
 is §2.1's work.
 
@@ -1831,7 +1831,7 @@ which is §2.7's drive step.
 
 #### 1.7b Drive it — the original list
 
-- Re-run célula 11B and record the run id here. Every figure in `HISTORY.md` is now stale.
+- Re-run cell 2B and record the run id here. Every figure in `HISTORY.md` is now stale.
 - Give one step a setup and a teardown, run, and read `changeover_seconds` back through the hover
   card. Then set the same-part % to 100 and confirm batching stops buying anything — that is the
   cheapest proof the rule is wired the way it reads.
@@ -1857,7 +1857,7 @@ box.
 Field order, as asked, with the changeover pair grouped:
 
 ```
-Workcenter / pool   [ CEU27          ▾ ]
+Workcenter / pool   [ HBM-06          ▾ ]
 Label               [                  ]
 Process takt        [ 1    ][ days   ▾ ]
 ─ Changeover ──────────────────────────
@@ -2082,12 +2082,12 @@ one field is how they come to disagree.
 
 ```
 ─ Identity ──────────────────────────
-  Name             Célula 11B
+  Name             Cell 2B
   Cell / Line      Cell 3 / Line B
 
 ─ In simulation ─────────────────────
   Include in runs  ■
-  Pacemaker        CEU27   (derived: CLAD08)
+  Pacemaker        HBM-06   (derived: CLD-06)
   Start buffer     30  days
   WIP cap          —          ← first time reachable
   Priority         1          ← first time reachable
@@ -2158,7 +2158,7 @@ Period  2026-Q3        Studies ▾2   Cell ▾all
   On time           44 %          ← filtered
   Avg lead time     31.1 d        ← filtered
   ─────────────────────────────────────────
-  CEU27  util 86 %  blocked 4.6 d  ⚠ whole run
+  HBM-06  util 86 %  blocked 4.6 d  ⚠ whole run
 ```
 
 _Left open, and the day it is wanted is the day §3.5 comes back:_ snapshotting each workcenter's shift
@@ -2171,7 +2171,7 @@ in full; only the wanting was ever missing.
 Field feedback, 2026-08-15: *"a filter for the Gantt chart so the user can select to only show
 workcenter or workcenters + inventory."*
 
-§3.4 gives célula 11B **14 rows** — seven workcenters interleaved with seven lanes — and the lane rows
+§3.4 gives cell 2B **14 rows** — seven workcenters interleaved with seven lanes — and the lane rows
 are exactly what is in the way when the chart is being read as a flow rather than as a queue.
 
 **A two-state toggle beside the zoom cluster**: `Workcenters` / `Workcenters + lanes`, defaulting to both,
@@ -2187,7 +2187,7 @@ learn about a hidden row.
 It applies in both the study tab's Gantt and §4.4's workspace, since they are the same widget.
 
 _Rejected: a per-row filter menu with a checkbox per workcenter and lane._ It answers this and also
-"just show me CEU27 and TTAT", which is the question a forty-workcenter plant asks. More UI than the ask,
+"just show me HBM-06 and HTR-02", which is the question a forty-workcenter plant asks. More UI than the ask,
 and it needs a way to state what is currently hidden or a reader misreads a chart with rows silently
 missing. Worth revisiting at §14 scale.
 _Rejected: remembering the toggle across sessions._ §3.6's `app_settings` makes it nearly free, but a
@@ -2221,20 +2221,20 @@ Landed `19813d6`. `project_queues.name` and `flow_nodes.label` dropped; the capt
 **Met a copy of the real database on 2026-08-30**: upgraded to v27, `integrity_check` ok, both
 columns gone, **15 queues and 25 steps survived** with 250 orders, 147 runs and 189,623 step rows
 untouched. Seven of the fifteen queues are untyped — exactly the seven the ticket predicted — and
-every caption derives, including `FIFO · CLAD Pool - Célula 11B/C`, the pool whose own name contains
+every caption derives, including `FIFO · Cladding pool - Cell 2B/C`, the pool whose own name contains
 a hyphen and is why the separator is a middot. Backed up first as
 `flowmap.sqlite.backup-v26-20260830-171232`.
 
 **And the live file itself**: `db.open schema 27 from 27` at **21:20:45 under `0.1.0-2026-08-30a`**,
 the migration having run at 17:14 in the session before it.
 
-**Driven the same evening** — `DRIVE-queue.md`, the process boxes, which no test in the suite
+**Driven the same evening** — the process boxes, which no test in the suite
 renders. Two things it established that the 997 tests could not. A run stored from v27 on writes
 **no lane caption**: run `e0d93a45` at 21:26 carries `name` NULL on all 15 lanes, so the caption
 re-derives in the reader's language rather than being frozen in whoever ran it — the ticket had
 asked for it to be written in, and the commit stored null instead. And **the 147 runs stored before
-it keep the caption they were saved with**, so their Gantts read `FIFO BAN` and `FIFO CLAD` against a
-map now reading `Queue · BAN11` and `FIFO · CLAD Pool - Célula 11B/C`. That is §7.10 working as
+it keep the caption they were saved with**, so their Gantts read `FIFO DBR` and `FIFO CLD` against a
+map now reading `Queue · DBR-02` and `FIFO · Cladding pool - Cell 2B/C`. That is §7.10 working as
 written and it stands; it is recorded because nothing on screen explains it.
 
 The drive also found what §16.24's last paragraph describes: an untyped lane was being stored as
@@ -2568,3 +2568,34 @@ lose whatever was done since; the release notes point those users at the old fol
 `READ ME FIRST.txt`, the README and the About screen's comment name the new path. **The lesson is in
 `app_directory.dart`'s doc comment, where the next edit to `Runner.rc` will pass it: those two
 strings are a path.**
+
+## 12. The drive sheets, 2026-08-29 to 2026-09-27
+
+**Seven sheets, each written to be folded back and deleted, and deleted in #79.** A drive sheet lists
+what to look at in the running app, because the suite renders no pixels. What they found was fixed or
+decided at the time and is in the sections named below. This is what each one answered and what
+nobody ever looked at.
+
+| Sheet | What it answered |
+|---|---|
+| 2026-08-29, the first full sitting | 31 of 37 checks. Four defects that 892 tests said nothing about: the Gantt's row order skewed by steps with no work in them, Simulate reporting success without running, a flow that visits one workcenter twice failing to save, and no language picker in the app. |
+| 2026-08-30, the queue captions | The captions read right, and an untyped lane was being stored as FIFO (§6.1, fixed in v28). |
+| 2026-08-30, navigation | Reported correct, and wrong: every tab bounced back to its first. The log it leaned on records the location *asked for*, not the one that opened. `router_redirect_test.dart` now checks what is on screen. |
+| 2026-08-31, three phases at once | None of its 23 checks. The field sent back four adjustments, then seven more, all about the Occupation view and the surfaces beside it (#13 to #18). |
+| 2026-09-07, over three sittings | Light mode, the Occupation view, the period slicer and the sortable grids. Found that there was no theme control, and that the Capacity Type help icon could not be tapped because Flutter tests a floating label where it is laid out rather than where it is painted. Both fixed that day. |
+| 2026-09-17, the app scale (#52) | 17 checks over every screen at 70 % and 150 % in a 1280×720 window. One layout failure, Occupation's header at 150 % (#54), and a pacemaker whose step had left the flow (#55). |
+| 2026-09-27, Windows' text size (#57) | It reaches the app, follows a change live, and multiplies with the app scale. It broke the Flow footer and boxes and the Delivery Float, and cut text without an error in four other places. DESIGN.md §12.10 has the decision (#58). |
+
+**Two rules the sheets paid for.** *Read the log beside the screen*: "Simulate works from all five
+tabs" was reported in good faith, and the log said one run. *Work out the expected figures from the
+run under drive*: figures left over from an older run read as defects that are not there.
+
+**Two questions about the Occupation view were raised and never decided.** Rework is close to the
+same share every month, so is a band that never changes width worth a third of the legend? And 39
+overloaded workcenter-months at Month become none at Year: does the screen make that trade plain
+enough?
+
+**Never looked at, and claimed by nothing here:** the study tabs and the `?study=` filter across a
+tab change, the help text after its sweep, and the pacing controls (sections 5 to 7 of the 2026-09-07
+sheet, abandoned when v2.0 closed); Spanish and Portuguese, light mode, and the dialogs at any scale
+but 100 %; and text size above 150 %.

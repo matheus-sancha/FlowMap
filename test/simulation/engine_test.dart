@@ -334,7 +334,7 @@ void main() {
     test('which steps an order has follows the takt it opened under', () {
       // Zero-ness is not a property of the step. §7.4's rebalance is free to
       // empty a workcenter out of a routing at one takt and fill it at another,
-      // and §7.9 measured exactly that on the real plant: CEU32 at 0.0 h under
+      // and §7.9 measured exactly that on the real plant: HBM-12 at 0.0 h under
       // a five-day takt and busy under four. So two orders of one part, on one
       // flow, legitimately visit different workcenters.
       final result = runSimulation(
@@ -1275,7 +1275,7 @@ void main() {
       expect(result.steps, hasLength(4));
 
       // The first two overlap, which a single server could not do. This is the
-      // whole claim: TTAT holds two orders at once.
+      // whole claim: HTR-02 holds two orders at once.
       final byOrder = {for (final s in result.steps) s.orderId: s};
       expect(byOrder['o1']!.processStart.isBefore(byOrder['o0']!.processEnd),
           isTrue);
@@ -2090,7 +2090,7 @@ void main() {
         studies: [
           study(
             nodes: [
-              step(0, ['LAT01', 'LAT02'], demandKey: 'pool'),
+              step(0, ['TRN-11', 'TRN-12'], demandKey: 'pool'),
             ],
             parts: {
               'p1': part('p1', {'pool': const Duration(hours: 4)}),
@@ -2100,16 +2100,16 @@ void main() {
           ),
         ],
         workcenters: {
-          'LAT01': workcenter('LAT01'),
-          'LAT02': workcenter('LAT02'),
+          'TRN-11': workcenter('TRN-11'),
+          'TRN-12': workcenter('TRN-12'),
         },
         start: aug1,
       );
 
       // Real parallel capacity comes from a pool, not from operators (§7.5).
       expect(result.steps.map((s) => s.workcenterId).toSet(), {
-        'LAT01',
-        'LAT02',
+        'TRN-11',
+        'TRN-12',
       });
       expect(result.end, aug1.add(const Duration(hours: 5)));
     });
@@ -2148,20 +2148,20 @@ void main() {
         studies: [
           study(
             nodes: [
-              step(0, ['LAT01', 'LAT02'], demandKey: 'pool'),
+              step(0, ['TRN-11', 'TRN-12'], demandKey: 'pool'),
             ],
             parts: {
               'p1': part('p1', {
                 'pool': const Duration(hours: 3),
-                'LAT01': const Duration(hours: 99),
+                'TRN-11': const Duration(hours: 99),
               }),
             },
             orders: [order(0, 'p1')],
           ),
         ],
         workcenters: {
-          'LAT01': workcenter('LAT01'),
-          'LAT02': workcenter('LAT02'),
+          'TRN-11': workcenter('TRN-11'),
+          'TRN-12': workcenter('TRN-12'),
         },
         start: aug1,
       );
@@ -2173,7 +2173,7 @@ void main() {
   group('contention between studies (§7.7)', () {
     test('two studies share one queue, and its capacity', () {
       // **The bug this round exists to fix, as arithmetic.** A queue used to be
-      // a node on one study's spine, so two lines feeding CLAD07 each got a
+      // a node on one study's spine, so two lines feeding CLD-05 each got a
       // floor space of their own — the Gantt drew two and the engine contended
       // over two, when the plant has one.
       //
@@ -2493,7 +2493,7 @@ void main() {
           study(
             id: 'A',
             nodes: [
-              step(0, ['LAT01', 'LAT02'], demandKey: 'pool'),
+              step(0, ['TRN-11', 'TRN-12'], demandKey: 'pool'),
               step(2, ['W'], changeover: const Duration(minutes: 30)),
             ],
             parts: {
@@ -2516,8 +2516,8 @@ void main() {
           ),
         ],
         workcenters: {
-          'LAT01': workcenter('LAT01'),
-          'LAT02': workcenter('LAT02'),
+          'TRN-11': workcenter('TRN-11'),
+          'TRN-12': workcenter('TRN-12'),
           'W': workcenter('W', pattern: weekdayTen),
         },
         start: aug1,
@@ -2541,7 +2541,7 @@ void main() {
     // observation of a current state, and how long an order really waits is
     // what the run is for — so imposing it charged the order twice, once for
     // the fixed wait and again for the queue at the workcenter behind it. On the
-    // real célula 11B run it was 14 of the 39.8 days, held whether or not the
+    // real cell 2B run it was 14 of the 39.8 days, held whether or not the
     // next workcenter was free.
     final result = runSimulation(
       studies: [

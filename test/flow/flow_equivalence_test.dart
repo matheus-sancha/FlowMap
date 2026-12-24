@@ -144,8 +144,8 @@ void main() {
       // per piece, and the map had no notion of a batch at all — so an order of
       // ten read a tenth of what the engine charged it.
       FlowView at(int batch) => build(
-        nodes: [step(0, workcenterId: 'CLAD04')],
-        contexts: {'CLAD04': context('CLAD04')},
+        nodes: [step(0, workcenterId: 'CLD-01')],
+        contexts: {'CLD-01': context('CLD-01')},
         dataSource: FlowDataSource.singlePart,
         demand: FlowDemandInput(
           processTimes: const {
@@ -165,8 +165,8 @@ void main() {
       // Its dummy part *is* one piece (§6.1); multiplying a takt by a lot size
       // would state a cadence no line runs at.
       final view = build(
-        nodes: [step(0, workcenterId: 'CLAD04')],
-        contexts: {'CLAD04': context('CLAD04')},
+        nodes: [step(0, workcenterId: 'CLD-01')],
+        contexts: {'CLD-01': context('CLD-01')},
         dataSource: FlowDataSource.flowEquivalent,
         demand: const FlowDemandInput(batchSize: 10),
       );
@@ -178,22 +178,22 @@ void main() {
       // one row and nothing else — reported from the field. The engine has
       // always charged it as part of a workcenter's occupancy (§7.6).
       final without = build(
-        nodes: [step(0, workcenterId: 'CLAD04')],
-        contexts: {'CLAD04': context('CLAD04')},
+        nodes: [step(0, workcenterId: 'CLD-01')],
+        contexts: {'CLD-01': context('CLD-01')},
         dataSource: FlowDataSource.flowEquivalent,
       );
       final withSetup = build(
         nodes: [
           step(
             0,
-            workcenterId: 'CLAD04',
+            workcenterId: 'CLD-01',
             setupValue: 2,
             setupUnit: TaktUnit.hours,
             teardownValue: 1,
             teardownUnit: TaktUnit.hours,
           ),
         ],
-        contexts: {'CLAD04': context('CLAD04')},
+        contexts: {'CLD-01': context('CLD-01')},
         dataSource: FlowDataSource.flowEquivalent,
       );
 
@@ -219,9 +219,9 @@ void main() {
       // map works in productive hours and divides the rung by a productive day.
       // Applying it here as well would count the loss twice.
       final view = build(
-        nodes: [step(0, workcenterId: 'CLAD04')],
+        nodes: [step(0, workcenterId: 'CLD-01')],
         contexts: {
-          'CLAD04': context('CLAD04', availability: 0.5, rework: 0),
+          'CLD-01': context('CLD-01', availability: 0.5, rework: 0),
         },
         dataSource: FlowDataSource.singlePart,
         demand: const FlowDemandInput(
@@ -239,9 +239,9 @@ void main() {
   group('a single part', () {
     test('the worked reference in §6.1', () {
       final view = build(
-        nodes: [step(0, workcenterId: 'CLAD04')],
+        nodes: [step(0, workcenterId: 'CLD-01')],
         contexts: {
-          'CLAD04': context('CLAD04', availability: 0.74, rework: 0.037),
+          'CLD-01': context('CLD-01', availability: 0.74, rework: 0.037),
         },
         dataSource: FlowDataSource.singlePart,
         demand: const FlowDemandInput(
@@ -276,14 +276,14 @@ void main() {
       // which is the property that makes the yardstick worth having.
       for (final availability in [1.0, 0.74, 0.4]) {
         final yardstick = build(
-          nodes: [step(0, workcenterId: 'CLAD04')],
-          contexts: {'CLAD04': context('CLAD04', availability: availability)},
+          nodes: [step(0, workcenterId: 'CLD-01')],
+          contexts: {'CLD-01': context('CLD-01', availability: availability)},
           dataSource: FlowDataSource.flowEquivalent,
         ).steps.single.equivalentProcessTime!;
 
         final view = build(
-          nodes: [step(0, workcenterId: 'CLAD04')],
-          contexts: {'CLAD04': context('CLAD04', availability: availability)},
+          nodes: [step(0, workcenterId: 'CLD-01')],
+          contexts: {'CLD-01': context('CLD-01', availability: availability)},
           dataSource: FlowDataSource.singlePart,
           demand: FlowDemandInput(
             processTimes: {
@@ -369,10 +369,10 @@ void main() {
     test('a step the part has no time for is a blocking problem', () {
       final view = build(
         nodes: [
-          step(0, workcenterId: 'CLAD04'),
-          step(1, workcenterId: 'TTAT'),
+          step(0, workcenterId: 'CLD-01'),
+          step(1, workcenterId: 'HTR-02'),
         ],
-        contexts: {'CLAD04': context('CLAD04'), 'TTAT': context('TTAT')},
+        contexts: {'CLD-01': context('CLD-01'), 'HTR-02': context('HTR-02')},
         dataSource: FlowDataSource.singlePart,
         demand: const FlowDemandInput(
           processTimes: {
@@ -392,8 +392,8 @@ void main() {
 
     test('the yardstick survives even where the part has no time', () {
       final view = build(
-        nodes: [step(0, workcenterId: 'CLAD04')],
-        contexts: {'CLAD04': context('CLAD04')},
+        nodes: [step(0, workcenterId: 'CLD-01')],
+        contexts: {'CLD-01': context('CLD-01')},
         dataSource: FlowDataSource.singlePart,
         demand: const FlowDemandInput(selectedPartId: 'p1'),
       );
@@ -411,10 +411,10 @@ void main() {
       // cannot be expressed at all by a workcenter-keyed lookup.
       final view = build(
         nodes: [
-          step(0, workcenterId: 'CLAD04'),
-          step(1, workcenterId: 'CLAD04'),
+          step(0, workcenterId: 'CLD-01'),
+          step(1, workcenterId: 'CLD-01'),
         ],
-        contexts: {'CLAD04': context('CLAD04')},
+        contexts: {'CLD-01': context('CLD-01')},
         dataSource: FlowDataSource.singlePart,
         demand: const FlowDemandInput(
           processTimes: {
@@ -422,7 +422,7 @@ void main() {
               'node-0': Duration(hours: 40),
               'node-1': Duration(hours: 15),
               // What the map used to read, and must not.
-              'CLAD04': Duration(hours: 99),
+              'CLD-01': Duration(hours: 99),
             },
           },
           selectedPartId: 'p1',
@@ -439,7 +439,7 @@ void main() {
     test('a pool step reads its own cell, not the pool\'s or a member\'s', () {
       final view = build(
         nodes: [step(0, poolId: 'pool-1')],
-        contexts: {'LAT01': context('LAT01'), 'LAT02': context('LAT02')},
+        contexts: {'TRN-11': context('TRN-11'), 'TRN-12': context('TRN-12')},
         pools: {
           'pool-1': WorkcenterPool(
             id: 'pool-1',
@@ -450,7 +450,7 @@ void main() {
           ),
         },
         members: const {
-          'pool-1': ['LAT01', 'LAT02'],
+          'pool-1': ['TRN-11', 'TRN-12'],
         },
         dataSource: FlowDataSource.singlePart,
         demand: const FlowDemandInput(
@@ -462,7 +462,7 @@ void main() {
               // the step (§9), and a pool step is one step whichever of its
               // machines ends up taking the piece (§3.1).
               'pool-1': Duration(hours: 99),
-              'LAT01': Duration(hours: 99),
+              'TRN-11': Duration(hours: 99),
             },
           },
           selectedPartId: 'p1',
@@ -479,8 +479,8 @@ void main() {
       required Map<String, int> pieces,
       double rework = 0,
     }) => build(
-      nodes: [step(0, workcenterId: 'CLAD04')],
-      contexts: {'CLAD04': context('CLAD04', rework: rework)},
+      nodes: [step(0, workcenterId: 'CLD-01')],
+      contexts: {'CLD-01': context('CLD-01', rework: rework)},
       dataSource: FlowDataSource.weightedVariants,
       demand: FlowDemandInput(
         processTimes: times,
@@ -550,8 +550,8 @@ void main() {
 
   test('the flow equivalent reports no equivalence at all', () {
     final view = build(
-      nodes: [step(0, workcenterId: 'CLAD04')],
-      contexts: {'CLAD04': context('CLAD04')},
+      nodes: [step(0, workcenterId: 'CLD-01')],
+      contexts: {'CLD-01': context('CLD-01')},
       dataSource: FlowDataSource.flowEquivalent,
     );
 

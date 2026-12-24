@@ -173,7 +173,7 @@ class SimulationRunStudies extends Table {
   /// **Stored rather than derived, for §11.1's stated reason**: a run that
   /// could not say this would drop its own caveat the moment the reader came
   /// back to it, which is exactly when they are most likely to quote the
-  /// figures. Célula 11D's takt goes 4 d → 5 d on 1 April 2026, and a run
+  /// figures. Cell 2D's takt goes 4 d → 5 d on 1 April 2026, and a run
   /// spanning that date ran entirely at one of them.
   DateTimeColumn get nextTaktChange => dateTime().nullable()();
 
@@ -451,7 +451,7 @@ class SimulationRunWorkcenters extends Table {
 
   TextColumn get workcenterId => text()();
 
-  /// `CLAD04` — copied in, so a bottleneck still reads as a workcenter after the
+  /// `CLD-01` — copied in, so a bottleneck still reads as a workcenter after the
   /// workcenter is renamed or removed from the plant.
   TextColumn get name => text()();
 
@@ -483,12 +483,12 @@ class SimulationRunWorkcenters extends Table {
   IntColumn get units => integer().withDefault(const Constant(1))();
 
   /// The pool this workcenter was dispatched through in this run (§3.1), copied in
-  /// like [name] and for the same reason: moving CLAD07 to another pool
+  /// like [name] and for the same reason: moving CLD-05 to another pool
   /// afterwards must not regroup a finished run's workcenters.
   ///
   /// **Null means ungrouped, never "every pool".** A workcenter may belong to
   /// several pools — `WorkcenterPoolMembers`' key is `{poolId, workcenterId}` —
-  /// so with two studies in one run, line A can reach CLAD07 through `CAL`
+  /// so with two studies in one run, line A can reach CLD-05 through `CLD`
   /// while line B reaches it through `All Lathes`. Resolved at write time by
   /// `simWorkcenterPools`: **exactly one pool is stored, none or several store null**
   /// and the workcenter reads ungrouped. Treating a blank as a wildcard is the
@@ -497,11 +497,11 @@ class SimulationRunWorkcenters extends Table {
   /// Null on every run made before v18, which therefore group nothing.
   TextColumn get poolId => text().nullable()();
 
-  /// `CAL Pool` — the pool's name at run time, for the same copy-in reason as
+  /// `CLD Pool` — the pool's name at run time, for the same copy-in reason as
   /// [name].
   ///
   /// **Set even when [poolId] is null and several pools were involved**, as
-  /// `CAL Pool · All Lathes`: the workcenter is not grouped, and a reader still
+  /// `CLD Pool · All Lathes`: the workcenter is not grouped, and a reader still
   /// deserves to see why it is standing on its own. Null only when no step
   /// reached it through a pool at all.
   TextColumn get poolName => text().nullable()();
@@ -564,7 +564,7 @@ class SimulationRunLanes extends Table {
   /// The `flow_nodes` row it was, whether or not it still exists.
   TextColumn get nodeId => text()();
 
-  /// `FIFO CEU27` — the node's label, copied in. Null when it was never
+  /// `FIFO HBM-06` — the node's label, copied in. Null when it was never
   /// labelled, which is what an unnamed buffer on the map looks like.
   TextColumn get name => text().nullable()();
 

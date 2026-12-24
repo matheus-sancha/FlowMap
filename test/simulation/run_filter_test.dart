@@ -91,7 +91,7 @@ void main() {
     final metrics = summariseRun(
       result: result,
       partNumbers: const {'p1': 'PN1'},
-      workcenterNames: const {'wc-1': 'CLAD04', 'wc-2': 'TTAT'},
+      workcenterNames: const {'wc-1': 'CLD-01', 'wc-2': 'HTR-02'},
       theoreticalByOrder: const {},
     );
 
@@ -99,7 +99,7 @@ void main() {
       id: 'run-1',
       projectId: 'proj-1',
       createdAt: start,
-      queues: const RunQueues([(name: 'CLAD04', rule: DispatchRule.fifo)]),
+      queues: const RunQueues([(name: 'CLD-01', rule: DispatchRule.fifo)]),
       studies: [
         study('a', cell: 'cell-1', line: 'line-1'),
         study('b', cell: 'cell-2', line: 'line-2'),
@@ -147,12 +147,12 @@ void main() {
     // ranking the whole plant under a filter is what the field reported as
     // "the ranked by queue table does not filter".
     //
-    // Study a's orders only ever reach CLAD04, so TTAT leaves the table — and
-    // CLAD04's open time still describes the whole run, because that is the one
+    // Study a's orders only ever reach CLD-01, so HTR-02 leaves the table — and
+    // CLD-01's open time still describes the whole run, because that is the one
     // figure the run stores as a total.
     final view = filterRun(run(), RunFilter.study('a'));
 
-    expect(view.metrics.workcenters.map((w) => w.name), ['CLAD04']);
+    expect(view.metrics.workcenters.map((w) => w.name), ['CLD-01']);
     expect(
       view.metrics.workcenters.first.open,
       const Duration(hours: 200),
@@ -164,13 +164,13 @@ void main() {
   test('a cell filter narrows the studies, and the workcenters follow', () {
     // Workcenters belong to a plant rather than to a cell (§7.10), so a cell
     // filter is a study filter one level up — and the workcenters that survive are
-    // the ones those studies' orders actually reached. Study b runs on TTAT
+    // the ones those studies' orders actually reached. Study b runs on HTR-02
     // alone.
     final view = filterRun(run(), const RunFilter(cellIds: {'cell-2'}));
 
     expect(view.studyIds, {'b'});
     expect(view.metrics.orders, 1);
-    expect(view.metrics.workcenters.map((w) => w.name), ['TTAT']);
+    expect(view.metrics.workcenters.map((w) => w.name), ['HTR-02']);
   });
 
   test('a run made before v17 matches no cell rather than every cell', () {
@@ -258,7 +258,7 @@ void main() {
   /// (§7.3, v19) — so filtering by study must not take it away.
   ///
   /// **The field reported this as "when filtering one study, I can't see the
-  /// CLAD pool queue".** It was never the pool's problem: `simulation_run_lanes`
+  /// cladding pool queue".** It was never the pool's problem: `simulation_run_lanes`
   /// writes one row per *target* and stamps it with only one of the studies that
   /// share it, so on the real run eight of ten lanes carry one study's id and two
   /// carry the other's. Filtering to either study dropped most of the queues.
@@ -298,7 +298,7 @@ void main() {
             studyId: 'b',
             nodeId: 'clad-pool',
             position: 0,
-            name: 'FIFO CLAD',
+            name: 'FIFO CLD',
           ),
         ],
       );
@@ -307,7 +307,7 @@ void main() {
         id: 'run-shared',
         projectId: 'proj-1',
         createdAt: start,
-        queues: const RunQueues([(name: 'CLAD04', rule: DispatchRule.fifo)]),
+        queues: const RunQueues([(name: 'CLD-01', rule: DispatchRule.fifo)]),
         studies: [
           study('a', cell: 'cell-1', line: 'line-1'),
           study('b', cell: 'cell-2', line: 'line-2'),
@@ -316,7 +316,7 @@ void main() {
         metrics: summariseRun(
           result: result,
           partNumbers: const {'p1': 'PN1'},
-          workcenterNames: const {'wc-1': 'CLAD07'},
+          workcenterNames: const {'wc-1': 'CLD-05'},
           theoreticalByOrder: const {},
         ),
         plan: const [],
@@ -328,14 +328,14 @@ void main() {
       // row says `b`. Filtering to `a` used to drop it.
       final view = filterRun(shared(), const RunFilter(studyIds: {'a'}));
 
-      expect(view.result.lanes.map((l) => l.name), ['FIFO CLAD']);
+      expect(view.result.lanes.map((l) => l.name), ['FIFO CLD']);
       expect(view.result.steps.map((s) => s.orderId), ['o1']);
     });
 
     test('and so does the study it is stamped with', () {
       final view = filterRun(shared(), const RunFilter(studyIds: {'b'}));
 
-      expect(view.result.lanes.map((l) => l.name), ['FIFO CLAD']);
+      expect(view.result.lanes.map((l) => l.name), ['FIFO CLD']);
     });
 
     test('a lane no kept order queued in is dropped', () {
@@ -397,7 +397,7 @@ void main() {
   ///
   /// | order | study | cell | line | part | project |
   /// |---|---|---|---|---|---|
-  /// | `o1` | a | Cell 1 | Line 1 | PN1 | MANIFOLD |
+  /// | `o1` | a | Cell 1 | Line 1 | PN1 | Project A |
   /// | `o2` | b | Cell 2 | Line 2 | PN2 | Project B |
   ///
   /// Shared by the picker group and #29's study-naming group, which are about
@@ -428,7 +428,7 @@ void main() {
       id: 'run-two-lines',
       projectId: 'proj-1',
       createdAt: start,
-      queues: const RunQueues([(name: 'CLAD04', rule: DispatchRule.fifo)]),
+      queues: const RunQueues([(name: 'CLD-01', rule: DispatchRule.fifo)]),
       studies: [
         study('a', cell: 'cell-1', line: 'line-1'),
         study('b', cell: 'cell-2', line: 'line-2'),
@@ -437,7 +437,7 @@ void main() {
       metrics: summariseRun(
         result: result,
         partNumbers: const {'p1': 'PN1', 'p2': 'PN2'},
-        workcenterNames: const {'wc-1': 'CLAD04', 'wc-2': 'TTAT'},
+        workcenterNames: const {'wc-1': 'CLD-01', 'wc-2': 'HTR-02'},
         theoreticalByOrder: const {},
       ),
       plan: [
@@ -446,7 +446,7 @@ void main() {
             outcome: o,
             partNumber: o.partId == 'p1' ? 'PN1' : 'PN2',
             partDescription: null,
-            customerProject: o.orderId == 'o1' ? 'MANIFOLD' : 'Project B',
+            customerProject: o.orderId == 'o1' ? 'Project A' : 'Project B',
             batchNumber: null,
             batchSize: 1,
             materialDate: null,
@@ -469,7 +469,7 @@ void main() {
       expect(options.cells.keys, {'cell-1', 'cell-2'});
       expect(options.lines.keys, {'line-1', 'line-2'});
       expect(options.parts.keys, {'PN1', 'PN2'});
-      expect(options.projects.keys, {'MANIFOLD', 'Project B'});
+      expect(options.projects.keys, {'Project A', 'Project B'});
       expect(options.studiesInView, 2);
     });
 
@@ -481,7 +481,7 @@ void main() {
       );
 
       expect(options.parts.keys, {'PN1'});
-      expect(options.projects.keys, {'MANIFOLD'});
+      expect(options.projects.keys, {'Project A'});
       expect(options.cells.keys, {'cell-1'});
       expect(options.lines.keys, {'line-1'});
       expect(options.studiesInView, 1);
@@ -603,7 +603,7 @@ void main() {
     ///
     /// | order | study | seq | part | project |
     /// |---|---|---|---|---|
-    /// | `o1` | a | 0 | PN1 | MANIFOLD |
+    /// | `o1` | a | 0 | PN1 | Project A |
     /// | `o2` | a | 1 | PN2 | Project B |
     /// | `o3` | b | 0 | PN1 | *none* |
     StoredRun booked() {
@@ -618,7 +618,7 @@ void main() {
         ),
         outcome('o3', studyId: 'b', need: DateTime(2026, 5, 1), sequence: 0),
       ];
-      final projects = {'o1': 'MANIFOLD', 'o2': 'Project B', 'o3': null};
+      final projects = {'o1': 'Project A', 'o2': 'Project B', 'o3': null};
       final result = SimRunResult(
         start: start,
         end: DateTime(2026, 12, 31),
@@ -634,7 +634,7 @@ void main() {
         id: 'run-booked',
         projectId: 'proj-1',
         createdAt: start,
-        queues: const RunQueues([(name: 'CLAD04', rule: DispatchRule.fifo)]),
+        queues: const RunQueues([(name: 'CLD-01', rule: DispatchRule.fifo)]),
         studies: [
           study('a', cell: 'cell-1', line: 'line-1'),
           study('b', cell: 'cell-2', line: 'line-2'),
@@ -643,7 +643,7 @@ void main() {
         metrics: summariseRun(
           result: result,
           partNumbers: const {'p1': 'PN1', 'p2': 'PN2'},
-          workcenterNames: const {'wc-1': 'CLAD04', 'wc-2': 'TTAT'},
+          workcenterNames: const {'wc-1': 'CLD-01', 'wc-2': 'HTR-02'},
           theoreticalByOrder: const {},
         ),
         plan: [
@@ -669,7 +669,7 @@ void main() {
     test('a project filter keeps only that project s orders', () {
       final view = filterRun(
         booked(),
-        const RunFilter(customerProjects: {'MANIFOLD'}),
+        const RunFilter(customerProjects: {'Project A'}),
       );
 
       expect(orderIds(view), {'o1'});
@@ -683,7 +683,7 @@ void main() {
     test('two projects are a union, not an intersection', () {
       final view = filterRun(
         booked(),
-        const RunFilter(customerProjects: {'MANIFOLD', 'Project B'}),
+        const RunFilter(customerProjects: {'Project A', 'Project B'}),
       );
 
       expect(orderIds(view), {'o1', 'o2'});
@@ -704,7 +704,7 @@ void main() {
       // And it is not swept up by a named project.
       expect(
         orderIds(
-          filterRun(booked(), const RunFilter(customerProjects: {'MANIFOLD'})),
+          filterRun(booked(), const RunFilter(customerProjects: {'Project A'})),
         ),
         isNot(contains('o3')),
       );
@@ -756,7 +756,7 @@ void main() {
           filterRun(
             booked(),
             const RunFilter(
-              customerProjects: {'MANIFOLD', 'Project B'},
+              customerProjects: {'Project A', 'Project B'},
               partNumbers: {'PN1'},
             ),
           ),
@@ -769,7 +769,7 @@ void main() {
           filterRun(
             booked(),
             const RunFilter(
-              customerProjects: {'MANIFOLD'},
+              customerProjects: {'Project A'},
               partNumbers: {'PN2'},
             ),
           ),
@@ -785,8 +785,8 @@ void main() {
       // And the workcenters narrow with them: PN1 never went through wc-2's
       // sibling, so only the workcenters these two orders touched have rows.
       expect(view.metrics.workcenters.map((w) => w.name).toSet(), {
-        'CLAD04',
-        'TTAT',
+        'CLD-01',
+        'HTR-02',
       });
       expect(view.workcentersAreWholeRun, isTrue);
     });
@@ -804,7 +804,7 @@ void main() {
       // Only the study segment escaped, because `FilteredRun.studyIds` is built
       // fresh in `filterRun` rather than read through — which is exactly why the
       // field saw the three "only work when a single study is filtered".
-      final projects = <String>{'MANIFOLD'};
+      final projects = <String>{'Project A'};
       final view = filterRun(booked(), RunFilter(customerProjects: projects));
       final taken = view.signature;
 
@@ -819,7 +819,7 @@ void main() {
       final base = filterRun(booked(), const RunFilter()).signature;
       final byProject = filterRun(
         booked(),
-        const RunFilter(customerProjects: {'MANIFOLD'}),
+        const RunFilter(customerProjects: {'Project A'}),
       ).signature;
       final byPart = filterRun(
         booked(),
@@ -836,7 +836,7 @@ void main() {
     test('none of them is the whole run, and no filter still is', () {
       expect(filterRun(booked(), const RunFilter()).isWholeRun, isTrue);
       for (final filter in const [
-        RunFilter(customerProjects: {'MANIFOLD'}),
+        RunFilter(customerProjects: {'Project A'}),
         RunFilter(partNumbers: {'PN1'}),
         RunFilter(orderNumbers: {1}),
       ]) {
@@ -852,7 +852,7 @@ void main() {
       expect(
         filterRun(
           legacy,
-          const RunFilter(customerProjects: {'MANIFOLD'}),
+          const RunFilter(customerProjects: {'Project A'}),
         ).result.orders,
         isEmpty,
       );
@@ -1017,14 +1017,14 @@ void main() {
   });
 
   group('a study says which cell and line it belongs to (#29)', () {
-    // The live plant names study `Célula 11B` after cell `Célula 11` while
-    // scoping it to line `Fluxo 11B`. It takes the word from one and the
+    // The live plant names study `Cell 2B` after cell `Cell 2` while
+    // scoping it to line `Line 2B`. It takes the word from one and the
     // suffix from the other and is neither, and the Studies and Cells menus
     // of one filter bar offer both.
     test('the plant naming that has already produced two defects', () {
       expect(
-        qualifiedStudyLabel('Célula 11B', 'Célula 11', 'Fluxo 11B'),
-        'Célula 11B (Célula 11 · Fluxo 11B)',
+        qualifiedStudyLabel('Cell 2B', 'Cell 2', 'Line 2B'),
+        'Cell 2B (Cell 2 · Line 2B)',
       );
     });
 
@@ -1032,17 +1032,17 @@ void main() {
       // §7.10 snapshots the cell and line onto the run's study row, but runs
       // predate that. A parenthesis holding a dash is worse than no
       // parenthesis.
-      expect(qualifiedStudyLabel('Célula 11B', null, null), 'Célula 11B');
+      expect(qualifiedStudyLabel('Cell 2B', null, null), 'Cell 2B');
     });
 
     test('one of the two is still worth saying', () {
       expect(
-        qualifiedStudyLabel('Célula 11B', null, 'Fluxo 11B'),
-        'Célula 11B (Fluxo 11B)',
+        qualifiedStudyLabel('Cell 2B', null, 'Line 2B'),
+        'Cell 2B (Line 2B)',
       );
       expect(
-        qualifiedStudyLabel('Célula 11B', 'Célula 11', null),
-        'Célula 11B (Célula 11)',
+        qualifiedStudyLabel('Cell 2B', 'Cell 2', null),
+        'Cell 2B (Cell 2)',
       );
     });
 

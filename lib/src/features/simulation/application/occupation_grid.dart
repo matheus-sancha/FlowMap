@@ -174,7 +174,7 @@ class OccupationCell {
   /// **Everyone's demand**, never the filtered line's own share.
   ///
   /// A structural filter chooses which workcenters are in view; it does not shrink
-  /// what a machine was asked for. Filtered to one line, CLAD04 still reads
+  /// what a machine was asked for. Filtered to one line, CLD-01 still reads
   /// 99 % because another line is also on it — which is the difference between
   /// *"this workcenter is full"* and *"my orders fill this workcenter"*, and only the
   /// first is a capacity finding.
@@ -198,8 +198,8 @@ class OccupationCell {
   /// How much of [asked] belongs to the orders an **order-level** filter kept.
   ///
   /// Equal to [asked] when nothing order-level is set. This is what lets the
-  /// cell tell *"CEU27 is at 100 % and 80 of it is yours"* — reschedule — from
-  /// *"CEU32 is at 147 % and none of it is yours"* — escalate. Same colour,
+  /// cell tell *"HBM-06 is at 100 % and 80 of it is yours"* — reschedule — from
+  /// *"HBM-12 is at 147 % and none of it is yours"* — escalate. Same colour,
   /// opposite action, and the chart this replaces had nothing that said which.
   final Duration filtered;
 

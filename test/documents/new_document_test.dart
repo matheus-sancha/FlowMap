@@ -25,7 +25,7 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  Future<FlowmapDocument> create({String name = 'Célula 12'}) async {
+  Future<FlowmapDocument> create({String name = 'Cell 3'}) async {
     final file = await NewDocument(db).create(
       p.join(dir.path, '$name.flowmap'),
       projectName: name,
@@ -59,7 +59,7 @@ void main() {
     expect(doc.plant['plants'], hasLength(1));
     expect(doc.plant['plants']!.single['name'], 'Planta');
     expect(doc.project['projects'], hasLength(1));
-    expect(doc.project['projects']!.single['name'], 'Célula 12');
+    expect(doc.project['projects']!.single['name'], 'Cell 3');
   });
 
   test('it holds one project and no studies', () async {
@@ -81,7 +81,7 @@ void main() {
 
     expect(await store.checkIntegrity(), isEmpty);
     final projects = await db.select(db.projects).get();
-    expect(projects.single.name, 'Célula 12');
+    expect(projects.single.name, 'Cell 3');
   });
 
   test('creating replaces whatever was open', () async {

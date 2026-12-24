@@ -272,7 +272,7 @@ class SimLane {
   /// other.
   final int position;
 
-  /// `FIFO CEU27`, or null when the buffer was never labelled.
+  /// `FIFO HBM-06`, or null when the buffer was never labelled.
   final String? name;
 
   /// The discipline in force on this lane, by name — copied in like everything

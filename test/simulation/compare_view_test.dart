@@ -30,7 +30,7 @@ void main() {
   Study study(String id, String line) => Study(
     id: id,
     projectId: 'doc',
-    productionCellId: 'cell-11',
+    productionCellId: 'cell-2',
     productionLineId: line,
     name: id,
     includeInSimulation: false,
@@ -52,8 +52,8 @@ void main() {
             name: studyId,
             releaseSeconds: 86400,
             startBufferDays: buffer,
-            productionCellName: 'Célula 11',
-            productionLineName: 'Fluxo 11B',
+            productionCellName: 'Cell 2',
+            productionLineName: 'Line 2B',
           ),
         ],
         result: SimRunResult(
@@ -134,8 +134,8 @@ void main() {
     // The live plant's shape.
     await pump(
       tester,
-      studies: [study('11B', 'b'), study('11C', 'c'), study('11D', 'd')],
-      runs: [stored('r1', now, '11B', 30)],
+      studies: [study('2B', 'b'), study('2C', 'c'), study('2D', 'd')],
+      runs: [stored('r1', now, '2B', 30)],
     );
     expect(
       find.text('Compare needs two studies of one cell and line'),
@@ -148,22 +148,22 @@ void main() {
   ) async {
     await pump(
       tester,
-      studies: [study('11B', 'b'), study('11B copy', 'b')],
+      studies: [study('2B', 'b'), study('2B copy', 'b')],
       runs: [
-        stored('r2', now, '11B copy', 0),
-        stored('r1', now.subtract(const Duration(hours: 2)), '11B', 30),
+        stored('r2', now, '2B copy', 0),
+        stored('r1', now.subtract(const Duration(hours: 2)), '2B', 30),
       ],
     );
 
     // Name, date and time — no dispatch rule, no takt.
-    expect(find.textContaining('11B copy · '), findsOneWidget);
+    expect(find.textContaining('2B copy · '), findsOneWidget);
     expect(find.textContaining('15:30'), findsOneWidget);
     expect(find.textContaining('FIFO'), findsNothing);
-    expect(find.text('Célula 11 · Fluxo 11B'), findsOneWidget);
+    expect(find.text('Cell 2 · Line 2B'), findsOneWidget);
     // The tables are headed by the studies, not Before and After.
     expect(find.text('Studies Difference'), findsOneWidget);
     expect(find.text('Start buffer (calendar days)'), findsOneWidget);
-    expect(find.text('11B'), findsWidgets);
+    expect(find.text('2B'), findsWidgets);
     expect(find.text('Before'), findsNothing);
     expect(find.text('Occupation'), findsOneWidget);
     expect(find.text('TOTAL'), findsOneWidget);

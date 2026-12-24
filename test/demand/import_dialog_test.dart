@@ -40,8 +40,8 @@ void main() {
       ),
     ],
     columns: const [
-      DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLAD04'),
-      DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'TTAT'),
+      DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLD-01'),
+      DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'HTR-02'),
     ],
     times: const {},
   );
@@ -78,7 +78,7 @@ void main() {
       tester,
       target: ImportTarget.parts,
       rows: [
-        ['Part number', 'Description', 'CLAD04', 'TTAT'],
+        ['Part number', 'Description', 'CLD-01', 'HTR-02'],
         ['PN1', 'Housing', '55:00:00', '3:00:00'],
         ['PN2', 'Cover', '8:00:00', ''],
       ],

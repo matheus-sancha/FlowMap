@@ -54,8 +54,8 @@ void main() {
     final pn2 = part('p2', 'PN2');
 
     const columns = [
-      DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLAD04'),
-      DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'TTAT'),
+      DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLD-01'),
+      DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'HTR-02'),
     ];
 
     test('a total sums the columns the flow actually has', () {
@@ -84,9 +84,9 @@ void main() {
       // four hours here and the first ten, which is what a routing revisit
       // usually means: rough then finish, not the same operation twice.
       const revisit = [
-        DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLAD04'),
-        DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'TTAT'),
-        DemandColumn(nodeId: 'node-2', targetId: 'wc-1', title: 'CLAD04'),
+        DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLD-01'),
+        DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'HTR-02'),
+        DemandColumn(nodeId: 'node-2', targetId: 'wc-1', title: 'CLD-01'),
       ];
       final table = DemandTable(
         parts: [pn1],
@@ -108,8 +108,8 @@ void main() {
       // value, so a step nobody has costed is uncosted — a blocking readiness
       // error (§11) rather than a silent copy of the first pass.
       const revisit = [
-        DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLAD04'),
-        DemandColumn(nodeId: 'node-2', targetId: 'wc-1', title: 'CLAD04'),
+        DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLD-01'),
+        DemandColumn(nodeId: 'node-2', targetId: 'wc-1', title: 'CLD-01'),
       ];
       final table = DemandTable(
         parts: [pn1],
@@ -148,7 +148,7 @@ void main() {
       final missing = table.missingCells.toList();
       expect(missing, hasLength(1));
       expect(missing.single.part.partNumber, 'PN2');
-      expect(missing.single.column.title, 'TTAT');
+      expect(missing.single.column.title, 'HTR-02');
     });
 
     test('an unbound column can hold nothing, and says so', () {

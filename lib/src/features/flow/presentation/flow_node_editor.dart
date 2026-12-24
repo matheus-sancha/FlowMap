@@ -473,7 +473,7 @@ class _StepDialogState extends State<_StepDialog> {
     _ => null,
   };
 
-  /// `CLAD04` or `CAL Pool` — what the section is headed with, and what the
+  /// `CLD-01` or `CLD Pool` — what the section is headed with, and what the
   /// shared-queue line names. The workcenter's own name rather than the step's
   /// label: the other study's step may call its visit something else, and both
   /// wait in this one line.
@@ -627,7 +627,7 @@ class _StepDialogState extends State<_StepDialog> {
                     ),
                 ],
                 // **The queue section follows this picker.** Repointing a step
-                // from CLAD17 to CLAD09 means the fields on screen describe a
+                // from CLD-11 to CLD-07 means the fields on screen describe a
                 // workcenter the step no longer feeds, so they are reloaded from
                 // the new target — including from a row another study has
                 // already configured, which is then shown rather than
@@ -1012,7 +1012,7 @@ class _RebalanceField extends StatelessWidget {
     // **The last member holds the remainder, not a fill**, so the sentence
     // above would be false of it: it says the content shown uses one whole
     // takt, and the remainder is *"allowed to be under or over"* (§7.4). Read
-    // on CEU32 while driving §9.5, where it claimed 165.2 h used one takt of
+    // on HBM-12 while driving §9.5, where it claimed 165.2 h used one takt of
     // 90.7 h.
     BalanceStanding.balancedRemainder =>
       filled == null || capacity == null

@@ -198,7 +198,7 @@ class AppDatabase extends _$AppDatabase {
 
       if (from < 7) {
         // A workcenter is drawn under a *set* of lines, not one. The single
-        // `workcenters.home_line_id` this replaces meant filing `CLAD04` under
+        // `workcenters.home_line_id` this replaces meant filing `CLD-01` under
         // a second line silently took it out of the first — the tree fought
         // the very arrangement the app exists to analyse (DESIGN.md §7.7).
         //
@@ -615,7 +615,7 @@ class AppDatabase extends _$AppDatabase {
         // multiple flows must be the same, they are not."
         //
         // They were not, because an inventory was a node on one study's spine
-        // (§5.5). Two studies whose flows both reached CLAD07 each had their
+        // (§5.5). Two studies whose flows both reached CLD-05 each had their
         // own, with their own name, discipline and capacity — and the engine
         // simulated two floor spaces where the plant has one. The Gantt drawing
         // them twice was repeating what the model said.
@@ -733,7 +733,7 @@ class AppDatabase extends _$AppDatabase {
             }
 
             // A later node on the same target. Fill what is blank, and say what
-            // is not taken — `FIFO BAN11` is recoverable from this line, and
+            // is not taken — `FIFO DBR-02` is recoverable from this line, and
             // from the `flow_nodes` row itself, which is kept.
             for (final pair in [
               ('name', node.read<String?>('label')),
@@ -815,7 +815,7 @@ class AppDatabase extends _$AppDatabase {
         // §16.19 called safe, after v19's fold was the one migration in this
         // repo that moved data between concepts (§16.21).
         //
-        // Field, against célula 11D: a workcenter a part does not run on was being
+        // Field, against cell 2D: a workcenter a part does not run on was being
         // given a share of its neighbours' work, and there was no way to pin a
         // workcenter out of §6.2.1's rebalancing at all. The first was a defect and
         // is fixed in code; this is the flag for the second.
@@ -907,7 +907,7 @@ class AppDatabase extends _$AppDatabase {
       if (from < 23) {
         // **A stay in a queue belongs to a step, not to a workcenter** (§8.6).
         //
-        // Found by driving: two steps of one study pointed at CEU32, the run
+        // Found by driving: two steps of one study pointed at HBM-12, the run
         // computed 1775 steps in 1110 ms and then could not be stored —
         // `UNIQUE constraint failed: simulation_run_lane_visits.run_id,
         // .order_id, .node_id` — three times in four minutes. A part going back
@@ -998,7 +998,7 @@ class AppDatabase extends _$AppDatabase {
 
       if (from < 24) {
         // **A process time belongs to a step, not to the workcenter it points at**
-        // (§9). Found by driving §8.6: adding a second CEU30 to a flow gave two
+        // (§9). Found by driving §8.6: adding a second HBM-09 to a flow gave two
         // columns over one value, so editing either edited both and the engine
         // charged identical work on each pass. §8.6 made a revisit storable and
         // left it unable to say what the second visit costs.
@@ -1117,7 +1117,7 @@ class AppDatabase extends _$AppDatabase {
         // **Every dropped value is logged first**, as §16.20's fold logged what
         // it discarded. All 15 of the live database's queue names are `FIFO `
         // plus a mangled target name and all 2 step labels are one pool spelled
-        // two ways, so nothing here is information — but `FIFO CEU 21` is
+        // two ways, so nothing here is information — but `FIFO HBM 02` is
         // recoverable from the diagnostics if anyone asks, and that costs one
         // line.
         if (await _hasColumn('project_queues', 'name')) {

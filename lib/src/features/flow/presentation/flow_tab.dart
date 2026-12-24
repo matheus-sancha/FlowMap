@@ -1390,15 +1390,15 @@ class _QueueNode extends ConsumerWidget {
                       ),
                 style: theme.textTheme.bodySmall,
               ),
-            // `FIFO · CEU27` — derived from the type and the workcenter, never
+            // `FIFO · HBM-06` — derived from the type and the workcenter, never
             // typed (#5, v27). Drawn on every queue, including an empty one:
             // the caption is the only permanent mark a queue with nothing in it
             // has, and it is now always available because an unset rule is
             // `Queue` rather than nothing.
             //
             // **This is where the seven stale names showed.** Those queues were
-            // called `FIFO CEU27` with `rule = null`, so the map printed FIFO
-            // over a push arrow. They now read `Queue · CEU27` over the arrow
+            // called `FIFO HBM-06` with `rule = null`, so the map printed FIFO
+            // over a push arrow. They now read `Queue · HBM-06` over the arrow
             // they already drew.
             Text(
               flowQueueCaption(

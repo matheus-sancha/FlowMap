@@ -265,7 +265,7 @@ Future<String> _saveTwoMonthRun(
       id: 'study-1',
       name: 'Line A',
       productionCellId: 'cell-1',
-      productionCellName: 'Cell 11',
+      productionCellName: 'Cell 2',
       productionLineId: 'line-1',
       productionLineName: 'Line A',
       nodes: [

@@ -27,7 +27,7 @@ void main() {
     takt: _taktOf,
     generated: 'FlowMap 0.1.0-test · generated 8/8/2026 10:12',
     runLabel: '8/8/2026 · mixed',
-    queueTypes: ['CLAD04: Earliest need date', 'MILL02: FIFO'],
+    queueTypes: ['CLD-01: Earliest need date', 'MIL-02: FIFO'],
     headers: [
       'Order',
       'Part number',
@@ -60,7 +60,7 @@ void main() {
     String studyId = 'study-1',
     String partNumber = 'PN1',
     String? description = 'Body D S',
-    String? project = 'Wing 7',
+    String? project = 'Project C',
     String? batchNumber = 'B-001',
     int? batchSize = 4,
     DateTime? materialDate,
@@ -107,7 +107,7 @@ void main() {
       id: 'run-1',
       projectId: 'project-1',
       createdAt: aug1,
-      queues: const RunQueues([(name: 'CLAD04', rule: DispatchRule.fifo)]),
+      queues: const RunQueues([(name: 'CLD-01', rule: DispatchRule.fifo)]),
       studies: studies,
       result: result,
       plan: plan,
@@ -155,8 +155,8 @@ void main() {
       final book = decoded(
         runOf(
           studies: [
-            study('study-1', 'Célula 11B'),
-            study('study-2', 'Célula 12A'),
+            study('study-1', 'Cell 2B'),
+            study('study-2', 'Cell 3A'),
           ],
           plan: [
             planRow(sequence: 0),
@@ -165,7 +165,7 @@ void main() {
         ),
       );
 
-      expect(names(book), ['Run', 'Célula 11B', 'Célula 12A']);
+      expect(names(book), ['Run', 'Cell 2B', 'Cell 3A']);
     });
 
     test('there is no sheet nobody asked for', () {
@@ -184,7 +184,7 @@ void main() {
       final book = decoded(
         runOf(
           studies: [
-            study('study-1', 'Line 3 / Cell 11B: current state, as measured'),
+            study('study-1', 'Line 3 / Cell 2B: current state, as measured'),
           ],
           plan: [planRow(sequence: 0)],
         ),
@@ -220,7 +220,7 @@ void main() {
     test('names the build, the project and the run (§13)', () {
       final book = decoded(
         runOf(
-          studies: [study('study-1', 'Célula 11B')],
+          studies: [study('study-1', 'Cell 2B')],
           plan: [planRow(sequence: 0)],
         ),
       );
@@ -233,9 +233,9 @@ void main() {
       // it was.
       expect(
         text(row(book, 'Run', 3).first),
-        'CLAD04: Earliest need date',
+        'CLD-01: Earliest need date',
       );
-      expect(text(row(book, 'Run', 4).first), 'MILL02: FIFO');
+      expect(text(row(book, 'Run', 4).first), 'MIL-02: FIFO');
     });
 
     test('maps each study to the sheet it went to', () {
@@ -244,14 +244,14 @@ void main() {
       final book = decoded(
         runOf(
           studies: [
-            study('study-1', 'Line 3 / Cell 11B: current state, as measured'),
+            study('study-1', 'Line 3 / Cell 2B: current state, as measured'),
           ],
           plan: [planRow(sequence: 0)],
         ),
       );
 
       final mapping = row(book, 'Run', 5).map(text).toList();
-      expect(mapping.first, 'Line 3 / Cell 11B: current state, as measured');
+      expect(mapping.first, 'Line 3 / Cell 2B: current state, as measured');
       expect(mapping[1], names(book).last);
     });
   });
@@ -259,7 +259,7 @@ void main() {
   group('the rows', () {
     List<XlsxSheet> single({
       String? description = 'Body D S',
-      String? project = 'Wing 7',
+      String? project = 'Project C',
       String? batchNumber = 'B-001',
       int? batchSize = 4,
       Duration? theoretical = const Duration(hours: 6),

@@ -43,12 +43,12 @@ void main() {
     otherLineId = await resources.createLine(cellId: cellId, name: 'Line 2');
     workcenterId = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'CLAD04',
+      name: 'CLD-01',
       lineIds: {lineId},
     );
     otherWorkcenterId = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'TTAT',
+      name: 'HTR-02',
       lineIds: {otherLineId},
     );
 
@@ -370,7 +370,7 @@ void main() {
         workcenterId: otherWorkcenterId,
       ))!;
 
-      // "Plant closed Saturday, except CLAD04 runs a day shift."
+      // "Plant closed Saturday, except CLD-01 runs a day shift."
       expect(
         bottleneck.openTimeOnDate(saturday),
         const Duration(hours: 8, minutes: 48),

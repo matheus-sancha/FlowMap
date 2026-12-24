@@ -60,12 +60,12 @@ void main() {
     // group in.
     cladId = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'CLAD04',
+      name: 'CLD-01',
       lineIds: {lineId},
     );
     millId = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'CLAD05',
+      name: 'CLD-03',
       lineIds: {lineId},
     );
 
@@ -196,7 +196,7 @@ void main() {
     for (final id in [cladId, millId]) {
       await resources.updateWorkcenter(
         id,
-        name: id == cladId ? 'CLAD04' : 'CLAD05',
+        name: id == cladId ? 'CLD-01' : 'CLD-03',
         typeId: claddingId,
       );
     }
@@ -216,7 +216,7 @@ void main() {
     for (final id in [cladId, millId]) {
       await resources.updateWorkcenter(
         id,
-        name: id == cladId ? 'CLAD04' : 'CLAD05',
+        name: id == cladId ? 'CLD-01' : 'CLD-03',
         typeId: claddingId,
       );
     }
@@ -226,7 +226,7 @@ void main() {
     // the *balanced* figures describes a plant the user has just told the app
     // it does not have, and every box, ladder and bar downstream would go on
     // showing a split that no longer applies to anything.
-    await resources.updateWorkcenter(millId, name: 'CLAD05');
+    await resources.updateWorkcenter(millId, name: 'CLD-03');
 
     final after = await assembledUntil((input) => sharesOf(input).isEmpty);
     expect(

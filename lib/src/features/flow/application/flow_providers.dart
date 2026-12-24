@@ -24,7 +24,7 @@ final flowQueuesRepositoryProvider = Provider(
 
 /// Every queue the project has, by target — a workcenter id or a pool id.
 ///
-/// Watched whole rather than per step: two studies through CLAD07 read the same
+/// Watched whole rather than per step: two studies through CLD-05 read the same
 /// row, and a per-target family would open one subscription per box on the map.
 final projectQueuesProvider =
     StreamProvider.family<Map<String, ProjectQueue>, String>(

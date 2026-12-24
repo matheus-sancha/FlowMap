@@ -50,7 +50,7 @@ class SimWorkcenter {
   /// reads per machine while §8.4's occupation halves.
   final int units;
 
-  /// `CLAD04` — what a result names, so a bottleneck reads as a workcenter rather
+  /// `CLD-01` — what a result names, so a bottleneck reads as a workcenter rather
   /// than as a uuid.
   final String name;
 
@@ -337,7 +337,7 @@ class SimStep {
 /// The queue in front of one dispatch target (§5.5, §3.1).
 ///
 /// **It belongs to the target, not to a study's flow.** This was `SimBuffer` —
-/// a node on one study's spine — so two studies whose flows both reached CLAD07
+/// a node on one study's spine — so two studies whose flows both reached CLD-05
 /// each had their own, and the engine contended over two floor spaces where the
 /// plant has one. The field reported it as the Gantt doubling its inventories;
 /// the chart was repeating what the model said.
@@ -388,8 +388,8 @@ class SimQueue {
   /// `e0d93a45` stored `fifo` on all 15 lanes while the project held 8 and 7.
   ///
   /// That was invisible while the column was write-only. Phase 1 made it the
-  /// Gantt's caption, so those seven lanes drew `FIFO · CEU27` on a run while
-  /// the map drew `Queue · CEU27` — §5.5's *null is not FIFO* holding on the
+  /// Gantt's caption, so those seven lanes drew `FIFO · HBM-06` on a run while
+  /// the map drew `Queue · HBM-06` — §5.5's *null is not FIFO* holding on the
   /// map and lost on the run. **The default now lives where the engine sorts**
   /// ([effectiveRule]), which is the only place it ever meant anything.
   final DispatchRule? rule;

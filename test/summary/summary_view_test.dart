@@ -152,15 +152,15 @@ void main() {
   );
 
   const oneColumn = [
-    DemandColumn(nodeId: 'node-0', targetId: 'CLAD04', title: 'CLAD04'),
+    DemandColumn(nodeId: 'node-0', targetId: 'CLD-01', title: 'CLD-01'),
   ];
 
   group('occupation', () {
     test('required over available productive hours', () {
       final summary = buildSummary(
         flow: flowOf(
-          nodes: [step(0, 'CLAD04')],
-          contexts: {'CLAD04': context('CLAD04')},
+          nodes: [step(0, 'CLD-01')],
+          contexts: {'CLD-01': context('CLD-01')},
         ),
         demand: DemandTable(
           parts: [part('p1', 'PN1')],
@@ -185,8 +185,8 @@ void main() {
     test('a second unit doubles the hours, as a second pool member does', () {
       SummaryView summaryWith(int units) => buildSummary(
         flow: flowOf(
-          nodes: [step(0, 'TTAT')],
-          contexts: {'TTAT': context('TTAT', units: units)},
+          nodes: [step(0, 'HTR-02')],
+          contexts: {'HTR-02': context('HTR-02', units: units)},
         ),
         demand: DemandTable(
           parts: [part('p1', 'PN1')],
@@ -208,7 +208,7 @@ void main() {
       expect(alone.occupation, closeTo(1.0, 0.0001));
 
       // A second unit is the same arithmetic a second pool member gets, and it
-      // has to be — otherwise the Summary calls TTAT overloaded while the run
+      // has to be — otherwise the Summary calls HTR-02 overloaded while the run
       // has it idle half the time.
       expect(pair.availableProductive, const Duration(hours: 620));
       expect(pair.occupation, closeTo(0.5, 0.0001));
@@ -221,8 +221,8 @@ void main() {
     test('availability derates the hours once, never twice', () {
       final summary = buildSummary(
         flow: flowOf(
-          nodes: [step(0, 'CLAD04')],
-          contexts: {'CLAD04': context('CLAD04', availability: 0.5)},
+          nodes: [step(0, 'CLD-01')],
+          contexts: {'CLD-01': context('CLD-01', availability: 0.5)},
         ),
         demand: DemandTable(
           parts: [part('p1', 'PN1')],
@@ -244,8 +244,8 @@ void main() {
     test('rework is charged against the work, not the hours', () {
       final summary = buildSummary(
         flow: flowOf(
-          nodes: [step(0, 'CLAD04')],
-          contexts: {'CLAD04': context('CLAD04', rework: 0.037)},
+          nodes: [step(0, 'CLD-01')],
+          contexts: {'CLD-01': context('CLD-01', rework: 0.037)},
         ),
         demand: DemandTable(
           parts: [part('p1', 'PN1')],
@@ -266,8 +266,8 @@ void main() {
     test('batch size multiplies the work', () {
       final summary = buildSummary(
         flow: flowOf(
-          nodes: [step(0, 'CLAD04')],
-          contexts: {'CLAD04': context('CLAD04')},
+          nodes: [step(0, 'CLD-01')],
+          contexts: {'CLD-01': context('CLD-01')},
         ),
         demand: DemandTable(
           parts: [part('p1', 'PN1')],
@@ -285,8 +285,8 @@ void main() {
     test('only orders due in the period count', () {
       final summary = buildSummary(
         flow: flowOf(
-          nodes: [step(0, 'CLAD04')],
-          contexts: {'CLAD04': context('CLAD04')},
+          nodes: [step(0, 'CLD-01')],
+          contexts: {'CLD-01': context('CLD-01')},
         ),
         demand: DemandTable(
           parts: [part('p1', 'PN1')],
@@ -310,21 +310,21 @@ void main() {
       final summary = buildSummary(
         flow: flowOf(
           nodes: [
-            step(0, 'CLAD04'),
-            step(1, 'TTAT'),
-            step(2, 'CLAD04'),
+            step(0, 'CLD-01'),
+            step(1, 'HTR-02'),
+            step(2, 'CLD-01'),
           ],
           contexts: {
-            'CLAD04': context('CLAD04'),
-            'TTAT': context('TTAT'),
+            'CLD-01': context('CLD-01'),
+            'HTR-02': context('HTR-02'),
           },
         ),
         demand: DemandTable(
           parts: [part('p1', 'PN1')],
           columns: const [
-            DemandColumn(nodeId: 'node-0', targetId: 'CLAD04', title: 'CLAD04'),
-            DemandColumn(nodeId: 'node-1', targetId: 'TTAT', title: 'TTAT'),
-            DemandColumn(nodeId: 'node-2', targetId: 'CLAD04', title: 'CLAD04'),
+            DemandColumn(nodeId: 'node-0', targetId: 'CLD-01', title: 'CLD-01'),
+            DemandColumn(nodeId: 'node-1', targetId: 'HTR-02', title: 'HTR-02'),
+            DemandColumn(nodeId: 'node-2', targetId: 'CLD-01', title: 'CLD-01'),
           ],
           times: {
             'p1': {
@@ -340,11 +340,11 @@ void main() {
         orders: [order('o0', 0, 'p1')],
       );
 
-      final clad = summary.targets.firstWhere((t) => t.targetId == 'CLAD04');
+      final clad = summary.targets.firstWhere((t) => t.targetId == 'CLD-01');
       expect(clad.visits, 2);
       // One machine, two passes, each charged its own work.
       expect(clad.work, const Duration(hours: 20));
-      expect(summary.bottleneck?.title, 'CLAD04');
+      expect(summary.bottleneck?.title, 'CLD-01');
     });
 
     test('a workcenter with no hours is not ranked as the bottleneck', () {
@@ -382,8 +382,8 @@ void main() {
     test('a part with no time here is reported, not treated as free', () {
       final summary = buildSummary(
         flow: flowOf(
-          nodes: [step(0, 'CLAD04')],
-          contexts: {'CLAD04': context('CLAD04')},
+          nodes: [step(0, 'CLD-01')],
+          contexts: {'CLD-01': context('CLD-01')},
         ),
         demand: DemandTable(
           parts: [part('p1', 'PN1'), part('p2', 'PN2')],
@@ -452,12 +452,12 @@ void main() {
           nodes: [
             step(
               0,
-              'CLAD04',
+              'CLD-01',
               changeover: changeover,
               samePartPercent: samePartPercent,
             ),
           ],
-          contexts: {'CLAD04': context('CLAD04')},
+          contexts: {'CLD-01': context('CLD-01')},
         ),
         demand: DemandTable(
           parts: [part('p1', 'PN1'), part('p2', 'PN2')],
@@ -504,8 +504,8 @@ void main() {
     test('the first order of the period is compared with the one before it', () {
       final summary = buildSummary(
         flow: flowOf(
-          nodes: [step(0, 'CLAD04', changeover: 3600)],
-          contexts: {'CLAD04': context('CLAD04')},
+          nodes: [step(0, 'CLD-01', changeover: 3600)],
+          contexts: {'CLD-01': context('CLD-01')},
         ),
         demand: DemandTable(
           parts: [part('p1', 'PN1'), part('p2', 'PN2')],
@@ -589,9 +589,9 @@ void main() {
     test('needed is allocated at this load', () {
       final summary = buildSummary(
         flow: flowOf(
-          nodes: [step(0, 'CLAD04')],
+          nodes: [step(0, 'CLD-01')],
           contexts: {
-            'CLAD04': context('CLAD04', operators: const [2]),
+            'CLD-01': context('CLD-01', operators: const [2]),
           },
         ),
         demand: DemandTable(
@@ -616,8 +616,8 @@ void main() {
     test('raw counts orders, adjusted counts equivalents', () {
       final summary = buildSummary(
         flow: flowOf(
-          nodes: [step(0, 'CLAD04')],
-          contexts: {'CLAD04': context('CLAD04')},
+          nodes: [step(0, 'CLD-01')],
+          contexts: {'CLD-01': context('CLD-01')},
         ),
         demand: DemandTable(
           parts: [part('p1', 'PN1'), part('p2', 'PN2')],
@@ -633,7 +633,7 @@ void main() {
       );
 
       final takt = summary.demandTakt!;
-      expect(takt.paceSetterTitle, 'CLAD04');
+      expect(takt.paceSetterTitle, 'CLD-01');
       expect(takt.available, const Duration(hours: 310));
       expect(takt.orders, 2);
       expect(takt.equivalents, closeTo(4.0, 0.0001));
@@ -648,8 +648,8 @@ void main() {
     test('no orders due means no demand takt to state', () {
       final summary = buildSummary(
         flow: flowOf(
-          nodes: [step(0, 'CLAD04')],
-          contexts: {'CLAD04': context('CLAD04')},
+          nodes: [step(0, 'CLD-01')],
+          contexts: {'CLD-01': context('CLD-01')},
         ),
         demand: DemandTable(
           parts: [part('p1', 'PN1')],
@@ -866,7 +866,7 @@ void main() {
   group('a pool is measured against the whole pool (§3.1)', () {
     /// Two lathes behind one step, and enough work to fill one of them.
     SummaryView poolSummary({required int members}) {
-      final ids = [for (var i = 0; i < members; i++) 'LAT0$i'];
+      final ids = [for (var i = 0; i < members; i++) 'TRN-1$i'];
       return buildSummary(
         flow: buildFlowView(
           study: study(),
@@ -959,7 +959,7 @@ void main() {
             updatedAt: now,
           ),
         ],
-        contexts: {'LAT00': context('LAT00'), 'LAT01': context('LAT01')},
+        contexts: {'TRN-10': context('TRN-10'), 'TRN-11': context('TRN-11')},
         pools: {
           'pool-1': WorkcenterPool(
             id: 'pool-1',
@@ -970,7 +970,7 @@ void main() {
           ),
         },
         poolMembers: const {
-          'pool-1': ['LAT00', 'LAT01'],
+          'pool-1': ['TRN-10', 'TRN-11'],
         },
         taktSchedule: TaktScheduleSpec([
           TaktPeriodSpec(

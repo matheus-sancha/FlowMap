@@ -60,7 +60,7 @@ void main() {
   testWidgets('a recent document shows its project name, not its file name', (
     tester,
   ) async {
-    final file = File(p.join(dir.path, 'Celula-11.flowmap'))
+    final file = File(p.join(dir.path, 'Cell-2.flowmap'))
       ..writeAsBytesSync([1]);
     final l10n = await pump(
       tester,
@@ -91,7 +91,7 @@ void main() {
       tester,
       recents: [
         RecentDocument(
-          path: r'\\fileserver\flowmap\Celula-11.flowmap',
+          path: r'\\fileserver\flowmap\Cell-2.flowmap',
           name: 'On the share',
           openedAt: DateTime(2026, 9, 12),
         ),

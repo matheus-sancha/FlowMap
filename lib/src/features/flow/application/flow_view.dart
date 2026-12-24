@@ -115,8 +115,8 @@ enum StepProblem {
 /// **A box is its workcenter, and it takes one name** (#5, v27). The step's own
 /// `label` used to win over this and is gone: only 2 of the live database's 25
 /// steps carried one, both on the *same* step in two studies, spelling one pool
-/// `Clad Pool` and `CLAD Pool`. That is the identical failure §16.20's fold
-/// caught between `FIFO BAN` and `FIFO BAN11` — the label was not naming a
+/// `Cladding Pool` and `Cladding pool`. That is the identical failure §16.20's fold
+/// caught between `FIFO DBR` and `FIFO DBR-02` — the label was not naming a
 /// visit, it was working around a target name too long for a 140 pt box.
 ///
 /// _Rejected: keeping it to tell two visits to one workcenter apart._ §16.22 is
@@ -125,7 +125,7 @@ enum StepProblem {
 /// a target**, and `PartProcessTimes` is keyed by `nodeId`, so two passes keep
 /// two columns of data whatever they are captioned; only the *heading* would
 /// repeat. The day a real routing doubles back is the day to derive a
-/// disambiguator from the revisit — `CLAD07 (2)` — rather than type one.
+/// disambiguator from the revisit — `CLD-05 (2)` — rather than type one.
 ///
 /// Shared with the demand grid, whose columns *are* these boxes, so the two can
 /// never disagree about which step is which.
@@ -140,15 +140,15 @@ String flowStepTitle({
 /// What the queue in front of a target is called — derived, never typed
 /// (#5, v27).
 ///
-/// **`<type> · <target>`**: `FIFO · CLAD07`, and `Queue · CEU27` for a lane
+/// **`<type> · <target>`**: `FIFO · CLD-05`, and `Queue · HBM-06` for a lane
 /// nobody has given a discipline. The type is the only new information the line
 /// carries; the target is named with its own name, never a mangled one.
 ///
 /// **A middot rather than the hyphen the ticket wrote**, because the app's one
-/// pool is named `CLAD Pool - Célula 11B/C` and `FIFO - CLAD Pool - Célula
-/// 11B/C` is three dash-separated segments with nothing to say which dash is
+/// pool is named `Cladding pool - Cell 2B/C` and `FIFO - Cladding pool - Cell
+/// 2B/C` is three dash-separated segments with nothing to say which dash is
 /// the app's. The middot is already this app's qualifier separator — the Gantt
-/// writes `CLAD Pool · CLAD04` for a pooled row and its legend `part · study`.
+/// writes `Cladding pool · CLD-01` for a pooled row and its legend `part · study`.
 String flowQueueCaption(String type, String? targetName) =>
     (targetName == null || targetName.isEmpty)
     ? type
@@ -232,7 +232,7 @@ FlowConnectionKind connectionKindInto(
 /// The queue standing in front of one step, as the map draws it (§7.3, §5.5).
 ///
 /// **One per target, shared by every step that feeds it.** Two studies whose
-/// flows both reach CLAD07 draw the same queue, because the plant has one floor
+/// flows both reach CLD-05 draw the same queue, because the plant has one floor
 /// space there — which is the correction §7.3 exists for, and the reason this
 /// is keyed by [targetId] rather than carried on the node.
 ///
@@ -256,11 +256,11 @@ class FlowQueueView {
   /// under, and what the editor writes back to.
   final String targetId;
 
-  /// `CLAD04` or `CAL Pool` — the workcenter's own name.
+  /// `CLD-01` or `CLD Pool` — the workcenter's own name.
   ///
   /// The editor names the target and says the queue is shared by every step
   /// that feeds it (§7.3). Since v27 it is also the *only* name in play: a
-  /// step's label is gone, so both studies reaching CLAD07 caption their box and
+  /// step's label is gone, so both studies reaching CLD-05 caption their box and
   /// their queue from this.
   ///
   /// **The caption is derived from it and the type**, never stored — see
@@ -453,7 +453,7 @@ class FlowStepView {
   /// where the queue is: between the workcenter before it and this one.
   final FlowQueueView? queue;
 
-  /// `CLAD04` or the pool's name — what the box is labelled.
+  /// `CLD-01` or the pool's name — what the box is labelled.
   final String title;
 
   /// The targeted workcenter's type — `Cladding` — which is what the box says
@@ -1390,7 +1390,7 @@ FlowStepView _buildStep({
     // member with no time take a share, on the reading that inside a group the
     // work belongs to the group. That is true of a *blank* and false of a
     // *zero*, and nothing here distinguished them — so a part storing `0` at
-    // CEU30 to say it does not route there was handed 94.3 h of CEU32's work.
+    // HBM-09 to say it does not route there was handed 94.3 h of HBM-12's work.
     // The balance now takes only workcenters with positive time, so a null here is
     // a null again: an unanswered question, and §6.2 is right that it blocks.
     if (processTime == null) problems.add(StepProblem.noProcessTime);
@@ -1402,7 +1402,7 @@ FlowStepView _buildStep({
   return FlowStepView(
     node,
     // **Keyed by what the step targets, not by the node in front of it**
-    // (§7.3). A pool is a target in its own right, so `CAL Pool` has one queue
+    // (§7.3). A pool is a target in its own right, so `CLD Pool` has one queue
     // its three machines pull from — which is the shape §3.1 dispatches in and
     // what the Gantt heading already drew.
     queue: _buildQueue(

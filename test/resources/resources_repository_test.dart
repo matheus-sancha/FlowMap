@@ -287,11 +287,11 @@ void main() {
       poolId = await repository.createPool(plantId: plantId, name: 'Lathes');
       first = await repository.createWorkcenter(
         plantId: plantId,
-        name: 'LAT01',
+        name: 'TRN-11',
       );
       second = await repository.createWorkcenter(
         plantId: plantId,
-        name: 'LAT02',
+        name: 'TRN-12',
       );
     });
 
@@ -313,7 +313,7 @@ void main() {
         );
         await repository.setPoolMembers(poolId, {first, second, third});
         final members = await repository.watchPoolMembers(poolId).first;
-        expect(members.map((w) => w.name), ['AAA lathe', 'LAT01', 'LAT02']);
+        expect(members.map((w) => w.name), ['AAA lathe', 'TRN-11', 'TRN-12']);
       },
     );
 
@@ -408,13 +408,13 @@ void main() {
       lineB = await repository.createLine(cellId: cellId, name: 'Line 2');
       workcenterId = await repository.createWorkcenter(
         plantId: plantId,
-        name: 'CLAD04',
+        name: 'CLD-01',
         lineIds: {lineA},
       );
     });
 
     test('adding a second line keeps the first', () async {
-      // The bug this replaces: a single `home_line_id` meant filing CLAD04
+      // The bug this replaces: a single `home_line_id` meant filing CLD-01
       // under Line 2 silently took it out of Line 1 — the tree fought the very
       // arrangement the app exists to analyse (DESIGN.md §7.7).
       await repository.addWorkcenterToLine(workcenterId, lineB);
@@ -434,7 +434,7 @@ void main() {
       expect(await linesOf(plantId, workcenterId), {lineB});
       // The workcenter itself is untouched: it belongs to the plant.
       final workcenters = await repository.watchWorkcenters(plantId).first;
-      expect(workcenters.map((w) => w.name), contains('CLAD04'));
+      expect(workcenters.map((w) => w.name), contains('CLD-01'));
     });
 
     test('a workcenter under no line at all is still a workcenter', () async {
@@ -453,7 +453,7 @@ void main() {
     });
 
     test('updateWorkcenter leaves membership alone unless asked', () async {
-      await repository.updateWorkcenter(workcenterId, name: 'CLAD05');
+      await repository.updateWorkcenter(workcenterId, name: 'CLD-03');
 
       // Null lineIds means "not editing membership" — distinct from an empty
       // set, which means "under no line at all".
@@ -464,7 +464,7 @@ void main() {
       await repository.addWorkcenterToLine(workcenterId, lineB);
       final other = await repository.createWorkcenter(
         plantId: plantId,
-        name: 'TTAT',
+        name: 'HTR-02',
         lineIds: {lineB},
       );
 

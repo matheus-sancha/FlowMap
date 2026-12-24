@@ -156,7 +156,7 @@ void main() {
             body: DataGrid(
               columns: const [
                 DataGridColumn(title: 'Part'),
-                DataGridColumn(title: 'CLAD04'),
+                DataGridColumn(title: 'CLD-01'),
               ],
               rowCount: model.length,
               valueAt: (row, column) => model[row][column],
@@ -248,7 +248,7 @@ void main() {
             body: DataGrid(
               columns: const [
                 DataGridColumn(title: 'Part'),
-                DataGridColumn(title: 'CLAD04'),
+                DataGridColumn(title: 'CLD-01'),
               ],
               rowCount: model.length,
               valueAt: (row, column) => model[row][column],

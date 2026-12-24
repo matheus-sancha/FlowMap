@@ -104,12 +104,12 @@ void main() {
 
     sawId = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'SAW01',
+      name: 'SAW-01',
       lineIds: {lineId},
     );
     paintId = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'PAINT01',
+      name: 'PNT-01',
       lineIds: {lineId},
     );
 
@@ -172,7 +172,7 @@ void main() {
     );
 
     // Two parts with deliberately different shapes: P1 is saw-heavy relative to
-    // P2, and both are paint-heavy overall, so PAINT01 is the bottleneck and
+    // P2, and both are paint-heavy overall, so PNT-01 is the bottleneck and
     // the ranking has an unambiguous answer.
     final p1 = await demand.createPart(studyId: studyId, partNumber: 'P1');
     final p2 = await demand.createPart(studyId: studyId, partNumber: 'P2');
@@ -276,8 +276,8 @@ void main() {
     expect(result.steps, hasLength(120));
 
     // **Hand-worked**:
-    //   SAW01   = 30 x 2 h + 30 x 1 h =  90 h
-    //   PAINT01 = 30 x 3 h + 30 x 4 h = 210 h
+    //   SAW-01 = 30 x 2 h + 30 x 1 h =  90 h
+    //   PNT-01 = 30 x 3 h + 30 x 4 h = 210 h
     // No changeover is configured, so busy time is process time exactly.
     expect(result.busyByWorkcenter[sawId]!.inHours, 90);
     expect(result.busyByWorkcenter[paintId]!.inHours, 210);
@@ -289,7 +289,7 @@ void main() {
     expect(total.inHours, 300);
   });
 
-  test('PAINT01 is over its June capacity and SAW01 is not', () async {
+  test('PNT-01 is over its June capacity and SAW-01 is not', () async {
     final input = await simulation.assembleRun(projectId);
     final result = runSimulation(
       studies: input.studies,
@@ -297,8 +297,8 @@ void main() {
     );
 
     // **Hand-worked**, the whole run's work against the 176 h one month holds:
-    //   SAW01    90 / 176 =  51.1 %
-    //   PAINT01 210 / 176 = 119.3 %  <- more than a June
+    //   SAW-01  90 / 176 =  51.1 %
+    //   PNT-01 210 / 176 = 119.3 %  <- more than a June
     //
     // This is a claim about *fit*, not the Occupation view's own figure: that
     // one buckets by `queueStart` (§10.3) and is a per-month ratio, while this

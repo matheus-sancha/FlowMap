@@ -50,8 +50,8 @@ void main() {
   );
 
   const columns = [
-    DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLAD04'),
-    DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'TTAT'),
+    DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLD-01'),
+    DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'HTR-02'),
   ];
 
   DemandTable tableWith(
@@ -211,7 +211,7 @@ void main() {
           [part('p1', 'PN1')],
           withColumns: const [
             DemandColumn(nodeId: 'node-0', targetId: null, title: '—'),
-            DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'TTAT'),
+            DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'HTR-02'),
           ],
         ),
         row: 0,

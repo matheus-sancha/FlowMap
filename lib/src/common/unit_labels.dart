@@ -51,7 +51,7 @@ String dispatchRuleLabel(AppLocalizations l10n, DispatchRule rule) =>
 /// read in a dropdown, where a reader is *choosing* a rule and needs to know
 /// what it does — `Earliest need date` earns its width there. `flowQueueCaption`
 /// is read on the map, where a reader already set the rule and needs reminding
-/// which one; `Earliest need date · CLAD07` ellipsises away the part that
+/// which one; `Earliest need date · CLD-05` ellipsises away the part that
 /// identifies it, which is the caption's only job.
 ///
 /// **EDD and SPT are untranslated, like FIFO and LIFO already are.** All three
@@ -75,7 +75,7 @@ String dispatchRuleShortLabel(AppLocalizations l10n, DispatchRule rule) =>
 /// made it on 7 of the live database's 15 queues. Those seven are *named*
 /// `FIFO …` and have `rule = null`; the name was stale text from before the
 /// column existed, and the map already drew them with a push arrow while
-/// printing `FIFO CEU27` over it. Dropping the name resolves that disagreement
+/// printing `FIFO HBM-06` over it. Dropping the name resolves that disagreement
 /// in favour of what is stored.
 String queueTypeShortLabel(AppLocalizations l10n, DispatchRule? rule) =>
     rule == null ? l10n.queueShortQueue : dispatchRuleShortLabel(l10n, rule);

@@ -12,8 +12,8 @@ import '../common/xlsx_support.dart';
 void main() {
   group('parseDelimited', () {
     test('reads a plain comma file', () {
-      expect(parseDelimited('Part,CLAD04\nPN1,55:00:00\n'), [
-        ['Part', 'CLAD04'],
+      expect(parseDelimited('Part,CLD-01\nPN1,55:00:00\n'), [
+        ['Part', 'CLD-01'],
         ['PN1', '55:00:00'],
       ]);
     });
@@ -21,8 +21,8 @@ void main() {
     test('sniffs the semicolon a European Excel writes', () {
       // Asking the user which of their own punctuation marks they use is a
       // question the file already answers.
-      expect(parseDelimited('Part;CLAD04\nPN1;55:00:00'), [
-        ['Part', 'CLAD04'],
+      expect(parseDelimited('Part;CLD-01\nPN1;55:00:00'), [
+        ['Part', 'CLD-01'],
         ['PN1', '55:00:00'],
       ]);
     });

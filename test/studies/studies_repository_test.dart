@@ -32,11 +32,11 @@ void main() {
     otherLineId = await resources.createLine(cellId: cellId, name: 'Line 2');
     workcenterA = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'CLAD04',
+      name: 'CLD-01',
     );
     workcenterB = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'TTAT',
+      name: 'HTR-02',
     );
 
     final patterns = await resources.watchShiftPatterns().first;

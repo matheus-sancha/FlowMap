@@ -38,7 +38,7 @@ void main() {
     writes = HeldWrites();
     db = AppDatabase(NativeDatabase.memory().interceptWith(writes));
     dir = Directory.systemTemp.createTempSync('flowmap_session');
-    path = p.join(dir.path, 'Celula-11.flowmap');
+    path = p.join(dir.path, 'Cell-2.flowmap');
 
     await db.customStatement('PRAGMA foreign_keys = OFF');
     Future<void> run(String sql) => db.customStatement(sql);
@@ -50,7 +50,7 @@ void main() {
         "VALUES ('type-1','Fixture Type',0,0)");
     await run("INSERT INTO workcenters (id,plant_id,type_id,name,"
         "parallel_capacity,created_at,updated_at) "
-        "VALUES ('wc-1','plant-1','type-1','CLAD07',1,0,0)");
+        "VALUES ('wc-1','plant-1','type-1','CLD-05',1,0,0)");
     await run("INSERT INTO projects (id,name,plant_id,shift_pattern_id,"
         "float_red_days,float_green_days,occupation_amber_pct,"
         "occupation_red_pct,created_at,updated_at) "

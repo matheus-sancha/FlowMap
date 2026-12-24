@@ -26,7 +26,7 @@ void main() {
 
   Future<void> seedPlant({
     String plant = 'plant-1',
-    String workcenter = 'CLAD07',
+    String workcenter = 'CLD-05',
     String project = 'proj-1',
     String projectName = 'Plan Q1',
   }) async {
@@ -65,7 +65,7 @@ void main() {
     await db.customStatement('DELETE FROM plants');
     await seedPlant(
       plant: 'plant-2',
-      workcenter: 'BAN10',
+      workcenter: 'DBR-01',
       project: 'proj-2',
       projectName: 'Other',
     );
@@ -74,7 +74,7 @@ void main() {
 
     final workcenters = await db.select(db.workcenters).get();
     expect(workcenters, hasLength(1));
-    expect(workcenters.single.name, 'CLAD07');
+    expect(workcenters.single.name, 'CLD-05');
     final projects = await db.select(db.projects).get();
     expect(projects, hasLength(1));
     expect(projects.single.id, 'proj-1');
@@ -171,7 +171,7 @@ void main() {
     }
     await seedPlant(
       plant: 'plant-2',
-      workcenter: 'LATHE-2',
+      workcenter: 'TRN-02',
       project: 'proj-2',
       projectName: 'Other',
     );

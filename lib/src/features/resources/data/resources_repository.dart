@@ -307,7 +307,7 @@ class ResourcesRepository {
 
   /// Draws a workcenter under exactly [lineIds] in the resource tree.
   ///
-  /// Membership is **organisational only** and a *set*: `CLAD04` genuinely
+  /// Membership is **organisational only** and a *set*: `CLD-01` genuinely
   /// serves two lines in a real plant. Any study of any line can target any
   /// workcenter of the plant either way, which is what makes cross-line
   /// contention possible (DESIGN.md §7.7).

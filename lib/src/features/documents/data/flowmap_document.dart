@@ -10,7 +10,7 @@ import '../../../app/build_info.dart';
 /// (DESIGN.md §2, #24, #37).
 ///
 /// ```
-/// Celula-11.flowmap
+/// Cell-2.flowmap
 ///   manifest.json   format, build, schema, counts — readable alone
 ///   plant.json      the Resources this document carries
 ///   project.json    the one project it is

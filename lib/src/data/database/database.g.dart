@@ -3203,7 +3203,7 @@ class Workcenter extends DataClass implements Insertable<Workcenter> {
   final String? typeId;
 
   /// What the shop floor calls it, and what the VSM process box is labelled —
-  /// `CLAD04`, `BAN11`.
+  /// `CLD-01`, `DBR-02`.
   ///
   /// _Rejected: a separate `code` alongside this._ It shipped in v1 and every
   /// user filled both fields with the same value, then had to read two
@@ -3217,7 +3217,7 @@ class Workcenter extends DataClass implements Insertable<Workcenter> {
   /// genuinely runs that many orders side by side, each with its own process
   /// time — which is what distinguishes this from a batch process, where one
   /// window holds several orders and the time does not double. The observed
-  /// data is what decided it: TTAT's process times scale with batch size, and
+  /// data is what decided it: HTR-02's process times scale with batch size, and
   /// an oven curing a load would not.
   ///
   /// **It means the same thing everywhere.** §8.4's occupation, §8.3's
@@ -5222,7 +5222,7 @@ class Project extends DataClass implements Insertable<Project> {
   /// spelling of the default — and the two surfaces reading the same shape is
   /// what lets one settings section serve both.
   ///
-  /// *Rejected: a third `idle below` threshold.* CLAD17 sat at 0–67 % for a
+  /// *Rejected: a third `idle below` threshold.* CLD-11 sat at 0–67 % for a
   /// whole year and owning a machine nobody loads is a real finding — but it is
   /// a fourth colour and a third setting for a question this view was not asked.
   final int occupationAmberPct;
@@ -9867,7 +9867,7 @@ class FlowNode extends DataClass implements Insertable<FlowNode> {
   ///
   /// **Per step, not per workcenter**, for §7.6's reason — it is this line's
   /// use of the workcenter, and a duplicated study must be re-tunable without
-  /// disturbing the original. Célula 11B, 11C and 11D share four workcenters
+  /// disturbing the original. Cell 2B, 2C and 2D share four workcenters
   /// between them, so a flag on the machine would change three studies from a
   /// screen showing one.
   ///
@@ -12348,7 +12348,7 @@ class DemandOrder extends DataClass implements Insertable<DemandOrder> {
   ///
   /// **On the order since v14, and a label like [batchNumber].** It sat on the
   /// part until then, as half of what identified one, on the argument that
-  /// `PN2 on Wing 7` and `PN2 on Wing 9` were two parts with their own process
+  /// `PN2 on Project C` and `PN2 on Project D` were two parts with their own process
   /// times. In the field a part number means one part: the times are the
   /// part's, and the project is what a given batch of it is *for*. So it is
   /// nullable and unkeyed — two orders may name the same project or none, and
@@ -13879,7 +13879,7 @@ class SimulationRunStudy extends DataClass
   /// **Stored rather than derived, for §11.1's stated reason**: a run that
   /// could not say this would drop its own caveat the moment the reader came
   /// back to it, which is exactly when they are most likely to quote the
-  /// figures. Célula 11D's takt goes 4 d → 5 d on 1 April 2026, and a run
+  /// figures. Cell 2D's takt goes 4 d → 5 d on 1 April 2026, and a run
   /// spanning that date ran entirely at one of them.
   final DateTime? nextTaktChange;
 
@@ -17094,7 +17094,7 @@ class SimulationRunWorkcenter extends DataClass
   final String runId;
   final String workcenterId;
 
-  /// `CLAD04` — copied in, so a bottleneck still reads as a workcenter after the
+  /// `CLD-01` — copied in, so a bottleneck still reads as a workcenter after the
   /// workcenter is renamed or removed from the plant.
   final String name;
 
@@ -17125,12 +17125,12 @@ class SimulationRunWorkcenter extends DataClass
   final int units;
 
   /// The pool this workcenter was dispatched through in this run (§3.1), copied in
-  /// like [name] and for the same reason: moving CLAD07 to another pool
+  /// like [name] and for the same reason: moving CLD-05 to another pool
   /// afterwards must not regroup a finished run's workcenters.
   ///
   /// **Null means ungrouped, never "every pool".** A workcenter may belong to
   /// several pools — `WorkcenterPoolMembers`' key is `{poolId, workcenterId}` —
-  /// so with two studies in one run, line A can reach CLAD07 through `CAL`
+  /// so with two studies in one run, line A can reach CLD-05 through `CLD`
   /// while line B reaches it through `All Lathes`. Resolved at write time by
   /// `simWorkcenterPools`: **exactly one pool is stored, none or several store null**
   /// and the workcenter reads ungrouped. Treating a blank as a wildcard is the
@@ -17139,11 +17139,11 @@ class SimulationRunWorkcenter extends DataClass
   /// Null on every run made before v18, which therefore group nothing.
   final String? poolId;
 
-  /// `CAL Pool` — the pool's name at run time, for the same copy-in reason as
+  /// `CLD Pool` — the pool's name at run time, for the same copy-in reason as
   /// [name].
   ///
   /// **Set even when [poolId] is null and several pools were involved**, as
-  /// `CAL Pool · All Lathes`: the workcenter is not grouped, and a reader still
+  /// `CLD Pool · All Lathes`: the workcenter is not grouped, and a reader still
   /// deserves to see why it is standing on its own. Null only when no step
   /// reached it through a pool at all.
   final String? poolName;
@@ -17810,7 +17810,7 @@ class SimulationRunLane extends DataClass
   /// The `flow_nodes` row it was, whether or not it still exists.
   final String nodeId;
 
-  /// `FIFO CEU27` — the node's label, copied in. Null when it was never
+  /// `FIFO HBM-06` — the node's label, copied in. Null when it was never
   /// labelled, which is what an unnamed buffer on the map looks like.
   final String? name;
 

@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Where a queue is stored (DESIGN.md §7.3).
 ///
 /// The claim that matters is the **key**: `{projectId, targetId}`, so two
-/// studies whose flows both reach CLAD07 read and write one row. That is the
+/// studies whose flows both reach CLD-05 read and write one row. That is the
 /// correction §7.3 made, and a repository that quietly inserted a second row
 /// would put the old model back without anything on screen changing.
 void main() {

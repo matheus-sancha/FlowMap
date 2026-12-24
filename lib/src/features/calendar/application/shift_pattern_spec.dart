@@ -126,7 +126,7 @@ class ResolvedCalendarException {
 /// specific entry per day.
 ///
 /// Precedence is workcenter > production line > plant, so "the plant is closed
-/// on Saturday, except CLAD04 runs extra hours" resolves the way it reads. Two
+/// on Saturday, except CLD-01 runs extra hours" resolves the way it reads. Two
 /// exceptions at the same scope on the same day is a data error the readiness
 /// panel reports (DESIGN.md §11); here the later one in the list wins, so the
 /// function stays total.
@@ -146,7 +146,7 @@ Map<DateTime, ResolvedCalendarException> resolveExceptions(
     final applies = switch (exception.scope) {
       CalendarExceptionScope.plant => true,
       // A workcenter is drawn under a *set* of lines, so a line-scoped
-      // exception reaches it if any of them match. `CLAD04` shared by two
+      // exception reaches it if any of them match. `CLD-01` shared by two
       // lines is closed when either line shuts.
       CalendarExceptionScope.productionLine =>
         productionLineIds.contains(exception.scopeId),

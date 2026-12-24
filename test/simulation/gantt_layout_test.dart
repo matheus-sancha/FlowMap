@@ -232,8 +232,8 @@ void main() {
       // does not: study 1 runs W1 → W2 → W3, and putting W3 above W2 makes
       // *that* routing unreadable downwards to buy nothing for study 2.
       //
-      // The field reported the same shape on the real plant — CEU30 drawn above
-      // TCN20 when 11D runs TCN20 first — and replaying the stored run showed
+      // The field reported the same shape on the real plant — HBM-09 drawn above
+      // TRN-08 when 2D runs TRN-08 first — and replaying the stored run showed
       // the index rule breaking two of the three studies' flows where a depth
       // rule breaks none. So the expectation moved, on evidence rather than to
       // agree with the code: §7.6 is the record of what a suite that agrees
@@ -328,7 +328,7 @@ void main() {
       // makes the precedence graph cyclic — W2 comes before W3 and W3 before
       // W2 — and relaxing a longest path over a cycle does not settle: it
       // climbs until the pass cap and takes everything the cycle reaches with
-      // it. On the real plant that read `END:36 TCN20:36 BAN11:37`, and five
+      // it. On the real plant that read `INS-03:36 TRN-08:36 DBR-02:37`, and five
       // routings came out wrong where none had before.
       //
       // What this pins is that the workcenters *after* the loop still read in
@@ -1075,7 +1075,7 @@ void main() {
           processEnd: at(8),
         ),
       ],
-      workcenterNames: const {'W1': 'TTAT'},
+      workcenterNames: const {'W1': 'HTR-02'},
     );
 
     test('overlapping bars take their own sub-row', () {
@@ -1236,7 +1236,7 @@ void main() {
             studyId: laneStudy,
             nodeId: 'lane-1',
             position: 1,
-            name: 'FIFO CLAD',
+            name: 'FIFO CLD',
           ),
         ],
       );
@@ -1246,7 +1246,7 @@ void main() {
         metrics: summariseRun(
           result: result,
           partNumbers: const {'p1': 'PN1'},
-          workcenterNames: const {'W2': 'CLAD07'},
+          workcenterNames: const {'W2': 'CLD-05'},
           theoreticalByOrder: const {},
         ),
       );
@@ -1443,7 +1443,7 @@ void main() {
     });
   });
 
-  group('pools (§3.1) — the CAL pool bug, 2026-08-15', () {
+  group('pools (§3.1) — the CLD pool bug, 2026-08-15', () {
     /// A run over a pool, optionally with a lane per study in front of it.
     ///
     /// `pools` maps each workcenter to the pool the run recorded for it, which is
@@ -1452,8 +1452,8 @@ void main() {
     GanttChart poolChart({
       required Map<String, SimWorkcenterPool> pools,
       Map<String, String> workcenterNames = const {
-        'CLAD07': 'CLAD07',
-        'CLAD08': 'CLAD08',
+        'CLD-05': 'CLD-05',
+        'CLD-06': 'CLD-06',
       },
       List<({String order, String workcenter, String? lane, int at})> visits =
           const [],
@@ -1507,7 +1507,7 @@ void main() {
       );
     }
 
-    const cal = SimWorkcenterPool(id: 'pool-1', name: 'CAL Pool');
+    const cld = SimWorkcenterPool(id: 'pool-1', name: 'CLD Pool');
 
     test('a pool\'s machines each name their pool', () {
       // The complaint itself: three cladding machines reading as three loose
@@ -1516,10 +1516,10 @@ void main() {
       // says which machine ran an order — so what was missing was only the
       // word above them.
       final chart = poolChart(
-        pools: const {'CLAD07': cal, 'CLAD08': cal},
+        pools: const {'CLD-05': cld, 'CLD-06': cld},
         visits: [
-          (order: 'o1', workcenter: 'CLAD07', lane: null, at: 0),
-          (order: 'o2', workcenter: 'CLAD08', lane: null, at: 0),
+          (order: 'o1', workcenter: 'CLD-05', lane: null, at: 0),
+          (order: 'o2', workcenter: 'CLD-06', lane: null, at: 0),
         ],
       );
 
@@ -1527,12 +1527,12 @@ void main() {
       // it read as a lane — an empty strip between the axis and the first thing
       // with bars. The pool travels on the rows instead, so what belongs
       // together says so without a band that belongs to nothing.
-      expect(chart.rows.map((b) => b.name), ['CLAD07', 'CLAD08']);
+      expect(chart.rows.map((b) => b.name), ['CLD-05', 'CLD-06']);
       expect(
         chart.workcenters.map((r) => r.poolName),
-        ['CAL Pool', 'CAL Pool'],
+        ['CLD Pool', 'CLD Pool'],
       );
-      expect(chart.workcenters.map((r) => r.workcenterId), ['CLAD07', 'CLAD08']);
+      expect(chart.workcenters.map((r) => r.workcenterId), ['CLD-05', 'CLD-06']);
     });
 
     test('two studies\' lanes over one pool both draw', () {
@@ -1541,14 +1541,14 @@ void main() {
       // left the chart with nothing saying it had. Two studies stepping on one
       // pool is exactly how that arises (§7.7).
       final chart = poolChart(
-        pools: const {'CLAD07': cal, 'CLAD08': cal},
+        pools: const {'CLD-05': cld, 'CLD-06': cld},
         lanes: [
           (node: 'lane-a', name: 'FIFO A'),
           (node: 'lane-b', name: 'FIFO B'),
         ],
         visits: [
-          (order: 'o1', workcenter: 'CLAD07', lane: 'lane-a', at: 0),
-          (order: 'o2', workcenter: 'CLAD08', lane: 'lane-b', at: 0),
+          (order: 'o1', workcenter: 'CLD-05', lane: 'lane-a', at: 0),
+          (order: 'o2', workcenter: 'CLD-06', lane: 'lane-b', at: 0),
         ],
       );
 
@@ -1559,32 +1559,32 @@ void main() {
       expect(chart.rows.map((b) => b.name), [
         'FIFO A',
         'FIFO B',
-        'CLAD07',
-        'CLAD08',
+        'CLD-05',
+        'CLD-06',
       ]);
-      expect(chart.lanes.map((l) => l.poolName), ['CAL Pool', 'CAL Pool']);
+      expect(chart.lanes.map((l) => l.poolName), ['CLD Pool', 'CLD Pool']);
     });
 
     test('a pool\'s lane is not pinned to whichever member ran first', () {
       // The second half of the same bug: `feeds` took the first *step* out of
       // the lane, so the band landed on whichever machine happened to pull an
       // order first — which is the member that looked detached from its
-      // siblings. Here CLAD08 runs first and the band still belongs to the
+      // siblings. Here CLD-06 runs first and the band still belongs to the
       // pool — and the members keep the Queue table's order underneath the
       // heading, which for two workcenters that queued equally is by name.
       final chart = poolChart(
-        pools: const {'CLAD07': cal, 'CLAD08': cal},
-        lanes: [(node: 'lane-a', name: 'FIFO CAL')],
+        pools: const {'CLD-05': cld, 'CLD-06': cld},
+        lanes: [(node: 'lane-a', name: 'FIFO CLD')],
         visits: [
-          (order: 'o1', workcenter: 'CLAD08', lane: 'lane-a', at: 0),
-          (order: 'o2', workcenter: 'CLAD07', lane: 'lane-a', at: 4),
+          (order: 'o1', workcenter: 'CLD-06', lane: 'lane-a', at: 0),
+          (order: 'o2', workcenter: 'CLD-05', lane: 'lane-a', at: 4),
         ],
       );
 
       expect(chart.rows.map((b) => b.name), [
-        'FIFO CAL',
-        'CLAD07',
-        'CLAD08',
+        'FIFO CLD',
+        'CLD-05',
+        'CLD-06',
       ]);
     });
 
@@ -1595,12 +1595,12 @@ void main() {
       // record so a reader can see why it is loose.
       final chart = poolChart(
         pools: const {
-          'CLAD07': SimWorkcenterPool(id: null, name: 'All Lathes · CAL Pool'),
-          'CLAD08': cal,
+          'CLD-05': SimWorkcenterPool(id: null, name: 'All Lathes · CLD Pool'),
+          'CLD-06': cld,
         },
         visits: [
-          (order: 'o1', workcenter: 'CLAD07', lane: null, at: 0),
-          (order: 'o2', workcenter: 'CLAD08', lane: null, at: 0),
+          (order: 'o1', workcenter: 'CLD-05', lane: null, at: 0),
+          (order: 'o2', workcenter: 'CLD-06', lane: null, at: 0),
         ],
       );
 
@@ -1610,10 +1610,10 @@ void main() {
         'pool-1',
       ]);
       final loose = chart.workcenters.firstWhere(
-        (r) => r.workcenterId == 'CLAD07',
+        (r) => r.workcenterId == 'CLD-05',
       );
       expect(loose.poolId, isNull);
-      expect(loose.poolName, 'All Lathes · CAL Pool');
+      expect(loose.poolName, 'All Lathes · CLD Pool');
     });
 
     test('a run with no pools draws exactly as it did before', () {
@@ -1624,13 +1624,13 @@ void main() {
         pools: const {},
         lanes: [(node: 'lane-a', name: 'FIFO W')],
         visits: [
-          (order: 'o1', workcenter: 'CLAD07', lane: 'lane-a', at: 0),
-          (order: 'o2', workcenter: 'CLAD08', lane: null, at: 0),
+          (order: 'o1', workcenter: 'CLD-05', lane: 'lane-a', at: 0),
+          (order: 'o2', workcenter: 'CLD-06', lane: null, at: 0),
         ],
       );
 
       expect(chart.workcenters.every((r) => r.poolName == null), isTrue);
-      expect(chart.rows.map((b) => b.name), ['FIFO W', 'CLAD07', 'CLAD08']);
+      expect(chart.rows.map((b) => b.name), ['FIFO W', 'CLD-05', 'CLD-06']);
     });
   });
 }

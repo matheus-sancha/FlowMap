@@ -15,7 +15,7 @@ import 'date_range_field.dart';
 
 /// Holidays, shutdowns and extra hours (DESIGN.md §4.3).
 ///
-/// "Saturday extra hours on CLAD04" is the commonest capacity lever there is,
+/// "Saturday extra hours on CLD-01" is the commonest capacity lever there is,
 /// and until now the only way to express it was to edit a shift pattern that
 /// every other workcenter shares.
 ///
@@ -186,7 +186,7 @@ class _Groups extends ConsumerWidget {
     );
   }
 
-  /// Line and workcenter names, so a scope reads as `CLAD04` rather than as a
+  /// Line and workcenter names, so a scope reads as `CLD-01` rather than as a
   /// uuid.
   Map<String, String> _scopeNames(WidgetRef ref) {
     final names = <String, String>{};

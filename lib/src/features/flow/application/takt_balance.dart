@@ -100,7 +100,7 @@ enum BalanceStanding {
   /// is what its caption says; the last one holds the remainder and is
   /// *"allowed to be under or over"* — so on a group over capacity the caption
   /// written for a fill claimed that two-and-a-bit takts of content used one.
-  /// Found by driving §9.5 on CEU32, which read `Filled to 165.2 h of 90.7 h`.
+  /// Found by driving §9.5 on HBM-12, which read `Filled to 165.2 h of 90.7 h`.
   ///
   /// The split itself is untouched. This says only which of the two sentences
   /// the step has earned, and it is derived from the walk that made the split
@@ -189,8 +189,8 @@ Duration withRework(Duration work, double rework) =>
 /// this rule existed.
 ///
 /// **Only workcenters with positive work are members** (§7.7.1). A zero is how the
-/// plant says a part does not route through a workcenter, so `CEU30 = 0 h,
-/// CEU32 = 146 h` is one member and therefore no group at all — CEU32 keeps its
+/// plant says a part does not route through a workcenter, so `HBM-09 = 0 h,
+/// HBM-12 = 146 h` is one member and therefore no group at all — HBM-12 keeps its
 /// 146 h. A workcenter sitting out is **transparent**: the members either side of
 /// it still balance with each other.
 ///
@@ -233,7 +233,7 @@ List<BalanceGroup> balanceFlow(
 
     // **Only the workcenters this part actually runs on** (§7.7.1). A zero is how
     // the plant says a part does not route through a workcenter, and giving one a
-    // share puts work on a machine the part never visits — 94.3 h onto CEU30
+    // share puts work on a machine the part never visits — 94.3 h onto HBM-09
     // for `PN-1043`, which is the defect this rule was corrected for.
     //
     // **Left out without breaking the run.** A workcenter that does not take a

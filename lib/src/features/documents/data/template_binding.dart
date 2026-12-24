@@ -71,7 +71,7 @@ class TemplateBinding {
     };
 
     // **Names are matched on this plant only** (phase 8). A document may hold
-    // several plants, and a `CLAD07` on another one is not this plant's.
+    // several plants, and a `CLD-05` on another one is not this plant's.
     final onPlant = "plant_id = '${esc(plantId)}'";
 
     // --- types, first, because a created workcenter needs one -------------
@@ -203,7 +203,7 @@ class TemplateBinding {
     final cellId = await cellIdFor(template.targets.cellName);
     String? lineId;
     // A line is matched **under its cell**: two cells may each have a
-    // `Fluxo 11B`, and only one of them is where the study sat.
+    // `Line 2B`, and only one of them is where the study sat.
     if ((template.targets.lineName, cellId)
         case (final lineName?, final cellId?)) {
       final existing = await q(

@@ -148,7 +148,7 @@ class SimulationRepository {
     )..where((p) => p.plantId.equals(project.plantId))).get();
 
     // The queue in front of each dispatch target (§5.5). Read whole-project and
-    // handed to every study, which is the point: two studies stepping on CLAD07
+    // handed to every study, which is the point: two studies stepping on CLD-05
     // are given the *same* queue, so the engine contends over one floor space
     // rather than one each.
     //

@@ -218,7 +218,7 @@ class SimResourceContext {
 
   /// The queue in front of each dispatch target, by target id (§5.5).
   ///
-  /// One row per `{project, target}`, so two studies stepping on CLAD07 are
+  /// One row per `{project, target}`, so two studies stepping on CLD-05 are
   /// handed the *same* queue — which is what stopped the engine contending over
   /// two floor spaces the plant does not have. A target with no row yet gets an
   /// uncapped FIFO, which is what every lane was before it could say otherwise.
@@ -241,10 +241,10 @@ class SimResourceContext {
   /// **What a release cadence is measured in** (§7.2). The engine walks the
   /// pace setter's calendar with [WorkingCalendar.advance], which spends *open*
   /// time, so an interval resolved against the productive day is spent short by
-  /// exactly the availability: on célula 11D a 4-day takt came round every 3.33
+  /// exactly the availability: on cell 2D a 4-day takt came round every 3.33
   /// working days instead of 4, releasing an order 15 h 13 min sooner than any
   /// workcenter filled to that takt could take one. Sixty orders stacked that into
-  /// a 55-day queue at CLAD06.
+  /// a 55-day queue at CLD-04.
   ///
   /// Carried beside the productive day rather than derived from it, because
   /// dividing by an availability the context does not hold is how the two came
@@ -696,7 +696,7 @@ String? _firstCandidate(FlowNode node, SimResourceContext resources) =>
 ///
 /// **A workcenter can be reached through more than one pool.**
 /// `WorkcenterPoolMembers` is keyed `{poolId, workcenterId}`, so with two
-/// studies in one run line A can step on CLAD07 through `CAL` while line B
+/// studies in one run line A can step on CLD-05 through `CLD` while line B
 /// reaches it through `All Lathes`. There is no single right answer for that
 /// workcenter, and picking one arbitrarily would group three machines under a
 /// heading that describes only some of their work.
