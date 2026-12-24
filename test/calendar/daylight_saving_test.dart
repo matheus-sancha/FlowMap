@@ -18,6 +18,8 @@ import 'package:flowmap/src/features/simulation/application/sim_model.dart';
 import 'package:flowmap/src/features/simulation/data/simulation_runs_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'offered_time.dart';
+
 /// What only shows in a zone that is not UTC and changes its clocks twice a year.
 ///
 /// **The zone is set here, not taken from the machine.** CI runs in UTC, where
@@ -105,6 +107,60 @@ void main() {
       const Duration(hours: 10 * 24),
       reason: 'ends on an ordinary day',
     );
+  }, skip: Platform.isWindows);
+
+  group('a day the clocks change on counts every instant', () {
+    for (final (:where, :zone, :days) in [
+      (
+        where: 'at two in the morning',
+        zone: _centralEurope,
+        days: [(3, 29), (10, 25)],
+      ),
+      (
+        where: 'at midnight, so one day starts at one and another ends at 23:00 '
+            'twice',
+        zone: _brazil,
+        days: [(10, 18), (2, 15)],
+      ),
+      (
+        where: 'at one, so one day has two midnights',
+        zone: _cuba,
+        days: [(3, 8), (11, 1)],
+      ),
+    ]) {
+      test(where, () {
+        addTearDown(() => _setZone(_centralEurope));
+        _setZone(zone);
+        for (final (month, date) in days) {
+          final day = DateTime(2026, month, date);
+          expect(
+            DateTime(2026, month, date + 1).difference(
+              DateTime(2026, month, date - 1),
+            ),
+            isNot(const Duration(hours: 48)),
+            reason: 'the zone did not take, so this would test nothing',
+          );
+          expectSumsCountEveryInstant(around: day, calendars: 300);
+        }
+      });
+    }
+  }, skip: Platform.isWindows);
+
+  test("a period's last day is its own to the end, however long that day is", () {
+    WorkcenterSchedulePeriodSpec period(DateTime from, DateTime to, int crew) =>
+        WorkcenterSchedulePeriodSpec(
+          startDate: from,
+          endDate: to,
+          operatorsPerShift: [crew],
+        );
+    final schedule = WorkcenterScheduleSpec([
+      period(DateTime(2026, 10), DateTime(2026, 10, 25), 1),
+      period(DateTime(2026, 10, 26), DateTime(2026, 10, 31), 2),
+    ]);
+
+    // The 25th is 25 hours long.
+    expect(schedule.operatorsOn(DateTime(2026, 10, 25, 23, 30)), [1]);
+    expect(schedule.operatorsOn(DateTime(2026, 10, 26)), [2]);
   }, skip: Platform.isWindows);
 
   test('a run opened an hour east of where it was made keeps its capacity',
@@ -262,6 +318,14 @@ final _roundTheClock = ShiftPatternSpec(
 /// Berlin's rule, written out so that no zone database has to be installed: an
 /// hour forward on the last Sunday of March, and back on the last of October.
 const _centralEurope = 'CET-1CEST,M3.5.0,M10.5.0/3';
+
+/// Brazil's until 2019: both changes at midnight, forward on the third Sunday of
+/// October and back on the third of February.
+const _brazil = 'BRT3BRST,M10.3.0/0,M2.3.0/0';
+
+/// Cuba's: forward at midnight on the second Sunday of March, and back from one
+/// o'clock to midnight on the first of November.
+const _cuba = 'CST5CDT,M3.2.0/0,M11.1.0/1';
 
 /// Helsinki's: the same two instants, an hour further on.
 const _easternEurope = 'EET-2EEST,M3.5.0/3,M10.5.0/4';

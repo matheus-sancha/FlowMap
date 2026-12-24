@@ -1,7 +1,7 @@
 /// How long the engine takes on a queue-heavy plant (DESIGN.md §14).
 ///
 ///     dart compile exe tool/engine_bench.dart -o /tmp/engine_bench
-///     TZ=UTC /tmp/engine_bench [orders] [runs]
+///     TZ=UTC /tmp/engine_bench [orders] [runs] [years]
 ///
 /// `TZ` matters, so set it, and compare two engines only under the same one.
 /// Without it, Linux looks the zone up again for every local date, and most of
@@ -12,6 +12,10 @@
 /// 2000 orders through 10 steps, each a pool of 5 workcenters, released faster
 /// than one of the pools can take them. The queue in front of that one is where
 /// dispatch costs the most.
+///
+/// The capacity every run ends with is timed again on its own, over `years` of
+/// schedule (20 unless said): it follows the plant and its schedules, not the
+/// orders.
 library;
 
 import 'dart:io';
@@ -34,6 +38,7 @@ const _constraint = _steps ~/ 2;
 void main(List<String> args) {
   final orders = args.isEmpty ? 2000 : int.parse(args[0]);
   final runs = args.length < 2 ? 5 : int.parse(args[1]);
+  final years = args.length < 3 ? 20 : int.parse(args[2]);
 
   final whole = <int>[];
   final capacity = <int>[];
@@ -54,9 +59,9 @@ void main(List<String> args) {
     result = run(guard: DateTime(2036));
     whole.add(watch.elapsedMilliseconds);
 
-    // Stopped before its first event, so all it does is write the capacity
-    // every run ends with. On a plant of its own: a calendar remembers its days.
-    final idle = _plant();
+    // Stopped before its first event, so all it does is write that capacity. On
+    // a plant of its own: a calendar remembers its days.
+    final idle = _plant(years: years);
     watch.reset();
     runSimulation(
       studies: [study],
@@ -75,8 +80,11 @@ void main(List<String> args) {
     '${result.undelivered.length} undelivered, '
     '${standing.round()} orders waiting on average',
   );
-  stdout.writeln('whole run      ${_summary(whole)}');
-  stdout.writeln('capacity alone ${_summary(capacity)}');
+  stdout.writeln('whole run, 3 years scheduled   ${_summary(whole)}');
+  stdout.writeln(
+    'capacity alone, ${_steps * _poolSize} workcenters × $years years   '
+    '${_summary(capacity)}',
+  );
 }
 
 String _summary(List<int> millis) {
@@ -84,7 +92,7 @@ String _summary(List<int> millis) {
   return 'median ${sorted[sorted.length ~/ 2]} ms  $millis';
 }
 
-Map<String, SimWorkcenter> _plant() {
+Map<String, SimWorkcenter> _plant({int years = 3}) {
   final pattern = ShiftPatternSpec(
     name: 'AB',
     cycleType: ShiftCycleType.fixedWeekly,
@@ -109,7 +117,7 @@ Map<String, SimWorkcenter> _plant() {
   final schedule = WorkcenterScheduleSpec([
     WorkcenterSchedulePeriodSpec(
       startDate: DateTime(2026),
-      endDate: DateTime(2028, 12, 31),
+      endDate: DateTime(2026 + years - 1, 12, 31),
       operatorsPerShift: const [1, 1],
       availability: 0.9,
       rework: 0.02,

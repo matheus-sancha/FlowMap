@@ -15944,9 +15944,8 @@ class SimulationRunStep extends DataClass
   /// none and it queued at the workcenter itself (§5.5).
   ///
   /// With it, [queueStart] and [processStart] become the two ends of a stay in
-  /// a named lane — which is what makes `simulation_run_lane_visits` derivable
-  /// rather than a second record of the same event. Null on every run made
-  /// before lanes governed anything.
+  /// a named lane, so `simulation_run_lane_visits` holds only the stays that
+  /// produced no step. Null on every run made before lanes governed anything.
   final String? laneNodeId;
 
   /// How long the workcenter stood holding this order after finishing it, because
@@ -18339,7 +18338,7 @@ class SimulationRunLaneVisit extends DataClass
 
   /// When the workcenter ahead pulled it out. Null means it was still in the lane
   /// when the run ended, which is the honest reading of an order the guard
-  /// caught mid-flight.
+  /// caught mid-flight — and the only kind a run has stored since #72.
   final DateTime? leftAt;
   const SimulationRunLaneVisit({
     required this.runId,

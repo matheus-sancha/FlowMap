@@ -49,6 +49,7 @@ import 'dart:math' show max, min;
 import '../../calendar/application/effective_time.dart';
 import '../../calendar/application/working_calendar.dart';
 import 'sim_model.dart';
+import 'sim_result.dart';
 
 /// Why an order cannot be costed without queueing.
 enum TheoreticalLeadTimeProblem {
@@ -201,6 +202,56 @@ TheoreticalLeadTime? theoreticalLeadTime({
   }
 
   return TheoreticalLeadTime(start: from, end: cursor, workingTime: working);
+}
+
+/// §7.9's queue-free figure for each order that completed, keyed by order id.
+///
+/// Walked from the order's **own release instant**, so the comparison is like
+/// with like: the same order, in the same plant, minus the queueing. An order
+/// that never came out is absent rather than zero — inventing a figure for it
+/// would flatter the run.
+///
+/// **The one part of a run's arithmetic that needs the plant rather than the
+/// result**: a run read back out of storage has the numbers but not the calendars
+/// that produced them (§7.10). So the engine walks it as the run ends, off the UI
+/// isolate, and it is stored per order.
+Map<String, Duration> theoreticalLeadTimes({
+  required List<SimOrderOutcome> outcomes,
+  required List<SimStudy> studies,
+  required Map<String, SimWorkcenter> workcenters,
+}) {
+  final studiesById = {for (final study in studies) study.id: study};
+  final ordersByStudy = {
+    for (final study in studies)
+      study.id: {for (final order in study.orders) order.id: order},
+  };
+  final walked = <String, Duration>{};
+
+  for (final outcome in outcomes) {
+    final released = outcome.released;
+    if (released == null || outcome.leadTime == null) continue;
+
+    final study = studiesById[outcome.studyId];
+    final part = study?.parts[outcome.partId];
+    final order = ordersByStudy[outcome.studyId]?[outcome.orderId];
+    if (study == null || part == null || order == null) continue;
+
+    final theoretical = theoreticalLeadTime(
+      nodes: study.nodes,
+      workcenters: workcenters,
+      part: part,
+      batchSize: order.batchSize,
+      from: released,
+      // **The takt this order opened under** (§7.9), so its standard is built
+      // from the same work split the run charged it. Read off the release
+      // instant the engine recorded rather than carried on the outcome: it is
+      // the same lookup the engine made and cannot drift from it.
+      takt: study.taktKeyAt(released),
+    );
+    if (theoretical != null) walked[outcome.orderId] = theoretical.elapsed;
+  }
+
+  return walked;
 }
 
 /// When a run has to begin for its first order to be delivered on time
