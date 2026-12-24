@@ -16,6 +16,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// - a code in lower or mixed case, or with a hyphen before its number: the
 ///   sample plant's own are written both ways;
 /// - a name split over two lines, or inside a picture.
+///
+/// **It also stops some ordinary words**, because they look the same: a number
+/// type with its size, a month with its day, a range of cells. Add the word and
+/// its number to [allowed], as the line spells them. A real name never goes there.
 void main() {
   test('no name in docs, lib or test is spelled like the real plant\'s', () {
     final found = [
@@ -30,7 +34,10 @@ void main() {
     expect(
       found,
       isEmpty,
-      reason: 'Use a sample name instead. See CLAUDE.md, "Real plant data".',
+      reason:
+          'Use a sample name instead. See CLAUDE.md, "Real plant data". '
+          'If it is an ordinary word, such as a number type or a month, '
+          'add it to `allowed` in plant_names_test.dart.',
     );
   });
 
@@ -120,7 +127,7 @@ void main() {
         'main.dart, line $n',
         'baseline$n',
         'BASELINE $n',
-        ...spelledApart,
+        ...allowed,
       ]) {
         expect(inFile('a.md', utf8.encode(name)), isEmpty, reason: name);
       }
@@ -128,9 +135,12 @@ void main() {
   );
 }
 
-/// Sample codes written with a space on purpose: a typed queue name the v27
-/// migration drops, and a spreadsheet heading that still finds its column.
-const spelledApart = ['HBM 02', 'CLD 01'];
+/// Text in the format that isn't a real plant's name.
+///
+/// The first two are sample codes written with a space on purpose: a typed queue
+/// name the v27 migration drops, and a spreadsheet heading that still finds its
+/// column.
+const allowed = ['HBM 02', 'CLD 01'];
 
 /// Read against a line that [_plain] has been through.
 final _formats = [
@@ -165,9 +175,8 @@ String _plain(String line) => line
 bool _isRealFormat(String text) {
   final plain = _plain(text);
   return _formats.any(
-    (format) => format
-        .allMatches(plain)
-        .any((match) => !spelledApart.contains(match[0])),
+    (format) =>
+        format.allMatches(plain).any((match) => !allowed.contains(match[0])),
   );
 }
 

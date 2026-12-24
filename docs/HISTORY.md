@@ -2600,3 +2600,7 @@ enough?
 tab change, the help text after its sweep, and the pacing controls (sections 5 to 7 of the 2026-09-07
 sheet, abandoned when v2.0 closed); Spanish and Portuguese, light mode, and the dialogs at any scale
 but 100 %; and text size above 150 %.
+
+**One defect was confirmed by reading and is still open (#21).** The help under operators per shift
+tells the reader to turn a setting on by the name it had before it became the Workcenter Capacity
+Type, in all three languages. An unused string, `workcenterTypeLabourPaced`, still holds that name.
