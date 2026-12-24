@@ -163,6 +163,8 @@ through to its file a couple of seconds after each change.
 - **A file is only saved over while it is still the file FlowMap opened.** If it is renamed over,
   restored or synced in while open, FlowMap stops saving and, when the project is left, keeps the
   work beside it as `<name> (conflict <date> <time>).flowmap`.
+- **`<name> (original <date> <time>).flowmap`** is a file that something was missing from, kept as it
+  was before FlowMap first saved over it.
 - **`<name>.flowmap.<8 hex digits>.saving`** is a save being written. One left by a crash goes the
   next time that project is opened, once it is a day old.
 - **Templates** are `.flowtemplate` files in `Documents\FlowMap\Templates\` — one study's flow, applied
