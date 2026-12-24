@@ -75,7 +75,8 @@ never observed half-written.
 
 **A document is packed and unpacked on a background isolate** (#74). Every autosave used to turn all
 the tables into JSON and zip them where the app draws, and every opening did the reverse. Only
-reading the tables is still done there, and handing the rows over. The longest single hold on the
+reading the tables is still done there (40 ms for the 20,765 rows below, in a debug build), and
+handing the rows over. The longest single hold on the
 app, for that packing alone, measured compiled ahead of time as a release build is:
 
 | | before | now | the whole of it, before → now |
@@ -4046,9 +4047,8 @@ All exports stamped with app version, project/study name and run timestamp.
 - **The window is covered until the file is ready to be named.** The app stays awake, so a second
   click would land and ask for a second file. Half a second in, a bar says that the first one did.
 
-The simulation report of the shipped example held the app for 60 ms and now holds it for 4, its flow
-map for 11 ms and now 1 to 2, and a plan of 2,000 orders for 75 ms and now 12. Those are
-figures from a debug build.
+The simulation report of the shipped example held the app for 64 ms and now holds it for 4, its flow
+map for 9 and now 1, and a plan of 2,000 orders for 62 and now 15, all in a debug build.
 
 ### 13.1 The production plan, in Excel — as built
 
