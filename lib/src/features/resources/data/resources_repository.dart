@@ -305,13 +305,6 @@ class ResourcesRepository {
     });
   }
 
-  Future<Set<String>> loadWorkcenterLines(String workcenterId) async {
-    final rows = await (_db.select(
-      _db.workcenterLines,
-    )..where((l) => l.workcenterId.equals(workcenterId))).get();
-    return {for (final row in rows) row.lineId};
-  }
-
   /// Draws a workcenter under exactly [lineIds] in the resource tree.
   ///
   /// Membership is **organisational only** and a *set*: `CLAD04` genuinely
@@ -591,19 +584,6 @@ class ResourcesRepository {
             ..where((s) => s.patternId.equals(patternId))
             ..orderBy([(s) => OrderingTerm(expression: s.position)]))
           .watch();
-
-  Future<ShiftPatternSpec?> loadPatternSpec(String patternId) async {
-    final pattern = await (_db.select(
-      _db.shiftPatterns,
-    )..where((p) => p.id.equals(patternId))).getSingleOrNull();
-    if (pattern == null) return null;
-    final shifts =
-        await (_db.select(_db.patternShifts)
-              ..where((s) => s.patternId.equals(patternId))
-              ..orderBy([(s) => OrderingTerm(expression: s.position)]))
-            .get();
-    return patternSpecOf(pattern, shifts);
-  }
 
   /// Assembles the pure value object the calendar engine runs on
   /// (DESIGN.md §4). The one place a pattern's rows become calendar input.

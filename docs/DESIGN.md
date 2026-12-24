@@ -4228,7 +4228,8 @@ Schema v2 (migrated in place on an existing v1 install), the project layer, the 
 both schedule editors, the VSM canvas and PDF export. 144 tests.
 
 The seam that joins M1 to project data is `ProjectCalendars` — the only place a `WorkingCalendar` is
-constructed outside a test. It joins the plant's shift pattern, the workcenter's staffing over time,
+built from a project's data. (The two shift-pattern screens build one from the pattern alone, to show
+what it is worth.) It joins the plant's shift pattern, the workcenter's staffing over time,
 and the project's exceptions narrowed to that workcenter. (Shipped as one read of the database per
 workcenter; §16.25 reads the project's once.)
 

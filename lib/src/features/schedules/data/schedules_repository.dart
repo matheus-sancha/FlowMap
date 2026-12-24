@@ -14,8 +14,8 @@ import '../application/workcenter_schedule.dart';
 /// [ProjectCalendars] assembles calendars from.
 ///
 /// That assembly is the seam between M1's engine and project data: the engine
-/// knows nothing about projects, and nothing above this line constructs a
-/// calendar by hand.
+/// knows nothing about projects, and nothing else builds a calendar from one's
+/// data.
 class SchedulesRepository {
   SchedulesRepository(this._db, this._resources);
 
@@ -327,8 +327,9 @@ class SchedulesRepository {
   /// line's exception reaches, as one query.
   ///
   /// One, so that all four change together: no calendar is ever built from a new
-  /// pattern and the old one's shifts. The price is a row for every shift of
-  /// every exception, which [_rulesOf] folds back.
+  /// pattern and the old one's shifts. The price is repeated rows, which
+  /// [_rulesOf] folds back: an exception comes once for every shift, and a line's
+  /// once for every shift and every workcenter on the line.
   JoinedSelectStatement<HasResultSet, dynamic> _calendarRules(
     String projectId,
     String shiftPatternId,
