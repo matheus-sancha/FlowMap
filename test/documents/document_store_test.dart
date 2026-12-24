@@ -395,18 +395,27 @@ void main() {
     };
     expect(references, hasLength(greaterThan(20)));
 
+    final unused = <String>{};
     for (final (table, column, parent) in references) {
       final doc = example();
       final all = {...doc.plant, ...doc.project};
       final id = all[table]!
           .map((row) => row[column])
           .firstWhere((id) => id != null, orElse: () => null);
-      if (id == null) continue;
+      if (id == null) {
+        unused.add('$table.$column');
+        continue;
+      }
       take(doc, parent, (row) => row['id'] == id);
 
       expect(await store.load(doc), isTrue, reason: '$table.$column');
       expect(await store.checkIntegrity(), isEmpty, reason: '$table.$column');
     }
+    // Not tried, because the example has no row with one.
+    expect(unused, {
+      'flow_annotations.study_id',
+      'calendar_exceptions.project_id',
+    });
   });
 
   test('a document that misses something and is broken as well is refused',
