@@ -199,6 +199,7 @@ void main() {
     Future<void> onlyOne({
       required DocumentLock? holds,
       required DocumentLock? told,
+      DateTime? now,
     }) async {
       expect(told, isNull, reason: 'both have it');
       expect(holds, isNotNull, reason: 'neither has it');
@@ -206,7 +207,7 @@ void main() {
         LockHolder.decode(file.readAsStringSync()).session,
         holds!.holder.session,
       );
-      await holds.release();
+      await holds.release(now: now);
       expect(file.existsSync(), isFalse);
     }
 
@@ -316,8 +317,65 @@ void main() {
       await one.settles();
       final told = await alices;
       await two.settles();
-      await onlyOne(holds: await bobs, told: told);
+      await onlyOne(holds: await bobs, told: told, now: now);
     });
+
+    // Emptying the file and filling it are two steps, so both can empty it
+    // before either fills it. Then the second name lands on top of the first,
+    // which is longer when it is Alice's and Bob writes last.
+    for (final before in ['stale', 'empty', 'created twice']) {
+      for (final (first, last) in [('alice', 'bob'), ('bob', 'alice')]) {
+        test('both writing over each other ($before), $last last has it',
+            () async {
+          final left = DateTime(2026, 9, 12, 14, 0);
+          final now = left.add(const Duration(minutes: 6));
+          switch (before) {
+            case 'stale':
+              file.writeAsStringSync(
+                jsonEncode({
+                  'user': 'christina',
+                  'machine': 'PC-3',
+                  'touched': left.toIso8601String(),
+                }),
+              );
+            case 'empty':
+              file.createSync();
+            default:
+              one = LockPc(createsExclusively: false);
+              two = LockPc(createsExclusively: false);
+          }
+          final a = one.hold('fill');
+          final b = two.hold('fill');
+          final creating = [
+            if (before == 'created twice') ...[
+              one.hold('create'),
+              two.hold('create'),
+            ],
+          ];
+          final answers = {'alice': alice(now: now), 'bob': bob(now: now)};
+          final pcs = {'alice': (one, a), 'bob': (two, b)};
+          await Future.wait([for (final create in creating) create.reached]);
+          for (final create in creating) {
+            create.go.complete();
+          }
+          if (before == 'empty') {
+            // Each has looked, and looks again for a name.
+            await one.settles();
+            await two.settles();
+          }
+          await (a.reached, b.reached).wait;
+          expect(file.readAsStringSync(), isEmpty);
+          for (final who in [first, last]) {
+            pcs[who]!.$2.go.complete();
+            await pcs[who]!.$1.waiting;
+          }
+
+          final told = await pcs[first]!.$1.answers(answers[first]!);
+          final holds = await pcs[last]!.$1.answers(answers[last]!);
+          await onlyOne(holds: holds, told: told, now: now);
+        });
+      }
+    }
 
     test('a refresh that lands during a takeover keeps the lock', () async {
       // Alice's laptop wakes, and finds the lock still hers just before Bob
@@ -336,7 +394,7 @@ void main() {
       await touched;
 
       await two.settles();
-      await onlyOne(holds: hers, told: await bobs);
+      await onlyOne(holds: hers, told: await bobs, now: now);
     });
 
     test('what runs while it settles does not wait for it', () async {
@@ -426,7 +484,7 @@ void main() {
       expect(file.readAsStringSync(), theirs);
       expect(pc.beats.single.isActive, isFalse);
 
-      await pc.run(old.release);
+      await pc.run(() => old.release(now: later));
       expect(file.readAsStringSync(), theirs);
       expect(DocumentLock.holderOf(doc, now: later)!.describe(), 'bob (PC-2)');
     });
@@ -443,8 +501,40 @@ void main() {
       final theirs = file.readAsStringSync();
 
       await pc.run(old.touch);
-      await pc.run(old.release);
+      await pc.run(() => old.release(now: later));
       expect(file.readAsStringSync(), theirs);
+    });
+
+    test('is not deleted by the old holder, for somebody may be taking it over',
+        () async {
+      final own = file.readAsStringSync();
+      final bobs = LockPc();
+      final hold = bobs.hold('write');
+      final taking = bobs.run(
+        () => DocumentLock.acquire(
+          doc,
+          user: 'bob',
+          machine: 'PC-2',
+          now: later,
+        ),
+      );
+      await hold.reached;
+      // Bob has seen it is stale and is about to write his name.
+      final held = pc.hold('delete');
+      final released = pc.run(() => old.release(now: later));
+      await pumpEventQueue();
+      expect(pc.deletes, 0);
+      expect(file.readAsStringSync(), own);
+      hold.go.complete();
+      held.go.complete();
+      await released;
+      await bobs.settles();
+
+      final taken = await taking;
+      expect(taken, isNotNull);
+      expect(DocumentLock.holderOf(doc, now: later)!.describe(), 'bob (PC-2)');
+      await taken!.release(now: later);
+      expect(file.existsSync(), isFalse);
     });
 
     test('is left alone when 2.2.0 took it', () async {
@@ -454,7 +544,7 @@ void main() {
 
       await pc.run(old.touch);
       expect(pc.beats.single.isActive, isFalse);
-      await pc.run(old.release);
+      await pc.run(() => old.release(now: later));
       expect(file.readAsStringSync(), theirs);
     });
   });

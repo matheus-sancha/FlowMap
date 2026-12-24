@@ -26,7 +26,10 @@ class LockPc {
   final _beating = <void Function()>[];
 
   /// Stops this computer just before its next [step] (`read`, `create`,
-  /// `write` or `delete`): `reached` says it got there, `go` lets it on.
+  /// `write`, `fill` or `delete`): `reached` says it got there, `go` lets it on.
+  ///
+  /// Writing is two steps, as it is on a disk: `write` empties the file, and
+  /// `fill` puts the text at its start, over whatever is there by then.
   ({Future<void> reached, Completer<void> go}) hold(String step) {
     final held = (reached: Completer<void>(), go: Completer<void>());
     _holds[step] = held;
@@ -49,6 +52,18 @@ class LockPc {
     await waiting;
     _waiting = Completer<void>();
     _waits.removeAt(0)();
+  }
+
+  /// Ends every wait until [answer] comes, for when how many there are is not
+  /// what the test is about.
+  Future<T> answers<T>(Future<T> answer) async {
+    var over = false;
+    final done = answer.whenComplete(() => over = true);
+    while (!over) {
+      if (_waits.isNotEmpty) await settles();
+      await pumpEventQueue();
+    }
+    return done;
   }
 
   /// Runs the heartbeat, as a minute going by would.
@@ -123,7 +138,13 @@ class _SteppedLock implements File {
     bool flush = false,
   }) async {
     await _pc._step('write');
-    _file.writeAsStringSync(contents, flush: flush);
+    final open = _file.openSync(mode: mode);
+    try {
+      await _pc._step('fill');
+      open.writeStringSync(contents, encoding: encoding);
+    } finally {
+      open.closeSync();
+    }
     return this;
   }
 

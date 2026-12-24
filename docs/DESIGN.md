@@ -111,11 +111,23 @@ trips between a rival's look and the rival's write. It cannot outlast a sync cli
 lock to another machine in its own time: there two people can both be let in, and the replacement
 check above is what keeps both their work.
 
+**Every lock is one length, filled up with spaces to 1024 bytes** (#76). Writing a file empties it
+and then fills it, so two machines taking over one lock can both empty it before either fills it.
+The second name then lands on top of the first, and the end of a longer first one stayed behind it:
+nobody could read that, so both were refused. At one length the last to write covers the other
+whole. Any reader passes over the spaces, 2.2.0's too, which is why this and not a reader that puts
+up with a tail: 2.2.0 would still have taken such a lock for none. Writing a second file and
+renaming it over the lock would do it too, but Windows can refuse that while anybody is reading the
+lock, and a sync client carries it as a delete and a new file. Trying again after a random wait
+makes the collision rarer and the opening longer.
+
 **A lock is refreshed and deleted only by the session that took it.** Each opening writes an id of
 its own into the lock, and reads it before touching it. A laptop that wakes after somebody took over
 its stale lock leaves theirs alone and stops refreshing; its own window stays open, and the
 replacement check decides where its next save goes. Letting go waits for a refresh already under
-way, which could otherwise write the lock back after it was deleted. Before this, two people opening
+way, which could otherwise write the lock back after it was deleted. A lock of its own that has gone
+stale is left lying there: somebody may be taking it over that moment, the delete would land on
+theirs, and a stale one stands in nobody's way. Before this, two people opening
 at once both got the document, and an old holder's heartbeat overwrote the new holder's lock and its
 close deleted it.
 
