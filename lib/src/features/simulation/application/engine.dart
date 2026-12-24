@@ -716,7 +716,7 @@ class _Engine {
         processSecondsBeforeRework: labourBeforeRework.inSeconds,
         // And what the work itself cost, which is the half §7.4 moves and the
         // one an elapsed span cannot be read back into (v21). **In labour
-        // hours** since v30 — see `labour` above.
+        // hours** since v30 — see [stepCost].
         processSeconds: labour.inSeconds,
         // The lane it was pulled out of, so the run can say where it stood
         // without joining back to a flow that may have been edited (§7.10).

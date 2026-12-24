@@ -25,8 +25,8 @@ extension StepTo32 on AppDatabase {
     // **The transformer is not optional** (§16.13, §16.15): `TableMigration`
     // copies column by column from the *current* Dart definition, so
     // `document_id` has to be named here or the copy reaches for a column
-    // the old table does not have. `app_version` needs no line — v31 added
-    // it above, so it exists by the time this runs.
+    // the old table does not have. `app_version` needs no line — the
+    // v31 step added it, so it exists by the time this runs.
     if (await hasColumn('simulation_runs', 'project_id')) {
       await m.alterTable(
         TableMigration(

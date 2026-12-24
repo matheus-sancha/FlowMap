@@ -4811,9 +4811,10 @@ permanently, and no amount of restarting would help.
 
 **Every step now asks the database what it has rather than inferring it from `from`.** `hasTable`,
 `hasColumn`, `ensureTable` and `ensureColumn` make a step that has already run a no-op instead of
-an error. They are in `migrations/schema_questions.dart`, beside one file per step. That also retires the `from >= 2` and `from >= 6` guards this replaces: those were the
-same lesson, learned one column at a time and re-derived by hand each time a column was added, and
-they could only ever express what a *complete* earlier upgrade would have left behind.
+an error. They are in `migrations/schema_questions.dart`, beside one file per step. That also retires
+the `from >= 2` and `from >= 6` guards this replaces: those were the same lesson, learned one column
+at a time and re-derived by hand each time a column was added, and they could only ever express what
+a *complete* earlier upgrade would have left behind.
 
 The fixture for this state is in the migration suite beside the version fixtures, because it is not
 a version — it is the shape an interrupted upgrade leaves, and it is the one that was actually on a
