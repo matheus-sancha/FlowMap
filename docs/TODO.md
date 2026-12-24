@@ -23,8 +23,8 @@ first. Nothing here restates a decision — it points at the one place each live
 
 **Version 2.0 is complete and closed.** Its section below stays as the record. Its map closed with
 sections 5–7 of the 2026-09-07 drive sheet (`HISTORY.md` §12) **abandoned rather than deferred**,
-including one defect confirmed by reading, which §12 names and #79 fixed; nothing from that sheet is
-inherited here.
+including one defect confirmed by reading, still open, which §12 names and #21 records; nothing from
+that sheet is inherited here.
 
 ### How a phase works
 

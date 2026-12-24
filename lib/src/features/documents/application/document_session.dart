@@ -21,6 +21,11 @@ enum SaveState {
 
   /// The last write failed. The work is still in the database; the file is
   /// behind.
+  ///
+  /// Or the document could not be put back after another was refused
+  /// ([DocumentSession.resume]). Then it is the other way round: its file, or
+  /// its conflict copy, has all the work, and the tables may hold another
+  /// document.
   failed,
 
   /// The file on disk is no longer the one this session read or wrote —
@@ -116,6 +121,14 @@ class DocumentSession {
 
   /// The [detach] still writing, if one is.
   Future<bool>? _detaching;
+
+  /// Whether [detach] was asked for since the last [resume] began, so that one
+  /// still reading the document back leaves it put away.
+  ///
+  /// **A second guard.** `OpenDocument` opens one document at a time, so nothing
+  /// in the app asks for that today. It stays because without it this session,
+  /// used by itself, would save the next document over this one's file.
+  bool _leftAgain = false;
 
   /// What this session last read from or wrote to [file].
   ///
@@ -453,9 +466,14 @@ class DocumentSession {
   /// conflict copy beside it when its own was replaced on disk. When it is in
   /// neither, the caller must not replace the tables — the only copy of the
   /// last edit is in them — and [resume]s instead. Asked again while the first
-  /// is still writing, the answer is no: the work is not in a file yet.
+  /// is still writing, the answer is no: the work is not in a file yet. Asked
+  /// while [resume] reads the document back, it is what it was before that, and
+  /// the document stays put away.
   Future<bool> detach() async {
-    if (_detached) return _detachedOk;
+    if (_detached) {
+      _leftAgain = true;
+      return _detachedOk;
+    }
     _detached = true;
     _detachedOk = false;
     _pending?.cancel();
@@ -511,25 +529,40 @@ class DocumentSession {
   /// for when they hold something else by now. That is exact, because a
   /// replacement only starts once [detach] said the file held everything.
   ///
+  /// Throws when that cannot be done. The tables may then hold another document,
+  /// so this one stays put away, and says that it is not saving: all there is
+  /// to do is to close it, or to try again.
+  ///
   /// Does nothing while the detach is still writing, or once the document is
   /// being closed: following again would save after the lock is gone.
   Future<void> resume({required bool reload}) async {
     if (_closing != null || !_detached || _detaching != null) return;
     if (reload) {
+      _leftAgain = false;
       // What [detach] wrote, wherever it went: the file, or the conflict copy
       // when the file was no longer this session's.
       //
       // **The tables are claimed before anything is waited for**, listening
       // included: a document opened meanwhile then loads after this one, and is
       // not overwritten by it.
-      await _store.loadUnpacked(() async {
-        await _watch?.cancel();
-        return FlowmapDocument.readInBackground(_detachedAs);
-      });
+      try {
+        await _store.loadUnpacked(() async {
+          await _watch?.cancel();
+          return FlowmapDocument.readBack(_detachedAs);
+        });
+      } catch (_) {
+        _emit(SaveState.failed);
+        rethrow;
+      }
       _store.announceLoad();
+      if (_closing != null) return;
       // What was heard meanwhile was about the rows this has just replaced.
       _edits = _editsPutAway;
       _follow();
+      // The next document is on its way into the tables, and saving now would
+      // write that one over this one's file. Should it not get there, this is
+      // asked for again.
+      if (_leftAgain) return;
     }
     _detached = false;
     // A write that failed before is still owed to the file, and so is an edit

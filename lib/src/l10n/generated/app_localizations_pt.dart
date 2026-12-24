@@ -179,6 +179,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get workcenterTypeIcon => 'Ícone';
 
   @override
+  String get workcenterTypeLabourPaced => 'Os Operadores Ditam o Ritmo';
+
+  @override
   String get workcenterCapacityType =>
       'Tipo de Capacidade do Centro de Trabalho';
 
@@ -959,7 +962,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get scheduleOperatorsHelp =>
-      'Quantas pessoas há em cada turno. Um zero fecha aquele turno. Se mais pessoas terminam antes é uma propriedade do tipo do centro de trabalho, não deste número: escolha “Ritmo de Operador” em “Tipo de Capacidade do Centro de Trabalho”, dentro de Recursos › Tipos de centro de trabalho, ou a equipe apenas abre o turno.';
+      'Quantas pessoas há em cada turno. Um zero fecha aquele turno. Se mais pessoas terminam antes é uma propriedade do tipo do centro de trabalho, não deste número: ative “Os Operadores Ditam o Ritmo” em Recursos › Tipos de centro de trabalho, ou a equipe apenas abre o turno.';
 
   @override
   String get availability => 'Disponibilidade';
@@ -2229,6 +2232,16 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get documentsCurrentUnsaved =>
       'Não foi possível guardar o projeto aberto, por isso continua aberto e nada mais foi aberto. Verifique se a pasta está acessível e tente novamente.';
+
+  @override
+  String documentsClosedToo(String name) {
+    return 'Também foi preciso fechar $name. O seu trabalho nele está guardado: abra-o de novo para continuar.';
+  }
+
+  @override
+  String documentsClosedTooCopy(String name, String copy) {
+    return 'Também foi preciso fechar $name. O seu ficheiro foi substituído enquanto estava aberto, por isso o seu trabalho foi guardado à parte como $copy: abra esse ficheiro para continuar.';
+  }
 
   @override
   String get resourcesNeedDocument => 'Abra um projeto para ver a sua fábrica';

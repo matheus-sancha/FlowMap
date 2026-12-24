@@ -70,6 +70,7 @@
   },
   "workcenterDeleteBody": "This removes the workcenter from the plant, not just from this line. Its schedules go with it.",
   "workcenterTypeIcon": "Icon",
+  "workcenterTypeLabourPaced": "Operators set the pace",
   "workcenterCapacityType": "Workcenter Capacity Type",
   "workcenterCapacityMachine": "Machine Pace",
   "workcenterCapacityOperator": "Operator Pace",
@@ -474,7 +475,7 @@
   "schedulePeriodDeleteTitle": "Delete this schedule period?",
   "scheduleShifts": "Shifts",
   "scheduleOperatorsPerShift": "Operators per shift",
-  "scheduleOperatorsHelp": "How many people are on each shift. A zero closes that shift. Whether more of them finish the work sooner is a property of the workcenter's type, not of this number — choose “Operator Pace” as the “Workcenter Capacity Type” under Resources › Workcenter types, or the crew only opens the shift.",
+  "scheduleOperatorsHelp": "How many people are on each shift. A zero closes that shift. Whether more of them finish the work sooner is a property of the workcenter's type, not of this number — turn on “Operators set the pace” under Resources › Workcenter types, or the crew only opens the shift.",
   "availability": "Availability",
   "rework": "Rework",
   "occupation": "Occupation",
@@ -1253,6 +1254,27 @@
     "description": "Under the bar that covers the window while a file is exported or imported"
   },
   "documentsCurrentUnsaved": "The project that is open could not be saved, so it was kept open and nothing else was opened. Check that its folder is reachable, then try again.",
+  "documentsClosedToo": "{name} had to be closed as well. Your work in it is saved: open it again to go on.",
+  "@documentsClosedToo": {
+    "description": "Said after another project could not be opened, when the one that was open could not be shown again either",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "documentsClosedTooCopy": "{name} had to be closed as well. Its file had been replaced while it was open, so your work was kept separately as {copy}: open that file to go on.",
+  "@documentsClosedTooCopy": {
+    "description": "As documentsClosedToo, when the project's file could not take the work and a copy did",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "copy": {
+        "type": "String"
+      }
+    }
+  },
   "resourcesNeedDocument": "Open a project to see its plant",
   "resourcesNeedDocumentHelp": "Workcenters, cells, lines and shift patterns belong to a project, and travel inside its file.",
   "resourcesNoWorkcenters": "Add your first workcenter",

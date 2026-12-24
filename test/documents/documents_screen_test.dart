@@ -3,13 +3,17 @@ import 'dart:io';
 import 'package:flowmap/src/features/documents/application/document_session.dart';
 import 'package:flowmap/src/features/documents/application/documents_providers.dart';
 import 'package:flowmap/src/features/documents/data/document_lock.dart';
+import 'package:flowmap/src/features/documents/presentation/document_menu.dart';
 import 'package:flowmap/src/features/documents/presentation/documents_screen.dart';
 import 'package:flowmap/src/features/documents/presentation/save_indicator.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 /// Nothing in this suite renders a pixel, which every phase of this map says of
 /// itself — so none of this claims the screen *looks* right. What it holds down
@@ -213,6 +217,241 @@ void main() {
     });
   }
 
+  /// What the bars say, one after another.
+  Future<List<String?>> said(WidgetTester tester) async {
+    final all = <String?>[];
+    for (var bar = find.byType(SnackBar); bar.evaluate().isNotEmpty;) {
+      all.add((tester.widget<SnackBar>(bar).content as Text).data);
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
+    }
+    return all;
+  }
+
+  // Another could not be opened, and the one that was open could not be put
+  // back: what was on screen is gone, so it is said where its work is.
+  for (final (how, open, first) in [
+    (
+      'taken by somebody',
+      () => const OpenOutcome.taken(),
+      (AppLocalizations l10n) => l10n.documentsTakenHelp,
+    ),
+    (
+      'that is no project',
+      () => throw const DocumentFormatException('It has no manifest.'),
+      (AppLocalizations l10n) =>
+          '${l10n.documentsOpenFailed}\nIt has no manifest.',
+    ),
+    (
+      'that cannot be read',
+      () => throw const FileSystemException('gone'),
+      (AppLocalizations l10n) => l10n.documentsOpenFailed,
+    ),
+  ]) {
+    for (final (then, before, closed, second) in [
+      (
+        'a project closed with it is named',
+        _Before(),
+        true,
+        (AppLocalizations l10n) => l10n.documentsClosedToo('Plan Q1'),
+      ),
+      (
+        'a project closed with it says where its copy is',
+        _Before(conflictCopy: File(p.join('shared', 'Plan (conflict).flowmap'))),
+        true,
+        (AppLocalizations l10n) => l10n.documentsClosedTooCopy(
+          'Plan Q1',
+          'Plan (conflict).flowmap',
+        ),
+      ),
+      ('a project still open is not called closed', _Before(), false, null),
+      ('no project was closed when none was open', null, true, null),
+    ]) {
+      testWidgets('after one $how, $then', (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              openDocumentProvider.overrideWith(
+                () => _NotOpened(before, open, closed: closed),
+              ),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => TextButton(
+                    onPressed: () =>
+                        openDocumentAt(context, ref, 'Other.flowmap'),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+
+        expect(await said(tester), [
+          first(l10n),
+          if (second != null) second(l10n),
+        ]);
+      });
+    }
+  }
+
+  for (final (how, open, first) in [
+    (
+      'is taken by somebody',
+      () => const OpenOutcome.taken(),
+      (AppLocalizations l10n) => l10n.documentsTakenHelp,
+    ),
+    (
+      'cannot be opened',
+      () => throw const FileSystemException('gone'),
+      (AppLocalizations l10n) => l10n.documentsOpenFailed,
+    ),
+  ]) {
+    /// The app as far as these need it, with the project open.
+    Future<AppLocalizations> pumpApp(
+      WidgetTester tester, {
+      required bool closed,
+      File? conflictCopy,
+      String saveTo = 'Next.flowmap',
+    }) async {
+      const channel = MethodChannel('plugins.flutter.io/file_selector');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        channel,
+        (_) async => p.join(dir.path, saveTo),
+      );
+      PathProviderPlatform.instance = _Folders(dir.path);
+      final router = GoRouter(
+        initialLocation: '/projects/one',
+        routes: [
+          GoRoute(
+            path: '/projects',
+            builder: (_, _) => const DocumentsScreen(),
+            routes: [
+              GoRoute(
+                path: 'one',
+                builder: (_, _) => const Scaffold(body: DocumentMenu()),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            recentDocumentsProvider.overrideWith((ref) async => []),
+            convertedDocumentsProvider.overrideWith((ref) async => <File>[]),
+            openDocumentProvider.overrideWith(
+              () => _NotOpened(
+                _Before(
+                  path: p.join(dir.path, 'Plan Q1.flowmap'),
+                  conflictCopy: conflictCopy,
+                ),
+                open,
+                closed: closed,
+              ),
+            ),
+          ],
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return AppLocalizations.delegate.load(const Locale('en'));
+    }
+
+    for (final closed in [true, false]) {
+      testWidgets('a copy that $how leaves the reader '
+          '${closed ? 'where projects are opened' : 'in the project'}', (
+        tester,
+      ) async {
+        final l10n = await pumpApp(tester, closed: closed);
+        await tester.tap(find.byIcon(Icons.description_outlined));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.documentsSaveAs));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byType(DocumentsScreen),
+          closed ? findsOneWidget : findsNothing,
+        );
+        expect(await said(tester), [
+          first(l10n),
+          if (closed) l10n.documentsClosedToo('Plan Q1'),
+        ]);
+      });
+    }
+
+    /// *New project*, saved as [saveTo].
+    Future<AppLocalizations> newProject(
+      WidgetTester tester, {
+      required String saveTo,
+      File? conflictCopy,
+    }) async {
+      final l10n = await pumpApp(
+        tester,
+        closed: true,
+        saveTo: saveTo,
+        conflictCopy: conflictCopy,
+      );
+      GoRouter.of(tester.element(find.byType(DocumentMenu))).go('/projects');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.documentsNew));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Demo Plant');
+      await tester.pump();
+      await tester.tap(find.byType(FilledButton).last);
+      await tester.pumpAndSettle();
+      return l10n;
+    }
+
+    testWidgets('a new project that $how says what was closed with it', (
+      tester,
+    ) async {
+      final l10n = await newProject(tester, saveTo: 'Next.flowmap');
+
+      expect(await said(tester), [
+        first(l10n),
+        l10n.documentsClosedToo('Plan Q1'),
+      ]);
+    });
+
+    // That file holds the new project now, and the old work nowhere: the
+    // person agreed to replace it.
+    testWidgets('a new project that $how, saved over the open one, does not '
+        'call the old work saved', (tester) async {
+      final l10n = await newProject(tester, saveTo: 'Plan Q1.flowmap');
+
+      expect(await said(tester), [first(l10n)]);
+    });
+
+    testWidgets('a new project that $how, saved over the open one, still tells '
+        'of its copy', (tester) async {
+      final l10n = await newProject(
+        tester,
+        saveTo: 'Plan Q1.flowmap',
+        conflictCopy: File(p.join('shared', 'Plan (conflict).flowmap')),
+      );
+
+      expect(await said(tester), [
+        first(l10n),
+        l10n.documentsClosedTooCopy('Plan Q1', 'Plan (conflict).flowmap'),
+      ]);
+    });
+  }
+
   // The words are the point: work that closing would lose is never called
   // safe, in any language.
   for (final (language, notSaving, notInTheFile) in [
@@ -271,6 +510,77 @@ class _Unsaved implements DocumentSession {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The document that was open before.
+class _Before implements DocumentSession {
+  _Before({this.path = 'Plan Q1.flowmap', this.conflictCopy});
+
+  final String path;
+
+  @override
+  final File? conflictCopy;
+
+  @override
+  String get projectName => 'Plan Q1';
+
+  @override
+  String get projectId => 'one';
+
+  @override
+  File get file => File(path);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Opens nothing, and has [closed] what was open by the time it says so.
+class _NotOpened extends OpenDocument {
+  _NotOpened(this._before, this._answer, {required this.closed});
+
+  final DocumentSession? _before;
+  final OpenOutcome Function() _answer;
+  final bool closed;
+
+  @override
+  DocumentSession? build() => _before;
+
+  Future<OpenOutcome> _go() async {
+    if (closed) state = null;
+    return _answer();
+  }
+
+  @override
+  Future<OpenOutcome> open(
+    String path, {
+    required String user,
+    required String machine,
+  }) => _go();
+
+  @override
+  Future<OpenOutcome> saveAs(
+    String path, {
+    required String user,
+    required String machine,
+  }) => _go();
+
+  @override
+  Future<OpenOutcome> create(
+    String path, {
+    required String projectName,
+    required String plantName,
+    required String user,
+    required String machine,
+  }) => _go();
+}
+
+class _Folders extends PathProviderPlatform {
+  _Folders(this._path);
+
+  final String _path;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => _path;
 }
 
 /// Answers that the document is open.

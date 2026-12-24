@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -523,6 +524,268 @@ void main() {
     // The tables held the new one, so this one was read back from its file.
     expect(container.read(openDocumentProvider), same(session));
     expect(await projectNames(), ['Before the failure']);
+  });
+
+  /// Has every read of the database fail from the first time something is
+  /// written beside [path].
+  Future<T> withNoDatabaseOnceWriting<T>(
+    String path,
+    Future<T> Function() body,
+  ) => IOOverrides.runZoned(
+    body,
+    createFile: (asked) {
+      if (asked.startsWith(path)) writes.failing = true;
+      return Zone.root.run(() => File(asked));
+    },
+  );
+
+  for (final (what, attempt) in <(String, Future<void> Function())>[
+    (
+      'refused only once it was loaded',
+      () async {
+        final pc = LockPc();
+        final opening = pc.run(
+          () => notifier().open(pathB, user: user, machine: machine),
+        );
+        await pc.waiting;
+        while (!(await projectNames()).contains('Plan Q2')) {
+          await pumpEventQueue();
+        }
+        final bobs = LockHolder(
+          user: 'bob',
+          machine: 'PC-2',
+          touched: DateTime.now(),
+        );
+        File(
+          DocumentLock.lockPathFor(pathB),
+        ).writeAsStringSync(jsonEncode(bobs.toJson()));
+        writes.failing = true;
+        await pc.settles();
+        expect((await opening).taken, isTrue);
+      },
+    ),
+    (
+      'new and could not be written',
+      () async {
+        final path = p.join(dir.path, 'c', 'New.flowmap');
+        Directory(path).createSync(recursive: true);
+        await expectLater(
+          withNoDatabaseOnceWriting(
+            '$path.',
+            () => notifier().create(
+              path,
+              projectName: 'New',
+              plantName: 'Demo Plant',
+              user: user,
+              machine: machine,
+            ),
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+      },
+    ),
+    (
+      'new and could not be opened',
+      () async {
+        final path = p.join(dir.path, 'c', 'New.flowmap');
+        final lock = DocumentLock.lockPathFor(path);
+        Directory(p.join(lock, 'in the way')).createSync(recursive: true);
+        await expectLater(
+          withNoDatabaseOnceWriting(
+            lock,
+            () => notifier().create(
+              path,
+              projectName: 'New',
+              plantName: 'Demo Plant',
+              user: user,
+              machine: machine,
+            ),
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+      },
+    ),
+  ]) {
+    test('a project that cannot be put back over one $what is closed, with its '
+        'work in its file', () async {
+      await notifier().open(pathA, user: user, machine: machine);
+      await renameProject('The last edit');
+      final session = container.read(openDocumentProvider)!;
+
+      await attempt();
+      writes.failing = false;
+
+      // Shown as open, it would be over the tables of the other one.
+      expect(container.read(openDocumentProvider), isNull);
+      expect(await projectNames(), isNot(contains('The last edit')));
+      expect(session.state, SaveState.failed);
+      expect(
+        onDisk(pathA).project['projects']!.single['name'],
+        'The last edit',
+      );
+      expect(DocumentLock.holderOf(pathA), isNull);
+
+      // And it opens again, as it was left.
+      await notifier().open(pathA, user: user, machine: machine);
+      expect(await projectNames(), ['The last edit']);
+    });
+  }
+
+  test('a project closed for want of its tables tells of its copy once',
+      () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('The last edit');
+    final session = container.read(openDocumentProvider)!;
+    await DocumentStore.writeAtomically(
+      File(pathA),
+      File(pathB).readAsBytesSync(),
+    );
+    final path = p.join(dir.path, 'c', 'New.flowmap');
+    Directory(path).createSync(recursive: true);
+
+    await expectLater(
+      withNoDatabaseOnceWriting(
+        '$path.',
+        () => notifier().create(
+          path,
+          projectName: 'New',
+          plantName: 'Demo Plant',
+          user: user,
+          machine: machine,
+        ),
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect(
+      onDisk(session.conflictCopy!.path).project['projects']!.single['name'],
+      'The last edit',
+    );
+    expect(await notifier().close(), isNull, reason: 'nothing is open');
+  });
+
+  // --- one after another --------------------------------------------------
+
+  final pathC = p.join('c', 'Another.flowmap');
+  for (final (what, act, plant) in <(
+    String,
+    Future<OpenOutcome> Function(String path),
+    String,
+  )>[
+    (
+      'a copy of the first',
+      (path) async => notifier().open(path, user: user, machine: machine),
+      'Plant 1',
+    ),
+    (
+      'a new one',
+      (path) => notifier().create(
+        path,
+        projectName: 'New',
+        plantName: 'Demo Plant',
+        user: user,
+        machine: machine,
+      ),
+      'Demo Plant',
+    ),
+    (
+      'a copy to be saved',
+      (path) => notifier().saveAs(path, user: user, machine: machine),
+      'Plant 2',
+    ),
+  ]) {
+    test('$what, asked for while another is being opened, waits for that',
+        () async {
+      final path = p.join(dir.path, pathC);
+      File(path).createSync(recursive: true);
+      File(pathA).copySync(path);
+      await notifier().open(pathA, user: user, machine: machine);
+      final pc = LockPc();
+      final opening = pc.run(
+        () => notifier().open(pathB, user: user, machine: machine),
+      );
+      await pc.waiting;
+
+      final next = act(path);
+      await pumpEventQueue();
+      await pc.settles();
+      await opening;
+      await next;
+
+      // One is open, over its own tables, and nothing has been lost or mixed.
+      expect(container.read(openDocumentProvider)!.file.path, path);
+      expect((await db.select(db.plants).getSingle()).name, plant);
+      for (final (path, plant) in [
+        (pathA, 'Plant 1'),
+        (pathB, 'Plant 2'),
+        (path, plant),
+      ]) {
+        final document = onDisk(path);
+        expect(document.plant['plants']!.single['name'], plant);
+        expect(document.project['projects'], hasLength(1));
+      }
+      expect(DocumentLock.holderOf(pathA), isNull);
+      expect(DocumentLock.holderOf(pathB), isNull, reason: 'it is not open');
+      expect(DocumentLock.holderOf(path), isNotNull);
+    });
+  }
+
+  test('closing the window calls off what was still waiting to be opened',
+      () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    final pc = LockPc();
+    final opening = pc.run(
+      () => notifier().open(pathB, user: user, machine: machine),
+    );
+    await pc.waiting;
+    final next = notifier().create(
+      p.join(dir.path, pathC),
+      projectName: 'New',
+      plantName: 'Demo Plant',
+      user: user,
+      machine: machine,
+    );
+    final closed = notifier().close();
+    await pc.settles();
+    await closed;
+    await opening;
+
+    final outcome = await next;
+    expect(outcome.taken || outcome.unsaved, isFalse);
+    expect(container.read(openDocumentProvider), isNull);
+    expect(File(p.join(dir.path, pathC)).existsSync(), isFalse);
+    expect(DocumentLock.holderOf(pathB), isNull);
+  });
+
+  test('reopening one that was replaced does not call off the next', () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    final restored = onDisk(pathA);
+    restored.project['projects']!.single['name'] = 'Restored';
+    await DocumentStore.writeAtomically(File(pathA), restored.write());
+
+    final reopening = notifier().open(pathA, user: user, machine: machine);
+    await notifier().open(pathB, user: user, machine: machine);
+
+    expect((await reopening).conflictCopy, isNotNull);
+    expect(container.read(openDocumentProvider)!.file.path, pathB);
+    expect(onDisk(pathA).project['projects']!.single['name'], 'Restored');
+  });
+
+  test('one that fails to open does not hold up the next', () async {
+    await breakB();
+    await notifier().open(pathA, user: user, machine: machine);
+    final failing = expectLater(
+      notifier().open(pathB, user: user, machine: machine),
+      throwsA(anything),
+    );
+    final path = p.join(dir.path, pathC);
+    File(path).createSync(recursive: true);
+    File(pathA).copySync(path);
+
+    await notifier().open(path, user: user, machine: machine);
+
+    await failing;
+    expect(container.read(openDocumentProvider)!.file.path, path);
   });
 
   test('an open document that cannot be saved is not replaced', () async {

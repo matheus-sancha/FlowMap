@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../application/documents_providers.dart';
-import 'documents_screen.dart' show reportConflictCopy;
+import 'documents_screen.dart' show reportClosedToo, reportConflictCopy;
 import 'opening_screen.dart';
 
 /// The two things you can do to the document itself: save a copy, or close it.
@@ -93,12 +93,18 @@ class DocumentMenu extends ConsumerWidget {
         messenger.showSnackBar(
           SnackBar(content: Text(l10n.documentsTakenHelp)),
         );
+        if (reportClosedToo(ref, messenger, l10n, session)) {
+          router.go('/projects');
+        }
         return;
       }
       final opened = ref.read(openDocumentProvider);
       if (opened != null) router.go('/projects/${opened.projectId}');
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.documentsOpenFailed)));
+      if (reportClosedToo(ref, messenger, l10n, session)) {
+        router.go('/projects');
+      }
     }
   }
 
