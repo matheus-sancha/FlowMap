@@ -5371,11 +5371,12 @@ what it last showed, so the whole workspace opens on those two queries.
 **A map is never drawn from two documents.** Opening another version of a document fills every table and
 announces them all at once, but each provider then reads its own and answers in its own time. While they
 did, for some 50 ms on the example, the map was drawn with the new takt beside the old machines. So
-everything that reads the open document reads it through `documentDatabaseProvider`, which says when it
-holds another one: each of them is then loading until it has read it, and a map with an input still
-loading is a map still loading. An edit goes nowhere near this. A load in one transaction would not have
-been enough, because the reads come after it. Showing or hiding archived resources reads the plant again
-in the same way, so the map loads again after it too.
+everything the map and the run are assembled from is read through `documentDatabaseProvider`, which says
+when it holds another document: each input is then loading until it has read it, and a map with an input
+still loading is a map still loading. If one cannot be read the map shows that error, because what the
+input still holds may be the previous document's. An edit goes nowhere near this. A load in one
+transaction would not have been enough, because the reads come after it. Showing or hiding archived
+resources reads the plant again in the same way, so the map loads again after it too.
 
 What one edit does to two tables can still show for a moment, because each table's provider speaks for
 itself: a workcenter deleted from a pool draws the pool once at no process time before it is right.
