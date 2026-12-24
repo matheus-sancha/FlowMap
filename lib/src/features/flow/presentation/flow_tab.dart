@@ -2,27 +2,25 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/tokens.dart';
-import '../../../common/formatters.dart';
 import '../../../common/period_varies_caption.dart';
 import '../../../common/unit_labels.dart';
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../demand/application/demand_table.dart' show demandTargetOf;
-import '../../schedules/application/schedules_providers.dart'
-    show formatOperatorsPerShift;
 import '../../studies/application/studies_providers.dart';
-import '../../summary/application/summary_providers.dart';
 import '../application/flow_layout.dart';
 import '../application/flow_providers.dart';
 import '../application/flow_step_view.dart';
 import '../application/flow_view.dart';
+import '../application/open_step.dart';
 import 'flow_endpoint.dart';
-import 'flow_node_editor.dart';
 import 'flow_toolbar.dart';
+import 'step_panel.dart';
+import 'step_rows.dart';
 import 'vsm_symbols.dart';
 
 // Parts, not libraries: `flow_tab_test.dart` tells which piece was redrawn by
@@ -32,41 +30,161 @@ part 'flow_link.dart';
 part 'flow_step_box.dart';
 part 'flow_stock.dart';
 
-/// The VSM canvas (DESIGN.md §5, §12.2).
+/// The VSM canvas and the panel under it (DESIGN.md §5, §12.2).
 ///
 /// Nodes are widgets positioned by [layoutFlow]; the arrows and the lead-time
 /// ladder are painted behind them. Nothing here computes a number — every
 /// figure comes from [FlowView], which the PDF renders from too.
 ///
 /// **Each part watches what it draws and no more** (§16.25): this whether there
-/// is a map, the canvas its shape, a box its own step. So an edit to one step
-/// redraws that box, its rung and the figures.
-class FlowTab extends ConsumerWidget {
+/// is a map and a panel, the canvas its shape, a box its own step. So an edit to
+/// one step redraws that box, its rung and the figures.
+class FlowTab extends ConsumerStatefulWidget {
   const FlowTab({super.key, required this.study});
 
   final Study study;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FlowTab> createState() => _FlowTabState();
+}
+
+class _FlowTabState extends ConsumerState<FlowTab> {
+  /// The map and the panel under it.
+  final _working = GlobalKey();
+
+  /// The least the two are given while the panel is open, which is about all the
+  /// smallest window has (§12.10). The row over them scrolls away for it.
+  static const _leastOpen = 344.0;
+
+  /// How much of that the panel takes, and the most it needs.
+  static const _panelShare = 0.58;
+  static const _panelHeight = 452.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final study = widget.study;
     final hasMap = ref.watch(
       flowViewProvider(
         study.id,
       ).select((flow) => flow.whenData((view) => view != null)),
     );
-
-    return Column(
-      children: [
-        _FlowBar(study: study),
-        const Divider(height: 1),
-        Expanded(
-          child: hasMap.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => Center(child: Text('$error')),
-            data: (hasMap) =>
-                hasMap ? _Canvas(study: study) : const SizedBox.shrink(),
+    final target = ref.watch(openStepProvider(study.id));
+    // **Only where it can be seen.** A project's own page stands under the study
+    // opened from it with the same map on it (§12.1), and two panels would be two
+    // forms for one step. Nothing is lost by it: what is typed is asked about
+    // before the view is left. A step deleted from elsewhere takes its panel too.
+    final open =
+        target != null &&
+        TickerMode.valuesOf(context).enabled &&
+        ref.watch(
+          flowViewProvider(study.id).select(
+            (flow) => switch (flow.value) {
+              null => false,
+              final view => target.isNew || view.stepAt(target.nodeId!) != null,
+            },
           ),
-        ),
-      ],
+        );
+    ref.listen(openStepProvider(study.id), (before, after) {
+      if (before != null || after == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !TickerMode.valuesOf(this.context).enabled) return;
+        final context = _working.currentContext;
+        if (context == null || !context.mounted) return;
+        unawaited(
+          Scrollable.ensureVisible(
+            context,
+            duration: Motion.base,
+            curve: Motion.curve,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          ),
+        );
+      });
+    });
+
+    return CallbackShortcuts(
+      bindings: {
+        if (open)
+          const SingleActivator(LogicalKeyboardKey.escape): ref
+              .read(openStepProvider(study.id).notifier)
+              .cancel,
+      },
+      // Slivers whether or not there is anything to scroll, so that opening the
+      // panel resizes the map and does not build it again.
+      child: CustomScrollView(
+        primary: false,
+        slivers: [
+          SliverToBoxAdapter(child: _FlowBar(study: study)),
+          const SliverToBoxAdapter(child: Divider(height: 1)),
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: SizedBox(
+              key: _working,
+              height: open ? _leastOpen : 0,
+              child: LayoutBuilder(
+                builder: (context, constraints) => Column(
+                  children: [
+                    Expanded(
+                      child: hasMap.when(
+                        loading: () =>
+                            const Center(child: CircularProgressIndicator()),
+                        error: (error, _) => Center(child: Text('$error')),
+                        data: (hasMap) => hasMap
+                            ? _Canvas(study: study)
+                            : const SizedBox.shrink(),
+                      ),
+                    ),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: math.min(
+                          constraints.maxHeight * _panelShare,
+                          _panelHeight,
+                        ),
+                      ),
+                      child: AnimatedSize(
+                        duration: Motion.base,
+                        curve: Motion.curve,
+                        alignment: Alignment.topCenter,
+                        child: open
+                            ? SizedBox(
+                                height: _panelHeight,
+                                child: _OpenStepPanel(
+                                  study: study,
+                                  target: target,
+                                ),
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The panel, given what it reads.
+class _OpenStepPanel extends ConsumerWidget {
+  const _OpenStepPanel({required this.study, required this.target});
+
+  final Study study;
+  final PanelTarget target;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final view = ref.watch(flowViewProvider(study.id)).value;
+    if (view == null) return const SizedBox.shrink();
+    final targets = ref.watch(flowTargetsProvider(study.id)).value;
+    return StepPanel(
+      view: view,
+      target: target,
+      workcenters: targets?.workcenters ?? const [],
+      pools: targets?.pools ?? const [],
+      queues:
+          ref.watch(projectQueuesProvider(study.projectId)).value ?? const {},
     );
   }
 }
@@ -144,6 +262,11 @@ class _CanvasState extends ConsumerState<_Canvas> {
   Size? _lastViewport;
   Size? _lastContent;
 
+  /// The step the panel was open on when this was last built, and the viewport it
+  /// was built in.
+  String? _lastOpen;
+  Size? _seen;
+
   double get _zoom => _controller.value.getMaxScaleOnAxis();
 
   /// The canvas at [scale], moved by [dx] and [dy].
@@ -172,13 +295,17 @@ class _CanvasState extends ConsumerState<_Canvas> {
 
   /// Shows the whole map in the middle of [viewport], or as much of it from the
   /// start as can be read (DESIGN.md §12.2).
-  void _fit(Size viewport, Size content) {
+  ///
+  /// Or from further along, where [open], the box the panel is open on, would
+  /// otherwise be past the end of it.
+  void _fit(Size viewport, Size content, Rect? open) {
     final scale = fitScale(viewport: viewport, content: content);
-    final next = _at(
+    final fitted = _at(
       scale,
       math.max(0, (viewport.width - content.width * scale) / 2),
       math.max(0, (viewport.height - content.height * scale) / 2),
     );
+    final next = open == null ? fitted : _moved(fitted, _toShow(open, fitted, viewport));
     // Known before the controller says so: the first fit is made while building.
     _detail = FlowDetail.at(scale);
     _controller.value = next;
@@ -186,6 +313,30 @@ class _CanvasState extends ConsumerState<_Canvas> {
     // shared reference would compare equal to itself forever after.
     _fitted = next.clone();
   }
+
+  /// How far [view] has to move for [box] to be inside [viewport]: nowhere where
+  /// it already is.
+  static Offset _toShow(Rect box, Matrix4 view, Size viewport) {
+    final scale = view.getMaxScaleOnAxis();
+    final at = view.getTranslation();
+    double along(double from, double size, double room) {
+      final start = from * scale;
+      final past = start + size * scale - (room - Space.lg);
+      // To its start where that is off the near side, or where the box is longer
+      // than the room there is.
+      return start < Space.lg || past > start - Space.lg
+          ? Space.lg - start
+          : math.min(0, -past);
+    }
+
+    return Offset(
+      along(box.left + at.x / scale, box.width, viewport.width),
+      along(box.top + at.y / scale, box.height, viewport.height),
+    );
+  }
+
+  static Matrix4 _moved(Matrix4 view, Offset by) =>
+      Matrix4.translationValues(by.dx, by.dy, 0)..multiply(view);
 
   /// Writes one end of the flow — its name and the stock standing there.
   ///
@@ -238,23 +389,39 @@ class _CanvasState extends ConsumerState<_Canvas> {
     final study = ref.watch(
       flowViewProvider(widget.study.id).select((flow) => flow.value?.study),
     );
+    // Which box the panel is open on: the one to keep in sight.
+    final openId = ref.watch(
+      openStepProvider(
+        widget.study.id,
+      ).select((target) => target?.isNew ?? true ? null : target?.nodeId),
+    );
     if (layout == null || study == null) return const SizedBox.shrink();
+    final open = layout.nodes
+        .where((placed) => placed.id == openId)
+        .firstOrNull
+        ?.rect;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final viewport = Size(constraints.maxWidth, constraints.maxHeight);
+        final turned = openId != _lastOpen;
+        final seen = _seen;
+        _lastOpen = openId;
+        _seen = viewport;
 
         // The sidebar is an `AnimatedSize` over 160 ms, so this runs at each
         // width along the way and the map follows the pane rather than
         // snapping after it.
-        if (shouldRefitCanvas(
-          viewport: viewport,
-          content: layout.size,
-          lastViewport: _lastViewport,
-          lastContent: _lastContent,
-          fitted: _fitted,
-          current: _controller.value,
-        )) {
+        final own = _fitted == null || _controller.value == _fitted;
+        if (turned && own ||
+            shouldRefitCanvas(
+              viewport: viewport,
+              content: layout.size,
+              lastViewport: _lastViewport,
+              lastContent: _lastContent,
+              fitted: _fitted,
+              current: _controller.value,
+            )) {
           // Recorded before the frame, not inside it: two rebuilds at the same
           // size must schedule one fit, or the post-frame `setState` below
           // rebuilds into another fit and never stops.
@@ -263,14 +430,27 @@ class _CanvasState extends ConsumerState<_Canvas> {
           if (_fitted == null) {
             // At once, while nothing is listening yet: a map that opened at
             // another size and then took this one would be seen to jump.
-            _fit(viewport, layout.size);
+            _fit(viewport, layout.size, open);
           } else {
             // After the frame: fitting calls setState, and a layout pass is not
             // a legal moment to do that.
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) setState(() => _fit(viewport, layout.size));
+              if (mounted) setState(() => _fit(viewport, layout.size, open));
             });
           }
+        } else if (open != null &&
+            (turned ||
+                viewport != seen &&
+                    _toShow(open, _controller.value, seen!) == Offset.zero)) {
+          // A view the reader chose keeps its zoom, and moves only as far as the
+          // box: to one just opened, and with one that was in sight until the
+          // panel took the room it stood in.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              final view = _controller.value;
+              _controller.value = _moved(view, _toShow(open, view, viewport));
+            }
+          });
         }
         return Stack(
           children: [
@@ -290,7 +470,7 @@ class _CanvasState extends ConsumerState<_Canvas> {
               right: Space.xl,
               bottom: Space.lg,
               child: _ZoomControls(
-                onFit: () => setState(() => _fit(viewport, layout.size)),
+                onFit: () => setState(() => _fit(viewport, layout.size, open)),
                 onZoomIn: () => _zoomBy(1.25, viewport),
                 onZoomOut: () => _zoomBy(0.8, viewport),
               ),
@@ -432,7 +612,6 @@ class _CanvasState extends ConsumerState<_Canvas> {
                   detail: _detail,
                   into: layout.nodes.elementAtOrNull(i)?.id,
                   hasQueue: link.hasQueue,
-                  insertAt: layout.insertionPoints[i].position,
                   dragged: _draggingFrom,
                   landing: (from) => dropTarget(
                     from: from,
@@ -577,14 +756,6 @@ class _RungLabel extends ConsumerWidget {
     );
   }
 }
-
-/// Every target's queue as it stands when a dialog opens, so that its queue
-/// section can follow the target picker.
-///
-/// Read at the click rather than watched: nothing on screen is drawn from it, and
-/// the map holds it loaded because it cannot draw a channel without it.
-Map<String, ProjectQueue> _queuesNow(WidgetRef ref, Study study) =>
-    ref.read(projectQueuesProvider(study.projectId)).value ?? const {};
 
 /// Zoom out, zoom in and fit, over the bottom right of the canvas.
 ///

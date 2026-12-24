@@ -329,7 +329,7 @@ final flowLayoutProvider = Provider.family<FlowLayout?, String>((ref, studyId) {
   return view == null ? null : layoutFlow(view);
 });
 
-/// The workcenters and pools a step may target, for the step editor.
+/// The workcenters and pools a step may target, for the step panel.
 final flowTargetsProvider =
     FutureProvider.family<
       ({List<Workcenter> workcenters, List<WorkcenterPool> pools}),

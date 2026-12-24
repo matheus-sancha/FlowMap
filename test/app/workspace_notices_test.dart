@@ -57,6 +57,11 @@ void main() {
         }
         expect(find.byType(RunBanner), findsOneWidget, reason: place);
         expect(tester.takeException(), isNull, reason: 'banner, $place');
+        if (place.endsWith('/flow')) {
+          await app.openPanel(tester);
+          expect(tester.takeException(), isNull, reason: 'banner, panel');
+          await app.closePanel(tester);
+        }
       }
 
       await app.tap(tester, find.text(l10n.actionClose));
@@ -67,6 +72,11 @@ void main() {
         await app.go(tester, at(place));
         expect(strip, findsOneWidget, reason: place);
         expect(tester.takeException(), isNull, reason: 'strip, $place');
+        if (place.endsWith('/flow')) {
+          await app.openPanel(tester);
+          expect(tester.takeException(), isNull, reason: 'strip, panel');
+          await app.closePanel(tester);
+        }
       }
     });
   }

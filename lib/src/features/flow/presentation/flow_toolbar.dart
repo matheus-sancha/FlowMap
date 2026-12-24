@@ -7,9 +7,8 @@ import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../demand/application/demand_providers.dart';
 import '../application/flow_data_source.dart';
-import '../application/flow_layout.dart';
 import '../application/flow_providers.dart';
-import 'flow_node_editor.dart';
+import '../application/open_step.dart';
 import 'flow_pdf.dart';
 import 'period_label.dart';
 
@@ -55,15 +54,7 @@ class FlowToolbar extends ConsumerWidget {
               ? null
               // At the end, which is where a flow is written from. Anywhere else
               // is on the link itself.
-              : () => showInsertNodeMenu(
-                  context,
-                  ref,
-                  study: study,
-                  position: layoutFlow(view).insertionPoints.last.position,
-                  queues:
-                      ref.read(projectQueuesProvider(study.projectId)).value ??
-                      const {},
-                ),
+              : () => ref.read(openStepProvider(study.id).notifier).add(),
           icon: const Icon(Icons.add, size: 18),
           label: Text(l10n.flowAddStep),
         ),

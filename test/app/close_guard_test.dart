@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flowmap/src/app/close_guard.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
 import 'package:flowmap/src/app/window_geometry_observer.dart';
+import 'package:flowmap/src/common/unsaved_edits.dart';
 import 'package:flowmap/src/features/documents/application/document_session.dart';
 import 'package:flowmap/src/features/documents/application/documents_providers.dart';
 import 'package:flutter/services.dart';
@@ -20,14 +21,28 @@ import 'package:window_manager/window_manager.dart';
 /// A close waits for a write already under way (#99), so a write that never
 /// ends is held up by nothing but this guard.
 void main() {
+  const channel = MethodChannel('window_manager');
+
+  /// The window's close button.
+  Future<void> press(WidgetTester tester) async {
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(
+        const MethodCall('onEvent', {'eventName': 'close'}),
+      ),
+      (_) {},
+    );
+    await tester.pump();
+  }
+
   /// Mounts the guard over [document], presses the window's close button, and
   /// returns what the window has been asked to do, as it goes on.
   Future<List<String>> pressClose(
     WidgetTester tester,
     _ClosingDocument document, {
     Object? Function(String method)? answer,
+    Future<bool> Function()? typed,
   }) async {
-    const channel = MethodChannel('window_manager');
     final asked = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
       call,
@@ -43,18 +58,15 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [openDocumentProvider.overrideWith(() => document)],
+        overrides: [
+          openDocumentProvider.overrideWith(() => document),
+          if (typed != null)
+            unsavedEditsProvider.overrideWithValue(UnsavedEdits()..hold(typed)),
+        ],
         child: const CloseGuard(child: SizedBox.shrink()),
       ),
     );
-    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      channel.name,
-      channel.codec.encodeMethodCall(
-        const MethodCall('onEvent', {'eventName': 'close'}),
-      ),
-      (_) {},
-    );
-    await tester.pump();
+    await press(tester);
     return asked;
   }
 
@@ -67,6 +79,45 @@ void main() {
     document.closed.complete();
     await tester.pump();
 
+    expect(asked, contains('destroy'));
+  });
+
+  /// What the panel under the map answers with while it holds something typed
+  /// (DESIGN.md §12.2).
+  testWidgets('the window stays while what is typed is asked about', (
+    tester,
+  ) async {
+    final document = _ClosingDocument()..closed.complete();
+    final answers = <Completer<bool>>[];
+    final asked = await pressClose(
+      tester,
+      document,
+      typed: () {
+        answers.add(Completer());
+        return answers.last.future;
+      },
+    );
+    // However long the answer takes, and however often it is pressed.
+    await tester.pump(const Duration(minutes: 5));
+    await press(tester);
+    expect(answers, hasLength(1));
+    expect(asked, isNot(contains('destroy')));
+
+    // Kept, so the window is there to be closed again.
+    answers.last.complete(false);
+    await tester.pump();
+    expect(asked, isNot(contains('destroy')));
+
+    // Not saved after all, which keeps it too.
+    await press(tester);
+    expect(answers, hasLength(2));
+    answers.last.completeError(StateError('no room on the disk'));
+    await tester.pump();
+    expect(asked, isNot(contains('destroy')));
+
+    await press(tester);
+    answers.last.complete(true);
+    await tester.pump();
     expect(asked, contains('destroy'));
   });
 

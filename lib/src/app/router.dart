@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../common/unsaved_edits.dart';
 import '../features/diagnostics/application/diagnostics.dart';
 import '../features/projects/presentation/project_workspace_screen.dart';
 import '../features/projects/presentation/workspace_tabs.dart';
@@ -13,12 +14,28 @@ import 'app_shell.dart';
 
 part 'router.g.dart';
 
+OnEnterResult _entering(bool may) => may ? const Allow() : const Block.stop();
+
 /// The app router (DESIGN.md §12.1). Four top-level branches live inside a
 /// stateful shell so each keeps its own navigation stack.
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
   final router = GoRouter(
     initialLocation: '/projects',
+    // Whatever is typed and not saved yet is asked about before any other place
+    // is gone to (§12.2). Here and not on leaving the route it is on: a bare
+    // project shows its first study's map, and stays under the study opened from
+    // it.
+    onEnter: (context, current, next, router) {
+      final from = current.uri.path;
+      final to = next.uri.path;
+      // A bare study is its first tab, below, and so is no move from there.
+      if (from == to || from == '$to/${StudyTab.flow.slug}') {
+        return const Allow();
+      }
+      final may = ref.read(unsavedEditsProvider).mayLeave();
+      return may is bool ? _entering(may) : may.then(_entering);
+    },
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>

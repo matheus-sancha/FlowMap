@@ -20,13 +20,21 @@ class _StepBox extends ConsumerWidget {
     final step = ref.watch(
       flowViewProvider(study.id).select((flow) => flow.value?.stepAt(nodeId)),
     );
+    final open = ref.watch(
+      openStepProvider(study.id).select(
+        (open) => open != null && !open.isNew && open.nodeId == nodeId,
+      ),
+    );
     if (step == null) return const SizedBox.shrink();
     final hasProblem = step.problems.isNotEmpty;
     final notes = step.node.notes;
     final brief = detail == FlowDetail.brief;
     final stroke = detail.symbolScale;
+    // **The step the panel is open on has its title bar inverted** (§5.4): ink
+    // where the others have ground, and ground for what is written on it.
+    final ink = open ? theme.colorScheme.surface : theme.colorScheme.onSurface;
 
-    return Tooltip(
+    final box = Tooltip(
       // A note is the reader's own writing and outranks the box's description
       // of itself — but never a problem, which is a reason the map cannot be
       // trusted yet (§11).
@@ -36,13 +44,7 @@ class _StepBox extends ConsumerWidget {
           ? notes!
           : _targetText(l10n, step),
       child: InkWell(
-        onTap: () => showStepEditor(
-          context,
-          ref,
-          study: study,
-          step: step,
-          queues: _queuesNow(ref, study),
-        ),
+        onTap: () => ref.read(openStepProvider(study.id).notifier).edit(nodeId),
         child: Container(
           decoration: BoxDecoration(
             border: Border.all(
@@ -62,6 +64,7 @@ class _StepBox extends ConsumerWidget {
                     : FlowMetrics.nodeHeaderHeight,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
+                  color: open ? theme.colorScheme.onSurface : null,
                   border: Border(
                     bottom: BorderSide(
                       color: theme.colorScheme.outline,
@@ -79,7 +82,7 @@ class _StepBox extends ConsumerWidget {
                         style: mapTextStyle(
                           context,
                           detail,
-                        ).copyWith(fontWeight: FontWeight.w600),
+                        ).copyWith(fontWeight: FontWeight.w600, color: ink),
                         textAlign: TextAlign.center,
                         maxLines: brief ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
@@ -97,7 +100,7 @@ class _StepBox extends ConsumerWidget {
                         child: CustomPaint(
                           painter: _PoolBadgePainter(
                             count: step.poolMemberCount!,
-                            color: theme.colorScheme.onSurface,
+                            color: ink,
                             detail: detail,
                           ),
                         ),
@@ -113,7 +116,7 @@ class _StepBox extends ConsumerWidget {
                       Icon(
                         Icons.sticky_note_2_outlined,
                         size: 14 * stroke,
-                        color: theme.colorScheme.tertiary,
+                        color: open ? ink : theme.colorScheme.tertiary,
                       ),
                     ],
                   ],
@@ -129,9 +132,20 @@ class _StepBox extends ConsumerWidget {
                     vertical: FlowMetrics.nodeDataPadding,
                   ),
                   child: Column(
-                    children: brief
-                        ? _fourRows(ref, l10n, step)
-                        : _everyRow(ref, l10n, step),
+                    children: [
+                      for (final row in (brief ? stepRowsInBrief : stepRows)(
+                        l10n,
+                        step,
+                        occupation: watchOccupation(ref, study.id, step),
+                      ))
+                        _DataRow(
+                          detail: detail,
+                          label: row.label,
+                          value: row.value,
+                          help: row.help,
+                          warning: row.warning,
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -140,164 +154,8 @@ class _StepBox extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  /// What a reader compares the boxes by, where there is no room for the rest.
-  ///
-  /// Each is a row of [_everyRow] with its label and its seconds cut.
-  List<Widget> _fourRows(
-    WidgetRef ref,
-    AppLocalizations l10n,
-    FlowStepView step,
-  ) => [
-    _DataRow(
-      detail: detail,
-      label: _marked(l10n, step, l10n.stepProcessTimeShort),
-      help: _processTimeHelp(l10n, step),
-      value: step.processTime == null
-          ? '—'
-          : formatDurationHm(step.processTime!),
-    ),
-    _DataRow(
-      detail: detail,
-      label: l10n.stepChangeoverShort,
-      value: formatDurationHm(step.changeover),
-    ),
-    _DataRow(
-      detail: detail,
-      label: l10n.availabilityShort,
-      value: _availability(step),
-    ),
-    _DataRow(
-      detail: detail,
-      label: l10n.occupationShort,
-      value: _occupation(ref, step),
-      warning: (_occupationValue(ref, step) ?? 0) > 1,
-    ),
-  ];
-
-  /// Every row there is: seven, and [AppLocalizations.stepEquivalence] under a
-  /// demand source.
-  List<Widget> _everyRow(
-    WidgetRef ref,
-    AppLocalizations l10n,
-    FlowStepView step,
-  ) => [
-    _DataRow(
-      detail: detail,
-      label: _marked(l10n, step, l10n.stepProcessTime),
-      help: _processTimeHelp(l10n, step),
-      value: step.processTime == null
-          ? '—'
-          : formatDurationHms(step.processTime!),
-    ),
-    // One takt of this workcenter's own capacity (§6.1) — the yardstick the row
-    // above is measured against. Shown whatever the data source, so a part's
-    // process time can be read against the takt without changing anything; under
-    // the flow equivalent the two are the same number by construction, which is
-    // itself worth seeing.
-    _DataRow(
-      detail: detail,
-      label: l10n.stepCycleTime,
-      value: step.equivalentProcessTime == null
-          ? '—'
-          : formatDurationHms(step.equivalentProcessTime!),
-    ),
-    // How many takts of this workcenter's capacity the part actually consumes
-    // (DESIGN.md §6.2). Only under a demand source: the equivalent's own
-    // equivalence is 1.00 by construction, and a row of ones says nothing.
-    if (step.dataSource.isDemandPart)
-      _DataRow(
-        detail: detail,
-        label: l10n.stepEquivalence,
-        value: step.equivalence == null
-            ? '—'
-            : step.equivalence!.toStringAsFixed(2),
-      ),
-    _DataRow(
-      detail: detail,
-      label: l10n.stepChangeover,
-      value: formatDurationHms(step.changeover),
-    ),
-    _DataRow(
-      detail: detail,
-      label: l10n.availability,
-      value: _availability(step),
-    ),
-    _DataRow(
-      detail: detail,
-      label: l10n.stepOperators,
-      value: step.operatorsPerShift.isEmpty
-          ? '—'
-          : formatOperatorsPerShift(step.operatorsPerShift),
-    ),
-    _DataRow(
-      detail: detail,
-      label: l10n.scheduleShifts,
-      value: step.operatorsPerShift.isEmpty
-          ? '—'
-          : '${step.staffedShiftCount}',
-    ),
-    // Required hours over available productive hours for the period (§8.1). It
-    // comes from the Summary because that is the only thing that knows what
-    // demand asks of this workcenter; a workcenter two steps both visit reports
-    // the load of both, because it is one machine.
-    _DataRow(
-      detail: detail,
-      label: l10n.occupation,
-      value: _occupation(ref, step),
-      warning: (_occupationValue(ref, step) ?? 0) > 1,
-    ),
-  ];
-
-  /// The process time's [label], with a mark on a step whose figure is not
-  /// simply one takt.
-  ///
-  /// A step whose equivalent is its own is marked — a reader comparing two boxes
-  /// has to know one of them is not measured in takts.
-  ///
-  /// **And a rebalanced step is marked too** (§7.4). What is shown there is the
-  /// group's work split against the takt, not what was measured at this
-  /// workcenter, so a reader comparing the box with the demand grid would
-  /// otherwise find two numbers and no explanation — which is exactly how §7.6's
-  /// inverted metric survived.
-  static String _marked(
-    AppLocalizations l10n,
-    FlowStepView step,
-    String label,
-  ) => switch (step) {
-    _ when step.isBalanced => '$label ${l10n.stepBalancedMark}',
-    _ when step.usesLocalEquivalent => '$label *',
-    _ => label,
-  };
-
-  static String? _processTimeHelp(AppLocalizations l10n, FlowStepView step) =>
-      step.isBalanced
-      ? l10n.stepBalancedHelp(
-          step.typeName ?? '',
-          formatDurationHms(step.measuredProcessTime ?? Duration.zero),
-        )
-      : null;
-
-  static String _availability(FlowStepView step) => step.availability == null
-      ? '—'
-      : '${(step.availability! * 100).round()}%';
-
-  double? _occupationValue(WidgetRef ref, FlowStepView step) {
-    final targetId = demandTargetOf(step.node);
-    if (targetId == null) return null;
-    return ref.watch(
-      summaryViewProvider(
-        study.id,
-      ).select((summary) => summary?.occupationByTarget[targetId]),
-    );
-  }
-
-  String _occupation(WidgetRef ref, FlowStepView step) {
-    final value = _occupationValue(ref, step);
-    // A dash, never a zero: a workcenter nobody has given demand to is not idle,
-    // it is unmeasured, and the two must not look alike.
-    return value == null ? '—' : '${(value * 100).round()}%';
+    // The bar's colours say nothing to a reader who cannot see them.
+    return open ? Semantics(selected: true, child: box) : box;
   }
 
   /// The box's name in full and what it is: the workcenter's type, or how many
@@ -305,9 +163,7 @@ class _StepBox extends ConsumerWidget {
   ///
   /// The name again, because a pool's can be too long for the box.
   static String _targetText(AppLocalizations l10n, FlowStepView step) {
-    final what = step.poolMemberCount != null
-        ? l10n.stepPoolMembers('${step.poolMemberCount}')
-        : step.typeName ?? l10n.workcenterTypeUnset;
+    final what = stepKind(l10n, step) ?? l10n.workcenterTypeUnset;
     return '${step.title}\n$what';
   }
 

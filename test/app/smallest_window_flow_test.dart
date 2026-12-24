@@ -2,14 +2,16 @@ import 'package:flowmap/src/app/app_scale.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
 import 'package:flowmap/src/features/flow/application/flow_data_source.dart';
 import 'package:flowmap/src/features/flow/application/flow_providers.dart';
+import 'package:flowmap/src/features/flow/presentation/step_panel.dart';
+import 'package:flowmap/src/features/projects/presentation/workspace_header.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'shell_app.dart';
 
-/// Whether the Flow view's own row fits in the smallest window (DESIGN.md
-/// §12.1, §12.10).
+/// Whether the Flow view's own row, and the panel under its map, fit in the
+/// smallest window (DESIGN.md §12.1, §12.2, §12.10).
 void main() {
   late ShellApp app;
 
@@ -52,10 +54,79 @@ void main() {
                   .select(source);
               await app.settle(tester);
               expect(tester.takeException(), isNull, reason: source.name);
+              // And with a step open under the map, which the source gives one
+              // more figure (§12.2).
+              await app.openPanel(tester);
+              expect(tester.takeException(), isNull, reason: source.name);
+              await app.closePanel(tester);
             }
+            await app.openPanel(tester, onNew: true);
+            expect(tester.takeException(), isNull);
+            await app.closePanel(tester);
           }
         });
       }
     }
   }
+
+  // The smallest window has the height for the map and the panel and not for the
+  // row over them, which is one turn of the wheel up.
+  testWidgets('shows the open step and its panel together', (tester) async {
+    final scale = AppScale.steps.last;
+    final window = WindowGeometry.minimumSizeAt(scale);
+    await app.pump(
+      tester,
+      location:
+          '/projects/${app.projectId}/studies/${app.studies.first.id}/flow',
+      window: window,
+      scale: scale,
+    );
+    final map = find.byType(InteractiveViewer);
+    final header = tester.getRect(find.byType(WorkspaceHeader)).bottom;
+    expect(tester.getRect(map).top, greaterThan(header));
+
+    await app.openPanel(tester);
+    final panel = tester.getRect(find.byType(StepPanel));
+    expect(panel.bottom, lessThanOrEqualTo(window.height));
+    expect(tester.getRect(map).bottom, panel.top);
+    final view = tester.getRect(map);
+    expect(view.top, greaterThanOrEqualTo(header));
+    final box = tester.getRect(
+      find
+          .descendant(
+            of: map,
+            matching: find.byWidgetPredicate(
+              (w) => '${w.runtimeType}' == '_StepBox',
+            ),
+          )
+          .at(1),
+    );
+    expect(view.expandToInclude(box), view);
+
+    // Closed, the row is back.
+    await app.closePanel(tester);
+    expect(tester.getRect(map).top, greaterThan(header));
+  });
+
+  testWidgets('asks about what is not saved in full', (tester) async {
+    final scale = AppScale.steps.last;
+    for (final locale in AppLocalizations.supportedLocales) {
+      await app.pump(
+        tester,
+        location:
+            '/projects/${app.projectId}/studies/${app.studies.first.id}/flow',
+        window: WindowGeometry.minimumSizeAt(scale),
+        scale: scale,
+        locale: locale,
+      );
+      final l10n = lookupAppLocalizations(locale);
+      await app.openPanel(tester);
+      await tester.enterText(find.widgetWithText(TextField, '13'), 'x');
+      await tester.pump();
+      await app.tap(tester, find.byTooltip(l10n.stepPanelNext));
+      expect(find.text(l10n.stepUnsavedInvalid), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '$locale');
+      await app.tap(tester, find.text(l10n.stepUnsavedDiscard));
+    }
+  });
 }

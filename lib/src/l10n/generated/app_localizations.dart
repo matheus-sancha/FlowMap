@@ -2073,18 +2073,6 @@ abstract class AppLocalizations {
   /// **'Working'**
   String get flowLadderWorking;
 
-  /// No description provided for @flowInsertStep.
-  ///
-  /// In en, this message translates to:
-  /// **'Process step'**
-  String get flowInsertStep;
-
-  /// No description provided for @flowStep.
-  ///
-  /// In en, this message translates to:
-  /// **'Process step'**
-  String get flowStep;
-
   /// No description provided for @flowStepTarget.
   ///
   /// In en, this message translates to:
@@ -4265,6 +4253,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The project could not be moved, and nothing was changed.'**
   String get plantMoveFailed;
+
+  /// No description provided for @stepPanelStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Step'**
+  String get stepPanelStep;
+
+  /// No description provided for @stepPanelNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New step'**
+  String get stepPanelNew;
+
+  /// No description provided for @stepPanelPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {number} of {total}'**
+  String stepPanelPlace(int number, int total);
+
+  /// No description provided for @stepPanelBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before {step}'**
+  String stepPanelBefore(String step);
+
+  /// No description provided for @stepPanelPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous step'**
+  String get stepPanelPrevious;
+
+  /// No description provided for @stepPanelNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next step'**
+  String get stepPanelNext;
+
+  /// No description provided for @stepPanelMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More for this step'**
+  String get stepPanelMore;
+
+  /// No description provided for @stepPanelClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close panel'**
+  String get stepPanelClose;
+
+  /// No description provided for @stepPanelQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue before {step}'**
+  String stepPanelQueue(String step);
+
+  /// No description provided for @stepPanelCalculated.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculated for {period}'**
+  String stepPanelCalculated(String period);
+
+  /// No description provided for @stepSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save step'**
+  String get stepSave;
+
+  /// No description provided for @stepUnsavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the changes to {step}?'**
+  String stepUnsavedTitle(String step);
+
+  /// No description provided for @stepUnsavedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'They are not saved yet.'**
+  String get stepUnsavedBody;
+
+  /// No description provided for @stepUnsavedInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'They are not saved yet, and cannot be until the fields marked in red are put right.'**
+  String get stepUnsavedInvalid;
+
+  /// No description provided for @stepUnsavedDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get stepUnsavedDiscard;
+
+  /// No description provided for @stepUnsavedKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get stepUnsavedKeep;
 }
 
 class _AppLocalizationsDelegate

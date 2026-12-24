@@ -705,6 +705,14 @@ Eight rows on a map fitted to a 1440 px window were about 6 px high.
   too long for the box is whole in its tooltip.
 - **A process time of the step's own keeps its `*`** (§6.1.1), and an overloaded workcenter its colour.
 
+**The box whose step is open under the map (§12.2) has its title bar inverted** (#118): ink, with the name
+written on it in the ground's colour. One at the most, and none while the panel is closed. It is the one
+thing on the map that is filled, and it moves nothing: the bar is the same size, and so is what is in it.
+The printed map has none.
+
+_Rejected: a border or a tint round the open box._ A border is what a problem draws (§11), and the palette
+has no accent to tint with (§12.11).
+
 _Rejected: a box that grows for its rows._ The ladder and every box after it would move at the threshold.
 _Rejected: five or six rows._ At the size of the four, six make a box a third taller, on every map there is.
 
@@ -856,10 +864,10 @@ plant has one is the day to add it.
 behind it has finished an order it cannot put down, and stops. That is what the names on a real map
 mean — `FIFO HBM-06` is not a three-day delay, it is a channel with a rule and a floor space.
 
-**Where it is edited: in the process step dialog**, under the workcenter the step targets. Choosing
-the queue type is part of putting a workcenter on the map — *"when a workcenter is added the user must
-select the type"* — so it belongs in the dialog that adds the workcenter. Clicking the channel opens
-that same dialog. The section **names the target and says the queue is shared** by every step that
+**Where it is edited: in the step's panel under the map** (§12.2), as *Queue before* the workcenter the step
+targets. Choosing the queue type is part of putting a workcenter on the map — *"when a workcenter is added
+the user must select the type"* — so it belongs in the panel that adds the workcenter. Clicking the channel
+opens that same panel. The section **names the target and says the queue is shared** by every step that
 feeds it, which is the answer to the complaint that started §7.3 and is not something a reader should
 have to discover.
 
@@ -875,12 +883,12 @@ queue is not an afterthought to a step, it is part of describing one.
   fields from CLD-07's row — including one another study wrote, which is then *shown* rather than
   overwritten. What the heading names is what Save writes. On insert the section is absent until a
   workcenter is chosen, because a step that names no workcenter has no floor space in front of it.
-- **The row is written only when a queue field changed.** A step dialog is opened to change a label
+- **The row is written only when a queue field changed.** A step is opened to change its times
   far more often than to retune a floor space, and the row is shared — five targets on the real
   database are reached by both studies. Writing on every save would let one study revert another's
-  capacity by renaming a step, with neither of them seeing it. A target nobody has described
+  capacity by saving a time, with neither of them seeing it. A target nobody has described
   therefore keeps no row at all.
-- **The queues are handed to the dialog, not fetched by it.** The canvas is already watching them —
+- **The queues are handed to the panel, not fetched by it.** The canvas is already watching them —
   it cannot draw a channel otherwise — so the answer is on screen before the click.
 
 _Rejected: editing it on Capacity beside the workcenter schedules._ Same key, same scope, same tab, and
@@ -1241,7 +1249,7 @@ _Academic on the current plant and worth saying:_ every group on the real databa
 workcenters, and at two members a pin and a wall give the same answer. This is a decision about what the
 rule means.
 
-**The switch is always visible in the step dialog, greyed with a reason where it cannot apply.** The
+**The switch is always visible in the step's panel, greyed with a reason where it cannot apply.** The
 round this came from began with an evening spent unable to find out why a workcenter was not being
 rebalanced, and all three reasons are things the app knows: *the workcenter has no type*, *no
 adjacent step shares its type*, *this part has no time here*. `balanceStandings` returns them from
@@ -3635,12 +3643,64 @@ already; it now stays fitted.
 - The sidebar is an `AnimatedSize` over 160 ms, so the refit runs at each width along the way and
   the map follows it rather than snapping after it.
 
+**A step is edited in a panel docked under the map, and not in a dialog** (#118). A click on a box opens it,
+as do a click on the queue in front of one (§5.5), *Add step* and the `+` on a link (§5.3): it is the one
+form there is for a step. The dialog it replaces stood over the map, so the neighbours of the step being
+changed were hidden while it was, and it was one long column that scrolled in any window. Under the map the
+whole flow stays in sight, and every figure moves where it is read when the step is saved.
+
+- **It takes its room from the map, which refits to what is left** by the rule above and can still be
+  panned and zoomed. The panel is 58 % of what is under the figures and never more than 452 px, which is
+  what its longest group needs, so in a 1440 × 900 window the example's cell 2B is still whole at 57 %. It
+  does not change height from one step to the next: a map that moved at every *Next* could not be followed.
+- **The open box is kept in sight.** A fitted map that is longer than its window is panned as far as the
+  box and no further, and is as it was once the panel closes. A view the reader chose keeps its zoom, and
+  moves only when another step is opened or when the panel takes the room the box stood in.
+- **In the smallest window the row over the map scrolls away for it** (§12.10). The map and the panel are
+  given 344 px between them, which is about what there is at 150 %.
+- **Its fields are in groups side by side**: *Step*, *Changeover*, *Queue before* the workcenter, and
+  *Calculated for* the period. That last one is read only and has every row of the box (§5.4), from the same
+  `stepRows`, whole and at reading size whatever the zoom. Four in a row where each has 216 px, and
+  otherwise two or one, never three and one. A field's name is over it and not in its border, where a name
+  too long for the field is cut.
+- **`<` and `>` go to the step before and after**, and are greyed at the ends. Beside them, *More* has *Move
+  earlier*, *Move later* and *Delete*, which the dialog had at its foot. A move goes past the step drawn
+  next to this one. The dialog's went one stored position along, which in a flow that keeps its old
+  inventory rows (§5.3) was often one of those, and then nothing on the map moved.
+- **A new step has no place in the flow yet**, so its panel says which step it goes in front of and has none
+  of that, nor anything calculated.
+
+**What is typed waits for *Save step*.** A step's times and its
+queue are one decision, and writing each key as it is typed would redraw the map through every figure on the
+way to the right one. *Save step* writes them once and closes the panel. It is outlined, since the view's one
+filled button is Simulate (§12.11). *Cancel* and Escape put down what was typed, as they did in the dialog.
+
+**Anything else that would lose it asks**: another step, a new one, the panel's `X`, any other place in the
+app, a copy of the study or of the project, closing the project, closing the window. The answers are *Save
+step*, *Discard* and *Keep editing*, and Escape is the last. Fields that are as they were loaded, put back
+to it included, are nothing to ask about. What cannot be saved, a word where a number goes, can be put right
+or discarded.
+
+- **The question is `UnsavedEdits`, which the panel holds while it is on screen**, so the router, the window
+  and the project menu ask without knowing what about. The router asks before every move (`onEnter`) and not
+  on leaving the study's route: a project opens on its own page, which shows its first study's map and stays
+  under any study opened from it, so to go from there to another study leaves no route.
+- **The map under another page has no panel**, for the same reason. Two would be two forms for one step, and
+  the one out of sight could answer for the other.
+- **A change made elsewhere shows in a panel nothing is typed in**, and does not write over what is.
+
+_Rejected: a panel at the side._ The map is wide and low, and the height is what it has to spare.
+_Rejected: saving each field as it is left_, as the grids do. The queue is shared with other studies (§5.5),
+and a step on its way from one workcenter to another would write the wrong one's.
+_Rejected: keeping the dialog for a new step._ Two forms for one thing is how the two come to disagree
+(§12.6).
+
 ### 12.3 Undo
 
 Flow and grid edits inside an open study go through **command objects that know their inverse**
 (add/remove/reorder step, edit field, paste block, delete rows). The stack is in memory for the
 open workspace and discarded on close; writes still hit the DB immediately, so nothing is ever
-unsaved. Resources edits and destructive project actions are **not** undoable — they use confirm
+unsaved but a step open in its panel, which *Save step* writes as one edit (§12.2). Resources edits and destructive project actions are **not** undoable — they use confirm
 dialogs, the right trade for infrequent deliberate operations.
 
 ### 12.4 Units, dates, locales
@@ -4460,8 +4520,8 @@ The token file's font list names Science Gothic first. The system's README gives
 | `h1` | 40/44 | 600 | `displayMedium`, `displaySmall` | nowhere yet |
 | `h2` | 28/34 | 600 | `headlineLarge`, `headlineMedium` | a date picker's date |
 | `h3` | 20/28 | 500 | `headlineSmall`, `titleLarge` | screen and dialog titles; the figures over the map, at 600 |
-| `body` | 16/24 | 400 | `bodyLarge`; `titleMedium` at 500 | form fields, list rows, section titles |
-| `small` | 14/20 | 400 | `bodyMedium` | running text, table and grid cells |
+| `body` | 16/24 | 400 | `bodyLarge`; `titleMedium` at 500 | form fields but the step panel's, list rows, section titles |
+| `small` | 14/20 | 400 | `bodyMedium` | running text, table and grid cells, the step panel's fields |
 | `data` | 14/20 | 500 | `labelLarge`, `titleSmall` | buttons, tabs, table headings |
 | `label` | 12/16 | 500 | `labelMedium`, `labelSmall`; `bodySmall` at 400 | captions, the sidebar's heading and foot |
 

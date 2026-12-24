@@ -75,11 +75,11 @@ class _EndStock extends ConsumerWidget {
 /// belongs to what a step targets, so it is drawn where the material actually
 /// waits — between the box before it and the box it feeds.
 ///
-/// The whole segment is the click target, and it **opens the step dialog of the
-/// step this link feeds** (§7.3, revised). The queue was editable on the channel
+/// The whole segment is the click target, and it **opens the panel on the step
+/// this link feeds** (§7.3, revised). The queue was editable on the channel
 /// itself for one round; the field's answer was that choosing the type is part
-/// of putting a workcenter on the map, so it moved into the dialog that puts the
-/// workcenter there — and one row keeps one write path (§12.6). Clicking here
+/// of putting a workcenter on the map, so it moved to where the workcenter is
+/// chosen — and one row keeps one write path (§12.6). Clicking here
 /// still works, because the map is where a planner is looking when they think of
 /// a queue.
 class _QueueNode extends ConsumerWidget {
@@ -89,7 +89,7 @@ class _QueueNode extends ConsumerWidget {
     required this.detail,
   });
 
-  /// The step this link runs into — the one whose dialog owns the queue.
+  /// The step this link runs into — the one whose panel owns the queue.
   final String nodeId;
   final Study study;
   final FlowDetail detail;
@@ -124,22 +124,7 @@ class _QueueNode extends ConsumerWidget {
     return Tooltip(
       message: '$caption\n${l10n.flowQueueEdit}',
       child: InkWell(
-        onTap: () {
-          final step = ref
-              .read(flowViewProvider(study.id))
-              .value
-              ?.stepAt(nodeId);
-          if (step == null) return;
-          unawaited(
-            showStepEditor(
-              context,
-              ref,
-              study: study,
-              step: step,
-              queues: _queuesNow(ref, study),
-            ),
-          );
-        },
+        onTap: () => ref.read(openStepProvider(study.id).notifier).edit(nodeId),
         // Only where something is standing. A triangle on every link would claim
         // stock the plant does not have, which is the same lie §5.5 corrected
         // when fixed-wait buffers reported a delay no run charged.

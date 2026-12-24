@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/help_icon.dart';
 import '../../../common/unit_labels.dart';
 import '../../../data/database/enums.dart';
@@ -52,6 +53,9 @@ class RebalanceField extends StatelessWidget {
   final double? rework;
 
   final ValueChanged<bool> onChanged;
+
+  /// What the switch takes of its line, and so where the reason under it starts.
+  static const _box = 24.0;
 
   /// `87.9 h`, which is how the process box writes a time of this size.
   static String _hours(Duration d) =>
@@ -116,10 +120,15 @@ class RebalanceField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          spacing: Space.sm,
           children: [
-            Checkbox(
-              value: value,
-              onChanged: canApply ? (next) => onChanged(next ?? true) : null,
+            SizedBox.square(
+              dimension: _box,
+              child: Checkbox(
+                semanticLabel: l10n.stepRebalance,
+                value: value,
+                onChanged: canApply ? (next) => onChanged(next ?? true) : null,
+              ),
             ),
             Expanded(
               child: Text(
@@ -132,7 +141,7 @@ class RebalanceField extends StatelessWidget {
         ),
         if (reason != null)
           Padding(
-            padding: const EdgeInsets.only(left: 12, top: 2),
+            padding: const EdgeInsets.only(left: _box + Space.sm, top: 2),
             child: Text(
               reason,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -145,37 +154,197 @@ class RebalanceField extends StatelessWidget {
   }
 }
 
-/// A heading over a run of related fields, with a rule to the right of it.
+/// A heading over a run of related fields, which stand under one another.
 ///
 /// Setup and teardown are two halves of one operation and read wrong as two
-/// unrelated numbers between a takt and a label.
+/// unrelated numbers between a takt and a queue.
 class FieldGroup extends StatelessWidget {
-  const FieldGroup({super.key, required this.label});
+  const FieldGroup({super.key, required this.label, required this.children});
 
   final String label;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    spacing: Space.md,
+    children: [
+      Semantics(
+        header: true,
+        child: Text(
+          label,
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
+      ...children,
+    ],
+  );
+}
+
+/// A field under its own name (DESIGN.md §12.2).
+///
+/// **The name is over the field and not in its border.** A label in the border is
+/// one line and is cut where it does not fit, and four groups side by side leave
+/// a number half the width it had in the dialog. Here it wraps.
+class NamedField extends StatelessWidget {
+  const NamedField({
+    super.key,
+    required this.label,
+    required this.child,
+    this.help,
+  });
+
+  final String label;
+
+  /// What the field means, on the `ⓘ` beside its name (§12.7).
+  final String? help;
+
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      spacing: Space.xs,
       children: [
-        Text(
+        namedHelp(
+          context,
           label,
-          style: theme.textTheme.labelLarge?.copyWith(
+          help,
+          style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Divider(height: 1, color: theme.colorScheme.outlineVariant),
-        ),
+        child,
       ],
     );
   }
 }
 
-/// A number and the [TaktUnit] it is written in, which is how all three of this
-/// dialog's durations are stored (§6.1, §7.6).
+/// What every field of the panel is typed in, at the size of a table's cells: a
+/// step has a dozen of them, and the map has to stay in sight above.
+///
+/// Its line is as tall as a dropdown's, so that a number and its unit are level.
+TextStyle? stepFieldStyle(BuildContext context) {
+  final cells = Theme.of(context).textTheme.bodyMedium;
+  return cells?.copyWith(height: 24 / cells.fontSize!);
+}
+
+InputDecoration stepFieldDecoration({
+  String? hint,
+  String? error,
+  String? suffix,
+}) => InputDecoration(
+  isDense: true,
+  contentPadding: const EdgeInsets.symmetric(
+    horizontal: Space.md,
+    vertical: Space.sm,
+  ),
+  hintText: hint,
+  // Whole in a narrow group too, and taking no room once there is a number.
+  hintMaxLines: 3,
+  maintainHintSize: false,
+  errorText: error,
+  // An error is a sentence, in half of a narrow group.
+  errorMaxLines: 3,
+  suffixText: suffix,
+);
+
+/// One entry of a dropdown, which says its last letters are missing rather than
+/// dropping them.
+Widget stepFieldChoice(String text, {TextStyle? style}) =>
+    Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+
+/// A number, and what it is counted in beside it.
+class _ValueAndUnit<T> extends StatelessWidget {
+  const _ValueAndUnit({
+    required this.controller,
+    required this.unit,
+    required this.units,
+    required this.label,
+    required this.invalid,
+    required this.onChanged,
+    required this.onUnitChanged,
+    this.hint,
+    this.help,
+  });
+
+  final TextEditingController controller;
+  final T unit;
+  final Map<T, String> units;
+  final String label;
+  final bool invalid;
+  final VoidCallback onChanged;
+  final ValueChanged<T> onUnitChanged;
+  final String? hint;
+  final String? help;
+
+  /// The longest unit of the three languages, with its arrow.
+  static const _unitWidth = 112.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return NamedField(
+      label: label,
+      help: help,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Space.sm,
+        children: [
+          Expanded(
+            child: Semantics(
+              label: label,
+              child: TextField(
+                controller: controller,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                style: stepFieldStyle(context),
+                decoration: stepFieldDecoration(
+                  hint: hint,
+                  error: invalid ? l10n.validationNumber : null,
+                ),
+                onChanged: (_) => onChanged(),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: _unitWidth,
+            child: Semantics(
+              label: l10n.taktUnit,
+              child: DropdownButtonFormField<T>(
+                elevation: 0,
+                initialValue: unit,
+                isExpanded: true,
+                style: stepFieldStyle(context),
+                decoration: stepFieldDecoration(),
+                items: [
+                  for (final MapEntry(key: value, value: name) in units.entries)
+                    DropdownMenuItem(
+                      value: value,
+                      child: stepFieldChoice(name),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) onUnitChanged(value);
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A number and the [TaktUnit] it is written in, which is how all three of a
+/// step's durations are stored (§6.1, §7.6).
 ///
 /// **The help is an icon, not a line of text under the field.** Field feedback
 /// was that the dialogs explain too much; the rule that came out of it is that
@@ -206,53 +375,20 @@ class ValueAndUnit extends StatelessWidget {
   final String? help;
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: TextField(
-            controller: controller,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: label,
-              hintText: hint,
-              errorText: invalid ? l10n.validationNumber : null,
-            ),
-            onChanged: (_) => onChanged(),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: DropdownButtonFormField<TaktUnit>(
-            elevation: 0,
-            initialValue: unit,
-            decoration: InputDecoration(labelText: l10n.taktUnit),
-            items: [
-              for (final value in TaktUnit.values)
-                DropdownMenuItem(
-                  value: value,
-                  child: Text(taktUnitLabel(l10n, value)),
-                ),
-            ],
-            onChanged: (value) {
-              if (value != null) onUnitChanged(value);
-            },
-          ),
-        ),
-        if (help != null) ...[
-          const SizedBox(width: 4),
-          Padding(
-            // Aligns with the field rather than with the row, which is taller
-            // by the height of an error line that is usually absent.
-            padding: const EdgeInsets.only(top: 12),
-            child: helpIcon(context, help),
-          ),
-        ],
-      ],
-    );
-  }
+  Widget build(BuildContext context) => _ValueAndUnit(
+    controller: controller,
+    unit: unit,
+    units: {
+      for (final unit in TaktUnit.values)
+        unit: taktUnitLabel(AppLocalizations.of(context), unit),
+    },
+    label: label,
+    invalid: invalid,
+    onChanged: onChanged,
+    onUnitChanged: onUnitChanged,
+    hint: hint,
+    help: help,
+  );
 }
 
 /// What the queue-type picker offers (§7.3).
@@ -261,7 +397,7 @@ class ValueAndUnit extends StatelessWidget {
 /// six entries are not rules: a push is the absence of one, and a supermarket is
 /// a rule the engine cannot honour yet. A dropdown asserts exactly one item
 /// matches its value, so two entries sharing `null` throws at mount — which is
-/// what the test that opens this dialog found.
+/// what the test that opens the panel found.
 enum QueueTypeChoice {
   /// **Renamed from `push` in v27** (#5). The dropdown says what the lane *is*;
   /// `FlowConnectionKind.push` and the striped VSM arrow keep the word, because
@@ -298,9 +434,9 @@ enum QueueTypeChoice {
 /// **discipline and the capacity** are rules about the future, and the **stock**
 /// is an observation of today. They share a unit and mean opposite things
 /// (§16.16), and §5.5's correction was precisely that an observation must not be
-/// read as a rule — so a divider separates them here as a column separates them
-/// there.
-/// The queue-type picker, on the step dialog (§7.3).
+/// read as a rule — so the stock has a name of its own here as it has a column of
+/// its own there.
+/// The queue-type picker, on the step panel (§7.3).
 ///
 /// Its own widget because the list has a shape: five things that can be chosen
 /// and one that is named and cannot.
@@ -319,42 +455,47 @@ class QueueTypeField extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
 
-    return DropdownButtonFormField<QueueTypeChoice>(
-      elevation: 0,
-      initialValue: value,
-      isExpanded: true,
-      decoration: InputDecoration(
-        labelText: l10n.flowQueueType,
-        suffixIcon: helpIcon(context, l10n.flowQueueTypeHelp),
+    return NamedField(
+      label: l10n.flowQueueType,
+      help: l10n.flowQueueTypeHelp,
+      child: Semantics(
+        label: l10n.flowQueueType,
+        child: DropdownButtonFormField<QueueTypeChoice>(
+          elevation: 0,
+          initialValue: value,
+          isExpanded: true,
+          style: stepFieldStyle(context),
+          decoration: stepFieldDecoration(),
+          items: [
+            for (final type in QueueTypeChoice.values)
+              DropdownMenuItem(
+                value: type,
+                // **Supermarket is named and not selectable** (§7.3). It is the
+                // type the field asked for and the one the engine cannot honour:
+                // it decouples — downstream withdraws from stock rather than
+                // waiting for a specific order — and it needs stock levels, a
+                // replenishment trigger and stockout metrics (§9). A supermarket
+                // symbol over FIFO behaviour would be a map that lies about the
+                // plant. Listed rather than omitted so a reader looking for it
+                // finds out why it is not there.
+                enabled: type != QueueTypeChoice.supermarket,
+                child: stepFieldChoice(
+                  switch (type) {
+                    QueueTypeChoice.queue => l10n.queueTypeQueue,
+                    QueueTypeChoice.supermarket => l10n.queueTypeSupermarket,
+                    _ => dispatchRuleLabel(l10n, type.rule!),
+                  },
+                  style: type == QueueTypeChoice.supermarket
+                      ? TextStyle(color: theme.disabledColor)
+                      : null,
+                ),
+              ),
+          ],
+          onChanged: (type) {
+            if (type != null) onChanged(type);
+          },
+        ),
       ),
-      items: [
-        for (final type in QueueTypeChoice.values)
-          DropdownMenuItem(
-            value: type,
-            // **Supermarket is named and not selectable** (§7.3). It is the
-            // type the field asked for and the one the engine cannot honour: it
-            // decouples — downstream withdraws from stock rather than waiting
-            // for a specific order — and it needs stock levels, a replenishment
-            // trigger and stockout metrics (§9). A supermarket symbol over FIFO
-            // behaviour would be a map that lies about the plant. Listed rather
-            // than omitted so a reader looking for it finds out why it is not
-            // there.
-            enabled: type != QueueTypeChoice.supermarket,
-            child: Text(
-              switch (type) {
-                QueueTypeChoice.queue => l10n.queueTypeQueue,
-                QueueTypeChoice.supermarket => l10n.queueTypeSupermarket,
-                _ => dispatchRuleLabel(l10n, type.rule!),
-              },
-              style: type == QueueTypeChoice.supermarket
-                  ? TextStyle(color: theme.disabledColor)
-                  : null,
-            ),
-          ),
-      ],
-      onChanged: (type) {
-        if (type != null) onChanged(type);
-      },
     );
   }
 }
@@ -386,42 +527,17 @@ class ValueAndUnitDuration extends StatelessWidget {
   final ValueChanged<DurationUnit> onUnitChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: TextField(
-            controller: controller,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: label,
-              suffixIcon: helpIcon(context, help),
-              errorText: invalid ? l10n.validationNumber : null,
-            ),
-            onChanged: (_) => onChanged(),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: DropdownButtonFormField<DurationUnit>(
-            elevation: 0,
-            initialValue: unit,
-            decoration: InputDecoration(labelText: l10n.taktUnit),
-            items: [
-              for (final value in DurationUnit.values)
-                DropdownMenuItem(
-                  value: value,
-                  child: Text(durationUnitLabel(l10n, value)),
-                ),
-            ],
-            onChanged: (value) {
-              if (value != null) onUnitChanged(value);
-            },
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => _ValueAndUnit(
+    controller: controller,
+    unit: unit,
+    units: {
+      for (final unit in DurationUnit.values)
+        unit: durationUnitLabel(AppLocalizations.of(context), unit),
+    },
+    label: label,
+    invalid: invalid,
+    onChanged: onChanged,
+    onUnitChanged: onUnitChanged,
+    help: help,
+  );
 }

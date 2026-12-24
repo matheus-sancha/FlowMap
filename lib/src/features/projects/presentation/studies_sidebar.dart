@@ -6,6 +6,7 @@ import '../../../app/sidebar_entry.dart';
 import '../../../app/tokens.dart';
 import '../../../common/dialogs.dart';
 import '../../../common/help_icon.dart';
+import '../../../common/unsaved_edits.dart';
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/application/templates_providers.dart';
@@ -258,7 +259,9 @@ class _StudyTileState extends ConsumerState<_StudyTile> {
                   ? l10n.validationNameTaken
                   : null,
             );
-            if (name == null) return;
+            if (name == null || !mounted) return;
+            // Before the copy is made, so that what is saved now is in it.
+            if (!await ref.read(unsavedEditsProvider).mayLeave()) return;
             final copyId = await repository.duplicateStudy(
               study.id,
               newName: name,

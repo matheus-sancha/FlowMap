@@ -1134,12 +1134,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get flowLadderWorking => 'Proceso';
 
   @override
-  String get flowInsertStep => 'Paso de proceso';
-
-  @override
-  String get flowStep => 'Paso de proceso';
-
-  @override
   String get flowStepTarget => 'Centro de trabajo o pool';
 
   @override
@@ -2471,4 +2465,63 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get plantMoveFailed =>
       'No se pudo trasladar el proyecto y no se cambió nada.';
+
+  @override
+  String get stepPanelStep => 'Paso';
+
+  @override
+  String get stepPanelNew => 'Paso nuevo';
+
+  @override
+  String stepPanelPlace(int number, int total) {
+    return 'Paso $number de $total';
+  }
+
+  @override
+  String stepPanelBefore(String step) {
+    return 'Antes de $step';
+  }
+
+  @override
+  String get stepPanelPrevious => 'Paso anterior';
+
+  @override
+  String get stepPanelNext => 'Paso siguiente';
+
+  @override
+  String get stepPanelMore => 'Más opciones del paso';
+
+  @override
+  String get stepPanelClose => 'Cerrar panel';
+
+  @override
+  String stepPanelQueue(String step) {
+    return 'Cola antes de $step';
+  }
+
+  @override
+  String stepPanelCalculated(String period) {
+    return 'Calculado para $period';
+  }
+
+  @override
+  String get stepSave => 'Guardar paso';
+
+  @override
+  String stepUnsavedTitle(String step) {
+    return '¿Guardar los cambios de $step?';
+  }
+
+  @override
+  String get stepUnsavedBody => 'Todavía no están guardados.';
+
+  @override
+  String get stepUnsavedInvalid =>
+      'Todavía no están guardados, y no se podrá hasta corregir los campos marcados en rojo.';
+
+  @override
+  String get stepUnsavedDiscard => 'Descartar';
+
+  @override
+  String get stepUnsavedKeep => 'Seguir editando';
 }

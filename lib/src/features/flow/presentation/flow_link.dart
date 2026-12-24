@@ -16,7 +16,6 @@ class _Link extends ConsumerStatefulWidget {
     required this.detail,
     required this.into,
     required this.hasQueue,
-    required this.insertAt,
     required this.dragged,
     required this.landing,
   });
@@ -28,9 +27,6 @@ class _Link extends ConsumerStatefulWidget {
   final String? into;
 
   final bool hasQueue;
-
-  /// The position a step added here would take.
-  final int insertAt;
 
   /// The position of the step being dragged, from anywhere on the map (§8.4).
   final int? dragged;
@@ -48,13 +44,9 @@ class _LinkState extends ConsumerState<_Link> {
   bool _focused = false;
 
   void _insert() => unawaited(
-    showInsertNodeMenu(
-      context,
-      ref,
-      study: widget.study,
-      position: widget.insertAt,
-      queues: _queuesNow(ref, widget.study),
-    ),
+    ref
+        .read(openStepProvider(widget.study.id).notifier)
+        .add(before: widget.into),
   );
 
   @override

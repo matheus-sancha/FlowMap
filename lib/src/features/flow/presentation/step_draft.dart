@@ -1,24 +1,7 @@
 import '../../../data/database/enums.dart';
 
-/// What the step dialog gives back.
-sealed class StepResult {}
-
-/// Reordering is expressed as a relative move rather than a target index: the
-/// gesture on the canvas is "one to the left", and a relative move needs no
-/// knowledge of the list's length.
-class MoveNode implements StepResult {
-  const MoveNode(this.by);
-
-  final int by;
-}
-
-/// Take the step off the flow.
-class DeleteNode implements StepResult {
-  const DeleteNode();
-}
-
-/// Every field of the dialog, as it was saved.
-class StepDraft implements StepResult {
+/// Every field of the step panel, as it was saved.
+class StepDraft {
   const StepDraft({
     this.workcenterId,
     this.poolId,
@@ -35,8 +18,8 @@ class StepDraft implements StepResult {
   });
 
   /// The queue in front of [targetId], or **null when nothing about it
-  /// changed** — which is the usual case, because a step dialog is opened to
-  /// change a label far more often than to retune a floor space.
+  /// changed** — which is the usual case, because the panel is opened to
+  /// change a time far more often than to retune a floor space.
   final QueueDraft? queue;
 
   final String? workcenterId;
@@ -71,9 +54,9 @@ class StepDraft implements StepResult {
   String? get targetId => poolId ?? workcenterId;
 }
 
-/// A whole queue row, as the dialog gives it back.
+/// A whole queue row, as the panel gives it back.
 ///
-/// **Every field, every time.** The dialog is over the whole queue, so a null
+/// **Every field, every time.** The panel is over the whole queue, so a null
 /// here means "unset" rather than "leave alone" — which is what keeps one write
 /// path into a row two studies read (§12.6).
 class QueueDraft {
@@ -102,7 +85,7 @@ class QueueDraft {
   /// The unit a fixed wait was typed in, kept so it reads back the same way.
   final DurationUnit? stockUnit;
 
-  /// **Compared by value**, because that comparison is the rule: the dialog
+  /// **Compared by value**, because that comparison is the rule: the panel
   /// keeps what it loaded and writes nothing when the two are equal, so editing
   /// a step cannot rewrite a queue row two studies share (§12.6).
   @override
