@@ -203,5 +203,33 @@ void main() {
       );
       expect(find.byType(SnackBar), findsNothing);
     });
+
+    testWidgets('that failed is not mentioned once the next one starts', (
+      tester,
+    ) async {
+      await app.db.customStatement(
+        'CREATE TRIGGER no_run BEFORE INSERT ON simulation_runs '
+        "BEGIN SELECT RAISE(ABORT, 'no room'); END",
+      );
+      await app.pump(tester, location: flowOf(0));
+      await app.simulate(tester);
+      expect(find.text(l10n.simulationRunFailed), findsOneWidget);
+
+      await app.db.customStatement('DROP TRIGGER no_run');
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      for (
+        var i = 0;
+        i < 2000 && find.text(l10n.simulationRunFinished).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      await app.settle(tester);
+      expect(find.text(l10n.simulationRunFailed), findsNothing);
+      expect(find.text(l10n.simulationRunFinished), findsOneWidget);
+    });
   });
 }

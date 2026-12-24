@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flowmap/src/app/tokens.dart';
 import 'package:flowmap/src/common/part_palette.dart';
 import 'package:flowmap/src/common/result_table.dart';
@@ -581,6 +582,7 @@ void main() {
 
     // `mixed` alone would say the run is not one thing without saying what it
     // is, which is the complaint the old override count answered badly.
+    expect(find.textContaining('. Dispatch rules are mixed. '), findsOne);
     expect(find.textContaining('mixed'), findsOne);
     expect(find.textContaining('CLD-01: Earliest need date'), findsOne);
     expect(find.textContaining('MIL-02: FIFO'), findsOne);
@@ -1174,6 +1176,48 @@ void main() {
       );
       expect(
         find.textContaining('2 orders were never delivered'),
+        findsOne,
+        reason: tab.name,
+      );
+    }
+  });
+
+  testWidgets('a takt that changes or runs out inside the run is told on every '
+      'view', (tester) async {
+    final base = twoStudyPlanRun();
+    final run = StoredRun(
+      id: base.id,
+      projectId: base.projectId,
+      createdAt: base.createdAt,
+      queues: base.queues,
+      studies: [
+        study(
+          'study-1',
+          'Cell 2B',
+        ).copyWith(nextTaktChange: Value(DateTime(2026, 8, 17))),
+        study(
+          'study-2',
+          'Cell 3A',
+        ).copyWith(cadenceEndedAt: Value(DateTime(2026, 8, 21))),
+      ],
+      result: base.result,
+      metrics: base.metrics,
+      plan: base.plan,
+    );
+    for (final tab in SimulationTab.values) {
+      await pump(
+        tester,
+        assembled: input(readiness: const []),
+        run: run,
+        tab: tab,
+      );
+      expect(
+        find.text('The takt changed on 8/17/2026, inside this run.'),
+        findsOne,
+        reason: tab.name,
+      );
+      expect(
+        find.textContaining('Cell 3A stopped opening orders on 8/21/2026'),
         findsOne,
         reason: tab.name,
       );

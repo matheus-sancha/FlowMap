@@ -2919,6 +2919,12 @@ abstract class AppLocalizations {
   /// **'mixed'**
   String get simRunQueuesMixed;
 
+  /// No description provided for @simRunRulesMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispatch rules are mixed.'**
+  String get simRunRulesMixed;
+
   /// No description provided for @simRunQueueRow.
   ///
   /// In en, this message translates to:

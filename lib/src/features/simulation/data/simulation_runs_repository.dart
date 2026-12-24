@@ -38,8 +38,8 @@ class SimulationRunsRepository {
   /// menu labels every row with its queue type, so a per-run query would be one
   /// query per menu item; this is one row per workcenter per run, which on the real
   /// database is 35 runs of about ten. Reading them here is also what lets the
-  /// menu row and the run header be folded by the same code — a menu saying
-  /// `FIFO` over a header saying `mixed` is exactly the disagreement §12.6 is
+  /// menu row and the run line be folded by the same code — a menu saying
+  /// `FIFO` over results saying `mixed` is exactly the disagreement §12.6 is
   /// about.
   Stream<List<RunListing>> watchRuns(String projectId) {
     final workcenters = _db.simulationRunWorkcenters;

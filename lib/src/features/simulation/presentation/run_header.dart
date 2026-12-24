@@ -13,24 +13,39 @@ class RunLine extends StatelessWidget {
 
   final StoredRun run;
 
-  @override
-  Widget build(BuildContext context) {
+  /// How wide it is on one line, for the row that has to fit something beside it.
+  double widthIn(BuildContext context) => TextPainter.computeWidth(
+    text: TextSpan(
+      text: _words(context),
+      style: DefaultTextStyle.of(context).style,
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+
+  String _words(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final dates = DateStyleScope.of(context);
     final queues = runQueueLabel(l10n, run.queues);
-
-    return Text(
-      [
-        l10n.simRunMade(dates.format(run.createdAt)),
-        if (queues != null) '$queues.',
-        l10n.simRunOrdersSpan(
-          dates.format(run.result.start),
-          dates.format(run.result.end),
-        ),
-      ].join(' '),
-      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-    );
+    return [
+      l10n.simRunMade(dates.format(run.createdAt)),
+      // The one word `mixed` is enough in a menu row and is no sentence here.
+      if (run.queues.isMixed)
+        l10n.simRunRulesMixed
+      else if (queues != null)
+        '$queues.',
+      l10n.simRunOrdersSpan(
+        dates.format(run.result.start),
+        dates.format(run.result.end),
+      ),
+    ].join(' ');
   }
+
+  @override
+  Widget build(BuildContext context) => Text(
+    _words(context),
+    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+  );
 }
 
 /// What qualifies every figure of [run], whichever view of it is read, or

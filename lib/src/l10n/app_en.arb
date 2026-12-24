@@ -846,6 +846,7 @@
   "simPlanActualLeadTime": "Actual LT",
   "simPlanLeadTimeEfficiency": "Efficiency",
   "simRunQueuesMixed": "mixed",
+  "simRunRulesMixed": "Dispatch rules are mixed.",
   "simRunQueueRow": "{name}: {rule}",
   "@simRunQueueRow": {
     "placeholders": {

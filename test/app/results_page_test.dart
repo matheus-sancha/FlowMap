@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flowmap/src/app/app_scale.dart';
@@ -7,6 +8,7 @@ import 'package:flowmap/src/common/date_input.dart';
 import 'package:flowmap/src/features/projects/presentation/workspace_header.dart';
 import 'package:flowmap/src/features/settings/data/settings_repository.dart';
 import 'package:flowmap/src/features/simulation/application/gantt_chart.dart';
+import 'package:flowmap/src/features/simulation/application/run_filter.dart';
 import 'package:flowmap/src/features/simulation/application/simulation_providers.dart';
 import 'package:flowmap/src/features/simulation/presentation/gantt_painter.dart';
 import 'package:flowmap/src/features/simulation/presentation/gantt_view.dart';
@@ -14,12 +16,16 @@ import 'package:flowmap/src/features/simulation/presentation/occupation_view.dar
 import 'package:flowmap/src/features/simulation/presentation/order_squares.dart';
 import 'package:flowmap/src/features/simulation/presentation/run_filter_control.dart';
 import 'package:flowmap/src/features/simulation/presentation/run_overview.dart';
+import 'package:flowmap/src/features/simulation/presentation/run_report_pdf.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations_en.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
+import '../common/pdf_support.dart';
 import 'shell_app.dart';
 
 /// What the results page says first, and how it is narrowed (DESIGN.md §8.1.3,
@@ -73,7 +79,14 @@ void main() {
 
       expectAnswerFirst(tester, l10n);
       expect(find.text(l10n.simOnTimeOfAll), findsOneWidget);
-      expect(find.text('94 of 250 orders were late'), findsOneWidget);
+      final late = find.text('94 of 250 orders were late');
+      expect(late, findsOneWidget);
+      final critical = FlowStatus.forBrightness(Brightness.light).critical.ink;
+      expect(tester.widget<Text>(late).style!.color, critical);
+      expect(
+        tester.widget<Icon>(inPage(find.byIcon(Icons.warning_amber))).color,
+        critical,
+      );
       expect(find.byType(MaterialBanner), findsNothing);
       expect(find.textContaining(l10n.simOnTimeDelivery), findsNothing);
     });
@@ -83,6 +96,49 @@ void main() {
         final locale = Locale(language);
         await open(tester, locale: locale);
         expectAnswerFirst(tester, lookupAppLocalizations(locale));
+      });
+    }
+
+    // Where the notice of a finished run leads. The words beside *Filter* are at
+    // their longest there: a study and the months, with *Clear* after them.
+    for (final language in ['en', 'es', 'pt']) {
+      testWidgets('is as high for whoever comes from a study in $language', (
+        tester,
+      ) async {
+        final locale = Locale(language);
+        final l10n = lookupAppLocalizations(locale);
+        final study = app.studies.first;
+        await app.pump(
+          tester,
+          location: at('studies/${study.id}/flow'),
+          locale: locale,
+        );
+        await app.simulate(tester);
+        await app.tap(tester, find.byType(SnackBarAction));
+        expect(app.location, endsWith('?study=${study.id}'));
+
+        double top() => tester
+            .getRect(inPage(find.textContaining(RegExp(r'^\d+%$'))).first)
+            .top;
+        expect(top(), lessThanOrEqualTo(140));
+        final words = find.textContaining('${study.name}, ');
+        expect(words, findsOneWidget);
+        expect(tester.widget<Text>(words).data, endsWith(' 2026'));
+        expect(
+          tester
+              .renderObject<RenderParagraph>(
+                find.descendant(of: words, matching: find.byType(RichText)),
+              )
+              .didExceedMaxLines,
+          isFalse,
+          reason: 'the study and its months are cut',
+        );
+
+        // And back from the Gantt, with a workcenter among them.
+        await app.tap(tester, inPage(find.textContaining('Gantt')));
+        expect(app.location, contains('simulation/gantt'));
+        await app.tap(tester, find.text(l10n.simTabOverview));
+        expect(top(), lessThanOrEqualTo(140));
       });
     }
 
@@ -153,6 +209,20 @@ void main() {
   group('the bottleneck', () {
     testWidgets('opens in the Gantt, which shows it alone', (tester) async {
       await open(tester);
+      // Others already chosen are not what the link says it opens.
+      await app.tap(tester, find.text(l10n.simFilter));
+      await app.tap(
+        tester,
+        inPanel(find.text('${l10n.occupationWorkcenter} · all')),
+      );
+      for (final name in ['INS-01', 'HTR-01']) {
+        await app.tap(tester, find.widgetWithText(CheckboxMenuButton, name));
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await app.settle(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await app.settle(tester);
+      expect(find.textContaining('Workcenter: 2, '), findsOneWidget);
       expect(find.text('The bottleneck is INS-01, at 35%.'), findsOneWidget);
 
       await app.tap(tester, find.text('Open INS-01 in the Gantt'));
@@ -248,7 +318,13 @@ void main() {
 
       expect(find.byKey(runFilterPanelKey), findsNothing);
       expect(
-        find.text('Cell 2B (Cell 2 · Line 2B), Workcenter: 2, Orders: 5, 12'),
+        find.text('Cell 2B, Workcenter: 2, Orders: 5, 12'),
+        findsOneWidget,
+      );
+      expect(
+        find.byTooltip(
+          'Cell 2B (Cell 2 · Line 2B), Workcenter: 2, Orders: 5, 12',
+        ),
         findsOneWidget,
       );
       expect(inPage(find.text('2 of 2')), findsOneWidget);
@@ -346,6 +422,68 @@ void main() {
     expect(inPage(find.text('0%')), findsNothing);
   });
 
+  testWidgets('PDF report is of what the page is filtered to', (tester) async {
+    const files = MethodChannel('plugins.flutter.io/file_selector');
+    final file = File(p.join(app.folder.path, 'report.pdf'));
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      files,
+      (call) async => file.path,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        files,
+        null,
+      ),
+    );
+    await open(tester);
+    await app.tap(tester, find.text(l10n.simFilterReset));
+    await app.tap(tester, find.text(l10n.simFilter));
+    await tester.enterText(find.byKey(orderFilterFieldKey), '12, 5');
+    await app.settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await app.settle(tester);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(WorkspaceHeader),
+        matching: find.text(l10n.simReportExport),
+      ),
+    );
+    // Built on another isolate, in real time.
+    for (var i = 0; i < 2000 && find.byType(SnackBar).evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    expect(find.text(l10n.exportSaved(file.path)), findsOneWidget);
+
+    /// How much the report on [filter] has to say.
+    Future<int> texts(RunFilter filter) async {
+      final run = app.container
+          .read(simulationRunnerProvider(app.projectId))
+          .value!;
+      final bytes = await tester.runAsync(
+        () => buildRunReportPdfInBackground(
+          fonts: testPdfFonts(),
+          report: runReportFor(
+            slice: filterRun(run, filter),
+            projectName: 'FlowMap example',
+            l10n: l10n,
+            locale: 'en',
+            date: const DateStyle(locale: 'en').format,
+            now: '12/24/2026 09:41',
+          ),
+        ),
+      );
+      return operatorCount(contentStreams(bytes!), 'BT');
+    }
+
+    final saved = operatorCount(contentStreams(file.readAsBytesSync()), 'BT');
+    expect(saved, await texts(const RunFilter(orderNumbers: {5, 12})));
+    expect(saved, lessThan(await texts(const RunFilter())));
+  });
+
   testWidgets('with no run it says so and makes one', (tester) async {
     await app.pump(tester, location: at('simulation/overview'));
     expect(find.text(l10n.simulationNeverRun), findsOneWidget);
@@ -362,6 +500,19 @@ void main() {
     );
     expect(inPage(find.text('62%')), findsOneWidget);
     expect(tester.widget<TextButton>(report).onPressed, isNotNull);
+  });
+
+  testWidgets('with no run and a study that cannot, it offers none', (
+    tester,
+  ) async {
+    await app.removeOrders(app.studies.last);
+    await app.pump(tester, location: at('simulation/overview'));
+    expect(find.text(l10n.simulationNeverRun), findsOneWidget);
+    expect(find.text(l10n.simulationStudiesNotReady(1)), findsOneWidget);
+    expect(
+      find.widgetWithText(OutlinedButton, l10n.simulationRun),
+      findsNothing,
+    );
   });
 }
 

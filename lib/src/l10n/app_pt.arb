@@ -709,6 +709,7 @@
   "simPlanActualLeadTime": "LT real",
   "simPlanLeadTimeEfficiency": "Eficiência",
   "simRunQueuesMixed": "misto",
+  "simRunRulesMixed": "As regras de despacho são mistas.",
   "simRunQueueRow": "{name}: {rule}",
   "@simRunQueueRow": {
     "placeholders": {

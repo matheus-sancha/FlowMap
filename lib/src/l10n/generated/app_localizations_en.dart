@@ -1610,6 +1610,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get simRunQueuesMixed => 'mixed';
 
   @override
+  String get simRunRulesMixed => 'Dispatch rules are mixed.';
+
+  @override
   String simRunQueueRow(String name, String rule) {
     return '$name: $rule';
   }

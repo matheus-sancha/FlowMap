@@ -68,13 +68,13 @@ class RunsMenu extends ConsumerWidget {
             ),
         ],
       );
-      if (action == null) return;
+      // Gone while its menu was open: a first run's end puts another in its place.
+      if (action == null || !context.mounted) return;
 
       final runner = ref.read(simulationRunnerProvider(projectId).notifier);
       if (!action.delete) return runner.show(action.runId);
 
       final run = runs.firstWhere((r) => r.run.id == action.runId);
-      if (!context.mounted) return;
       final confirmed = await confirmAction(
         context,
         title: l10n.confirmDeleteTitle(label(run)),

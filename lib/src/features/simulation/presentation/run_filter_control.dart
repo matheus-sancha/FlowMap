@@ -86,11 +86,12 @@ class _RunFilterControlState extends State<RunFilterControl> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final summary = runFilterSummary(
+    String summary({required bool qualified}) => runFilterSummary(
       l10n,
       widget.run,
       widget.filter,
       Localizations.localeOf(context).toString(),
+      qualified: qualified,
     );
 
     return Row(
@@ -101,9 +102,9 @@ class _RunFilterControlState extends State<RunFilterControl> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _summaryWidth),
             child: Tooltip(
-              message: summary,
+              message: summary(qualified: true),
               child: Text(
-                summary,
+                summary(qualified: false),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -148,12 +149,17 @@ class _RunFilterControlState extends State<RunFilterControl> {
 
 /// What [filter] leaves of [run], in words: the name of what is chosen where one
 /// thing is, and how many where several are.
+///
+/// A study is named with its cell and line (#29) when [qualified], and by its bare
+/// name otherwise: they are two thirds of its length, and would leave no room for
+/// what else is filtered.
 String runFilterSummary(
   AppLocalizations l10n,
   StoredRun run,
   RunFilter filter,
-  String locale,
-) {
+  String locale, {
+  required bool qualified,
+}) {
   if (filter.isWholeRun) return l10n.simFilterNothing;
 
   // Unfiltered, so that every choice has its name here whatever the others are.
@@ -166,15 +172,17 @@ String runFilterSummary(
       };
 
   return [
-    ?chosen(l10n.simFilterStudies, filter.studyIds, names.studies),
+    ?chosen(
+      l10n.simFilterStudies,
+      filter.studyIds,
+      qualified
+          ? names.studies
+          : {for (final study in run.studies) study.studyId: study.name},
+    ),
     ?chosen(l10n.simFilterCells, filter.cellIds, names.cells),
     ?chosen(l10n.simFilterLines, filter.lineIds, names.lines),
     ?chosen(l10n.occupationType, filter.typeIds, names.types),
-    ?chosen(
-      l10n.occupationWorkcenter,
-      filter.workcenterIds,
-      names.workcenters,
-    ),
+    ?chosen(l10n.occupationWorkcenter, filter.workcenterIds, names.workcenters),
     ?chosen(l10n.simFilterProjects, filter.customerProjects, {
       ...names.projects,
       RunFilter.noProject: l10n.simFilterNoProject,
@@ -184,7 +192,8 @@ String runFilterSummary(
       '${l10n.simFilterOrders}: '
           '${(filter.orderNumbers.toList()..sort()).join(', ')}',
     if ((filter.from, filter.to) case (final from?, final to?))
-      _monthSpan(DateFormat.yMMM(locale), from, to),
+      // Not `yMMM`, which is `jul. de 2025` in Portuguese and as long as a study.
+      _monthSpan(DateFormat('MMM y', locale), from, to),
   ].join(', ');
 }
 

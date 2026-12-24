@@ -1474,7 +1474,7 @@ studies through CLD-05 had one each. §7.3's re-model keeps the argument and fix
 stamp read the date plus the queue type **when every workcenter shared one**, and `mixed` otherwise —
 and when it is mixed the Overview and the stamp list each workcenter, because `mixed` alone says
 the run is not one thing without saying what it is. A full breakdown does not fit a menu row or the
-one line above the results, so those two stop at the one word.
+one line above the results, so those two stop at saying that it is, the line in a sentence.
 
 - **One fold, read three times.** `RunQueues` derives both the one-line label and the breakdown from
   the same list of workcenters, so a menu row reading `FIFO` over a header reading `mixed` is not a
@@ -2001,9 +2001,9 @@ sequence evaluation (§6.3), operators allocated vs needed (§7.5), empty-slot c
 Primary ranking: **Occupation** = required ÷ available productive hours per workcenter per period —
 available before any simulation, so the Summary flags constraints from static data alone; > 100 %
 is a hard constraint. After a run, workcenters are also ranked by total queue hours and by share of
-total lead time contributed. The sentence under the squares (§8.1.3) names one bottleneck; the table shows both rankings,
-because their disagreement is itself diagnostic — high queue at a low-occupation workcenter means a
-sequencing problem, not a capacity one.
+total lead time contributed. The sentence under the squares (§8.1.3) names one bottleneck; the table
+shows both rankings, because their disagreement is itself diagnostic — high queue at a low-occupation
+workcenter means a sequencing problem, not a capacity one.
 
 ### 8.1.1 The two rankings, as built
 
@@ -2072,13 +2072,14 @@ precisely so that a part number would mean one part; merging here would undo tha
 **The Overview opens on the share of orders delivered on time, once, and at 1440x900 everything a
 reader comes for is above the fold** (#119). The figure used to be on the page twice, in the banner of
 the finished run and in a card above every tab, in the size of a section title and under a row of
-filters, and it said nothing about how many orders that was. Now, top to bottom: the figure and how many orders were late, a square for
-every order, the bottleneck in a sentence, and six key figures in a row. The tables follow as they were.
-No figure changed: all of them are read off the same `RunMetrics`.
+filters, and it said nothing about how many orders that was. Now, top to bottom: the figure and how
+many orders were late, a square for every order, the bottleneck in a sentence, and six key figures in
+a row. The tables follow as they were. No figure changed: all of them are read off the same
+`RunMetrics`.
 
 - **Late is every order not on time, one that was never delivered included**, as §8.1.1 counts it, so
   the two numbers beside the squares always add up to all orders. How many never came out is the
-  *Delivered* figure's to say, and the card above the tabs says why.
+  *Delivered* figure's to say, and the card under the row above it says why.
 - **One square is one order up to 500 orders.** Beyond that a square stands for `orders / 500`, rounded
   up, and the legend says for how many: more squares than that push the key figures off the screen and
   are too small to tell apart. **Each half is rounded up on its own**, so one late order in two thousand
@@ -2451,8 +2452,8 @@ why finds the cause immediately left of the effects. It cost Float one more colu
   what makes it a statement about the plant as it stands. Actual is Order End minus Order Start, read off the
   outcome rather than stored, so it cannot come from a different subtraction than the tab's average
   lead time. Both are wall-clock from the same instant and in **running days**, so they are directly
-  comparable. Both render through the same formatter the Overview's key figures use for the same two figures,
-  so §17.4's one-kind-of-day rule holds by construction rather than by care.
+  comparable. Both render through the same formatter the Overview's key figures use for the same two
+  figures, so §17.4's one-kind-of-day rule holds by construction rather than by care.
 
   **Theoretical may exceed actual or fall short of it**, and either way round is a real reading —
   see §7.9. This bullet asserted the opposite (*"theoretical can never exceed actual"*) and was one
@@ -3431,8 +3432,11 @@ they do has not changed, only where they are.
 
 - **The words beside the button say what is filtered**, so a narrowed view never looks like the whole
   run: the name where one thing is chosen, the count where several are, *All studies, all parts* where
-  nothing is. A long one is cut at 280 px and is whole in its tooltip. *Clear* stands beside it whenever
-  anything narrows the run, which on arrival is the opening period (§12.8).
+  nothing is. A study goes by its bare name here, since with its cell and line (#29) it left no room
+  for the months after it; the tooltip has both, and all of what is cut. The words are cut at 280 px,
+  and sooner where the row is short of room: **they give way before the row takes a second line**,
+  which pushed the answer down in Spanish and Portuguese for whoever came from a study. *Clear* stands
+  beside them whenever anything narrows the run, which on arrival is the opening period (§12.8).
 - **The panel stays open while filters change** and the page behind it follows each one, because a slice
   is usually found in more than one step. A press beside it or Esc closes it, and Esc gives the focus
   back to the button. _Rejected: a dialog with Apply_, which hides the page it is changing.
@@ -3668,7 +3672,7 @@ until a planner on an en-US machine read `8/10/2026` and had to work out which m
   split, and the Gantt's axis keeps its month names (`Jan 14`): a tick is not a numeric date field,
   and `14/01/2026` under every tick is worse.
 - **Reached through a scope, not a provider read per site.** Almost nothing that renders a date is a
-  consumer — the hover card, the run header and the plan table are plain widgets deep inside painted
+  consumer — the hover card, the run line and the plan table are plain widgets deep inside painted
   or scrolled trees — so one `Consumer` at the root installs `DateStyleScope` and everything below
   reads it the way it reads `Theme`.
 
@@ -4044,10 +4048,11 @@ there, the opening range below ended before that work and hid it.
   three years while work stayed at fifteen months, so the live run's 36 stops held **21 months of open
   capacity and no work** and the slider opened 58 % empty. The stops are unchanged; only the opening
   selection narrows, once per run, and Clear goes to the whole span. The Clear button and the
-  whole-run caveat therefore show on arrival, and so do the months beside *Filter*, which is true: the view *is* narrowed. An aborted run
-  with no order both released and delivered opens on the whole span. _Rejected: stops following the
-  demand_ (unreachable capacity months, the defect the union exists for) and _need dates for the
-  opening range_ (work starts three months before the first need date).
+  whole-run caveat therefore show on arrival, and so do the months beside *Filter*, which is true:
+  the view *is* narrowed. An aborted run with no order both released and delivered opens on the whole
+  span. _Rejected: stops following the demand_ (unreachable capacity months, the defect the union
+  exists for) and _need dates for the opening range_ (work starts three months before the first need
+  date).
 
 _Rejected: day resolution over the span._ ~450 stops in a panel is less than a pixel a day, so
 nobody lands on a chosen date by dragging and the label would have to become the real control.

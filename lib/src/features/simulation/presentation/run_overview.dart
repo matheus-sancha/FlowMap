@@ -49,8 +49,8 @@ class RunOverview extends StatelessWidget {
             // need (§12.1). A reader comparing a filtered count against an
             // unfiltered utilisation would be comparing two different plants.
             //
-            // *Rejected: repeating it on the filter bar* — a note on a bar that
-            // is usually irrelevant is a note people stop reading. It belongs
+            // *Rejected: repeating it beside the Filter button* — a note there
+            // that is usually irrelevant is one people stop reading. It belongs
             // beside the numbers that would be misread.
             if (slice.workcentersAreWholeRun) ...[
               const SizedBox(width: 6),
@@ -353,7 +353,7 @@ class _PartsTable extends StatelessWidget {
   const _PartsTable({required this.slice});
 
   /// **The slice, not the run.** This table read `run.metrics` and so reported
-  /// every part in the project while the headline above it reported the
+  /// every part in the project while the figures above it reported the
   /// filtered ones — a page disagreeing with itself, which is worse than a
   /// filter that does nothing at all (§12.1).
   final FilteredRun slice;
