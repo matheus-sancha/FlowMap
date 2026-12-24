@@ -3958,8 +3958,9 @@ fault reportable only as *"it forgets, sometimes"*.
 
 **One change at a time** (#78). Merging is a read and then a write, and nobody waits for either, so
 two changes asked for together each read the file before the other had written it, and the last one
-put back a file without the first. They queue now, and a read waits its turn too, so it never finds a
-file half written.
+put back a file without the first. They queue now, and the studies pane's read waits its turn too, so
+it never finds a file half written. The window's place and the scale are read once, in `main`
+before the app is drawn, and don't queue.
 
 _Rejected: a session-scoped provider._ It fixes what was reported and nothing more; the `maximized`
 flag next door does not reset every morning and neither should this.
