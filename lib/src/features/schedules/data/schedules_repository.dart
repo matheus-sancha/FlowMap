@@ -4,14 +4,14 @@ import '../../../data/database/database.dart';
 import '../../../data/database/enums.dart';
 import '../../../data/database/staffing_codec.dart';
 import '../../calendar/application/shift_pattern_spec.dart';
-import '../../calendar/application/working_calendar.dart';
 import '../../resources/data/resources_repository.dart';
+import '../application/project_calendars.dart';
 import '../application/takt_schedule.dart';
 import '../application/workcenter_schedule.dart';
 
 /// Takt periods, workcenter schedule periods and calendar exceptions — the
-/// project-scoped numbers — plus the one place they are assembled into a
-/// [WorkingCalendar].
+/// project-scoped numbers — plus the one place their rows become what
+/// [ProjectCalendars] assembles calendars from.
 ///
 /// That assembly is the seam between M1's engine and project data: the engine
 /// knows nothing about projects, and nothing above this line constructs a
@@ -95,16 +95,20 @@ class SchedulesRepository {
                   t.productionLineId.equals(productionLineId),
             ))
             .get();
-    return TaktScheduleSpec([
-      for (final row in rows)
-        TaktPeriodSpec(
-          startDate: row.startDate,
-          endDate: row.endDate,
-          value: row.taktValue,
-          unit: row.taktUnit,
-        ),
-    ]);
+    return taktScheduleOf(rows);
   }
+
+  /// One line's takt rows, as the schedule everything reads.
+  static TaktScheduleSpec taktScheduleOf(Iterable<TaktPeriod> rows) =>
+      TaktScheduleSpec([
+        for (final row in rows)
+          TaktPeriodSpec(
+            startDate: row.startDate,
+            endDate: row.endDate,
+            value: row.taktValue,
+            unit: row.taktUnit,
+          ),
+      ]);
 
   // --- Workcenter schedule periods ----------------------------------------
 
@@ -125,11 +129,14 @@ class SchedulesRepository {
   /// occupation roll-up — one query rather than one per workcenter.
   Stream<List<WorkcenterSchedulePeriod>> watchProjectSchedules(
     String projectId,
-  ) =>
-      (_db.select(_db.workcenterSchedulePeriods)
-            ..where((s) => s.projectId.equals(projectId))
-            ..orderBy([(s) => OrderingTerm(expression: s.startDate)]))
-          .watch();
+  ) => _projectSchedules(projectId).watch();
+
+  SimpleSelectStatement<$WorkcenterSchedulePeriodsTable,
+      WorkcenterSchedulePeriod>
+  _projectSchedules(String projectId) =>
+      _db.select(_db.workcenterSchedulePeriods)
+        ..where((s) => s.projectId.equals(projectId))
+        ..orderBy([(s) => OrderingTerm(expression: s.startDate)]);
 
   Future<String> createWorkcenterSchedulePeriod({
     required String projectId,
@@ -186,18 +193,18 @@ class SchedulesRepository {
     _db.workcenterSchedulePeriods,
   )..where((s) => s.id.equals(id))).go();
 
-  Future<WorkcenterScheduleSpec> loadWorkcenterSchedule(
-    String projectId,
-    String workcenterId,
-  ) async {
-    final rows =
-        await (_db.select(_db.workcenterSchedulePeriods)..where(
-              (s) =>
-                  s.projectId.equals(projectId) &
-                  s.workcenterId.equals(workcenterId),
-            ))
-            .get();
-    return WorkcenterScheduleSpec([for (final row in rows) _toSpec(row)]);
+  /// A project's schedule rows by workcenter, as the schedules calendars walk.
+  static Map<String, WorkcenterScheduleSpec> schedulesByWorkcenter(
+    Iterable<WorkcenterSchedulePeriod> rows,
+  ) {
+    final periods = <String, List<WorkcenterSchedulePeriodSpec>>{};
+    for (final row in rows) {
+      (periods[row.workcenterId] ??= []).add(_toSpec(row));
+    }
+    return {
+      for (final MapEntry(:key, :value) in periods.entries)
+        key: WorkcenterScheduleSpec(value),
+    };
   }
 
   static WorkcenterSchedulePeriodSpec _toSpec(WorkcenterSchedulePeriod row) =>
@@ -286,68 +293,107 @@ class SchedulesRepository {
   Future<void> deleteException(String id) =>
       (_db.delete(_db.calendarExceptions)..where((e) => e.id.equals(id))).go();
 
-  Future<List<ScopedCalendarException>> _loadScopedExceptions(
-    String projectId,
-  ) async {
-    final rows = await (_db.select(
-      _db.calendarExceptions,
-    )..where((e) => e.projectId.equals(projectId))).get();
-    return [
-      for (final row in rows)
-        ScopedCalendarException(
-          date: row.date,
-          kind: row.kind,
-          scope: row.scope,
-          // Back to null at the boundary, so nothing above this line has to
-          // know about the sentinel.
-          scopeId: row.scopeId.isEmpty ? null : row.scopeId,
-          operatorsPerShift: row.operatorsPerShift == null
-              ? null
-              : parseOperatorsPerShift(row.operatorsPerShift),
-        ),
-    ];
-  }
-
   // --- Assembly -----------------------------------------------------------
 
-  /// The calendar for one workcenter in one project.
+  /// The pattern a project works and every exception to it, again each time any
+  /// of it changes.
   ///
-  /// Pulls together the three things the engine needs and nothing else: the
-  /// plant's shift pattern, the workcenter's staffing over time, and the
-  /// project's exceptions narrowed to this workcenter. A line-scoped exception
-  /// reaches a workcenter through its home line, which is the only line the
-  /// resource tree says it belongs to.
-  ///
-  /// Returns null when the project or its pattern has gone missing — a state
-  /// the readiness panel reports rather than one to throw on mid-render.
-  Future<WorkingCalendar?> loadWorkcenterCalendar({
+  /// Null when the pattern has gone missing — a state the readiness panel
+  /// reports rather than one to throw on mid-render.
+  Stream<CalendarRules?> watchCalendarRules({
     required String projectId,
-    required String workcenterId,
+    required String shiftPatternId,
+  }) => _calendarRules(projectId, shiftPatternId).watch().map(_rulesOf);
+
+  /// Every workcenter's hours in one project, in two queries however many
+  /// workcenters there are. Null where [watchCalendarRules] is.
+  Future<ProjectCalendars?> loadProjectCalendars({
+    required String projectId,
+    required String shiftPatternId,
   }) async {
-    final project = await (_db.select(
-      _db.projects,
-    )..where((p) => p.id.equals(projectId))).getSingleOrNull();
-    if (project == null) return null;
-
-    final pattern = await _resources.loadPatternSpec(project.shiftPatternId);
-    if (pattern == null) return null;
-
-    final workcenter = await (_db.select(
-      _db.workcenters,
-    )..where((w) => w.id.equals(workcenterId))).getSingleOrNull();
-    if (workcenter == null) return null;
-
-    final staffing = await loadWorkcenterSchedule(projectId, workcenterId);
-    final scoped = await _loadScopedExceptions(projectId);
-
-    return WorkingCalendar.scheduled(
-      pattern: pattern,
-      staffing: staffing,
-      exceptions: resolveExceptions(
-        scoped,
-        workcenterId: workcenterId,
-        productionLineIds: await _resources.loadWorkcenterLines(workcenterId),
+    final rules = _rulesOf(
+      await _calendarRules(projectId, shiftPatternId).get(),
+    );
+    if (rules == null) return null;
+    return ProjectCalendars(
+      rules: rules,
+      schedules: schedulesByWorkcenter(
+        await _projectSchedules(projectId).get(),
       ),
     );
   }
+
+  /// The pattern, its shifts, the project's exceptions and the workcenters a
+  /// line's exception reaches, as one query.
+  ///
+  /// One, so that all four change together: no calendar is ever built from a new
+  /// pattern and the old one's shifts. The price is a row for every shift of
+  /// every exception, which [_rulesOf] folds back.
+  JoinedSelectStatement<HasResultSet, dynamic> _calendarRules(
+    String projectId,
+    String shiftPatternId,
+  ) =>
+      _db.select(_db.shiftPatterns).join([
+          leftOuterJoin(
+            _db.patternShifts,
+            _db.patternShifts.patternId.equalsExp(_db.shiftPatterns.id),
+          ),
+          leftOuterJoin(
+            _db.calendarExceptions,
+            _db.calendarExceptions.projectId.equals(projectId),
+          ),
+          leftOuterJoin(
+            _db.workcenterLines,
+            _db.workcenterLines.lineId.equalsExp(
+              _db.calendarExceptions.scopeId,
+            ),
+          ),
+        ])
+        ..where(_db.shiftPatterns.id.equals(shiftPatternId))
+        // `scopeId` decides where two lines both say something about a day at a
+        // workcenter they share: the later one wins ([resolveExceptions]).
+        ..orderBy([
+          OrderingTerm(expression: _db.calendarExceptions.date),
+          OrderingTerm(expression: _db.calendarExceptions.scopeId),
+        ]);
+
+  CalendarRules? _rulesOf(List<TypedResult> rows) {
+    if (rows.isEmpty) return null;
+    final shifts = <String, PatternShift>{};
+    final exceptions = <String, ScopedCalendarException>{};
+    final linesByWorkcenter = <String, Set<String>>{};
+    for (final row in rows) {
+      final shift = row.readTableOrNull(_db.patternShifts);
+      if (shift != null) shifts[shift.id] = shift;
+      final exception = row.readTableOrNull(_db.calendarExceptions);
+      if (exception != null) {
+        exceptions[exception.id] ??= _toException(exception);
+      }
+      final link = row.readTableOrNull(_db.workcenterLines);
+      if (link != null) {
+        (linesByWorkcenter[link.workcenterId] ??= {}).add(link.lineId);
+      }
+    }
+    return CalendarRules(
+      pattern: _resources.patternSpecOf(
+        rows.first.readTable(_db.shiftPatterns),
+        shifts.values,
+      ),
+      exceptions: [...exceptions.values],
+      linesByWorkcenter: linesByWorkcenter,
+    );
+  }
+
+  static ScopedCalendarException _toException(CalendarException row) =>
+      ScopedCalendarException(
+        date: row.date,
+        kind: row.kind,
+        scope: row.scope,
+        // Back to null at the boundary, so nothing above this line has to know
+        // about the sentinel.
+        scopeId: row.scopeId.isEmpty ? null : row.scopeId,
+        operatorsPerShift: row.operatorsPerShift == null
+            ? null
+            : parseOperatorsPerShift(row.operatorsPerShift),
+      );
 }

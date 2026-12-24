@@ -592,8 +592,6 @@ class ResourcesRepository {
             ..orderBy([(s) => OrderingTerm(expression: s.position)]))
           .watch();
 
-  /// Assembles the pure value object the calendar engine runs on
-  /// (DESIGN.md §4). The one place database rows become calendar input.
   Future<ShiftPatternSpec?> loadPatternSpec(String patternId) async {
     final pattern = await (_db.select(
       _db.shiftPatterns,
@@ -604,22 +602,29 @@ class ResourcesRepository {
               ..where((s) => s.patternId.equals(patternId))
               ..orderBy([(s) => OrderingTerm(expression: s.position)]))
             .get();
-    return ShiftPatternSpec(
-      name: pattern.name,
-      cycleType: pattern.cycleType,
-      workingWeekdays: pattern.workingWeekdays,
-      shifts: [
-        for (final shift in shifts)
-          ShiftWindow(
-            label: shift.label,
-            position: shift.position,
-            startMinute: shift.startMinute,
-            endMinute: shift.endMinute,
-            breakSeconds: shift.breakSeconds,
-          ),
-      ],
-    );
+    return patternSpecOf(pattern, shifts);
   }
+
+  /// Assembles the pure value object the calendar engine runs on
+  /// (DESIGN.md §4). The one place a pattern's rows become calendar input.
+  ShiftPatternSpec patternSpecOf(
+    ShiftPattern pattern,
+    Iterable<PatternShift> shifts,
+  ) => ShiftPatternSpec(
+    name: pattern.name,
+    cycleType: pattern.cycleType,
+    workingWeekdays: pattern.workingWeekdays,
+    shifts: [
+      for (final shift in shifts)
+        ShiftWindow(
+          label: shift.label,
+          position: shift.position,
+          startMinute: shift.startMinute,
+          endMinute: shift.endMinute,
+          breakSeconds: shift.breakSeconds,
+        ),
+    ],
+  );
 
   Future<String> createShiftPattern({
     required String name,

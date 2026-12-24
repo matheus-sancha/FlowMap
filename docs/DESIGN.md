@@ -854,7 +854,8 @@ right the whole time — `flowViewProvider` has always watched the workcenters, 
 membership and the types — so what this produced was **two surfaces reading one plant and disagreeing
 about it**, which is the failure §12.6 names from the other direction. The watch is deliberately not
 a gate: a project still loading is `assembleRun`'s own empty case, and returning early on it would
-blank the readiness panel while the stream warms up.
+blank the readiness panel while the stream warms up. **#73 found one more on the list**: the project's
+queues, so a rule or a capacity set on the map waited for some other edit before a run used it.
 
 **A pool step is in no group.** Its members are interchangeable and it is one target with one queue
 (§3.1), so *"the first workcenter and the last of the same type in the sequence"* names nothing
@@ -3272,8 +3273,7 @@ already; it now stays fitted.
   the same reason the arrow kinds moved there (§5.2): it can then be asserted without pumping a
   frame, and it is worth asserting, because one of its clauses is a **loop guard**. Fitting calls
   `setState`, which rebuilds, which asks again; at an unchanged size the answer has to be no, or the
-  canvas fits forever and the app hangs rather than merely misdraws. Nothing in the suite mounts the
-  canvas, so that is the one failure a test could not otherwise see.
+  canvas fits forever and the app hangs rather than merely misdraws.
 - The sidebar is an `AnimatedSize` over 160 ms, so the refit runs at each width along the way and
   the map follows the pane rather than snapping after it.
 
@@ -4214,9 +4214,10 @@ open time within ten years — the simulation's abort guard (§7.8) depends on t
 Schema v2 (migrated in place on an existing v1 install), the project layer, the study workspace,
 both schedule editors, the VSM canvas and PDF export. 144 tests.
 
-The seam that joins M1 to project data is `SchedulesRepository.loadWorkcenterCalendar` — the only
-place a `WorkingCalendar` is constructed outside a test. It pulls the plant's shift pattern, the
-workcenter's staffing over time, and the project's exceptions narrowed to that workcenter.
+The seam that joins M1 to project data is `ProjectCalendars` — the only place a `WorkingCalendar` is
+constructed outside a test. It joins the plant's shift pattern, the workcenter's staffing over time,
+and the project's exceptions narrowed to that workcenter. (Shipped as one read of the database per
+workcenter; §16.25 reads the project's once.)
 
 Decisions taken while building it:
 
@@ -5052,6 +5053,77 @@ two apart — run `e0d93a45` stored `fifo` on all 15 lanes while the project hel
 untyped. That was invisible while the column was write-only; v27 made it the Gantt's caption, so
 seven lanes drew `FIFO · CEU27` on a run whose map drew `Queue · CEU27`. **Found by driving, not by
 the suite**, and recorded in `DRIVE-queue.md`.
+
+### 16.25 One edit, one box (#73)
+
+**An edit to one step used to load the plant again.** The map was built by a provider that watched the
+study and then, for each workcenter, read its calendar and its schedule from the database, six queries
+or more a workcenter. So every edit read all of them, threw away every day the calendars had already
+walked, and showed a spinner while it did, which took the canvas down and lost the zoom. The run was
+assembled the same way beside it.
+
+**The map now loads nothing.** `flowViewProvider` is computed, at once, from providers that are already
+loaded. Two things follow. An input reaches the map because the map is drawn *from* it, so there is no
+list of things to remember to watch, which is the list §6.2.1 records as having been short. And an
+input that has not changed costs nothing.
+
+| what the map is drawn from | what holds it |
+|---|---|
+| the study, its ends, its steps and their order | `studyProvider`, `flowNodesProvider` |
+| hours: the pattern and its shifts, exceptions, lines, staffing, availability, rework | `projectCalendarsProvider` |
+| machines, types, pools and who is in them | the plant's own providers |
+| the takt | `taktPeriodsProvider` |
+| queues: rule, capacity, stock | `projectQueuesProvider` |
+| process times, orders, the part, the batch | `flowDemandProvider` |
+| the period and what is being shown | held in memory, per study |
+
+**A project's hours are two queries**, however many workcenters it has: one for the pattern, its shifts,
+the exceptions and the lines those reach workcenters through, and one for the schedules. The first is a
+single join so that the four change together: read apart, a new pattern would for a moment be drawn
+with the old one's shifts. `ProjectCalendars` is kept until an hour changes, and the run is handed the
+same one. It is keyed by the project **and** its pattern, so a project moved to another pattern waits
+for it rather than showing the old hours.
+
+This closed a hole. Nothing watched which lines a workcenter is under, so moving one off a line that was
+shut for a week left it shut on the map until something else was edited.
+
+**Each part of the canvas watches what it draws.** The canvas watches `FlowShape`, which is where
+everything goes and none of the figures; a box watches its step, a queue its queue, a rung its label. One
+step's edit redraws its box, its rung and the footer. Two rules keep that honest:
+
+- **`FlowStepView` and `FlowQueueView` compare every field.** One left out is a figure that stays on
+  screen after it stopped being true, so a test reads the constructor and fails for a field that the
+  comparison is not tried on.
+- **`FlowShape` does not carry the figures at all**, rather than carrying them and leaving them out of its
+  comparison. A canvas that keeps an equal shape is keeping an old one.
+
+**A stream speaks only for its own change.** Drift runs a query again when its *table* is written, and an
+edit to a step also stamps its study's `updated_at`, which nothing shows. So one edit arrived twice, and
+arrived at every other study in the run. The study, step and process-time streams now drop a result
+equal to the last, the study's with the stamp ignored.
+
+Measured on the shipped example and on a generated plant of 60 workcenters, 6 studies of 60 steps, 104
+schedule periods each and 400 exceptions; the median of nine edits, in a debug build:
+
+| time to the map being right again, and queries | before | after |
+|---|---|---|
+| example, a process time | 32 ms, 74 | 10 ms, 1 |
+| example, a step's setup | 25 ms, 76 | 10 ms, 3 |
+| example, an availability | 25 ms, 74 | 13 ms, 1 |
+| example with the run assembled beside it, a process time | 124 ms, 652 | 9 ms, 27 |
+| example with the run assembled beside it, a step's setup | 118 ms, 920 | 9 ms, 30 |
+| generated plant, a process time | 772 ms, 426 | 77 ms, 1 |
+| generated plant, a step's setup | 1,158 ms, 853 | 64 ms, 3 |
+| generated plant, an availability | 765 ms, 426 | 202 ms, 1 |
+
+No figure moved: every month, quarter and year of the example's three studies, under every part, the mix
+and the flow equivalent, was drawn by the old build and this one and compared whole, 1,911 maps, with
+the Summary, the assembled run and its result. So were 2,646 maps of three generated plants.
+
+_Rejected: keeping the map's own reads and caching each workcenter's calendar._ It keeps the list of what
+to forget, and that list being short is the failure this is about.
+_Rejected: one provider a workcenter._ Fifty subscriptions to say what two say, and each would still wait
+on the project's exceptions.
 
 ## 17. Done between M2 and M3
 

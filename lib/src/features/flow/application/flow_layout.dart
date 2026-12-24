@@ -10,6 +10,7 @@ library;
 
 import 'dart:ui' show Offset, Rect, Size;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
 import 'flow_view.dart';
@@ -238,6 +239,70 @@ class FlowLayout {
 
   /// The vertical centre line the connecting arrows run along.
   double get spineY => FlowMetrics.marginTop + FlowMetrics.nodeHeight / 2;
+}
+
+/// Where everything on the map goes, and none of the figures standing there.
+///
+/// **What the canvas watches** (DESIGN.md §16.25). A figure moves no box, so two
+/// maps that differ only in their figures have equal shapes and the canvas is left
+/// as it is; each box, queue and rung watches its own. The figures are not here at
+/// all, rather than only left out of the comparison: a canvas that keeps an equal
+/// shape is keeping an old one, and would be drawing old figures from it.
+class FlowShape {
+  FlowShape(FlowLayout layout)
+    : supplier = layout.supplier,
+      customer = layout.customer,
+      inboundStock = layout.inboundStock?.rect,
+      outboundStock = layout.outboundStock?.rect,
+      nodes = [
+        for (final placed in layout.nodes)
+          (
+            id: placed.view.id,
+            position: placed.view.position,
+            rect: placed.rect,
+          ),
+      ],
+      connections = [
+        for (final link in layout.connections)
+          (
+            from: link.from,
+            to: link.to,
+            kind: link.kind,
+            hasQueue: link.queue != null,
+          ),
+      ],
+      insertionPoints = layout.insertionPoints,
+      ladder = [for (final rung in layout.ladder) rung.rect],
+      size = layout.size,
+      spineY = layout.spineY;
+
+  final Rect supplier;
+  final Rect customer;
+  final Rect? inboundStock;
+  final Rect? outboundStock;
+  final List<({String id, int position, Rect rect})> nodes;
+  final List<({Offset from, Offset to, FlowConnectionKind kind, bool hasQueue})>
+  connections;
+  final List<InsertionPoint> insertionPoints;
+  final List<Rect> ladder;
+  final Size size;
+  final double spineY;
+
+  /// Everything else follows from these: the boxes and links run from one end to
+  /// the other, and the ladder has a rung for each and for the two end piles.
+  List<Object?> get _decides => [
+    inboundStock,
+    outboundStock,
+    ...nodes,
+    ...connections,
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is FlowShape && listEquals(other._decides, _decides);
+
+  @override
+  int get hashCode => Object.hashAll(_decides);
 }
 
 /// Lays [view] out left to right.

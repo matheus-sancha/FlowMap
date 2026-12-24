@@ -7,6 +7,8 @@
 /// (DESIGN.md §5.4).
 library;
 
+import 'package:flutter/foundation.dart' show listEquals;
+
 import '../../../common/period_granularity.dart';
 import '../../../data/database/database.dart';
 import '../../../data/database/enums.dart';
@@ -313,6 +315,26 @@ class FlowQueueView {
       isCalendarWait || referenceWorkingDay == Duration.zero
       ? null
       : referenceWorkingDay;
+
+  /// Every field, as [FlowStepView] compares itself.
+  List<Object?> get _fields => [
+    targetId,
+    targetName,
+    rule,
+    capacity,
+    wait,
+    quantity,
+    unit,
+    isCalendarWait,
+    referenceWorkingDay,
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is FlowQueueView && listEquals(other._fields, _fields);
+
+  @override
+  int get hashCode => Object.hashAll(_fields);
 }
 
 /// Which end of the flow a stock observation stands at.
@@ -662,6 +684,46 @@ class FlowStepView {
     final day = referenceWorkingDay ?? const Duration(hours: 24);
     return day.inSeconds == 0 ? 0 : ladderTime.inSeconds / day.inSeconds;
   }
+
+  /// Every field, because a box is redrawn only when its step has changed
+  /// (DESIGN.md §16.25): one left out here is a figure that stays on screen after
+  /// it stopped being true.
+  ///
+  /// The two lists are spread, since a list equals only itself.
+  List<Object?> get _fields => [
+    node,
+    queue,
+    title,
+    typeName,
+    poolMemberCount,
+    dataSource,
+    processTime,
+    measuredProcessTime,
+    standing,
+    equivalentProcessTime,
+    usesLocalEquivalent,
+    changeover,
+    samePartFraction,
+    openPerWorkingDay,
+    productivePerWorkingDay,
+    openInPeriod,
+    capacityInPeriod,
+    labourPaced,
+    crewInPeriod,
+    operatorsAllocated,
+    availability,
+    rework,
+    scheduleCarriedForward,
+    ...problems,
+    ...operatorsPerShift,
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is FlowStepView && listEquals(other._fields, _fields);
+
+  @override
+  int get hashCode => Object.hashAll(_fields);
 }
 
 /// The whole map for one study at one moment.
@@ -756,6 +818,10 @@ class FlowView {
   final bool taktCarriedForward;
 
   Iterable<FlowStepView> get steps => nodes;
+
+  /// The step drawn for [nodeId], or null once the flow no longer has it.
+  FlowStepView? stepAt(String nodeId) =>
+      nodes.where((step) => step.id == nodeId).firstOrNull;
 
   /// The work of one order of [batchSize] pieces at each step, by node id, for a
   /// part that takes [perPiece] of them — balanced where the step shares its work

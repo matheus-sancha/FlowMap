@@ -233,8 +233,13 @@ class _ProjectWorkspaceScreenState
               // but it puts the reason a button is disabled one click from the
               // button, which is the exact fault §12.1 recorded when the panel
               // sat on a tab the reader was not looking at.
-              ReadinessStrip(
-                input: ref.watch(simRunInputProvider(project.id)).value,
+              //
+              // It watches the run by itself, because an edit to a step
+              // assembles the run again and the map is under this same build.
+              Consumer(
+                builder: (context, ref, _) => ReadinessStrip(
+                  input: ref.watch(simRunInputProvider(project.id)).value,
+                ),
               ),
               // Above the tabs and across the full width, so it pushes the
               // workspace down rather than covering any part of it.
