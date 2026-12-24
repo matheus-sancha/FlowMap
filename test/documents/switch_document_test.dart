@@ -160,7 +160,11 @@ void main() {
     await pc.waiting;
     // B is loaded over A's tables while its lock settles, and then the lock
     // turns out to be somebody else's.
-    while (!(await projectNames()).contains('Plan Q2')) {}
+    for (var i = 0; i < 100; i++) {
+      if ((await projectNames()).contains('Plan Q2')) break;
+      await pumpEventQueue();
+    }
+    expect(await projectNames(), ['Plan Q2']);
     final bobs = LockHolder(
       user: 'bob',
       machine: 'PC-2',

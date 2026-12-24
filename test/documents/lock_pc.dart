@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flowmap/src/features/documents/data/document_lock.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 /// One of the computers sharing a folder. What it does to a lock file happens
 /// when the test says so, and so do its waits, so two of them can be made to
@@ -39,8 +40,9 @@ class LockPc {
     await held.go.future;
   }
 
-  /// Completes once this computer is waiting for a lock to settle.
-  Future<void> get waiting => _waiting.future;
+  /// Completes once this computer is waiting for a lock to settle, and has done
+  /// whatever it does without waiting for that.
+  Future<void> get waiting => _waiting.future.then((_) => pumpEventQueue());
 
   /// Ends that wait, once it has begun.
   Future<void> settles() async {
@@ -80,7 +82,8 @@ class LockPc {
   );
 }
 
-/// The lock's file as one [LockPc] reaches it.
+/// The lock's file as one [LockPc] reaches it. Each step is over at once when
+/// it comes, so that what happens next is never up to the disk.
 class _SteppedLock implements File {
   _SteppedLock(this._file, this._pc);
 
@@ -91,7 +94,7 @@ class _SteppedLock implements File {
   String get path => _file.path;
 
   @override
-  Future<bool> exists() => _file.exists();
+  Future<bool> exists() async => _file.existsSync();
 
   @override
   bool existsSync() => _file.existsSync();
@@ -99,16 +102,17 @@ class _SteppedLock implements File {
   @override
   Future<String> readAsString({Encoding encoding = utf8}) async {
     await _pc._step('read');
-    return _file.readAsString(encoding: encoding);
+    return _file.readAsStringSync(encoding: encoding);
   }
 
   @override
   Future<File> create({bool recursive = false, bool exclusive = false}) async {
     await _pc._step('create');
-    return _file.create(
+    _file.createSync(
       recursive: recursive,
       exclusive: exclusive && _pc.createsExclusively,
     );
+    return this;
   }
 
   @override
@@ -119,14 +123,16 @@ class _SteppedLock implements File {
     bool flush = false,
   }) async {
     await _pc._step('write');
-    return _file.writeAsString(contents, flush: flush);
+    _file.writeAsStringSync(contents, flush: flush);
+    return this;
   }
 
   @override
   Future<FileSystemEntity> delete({bool recursive = false}) async {
     _pc.deletes++;
     await _pc._step('delete');
-    return _file.delete();
+    _file.deleteSync();
+    return this;
   }
 
   @override
