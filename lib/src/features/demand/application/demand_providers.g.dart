@@ -53,7 +53,7 @@ final class DemandRepositoryProvider
   }
 }
 
-String _$demandRepositoryHash() => r'd82f4c36da777c6dbf94c6b890849c40d991b336';
+String _$demandRepositoryHash() => r'4c6208b6a9e9f40febfc32913c1ecebcb7450b07';
 
 /// The part whose numbers the map shows under [FlowDataSource.singlePart].
 ///

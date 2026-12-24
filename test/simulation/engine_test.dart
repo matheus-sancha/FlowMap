@@ -156,6 +156,38 @@ void main() {
 
   final aug1 = DateTime(2026, 8, 1);
 
+  /// One order in a study of its own, reaching the first of [nodes] [after]
+  /// hours into 1 August: its need date is past, so it starts when its material
+  /// lands (§7.8). What it takes for several orders to arrive at one instant.
+  SimStudy single(
+    String id,
+    List<SimStep> nodes, {
+    required List<int> hours,
+    int needDay = 30,
+    int after = 0,
+    int batch = 1,
+    int sequence = 0,
+  }) => study(
+    id: id,
+    nodes: nodes,
+    parts: {
+      id: part(id, {
+        for (final (i, node) in nodes.indexed)
+          node.demandKey: Duration(hours: hours[i]),
+      }),
+    },
+    orders: [
+      SimOrder(
+        id: id,
+        sequence: sequence,
+        partId: id,
+        batchSize: batch,
+        needDate: DateTime(2026, 6, needDay),
+        materialDate: aug1.add(Duration(hours: after)),
+      ),
+    ],
+  );
+
   SimTaktPeriod taktPeriod(
     DateTime from,
     DateTime to,
@@ -316,9 +348,9 @@ void main() {
                 title: 'W',
                 candidates: const ['W'],
                 demandKey: 'W',
-                balancedProcessTimes: {
-                  early: const {'p1': Duration(hours: 6)},
-                  late: const {'p1': Duration.zero},
+                balancedWork: {
+                  early: const {(partId: 'p1', batchSize: 1): Duration(hours: 6)},
+                  late: const {(partId: 'p1', batchSize: 1): Duration.zero},
                 },
               ),
               step(1, ['X']),
@@ -394,9 +426,9 @@ void main() {
       title: 'W',
       candidates: const ['W'],
       demandKey: 'W',
-      balancedProcessTimes: {
-        early: const {'p1': Duration(hours: 6)},
-        late: const {'p1': Duration(hours: 3)},
+      balancedWork: {
+        early: const {(partId: 'p1', batchSize: 1): Duration(hours: 6)},
+        late: const {(partId: 'p1', batchSize: 1): Duration(hours: 3)},
       },
     );
 
@@ -610,6 +642,48 @@ void main() {
       expect(result.steps.single.occupied, const Duration(hours: 10));
     });
 
+    test('an order of no pieces stops the run instead of being delivered', () {
+      // No screen stores one, but a project file changed outside the app can.
+      // No pieces are no work, and an order with no work anywhere passes every
+      // step and is delivered the moment it opens: a plausible wrong answer.
+      for (final batch in [0, -1]) {
+        final lot = (partId: 'p1', batchSize: batch);
+        final measured = step(0, ['W']);
+        // Where like machines share the work, the share is found and is zero.
+        final shared = measured.withBalance({
+          (value: 3, unit: TaktUnit.hours): {lot: Duration.zero},
+        });
+        for (final node in [measured, shared]) {
+          expect(
+            () => runSimulation(
+              studies: [
+                study(
+                  nodes: [node],
+                  parts: {
+                    'p1': part('p1', {'W': const Duration(hours: 1)}),
+                  },
+                  orders: [order(0, 'p1', batch: batch)],
+                  taktPeriods: [
+                    taktPeriod(
+                      aug1,
+                      DateTime(2027),
+                      3,
+                      const Duration(hours: 3),
+                    ),
+                  ],
+                ),
+              ],
+              workcenters: {'W': workcenter('W')},
+              start: aug1,
+            ),
+            throwsA(
+              isA<ArgumentError>().having((e) => e.name, 'name', 'batchSize'),
+            ),
+          );
+        }
+      }
+    });
+
     test('busy time over open time is utilization (§8.3)', () {
       final result = runSimulation(
         studies: [
@@ -814,6 +888,86 @@ void main() {
       expect(
         result.lanes.map((l) => (l.nodeId, l.studyId, l.position)),
         [('SHARED', 'first', 3), ('A', 'second', 0)],
+      );
+    });
+
+    /// Two workcenters finish an order for C while its lane, which holds one, is
+    /// full. C takes the next one from it at 10:00 and at 20:00.
+    ///
+    /// Returns who got the room, and how long each had been blocked.
+    Map<String, Duration> blockedOnC(
+      List<String> workcenters, {
+      required int a,
+      required int b,
+      int aStarts = 0,
+    }) {
+      SimStep toC(int position) => step(position, ['C'], capacity: 1);
+      final result = runSimulation(
+        studies: [
+          single('running', [toC(0)], hours: [10]),
+          single('standing', [toC(0)], hours: [10], after: 1),
+          single(
+            'from A',
+            [step(0, ['A']), toC(1)],
+            hours: [a, 10],
+            after: aStarts,
+          ),
+          single('from B', [step(0, ['B']), toC(1)], hours: [b, 10]),
+        ],
+        workcenters: {for (final id in workcenters) id: workcenter(id)},
+      );
+      final atC = result.steps.where((s) => s.workcenterId == 'C').skip(2);
+      return {
+        for (final next in atC)
+          next.orderId: result.steps
+              .singleWhere(
+                (s) => s.orderId == next.orderId && s.workcenterId != 'C',
+              )
+              .blocked,
+      };
+    }
+
+    test('room goes to whoever has been blocked longest', () {
+      // A is first by name and first in the plant, and B has waited an hour more.
+      final result = blockedOnC(['A', 'B', 'C'], a: 3, b: 2);
+      expect(result.keys, ['from B', 'from A']);
+      // Each the moment C took the order that was in the way.
+      expect(result['from B'], const Duration(hours: 8));
+      expect(result['from A'], const Duration(hours: 17));
+    });
+
+    test('and between two blocked together, by workcenter', () {
+      // Whichever way round the plant was loaded, and though B's order was
+      // started first (§4.4).
+      for (final plant in [
+        ['A', 'B', 'C'],
+        ['C', 'B', 'A'],
+      ]) {
+        final result = blockedOnC(plant, a: 1, aStarts: 1, b: 2);
+        expect(result.keys, ['from A', 'from B']);
+      }
+    });
+
+    test('what is left standing is reported in the order it queued', () {
+      // Across lanes, and whatever a lane's own rule would serve first.
+      SimStep a() => step(0, ['A']);
+      SimStep b() => step(0, ['B'], rule: DispatchRule.lifo);
+      final result = runSimulation(
+        studies: [
+          single('at A', [a()], hours: [50]),
+          single('at B', [b()], hours: [50]),
+          single('fourth', [b()], hours: [1], after: 4),
+          single('second', [a()], hours: [1], after: 2),
+          single('first', [b()], hours: [1], after: 1),
+          single('third', [b()], hours: [1], after: 3),
+        ],
+        workcenters: {'A': workcenter('A'), 'B': workcenter('B')},
+        guard: aug1.add(const Duration(hours: 10)),
+      );
+
+      expect(
+        [for (final visit in result.openLaneVisits) visit.orderId],
+        ['first', 'second', 'third', 'fourth'],
       );
     });
 
@@ -1315,54 +1469,159 @@ void main() {
       expect(charged, hasLength(3));
     });
 
-    test('availability no longer derates the setup (§6.1)', () {
-      SimRunResult at(double availability) => runSimulation(
-        studies: [
-          study(
-            nodes: [
-              step(0, ['W'], changeover: const Duration(hours: 1)),
-            ],
-            parts: {
-              'p1': part('p1', {'W': const Duration(hours: 1)}),
-            },
-            orders: [order(0, 'p1')],
+    test('a setup and the work share the hours the machine can be used', () {
+      // The case Matheus was shown (#70). Down 20 % of the time, a ten-hour day
+      // is eight usable hours. An hour of setup and eight of work are nine of
+      // them: all of Monday and one of Tuesday's, and a usable hour takes an
+      // hour and a quarter of the clock.
+      final tenFromEight = ShiftPatternSpec(
+        name: 'Ten from eight',
+        cycleType: ShiftCycleType.fixedWeekly,
+        workingWeekdays: ShiftPatternSpec.weekdayMask([1, 2, 3, 4, 5]),
+        shifts: const [
+          ShiftWindow(
+            label: 'Day',
+            position: 0,
+            startMinute: 8 * 60,
+            endMinute: 18 * 60,
+            breakSeconds: 0,
           ),
         ],
-        workcenters: {'W': workcenter('W', availability: availability)},
-        start: aug1,
       );
-
-      // A setup typed in literal time is exactly that long however bad the
-      // workcenter's uptime. Before v17 this was `changeover ÷ availability`, so
-      // the same hour occupied 2 h at 50 % — the loss counted twice once `days`
-      // started meaning a productive day, which has availability already taken
-      // out of it.
-      expect(at(1).steps.single.changeoverSeconds, 3600);
-      expect(at(0.5).steps.single.changeoverSeconds, 3600);
-
-      // The part's own work is still derated, which is the half §4.4 owns: one
-      // hour of work at 50 % occupies two, and the setup adds its literal hour.
-      expect(at(0.5).steps.single.occupied, const Duration(hours: 3));
-    });
-
-    test('it holds the whole crew where the operators set the pace (§7.5)', () {
-      SimOrderStep at({required bool labourPaced}) => runSimulation(
+      final result = runSimulation(
         studies: [
           study(
             nodes: [
               step(0, ['W'], changeover: const Duration(hours: 1)),
             ],
             parts: {
-              'p1': part('p1', {'W': const Duration(hours: 6)}),
+              'p1': part('p1', {'W': const Duration(hours: 8)}),
             },
             orders: [order(0, 'p1')],
           ),
         ],
         workcenters: {
-          'W': workcenter('W', crew: 3, labourPaced: labourPaced),
+          'W': workcenter('W', pattern: tenFromEight, availability: 0.8),
         },
+        // A Monday.
+        start: DateTime(2026, 8, 3, 8),
+      );
+
+      expect(result.steps.single.processEnd, DateTime(2026, 8, 4, 9, 15));
+      expect(
+        result.busyByWorkcenter['W'],
+        const Duration(hours: 11, minutes: 15),
+      );
+      // Stored on the open clock, as the work beside it is, so the two add up to
+      // the time the machine was held.
+      expect(result.steps.single.changeoverSeconds, 75 * 60);
+      expect(result.steps.single.processSeconds, 10 * 3600);
+    });
+
+    test('a teardown and a repeat are usable hours too', () {
+      final result = runSimulation(
+        studies: [
+          study(
+            nodes: [
+              step(
+                0,
+                ['W'],
+                changeover: const Duration(hours: 1),
+                teardown: const Duration(hours: 2),
+                samePartFraction: 0.5,
+              ),
+            ],
+            parts: {
+              'p1': part('p1', {'W': const Duration(hours: 1)}),
+              'p2': part('p2', {'W': const Duration(hours: 1)}),
+            },
+            orders: [order(0, 'p1'), order(1, 'p2'), order(2, 'p2')],
+          ),
+        ],
+        workcenters: {'W': workcenter('W', availability: 0.5)},
         start: aug1,
-      ).steps.single;
+      );
+
+      // One hour, then three, then half of three, each twice as long on the
+      // clock of a machine that is down half the time.
+      expect(
+        [for (final s in result.steps) s.changeoverSeconds! / 3600],
+        [2, 6, 3],
+      );
+    });
+
+    test('it costs the availability of the day it starts', () {
+      final schedule = WorkcenterScheduleSpec([
+        for (final (from, to, availability) in [(1, 9, 1.0), (10, 31, 0.5)])
+          WorkcenterSchedulePeriodSpec(
+            startDate: DateTime(2026, 8, from),
+            endDate: DateTime(2026, 8, to),
+            operatorsPerShift: const [1],
+            availability: availability,
+          ),
+      ]);
+      final result = runSimulation(
+        studies: [
+          study(
+            nodes: [
+              step(0, ['W'], changeover: const Duration(hours: 1)),
+            ],
+            parts: {
+              'p1': part('p1', {'W': const Duration(hours: 2)}),
+              'p2': part('p2', {'W': const Duration(hours: 2)}),
+            },
+            orders: [
+              // Begun an hour before the 10th and held to the rate of the 9th.
+              order(0, 'p1', material: DateTime(2026, 8, 9, 23)),
+              order(1, 'p2'),
+            ],
+            release: const Duration(hours: 1),
+          ),
+        ],
+        workcenters: {
+          'W': SimWorkcenter(
+            id: 'W',
+            name: 'W',
+            calendar: WorkingCalendar.scheduled(
+              pattern: always,
+              staffing: schedule,
+            ),
+            schedule: schedule,
+          ),
+        },
+        start: DateTime(2026, 8, 9, 23),
+      );
+
+      expect(result.steps.first.processEnd, DateTime(2026, 8, 10, 2));
+      expect(result.steps.first.changeoverSeconds, 3600);
+      expect(result.steps.last.changeoverSeconds, 2 * 3600);
+      expect(result.steps.last.processEnd, DateTime(2026, 8, 10, 8));
+    });
+
+    test('it holds the whole crew where the operators set the pace (§7.5)', () {
+      SimOrderStep at({required bool labourPaced, double availability = 1}) =>
+          runSimulation(
+            studies: [
+              study(
+                nodes: [
+                  step(0, ['W'], changeover: const Duration(hours: 1)),
+                ],
+                parts: {
+                  'p1': part('p1', {'W': const Duration(hours: 6)}),
+                },
+                orders: [order(0, 'p1')],
+              ),
+            ],
+            workcenters: {
+              'W': workcenter(
+                'W',
+                crew: 3,
+                labourPaced: labourPaced,
+                availability: availability,
+              ),
+            },
+            start: aug1,
+          ).steps.single;
 
       // On the clock the setup is the hour that was typed, whoever is there: one
       // hour of it, then six hours of work between three people.
@@ -1373,10 +1632,61 @@ void main() {
       expect(bench.changeoverSeconds, 3 * 3600);
       expect(bench.changeoverSeconds! + bench.processSeconds!, 9 * 3600);
 
+      // Usable half the time, it is held twice as long, all three of them.
+      final half = at(labourPaced: true, availability: 0.5);
+      expect(half.occupied, const Duration(hours: 6));
+      expect(half.changeoverSeconds, 6 * 3600);
+      expect(half.processSeconds, 12 * 3600);
+
       // A machine's crew only opens the shift, so there is nothing to multiply.
       final machine = at(labourPaced: false);
       expect(machine.occupied, const Duration(hours: 7));
       expect(machine.changeoverSeconds, 3600);
+    });
+
+    test('a setup of one day is one day of the calendar, whatever is lost', () {
+      // **Counted once.** `1 day` is this workcenter's productive day, eight
+      // usable hours of ten, and eight usable hours are what a day of this
+      // calendar gives. Charged against the open day as well it would read a day
+      // and a quarter.
+      for (final availability in [1.0, 0.8, 0.74, 0.4]) {
+        final result = runSimulation(
+          studies: [
+            study(
+              nodes: [
+                SimStep(
+                  id: 'node-0',
+                  position: 0,
+                  title: 'W',
+                  candidates: const ['W'],
+                  demandKey: 'W',
+                  queue: const SimQueue(targetId: 'W'),
+                  setupValue: 1,
+                  setupUnit: TaktUnit.days,
+                ),
+              ],
+              parts: {
+                'p1': part('p1', {'W': const Duration(hours: 1)}),
+              },
+              orders: [order(0, 'p1')],
+            ),
+          ],
+          workcenters: {
+            'W': workcenter(
+              'W',
+              pattern: weekdayTen,
+              availability: availability,
+            ),
+          },
+          start: DateTime(2026, 8, 3, 6),
+        );
+
+        expect(
+          result.steps.single.changeoverSeconds,
+          closeTo(10 * 3600, 1),
+          reason: '$availability',
+        );
+      }
     });
 
     test('a setup in days is that server’s productive day', () {
@@ -1560,6 +1870,207 @@ void main() {
       expect(secondPart(contend(DispatchRule.shortestProcessing)), 'o2');
     });
 
+    test('LIFO takes the last to arrive', () {
+      expect(secondPart(contend(DispatchRule.lifo)), 'o2');
+    });
+
+    test('a long queue comes out in its lane’s order, first to last', () {
+      // Due in a scrambled order, so nothing about arriving helps.
+      final days = [for (var i = 0; i < 25; i++) (i * 7) % 25 + 1];
+      final result = runSimulation(
+        studies: [
+          study(
+            nodes: [
+              step(0, ['W'], rule: DispatchRule.earliestDueDate),
+            ],
+            parts: {
+              'p1': part('p1', {'W': const Duration(hours: 30)}),
+            },
+            orders: [
+              order(0, 'p1'),
+              for (var i = 0; i < days.length; i++)
+                order(i + 1, 'p1', needDay: days[i]),
+            ],
+            release: const Duration(hours: 1),
+          ),
+        ],
+        workcenters: {'W': workcenter('W')},
+        start: aug1,
+        guard: DateTime(2027),
+      );
+
+      final due = {
+        for (var i = 0; i < days.length; i++) 'o${i + 1}': days[i],
+      };
+      expect(
+        [for (final s in result.steps.skip(1)) due[s.orderId]],
+        [for (var day = 1; day <= 25; day++) day],
+      );
+    });
+
+    test('SPT goes by the whole batch, not the piece', () {
+      final spt = step(0, ['W'], rule: DispatchRule.shortestProcessing);
+      final result = runSimulation(
+        studies: [
+          single('five of 1h', [spt], hours: [1], batch: 5),
+          single('one of 2h', [spt], hours: [2]),
+        ],
+        workcenters: {'W': workcenter('W')},
+      );
+      expect(
+        [for (final s in result.steps) s.orderId],
+        ['one of 2h', 'five of 1h'],
+      );
+    });
+
+    for (final rule in DispatchRule.values) {
+      test('what ${rule.name} cannot settle goes by need date, sequence, id', () {
+        // Two orders alike in all but one thing, whichever is let in first.
+        final node = step(0, ['W'], rule: rule);
+        SimStudy waiting(String id, {int needDay = 20, int sequence = 5}) =>
+            single(
+              id,
+              [node],
+              hours: [2],
+              needDay: needDay,
+              sequence: sequence,
+            );
+        for (final (second, first) in [
+          (waiting('a', needDay: 21), waiting('b')),
+          (waiting('a', sequence: 6), waiting('b')),
+          (waiting('b'), waiting('a')),
+        ]) {
+          for (final studies in [
+            [first, second],
+            [second, first],
+          ]) {
+            final result = runSimulation(
+              studies: studies,
+              workcenters: {'W': workcenter('W')},
+            );
+            expect(
+              [for (final s in result.steps) s.studyId],
+              [first.id, second.id],
+            );
+          }
+        }
+      });
+    }
+
+    group('a workcenter on two lanes', () {
+      // W answers for its own lane and for the pool's (§3.1).
+      SimStep own(DispatchRule rule) => step(0, ['W'], rule: rule);
+      SimStep pool(DispatchRule rule) =>
+          step(0, ['W'], demandKey: 'pool', rule: rule);
+
+      List<String> served(List<SimStudy> studies) => [
+        for (final s in runSimulation(
+          studies: studies,
+          workcenters: {'W': workcenter('W')},
+        ).steps)
+          s.orderId,
+      ];
+
+      test('keeps to each lane’s own rule', () {
+        // Three orders reach W together: 1 h and 2 h in its own lane, which runs
+        // the shortest first, and 3 h in the pool's, which is FIFO. Judging each
+        // order by its own lane's rule let the 3 h job stand between the other
+        // two, and W ran the 2 h job before the 1 h one.
+        const spt = DispatchRule.shortestProcessing;
+        const fifo = DispatchRule.fifo;
+        expect(
+          served([
+            single('1h', [own(spt)], hours: [1], needDay: 20),
+            single('3h', [pool(fifo)], hours: [3], needDay: 10),
+            single('2h', [own(spt)], hours: [2], needDay: 25),
+          ]),
+          ['3h', '1h', '2h'],
+        );
+      });
+
+      // Four orders that reach W while it is busy. No two rules agree on them.
+      const inOrder = {
+        DispatchRule.fifo: ['first in', 'due first', 'shortest', 'last in'],
+        DispatchRule.lifo: ['last in', 'shortest', 'due first', 'first in'],
+        DispatchRule.earliestDueDate: [
+          'due first',
+          'last in',
+          'shortest',
+          'first in',
+        ],
+        DispatchRule.shortestProcessing: [
+          'shortest',
+          'last in',
+          'due first',
+          'first in',
+        ],
+      };
+      for (final MapEntry(key: rule, value: order) in inOrder.entries) {
+        test('goes by ${rule.name} between two lanes that are both on it', () {
+          for (final (one, other) in [(own, pool), (pool, own)]) {
+            expect(
+              served([
+                single('running', [own(rule)], hours: [10]),
+                single('first in', [one(rule)], hours: [4], needDay: 9, after: 1),
+                single('due first', [other(rule)], hours: [3], needDay: 5, after: 2),
+                single('shortest', [one(rule)], hours: [1], needDay: 8, after: 3),
+                single('last in', [other(rule)], hours: [2], needDay: 7, after: 4),
+              ]),
+              ['running', ...order],
+            );
+          }
+        });
+      }
+
+      test('goes by arrival between two lanes on different rules', () {
+        // Every rule but FIFO would send the later one first: it is shorter, due
+        // sooner and last in.
+        for (final one in DispatchRule.values) {
+          for (final other in DispatchRule.values) {
+            if (one == other) continue;
+            expect(
+              served([
+                single('running', [own(one)], hours: [10]),
+                single('late', [pool(other)], hours: [1], needDay: 5, after: 2),
+                single('early', [own(one)], hours: [3], needDay: 9, after: 1),
+              ]),
+              ['running', 'early', 'late'],
+              reason: '${one.name} and ${other.name}',
+            );
+          }
+        }
+      });
+
+      test('counts every lane it serves, whoever is standing in it', () {
+        // Two due-date lanes, and a FIFO one in some of the runs.
+        const edd = DispatchRule.earliestDueDate;
+        List<String> withThird(List<SimStudy> third) => served([
+          single('running', [own(edd)], hours: [10]),
+          single('late', [pool(edd)], hours: [1], needDay: 5, after: 2),
+          single('early', [own(edd)], hours: [3], needDay: 9, after: 1),
+          ...third,
+        ]);
+        SimStudy fifo({required int after}) => single(
+          'other',
+          [step(0, ['W'], demandKey: 'second pool')],
+          hours: [1],
+          after: after,
+        );
+
+        expect(withThird([]), ['running', 'late', 'early']);
+        // Waiting beside them, or not there until both are gone: which of the
+        // two goes first does not turn on it.
+        expect(
+          withThird([fifo(after: 3)]),
+          ['running', 'early', 'late', 'other'],
+        );
+        expect(
+          withThird([fifo(after: 30)]),
+          ['running', 'early', 'late', 'other'],
+        );
+      });
+    });
+
     test('the queue the workcenter pulls from is what decides', () {
       // **This replaced three tests about a lane override beating a run-level
       // default, and about a step with no lane falling back to it.** There is no
@@ -1601,6 +2112,35 @@ void main() {
         'LAT02',
       });
       expect(result.end, aug1.add(const Duration(hours: 5)));
+    });
+
+    test('the least busy member takes it, then by name, then by id', () {
+      // Listed last to first, so nothing but the rule can pick them.
+      List<String> ran(Map<String, String> names, List<SimStudy> studies) {
+        final result = runSimulation(
+          studies: studies,
+          workcenters: {
+            for (final MapEntry(key: id, value: name) in names.entries)
+              id: SimWorkcenter(
+                id: id,
+                name: name,
+                calendar: workcenter(id).calendar,
+                schedule: workcenter(id).schedule,
+              ),
+          },
+        );
+        return [for (final s in result.steps) s.workcenterId];
+      }
+
+      SimStep pool() => step(0, ['M3', 'M2', 'M1'], demandKey: 'pool');
+      final apart = [
+        single('first', [pool()], hours: [1]),
+        single('second', [pool()], hours: [1], after: 2),
+        single('third', [pool()], hours: [1], after: 4),
+      ];
+      expect(ran({'M3': 'x', 'M2': 'y', 'M1': 'z'}, apart), ['M3', 'M2', 'M1']);
+      expect(ran({'M3': 'z', 'M2': 'y', 'M1': 'x'}, apart), ['M1', 'M2', 'M3']);
+      expect(ran({'M3': 'x', 'M2': 'x', 'M1': 'x'}, apart), ['M1', 'M2', 'M3']);
     });
 
     test('a pool step reads the pool\'s process time, not a member\'s', () {
@@ -1794,6 +2334,64 @@ void main() {
 
       // Ten hours Wednesday, five Thursday.
       expect(result.steps.single.processEnd, DateTime(2026, 8, 6, 11));
+    });
+
+    test('an order a workcenter can never finish goes to the next that can', () {
+      // A is staffed for one more day and the job takes two. It is tried first,
+      // so the order has to be back in the lane when B is.
+      final retiring = WorkcenterScheduleSpec([
+        for (final (from, to, crew) in [
+          (DateTime(2020), aug1, 1),
+          (DateTime(2026, 8, 2), DateTime(2030), 0),
+        ])
+          WorkcenterSchedulePeriodSpec(
+            startDate: from,
+            endDate: to,
+            operatorsPerShift: [crew],
+          ),
+      ]);
+      SimRunResult run(List<String> pool) => runSimulation(
+        studies: [
+          single('o', [step(0, pool, demandKey: 'pool')], hours: [48]),
+        ],
+        workcenters: {
+          'A': SimWorkcenter(
+            id: 'A',
+            name: 'A',
+            calendar: WorkingCalendar.scheduled(
+              pattern: always,
+              staffing: retiring,
+            ),
+            schedule: retiring,
+          ),
+          'B': workcenter('B'),
+        },
+      );
+
+      final shared = run(['A', 'B']).steps.single;
+      expect(shared.workcenterId, 'B');
+      expect(shared.processStart, aug1);
+
+      // And with nobody else to take it, it stays where it is.
+      final alone = run(['A']);
+      expect(alone.steps, isEmpty);
+      expect(alone.openLaneVisits.single.orderId, 'o');
+    });
+
+    test('an order arriving at night waits for the shift to open', () {
+      // Twice, because the second night is not the one the workcenter last
+      // looked up. 3 August is a Monday; the shift is 06:00 to 16:00.
+      final result = runSimulation(
+        studies: [
+          for (final day in [3, 4])
+            single('$day', [step(0, ['W'])], hours: [1], after: day * 24 - 4),
+        ],
+        workcenters: {'W': workcenter('W', pattern: weekdayTen)},
+      );
+      expect(
+        [for (final s in result.steps) s.processStart],
+        [DateTime(2026, 8, 4, 6), DateTime(2026, 8, 5, 6)],
+      );
     });
 
     test('a workcenter shut for the whole run delivers nothing, and says so', () {

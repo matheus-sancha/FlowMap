@@ -668,6 +668,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'That is time on the clock, not the operator-hours in its row below, because a takt is the time between two orders.';
 
   @override
+  String get summaryPaceSetterOneMachine =>
+      'This is one machine\'s time: its row below adds up several, and the configured takt is one machine\'s too.';
+
+  @override
   String get summaryTaktConfigured => 'Configured takt';
 
   @override
@@ -1018,7 +1022,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get footerTaktHelp =>
-      'The rhythm of the production line in this period — one unit leaves the line every takt.';
+      'The rhythm of the production line in this period — one order leaves the line every takt.';
 
   @override
   String get footerProcessTimeHelp =>
@@ -1100,6 +1104,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stepTeardown => 'Teardown';
 
   @override
+  String get stepSetupHelp =>
+      'Rigging the workcenter for an order, in hours it can be used, as process times are. At 80% availability 1 hour takes 1 hour 15 minutes on the clock.';
+
+  @override
   String get stepTeardownHelp =>
       'Stripping the workcenter after an order. Charged together with the next order’s setup, because whether a strip-down is needed depends on what comes next.';
 
@@ -1145,6 +1153,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyPaceSetterAutomatic => 'Automatic — the busiest step';
 
   @override
+  String studyPaceSetterLost(String target) {
+    return '$target — no longer in this flow';
+  }
+
+  @override
+  String get studyPaceSetterDeleted => 'Deleted workcenter or pool';
+
+  @override
   String get simBlocked => 'Blocked';
 
   @override
@@ -1165,7 +1181,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stepEquivalentHelp =>
-      'This step\'s own takt, used by the flow equivalent instead of the line\'s. Leave blank to follow the line\'s takt. Set it where a full takt would skew the balance — an inspection worth a fraction of one. Days are this workcenter\'s productive days, so 1 day equals one takt-day.';
+      'This step\'s own takt, used by the flow equivalent instead of the line\'s. Where workcenters of the same type next to each other share their work, this one also fills to it, on the map, in the Summary and in a run, unless it is the last of them, which takes the remainder. Leave blank to follow the line\'s takt. Set it where a full takt would skew the balance — an inspection worth a fraction of one. Days are this workcenter\'s productive days, so 1 day equals one takt-day.';
 
   @override
   String get stepProblemUnbound => 'No workcenter or pool selected.';
@@ -1196,7 +1212,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inventoryPiecesHelp =>
-      'Counted as days of stock: pieces × takt of the period being viewed.';
+      'Counted as days of stock: pieces ÷ the average batch size of this study\'s orders × takt of the period being viewed. One takt covers a whole order.';
 
   @override
   String get inventoryWait => 'Wait';
@@ -1328,6 +1344,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No step can pace the releases: every one of them is unbound.';
 
   @override
+  String get simWarningPaceSetterLost =>
+      'The chosen pacemaker is no longer in this flow, so the study is paced automatically.';
+
+  @override
   String get simulationNeverRun => 'No run yet';
 
   @override
@@ -1364,7 +1384,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get simOnTimeHelp =>
-      'Counted over every order, not only the delivered ones: an order that never came out is not on time, whatever its need date says.';
+      'An order is on time when it ends on or before its need date, at any hour of it. Counted over every order, not only the delivered ones: an order that never came out is not on time, whatever its need date says.';
 
   @override
   String get simDelivered => 'Delivered';
@@ -1379,7 +1399,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get simAverageFloatHelp =>
-      'Need date minus order end, averaged over the orders that finished. Positive is early, with that much time in hand; negative is late by that much. An order that never ended has no float and is left out here — it still counts as late above.';
+      'From order end to the end of the need date, averaged over the orders that finished. Positive is early, with that much time in hand; negative is late by that much. An order that never ended has no float and is left out here — it still counts as late above.';
 
   @override
   String get simAverageLeadTime => 'Average lead time';
@@ -1917,7 +1937,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get projectFloatRedHelp =>
-      'An order with this much slack or less is drawn red. Zero means an order delivered exactly on its need date has none left.';
+      'An order with this much slack or less is drawn red. 0 is an order delivered on its need date, which is on time with none left; below 0 is late.';
 
   @override
   String get projectFloatGreenHelp =>
@@ -1928,7 +1948,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get floatMatrixHelp =>
-      'Columns are the month of the order\'s need date, rows its rank in that month by need date. Cells are slack in days — positive is early.';
+      'Columns are the month of the order\'s need date, rows its rank in that month by need date. Cells are slack in days: 0 is delivered on the need date, positive is early, negative is late.';
 
   @override
   String get floatMatrixUndelivered => 'Never delivered';

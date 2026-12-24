@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -6,6 +8,7 @@ import '../../../data/database/database.dart';
 import '../../../data/database/database_providers.dart';
 import '../../demand/application/demand_providers.dart';
 import '../../diagnostics/application/diagnostics.dart';
+import '../../flow/application/flow_providers.dart' show projectQueuesProvider;
 import '../../projects/application/projects_providers.dart';
 import '../../resources/application/resources_providers.dart';
 import '../../schedules/application/schedules_providers.dart';
@@ -21,7 +24,7 @@ part 'simulation_providers.g.dart';
 
 @riverpod
 SimulationRepository simulationRepository(Ref ref) => SimulationRepository(
-  ref.watch(appDatabaseProvider),
+  ref.watch(documentDatabaseProvider),
   ref.watch(resourcesRepositoryProvider),
   ref.watch(schedulesRepositoryProvider),
   ref.watch(studiesRepositoryProvider),
@@ -61,13 +64,13 @@ final simRunInputProvider = FutureProvider.family<SimRunInput, String>((
   final flagged = ref.watch(flaggedStudiesProvider(projectId)).value;
   if (flagged == null) return const SimRunInput.empty();
 
-  // Watched purely so an edit to any of them reassembles. The values are
-  // re-read through the repositories below, which is also where the calendars
-  // are built.
-  ref.watch(projectSchedulesProvider(projectId));
-  ref.watch(calendarExceptionsProvider(projectId));
-  ref.watch(shiftPatternsProvider);
+  // The hours, handed on as they are, so that an edit to a step or to demand
+  // reads no calendar again (§16.25).
+  final calendars = ref.watch(projectCalendarsProvider(projectId));
 
+  // Everything below is watched purely so an edit to it reassembles: the values
+  // are re-read through the repositories.
+  //
   // **The plant itself, which this watched nothing of until §7.4 made it
   // load-bearing.** A workcenter's *type* is the identity a balance group is
   // formed on, so typing CLAD06 `Cladding` changes what every order costs at it
@@ -87,6 +90,9 @@ final simRunInputProvider = FutureProvider.family<SimRunInput, String>((
     ref.watch(poolMembershipProvider(project.plantId));
   }
   ref.watch(workcenterTypesProvider);
+  // How each queue is worked and how many it holds, which is what the engine
+  // dispatches by (§5.5).
+  ref.watch(projectQueuesProvider(projectId));
   for (final study in flagged) {
     ref.watch(flowNodesProvider(study.id));
     ref.watch(demandOrdersProvider(study.id));
@@ -99,7 +105,13 @@ final simRunInputProvider = FutureProvider.family<SimRunInput, String>((
     );
   }
 
-  return ref.watch(simulationRepositoryProvider).assembleRun(projectId);
+  // Until the hours are here this is still loading, and says so by not answering:
+  // the panel keeps what it shows, and this is asked again when they arrive.
+  if (calendars.isLoading) return Completer<SimRunInput>().future;
+
+  return ref
+      .watch(simulationRepositoryProvider)
+      .assembleRun(projectId, calendars: calendars.value);
 });
 
 /// The run being looked at, and the button that makes a new one.
@@ -109,13 +121,18 @@ final simRunInputProvider = FutureProvider.family<SimRunInput, String>((
 /// a new one, the list stream emits, and this rebuilds onto it.
 @riverpod
 class SimulationRunner extends _$SimulationRunner {
+  /// The last run made here, which storing it brings to the top of the list this
+  /// watches. Kept so that [build] need not read back what [run] has just
+  /// written.
+  StoredRun? _made;
+
   @override
   Future<StoredRun?> build(String projectId) async {
     final runs = ref.watch(projectRunsProvider(projectId)).value;
     if (runs == null || runs.isEmpty) return null;
-    return ref
-        .read(simulationRunsRepositoryProvider)
-        .loadRun(runs.first.run.id);
+    final newest = runs.first.run.id;
+    if (_made case final made? when made.id == newest) return made;
+    return ref.read(simulationRunsRepositoryProvider).loadRun(newest);
   }
 
   /// Assembles, runs and stores. Does nothing if the run is not ready (§11) —
@@ -150,7 +167,7 @@ class SimulationRunner extends _$SimulationRunner {
             '${result.completed ? '' : ' — ${result.undelivered.length} undelivered'}',
       );
 
-      final id = await runs.saveRun(
+      await runs.saveRun(
         projectId: projectId,
         result: result,
         studies: assembled.studies,
@@ -161,8 +178,9 @@ class SimulationRunner extends _$SimulationRunner {
           ...assembled.workcenters,
           ...assembled.scheduledWorkcenters,
         },
+        onStoring: (run) => _made = run,
       );
-      return runs.loadRun(id);
+      return _made;
     });
   }
 
@@ -186,7 +204,9 @@ typedef SimRunRequest = ({
   DateTime? scheduleHorizon,
 });
 
-/// The run, on a background isolate (DESIGN.md §7.1).
+/// The run, on a background isolate (DESIGN.md §7.1), with everything that needs
+/// the plant's calendars: the capacity of every month and each order's
+/// theoretical lead time come back on the result.
 ///
 /// Top-level and public for two reasons: `compute` needs a function that
 /// closes over nothing, and whether these inputs can *cross* an isolate at all

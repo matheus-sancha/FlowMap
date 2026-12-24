@@ -55,7 +55,7 @@ final class SimulationRepositoryProvider
 }
 
 String _$simulationRepositoryHash() =>
-    r'81a2513ba3c021528ad01de2593c51a000fc46b9';
+    r'9181e360ab9a2f2b4bda287f35b9b0eba49b8be2';
 
 @ProviderFor(simulationRunsRepository)
 final simulationRunsRepositoryProvider = SimulationRunsRepositoryProvider._();
@@ -162,7 +162,7 @@ final class SimulationRunnerProvider
   }
 }
 
-String _$simulationRunnerHash() => r'1eb79bff8491d09eddb316d5116b5cecaf448ef3';
+String _$simulationRunnerHash() => r'807e1479c2235c53e1971271b024b65297336da0';
 
 /// The run being looked at, and the button that makes a new one.
 ///

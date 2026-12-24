@@ -1,6 +1,7 @@
 import '../../../data/database/database.dart';
 import '../../demand/data/demand_repository.dart';
 import '../../resources/data/resources_repository.dart';
+import '../../schedules/application/project_calendars.dart';
 import '../../schedules/application/takt_schedule.dart';
 import '../../schedules/data/schedules_repository.dart';
 import '../../studies/data/studies_repository.dart';
@@ -39,7 +40,13 @@ class SimulationRepository {
   /// Returns an input whose [SimRunInput.canRun] is false rather than throwing:
   /// an unbound step is a state the readiness panel reports and deep-links to
   /// (§11), not an exception to surface mid-render.
-  Future<SimRunInput> assembleRun(String projectId) async {
+  ///
+  /// [calendars] are the project's hours where the caller already has them, and
+  /// are read here where it does not.
+  Future<SimRunInput> assembleRun(
+    String projectId, {
+    ProjectCalendars? calendars,
+  }) async {
     final project = await (_db.select(
       _db.projects,
     )..where((p) => p.id.equals(projectId))).getSingleOrNull();
@@ -85,59 +92,16 @@ class SimulationRepository {
         if (type.isLabourPaced) type.id,
     };
 
-    final workcenters = <String, SimWorkcenter>{};
-    for (final id in needed) {
-      final row = byId[id];
-      if (row == null) continue;
-      final calendar = await _schedules.loadWorkcenterCalendar(
-        projectId: projectId,
-        workcenterId: id,
-      );
-      if (calendar == null) continue;
-      workcenters[id] = SimWorkcenter(
-        id: id,
-        name: row.name,
-        calendar: calendar,
-        schedule: await _schedules.loadWorkcenterSchedule(projectId, id),
-        units: row.parallelCapacity,
-        typeId: row.typeId,
-        typeName: typeNames[row.typeId],
-        labourPaced: labourPaced.contains(row.typeId),
-      );
-    }
-
-    // **Every workcenter the plant has scheduled**, which is a wider set than the
-    // routings reach and is what monthly capacity is written for (phase 9).
-    //
-    // A workcenter with a schedule and no demand is *idle*; a workcenter with neither
-    // is *unmodelled*, and drawing it as a row of zeroes would invent a machine
-    // nobody has said anything about. So the schedule is the filter — on the
-    // live plant that is 18 of 42 workcenters, and 17 of the 18 already carry
-    // work.
-    //
-    // The schedule is read before the calendar because it is the cheap half of
-    // the pair and it decides: 24 of the 42 are answered without a calendar
-    // walk. Workcenters already assembled above are reused rather than rebuilt.
-    final scheduledWorkcenters = <String, SimWorkcenter>{};
-    for (final row in workcenterRows) {
-      final existing = workcenters[row.id];
-      if (existing != null) {
-        if (existing.schedule.periods.isNotEmpty) {
-          scheduledWorkcenters[row.id] = existing;
-        }
-        continue;
-      }
-      final schedule = await _schedules.loadWorkcenterSchedule(
-        projectId,
-        row.id,
-      );
-      if (schedule.periods.isEmpty) continue;
-      final calendar = await _schedules.loadWorkcenterCalendar(
-        projectId: projectId,
-        workcenterId: row.id,
-      );
-      if (calendar == null) continue;
-      scheduledWorkcenters[row.id] = SimWorkcenter(
+    final hours =
+        calendars ??
+        await _schedules.loadProjectCalendars(
+          projectId: projectId,
+          shiftPatternId: project.shiftPatternId,
+        );
+    SimWorkcenter? withHours(Workcenter row) {
+      if (hours == null) return null;
+      final (:calendar, :schedule) = hours.of(row.id);
+      return SimWorkcenter(
         id: row.id,
         name: row.name,
         calendar: calendar,
@@ -148,6 +112,28 @@ class SimulationRepository {
         labourPaced: labourPaced.contains(row.typeId),
       );
     }
+
+    final workcenters = {
+      for (final id in needed)
+        if (byId[id] case final row?) id: ?withHours(row),
+    };
+
+    // **Every workcenter the plant has scheduled**, which is a wider set than the
+    // routings reach and is what monthly capacity is written for (phase 9).
+    //
+    // A workcenter with a schedule and no demand is *idle*; a workcenter with neither
+    // is *unmodelled*, and drawing it as a row of zeroes would invent a machine
+    // nobody has said anything about. So the schedule is the filter — on the
+    // live plant that is 18 of 42 workcenters, and 17 of the 18 already carry
+    // work.
+    //
+    // Workcenters already assembled above are reused rather than rebuilt.
+    final scheduledWorkcenters = {
+      for (final row in workcenterRows)
+        if (workcenters[row.id] ?? withHours(row) case final workcenter?
+            when workcenter.schedule.periods.isNotEmpty)
+          row.id: workcenter,
+    };
 
     // Workcenter → the name of its type, which is the identity §7.4 balances
     // on. By name rather than by id because the balance compares two workcenters
@@ -292,6 +278,15 @@ class SimulationRepository {
             studyId: study.id,
             name: study.name,
             problems: problems,
+            warnings: [
+              if (study.paceSetterTargetId != null &&
+                  chosenPaceSetter(
+                        nodesByStudy[study.id] ?? const [],
+                        study.paceSetterTargetId,
+                      ) ==
+                      null)
+                SimAssemblyWarning.paceSetterLost,
+            ],
           ),
         );
       }

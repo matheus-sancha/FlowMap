@@ -53,3 +53,81 @@ final class AppDatabaseProvider
 }
 
 String _$appDatabaseHash() => r'59cce38d45eeaba199eddd097d8e149d66f9f3e1';
+
+/// The same database, for reading the open document out of it.
+///
+/// **What is read through this is read again when another document is loaded**,
+/// and is loading until it has been (DESIGN.md §16.25). A load fills every table
+/// and each stream then answers in its own time, so one that merely emitted again
+/// would leave a figure of the new document beside one of the old.
+
+@ProviderFor(DocumentDatabase)
+final documentDatabaseProvider = DocumentDatabaseProvider._();
+
+/// The same database, for reading the open document out of it.
+///
+/// **What is read through this is read again when another document is loaded**,
+/// and is loading until it has been (DESIGN.md §16.25). A load fills every table
+/// and each stream then answers in its own time, so one that merely emitted again
+/// would leave a figure of the new document beside one of the old.
+final class DocumentDatabaseProvider
+    extends $NotifierProvider<DocumentDatabase, AppDatabase> {
+  /// The same database, for reading the open document out of it.
+  ///
+  /// **What is read through this is read again when another document is loaded**,
+  /// and is loading until it has been (DESIGN.md §16.25). A load fills every table
+  /// and each stream then answers in its own time, so one that merely emitted again
+  /// would leave a figure of the new document beside one of the old.
+  DocumentDatabaseProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'documentDatabaseProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$documentDatabaseHash();
+
+  @$internal
+  @override
+  DocumentDatabase create() => DocumentDatabase();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AppDatabase value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AppDatabase>(value),
+    );
+  }
+}
+
+String _$documentDatabaseHash() => r'aeb8f6e27ac3398c246b0d5f2aadaf351e2be3a6';
+
+/// The same database, for reading the open document out of it.
+///
+/// **What is read through this is read again when another document is loaded**,
+/// and is loading until it has been (DESIGN.md §16.25). A load fills every table
+/// and each stream then answers in its own time, so one that merely emitted again
+/// would leave a figure of the new document beside one of the old.
+
+abstract class _$DocumentDatabase extends $Notifier<AppDatabase> {
+  AppDatabase build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<AppDatabase, AppDatabase>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AppDatabase, AppDatabase>,
+              AppDatabase,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

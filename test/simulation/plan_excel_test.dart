@@ -351,11 +351,11 @@ void main() {
     });
 
     test('float keeps its sign, because negative is late (§8)', () {
-      // Need date 20 Aug 00:00, order end 4 Aug 12:30 — fifteen days and
-      // eleven and a half hours in hand.
+      // Need date 20 Aug, which lasts until its midnight; order end 4 Aug
+      // 12:30: sixteen days and eleven and a half hours in hand.
       final float = row(single(), 'Line', 1)[14];
 
-      expect(number(float), closeTo(15.479166, 0.000001));
+      expect(number(float), closeTo(16.479166, 0.000001));
     });
 
     test('a value the run did not record is blank, not a dash', () {

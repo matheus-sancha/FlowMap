@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 
 import '../../../data/database/database.dart';
 
@@ -87,7 +88,16 @@ class DemandRepository {
   /// five hundred parts is five thousand cells, and the grid reads them all
   /// (§14).
   Stream<Map<String, Map<String, Duration>>> watchProcessTimes(String studyId) =>
-      _processTimesQuery(studyId).watch().map(_toTimes);
+      _processTimesQuery(studyId).watch().map(_toTimes).distinct(_sameTimes);
+
+  /// So that a time typed in another study reaches nothing here, as
+  /// `StudiesRepository.watchNodes` does for a step.
+  static bool _sameTimes(
+    Map<String, Map<String, Duration>> before,
+    Map<String, Map<String, Duration>> after,
+  ) =>
+      before.length == after.length &&
+      before.entries.every((part) => mapEquals(part.value, after[part.key]));
 
   /// The same, once — for a simulation, which assembles a run rather than
   /// watching one.

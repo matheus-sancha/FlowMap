@@ -10,7 +10,7 @@ import '../../../data/database/database.dart';
 import '../../../data/database/enums.dart';
 import '../../calendar/application/shift_pattern_spec.dart' show dateOnly;
 import '../../demand/application/demand_table.dart';
-import '../../flow/application/flow_view.dart' show flowStepTitle;
+import '../../flow/application/flow_view.dart' show flowStepTitle, oneTaktAt;
 import '../../flow/application/takt_balance.dart';
 import '../../schedules/application/takt_schedule.dart';
 import 'engine.dart' show RunPlan;
@@ -33,6 +33,13 @@ enum SimAssemblyProblem {
   noPaceSetter,
 }
 
+/// What the reader should know about a study that runs all the same (§11).
+enum SimAssemblyWarning {
+  /// The pacemaker the study names is no longer in its flow, so the run paces
+  /// it automatically (§7.2).
+  paceSetterLost,
+}
+
 /// One study's standing to take part in a run (DESIGN.md §11).
 ///
 /// Carried per study rather than as one flat list, because the panel has to
@@ -43,11 +50,15 @@ class StudyReadiness {
     required this.studyId,
     required this.name,
     required this.problems,
+    this.warnings = const [],
   });
 
   final String studyId;
   final String name;
   final List<SimAssemblyProblem> problems;
+
+  /// Beside [problems] rather than among them: these stop nothing.
+  final List<SimAssemblyWarning> warnings;
 
   bool get isReady => problems.isEmpty;
 }
@@ -155,6 +166,7 @@ class SimRunInput {
                   studyId: study.studyId,
                   name: study.name,
                   problems: [...study.problems, SimAssemblyProblem.noTakt],
+                  warnings: study.warnings,
                 )
               : study,
       ],
@@ -246,8 +258,8 @@ class SimResourceContext {
   ///
   /// **Carried for the balance cap and nothing else** (§9.8). The engine
   /// charges rework off the workcenter's own schedule; this is the same figure,
-  /// here because `_balanceSteps` has to divide a takt of capacity by it and
-  /// has no schedule in view.
+  /// here because the balance has to divide a takt of capacity by it and has no
+  /// schedule in view.
   final Map<String, double> rework;
 }
 
@@ -286,6 +298,8 @@ SimStudy? assembleSimStudy({
     return null;
   }
 
+  final batchSize = averageBatchSize([for (final o in orders) o.batchSize]);
+
   final simNodes = <SimStep>[];
   for (final node in nodes) {
     switch (node.kind) {
@@ -316,12 +330,13 @@ SimStudy? assembleSimStudy({
                 resources.queues[demandTargetOf(node)!] ??
                 SimQueue(targetId: demandTargetOf(node)!),
             // Resolved here rather than on the queue, because a quantity is
-            // `pieces × takt` and the takt belongs to *this* study's line while
-            // the queue is shared with every study that reaches the target
+            // `pieces ÷ batch × takt` and both belong to *this* study while the
+            // queue is shared with every study that reaches the target
             // (§7.3). At this step's own productive day, which is the arithmetic
             // the map draws — so the two report the same days of stock.
             queueStock: _stockAt(
               resources.queues[demandTargetOf(node)!],
+              batchSize: batchSize,
               takt: takt,
               productiveDay:
                   resources.productivePerWorkingDay[candidates.first] ??
@@ -359,12 +374,13 @@ SimStudy? assembleSimStudy({
   }
 
   // **Rebalance each run of adjacent like machines against the takt** (§7.4),
-  // once per part, and hand each step its share.
+  // once per part and batch, and hand each step its share.
   //
   // After the loop because a group is a property of the *sequence* — which
   // steps sit next to which — and the loop above sees one node at a time. Per
   // part because the work content being split is a part's, and two parts of one
-  // flow legitimately balance differently.
+  // flow legitimately balance differently. Per batch because one takt covers the
+  // whole order (§6.2.1), so ten pieces are not split like one.
   //
   // **One split per distinct takt the line ever states** (§7.9), because an
   // order takes the takt it opened under and a run spans as many as its
@@ -378,7 +394,10 @@ SimStudy? assembleSimStudy({
   final balanced = _balanceSteps(
     simNodes,
     nodes: nodes,
-    parts: parts,
+    lots: {
+      for (final order in orders)
+        (partId: order.partId, batchSize: order.batchSize),
+    },
     processTimes: processTimes,
     takts: {
       (value: takt.value, unit: takt.unit),
@@ -409,7 +428,7 @@ SimStudy? assembleSimStudy({
   // as unbound rather than as having nothing to pace it — the second is true
   // but it is not the thing to go and fix.
   final paceNode =
-      _chosenPaceSetter(nodes, study.paceSetterTargetId) ??
+      chosenPaceSetter(nodes, study.paceSetterTargetId) ??
       _paceSetter(
         nodes: nodes,
         orders: orders,
@@ -531,8 +550,8 @@ Duration _slotGap(TaktPeriodSpec takt, Duration? openPerDay) {
   return gap > Duration.zero ? gap : const Duration(seconds: 1);
 }
 
-/// The share each step of each balance group takes, as
-/// `step id → {part id → duration}` (§7.4).
+/// The share of an order each step of each balance group takes, as
+/// `step id → {takt → {part and batch → duration}}` (§7.4).
 ///
 /// Empty where no two adjacent steps share a workcenter type, which is every
 /// flow that existed before this rule — so a run with no groups is byte for byte
@@ -542,20 +561,17 @@ Duration _slotGap(TaktPeriodSpec takt, Duration? openPerDay) {
 /// is one target with one queue (§3.1), so "the first workcenter and the last of
 /// the same type in the sequence" names nothing inside it. Typed as null here,
 /// which is what keeps it out.
-Map<String, Map<SimTakt, Map<String, Duration>>> _balanceSteps(
+Map<String, Map<SimTakt, Map<OrderLot, Duration>>> _balanceSteps(
   List<SimStep> steps, {
   required List<FlowNode> nodes,
-  required List<DemandPart> parts,
+  required Set<OrderLot> lots,
   required Map<String, Map<String, Duration>> processTimes,
   required Set<SimTakt> takts,
   required SimResourceContext resources,
 }) {
-  // Pinned out of its group by the user (§7.7.4), by node id — the run has to
-  // honour it or the map and the Gantt would place work differently.
-  final pinned = {
-    for (final node in nodes)
-      if (node.balanceDisabled ?? false) node.id,
-  };
+  // The run has to honour what a step says of itself — its pin (§7.7.4), its own
+  // takt (§6.1.1) — or the map and the Gantt would place work differently.
+  final nodesById = {for (final node in nodes) node.id: node};
   final types = [
     for (final step in steps)
       step.poolId != null
@@ -564,43 +580,37 @@ Map<String, Map<SimTakt, Map<String, Duration>>> _balanceSteps(
   ];
   if (types.every((t) => t == null)) return const {};
 
-  final shares = <String, Map<SimTakt, Map<String, Duration>>>{};
+  final shares = <String, Map<SimTakt, Map<OrderLot, Duration>>>{};
   for (final takt in takts) {
-    // **What fits in one takt once rework is charged** (§9.8) — one takt of the
-    // workcenter's capacity, divided by its own rework.
-    //
-    // Not the flow equivalent, which is the same figure *before* that division
-    // and stays that way: it is MM3's yardstick and the ladder's divisor, and
-    // `FlowStepView.rework` says in its own doc that rework is a loss on a
-    // part's work and never on the yardstick. Two figures, 3.7 % apart on this
-    // plant, each answering its own question.
-    final caps = [
+    // The flow equivalent at each step (§6.1), before any rework. What of it a
+    // part's work may fill is the balance's own division, so that the map and
+    // this cannot make it differently.
+    final capacities = [
       for (final step in steps)
-        resources.productivePerWorkingDay[step.candidates.firstOrNull] == null
-            ? null
-            : contentThatFitsInOneTakt(
-                taktUnitDuration(
-                  takt.value,
-                  takt.unit,
-                  resources.productivePerWorkingDay[step.candidates.first]!,
-                ),
-                resources.rework[step.candidates.first] ?? 0,
-              ),
+        switch (resources.productivePerWorkingDay[step.candidates.firstOrNull]) {
+          null => null,
+          final day => oneTaktAt(
+            nodesById[step.id]!,
+            takt: takt,
+            productivePerDay: day,
+          ),
+        },
     ];
 
-    for (final part in parts) {
-      final measured = processTimes[part.id] ?? const <String, Duration>{};
-      final derived = balancedProcessTimes([
-        for (var i = 0; i < steps.length; i++)
+    for (final lot in lots) {
+      final measured = processTimes[lot.partId] ?? const <String, Duration>{};
+      final derived = balancedOrderWork([
+        for (final (i, step) in steps.indexed)
           (
             typeName: types[i],
-            measured: measured[steps[i].demandKey],
-            takt: caps[i],
-            pinned: pinned.contains(steps[i].id),
+            measured: measured[step.demandKey],
+            takt: capacities[i],
+            rework: resources.rework[step.candidates.firstOrNull] ?? 0,
+            pinned: nodesById[step.id]!.balanceDisabled ?? false,
           ),
-      ]);
+      ], batchSize: lot.batchSize);
       derived.forEach((i, duration) {
-        ((shares[steps[i].id] ??= {})[takt] ??= {})[part.id] = duration;
+        ((shares[steps[i].id] ??= {})[takt] ??= {})[lot] = duration;
       });
     }
   }
@@ -622,9 +632,9 @@ List<String> _candidatesFor(FlowNode node, SimResourceContext resources) {
 /// Falling back to the derivation rather than refusing to run: a study whose
 /// pacemaker was deleted from the map still has a defensible cadence, and
 /// stopping the run over it would make a node deletion look like a broken
-/// study. The readiness panel has nothing to add that the Flow tab does not
-/// already show by not highlighting anything.
-FlowNode? _chosenPaceSetter(List<FlowNode> nodes, String? targetId) {
+/// study. The fallback is never silent: readiness warns of it, and Study
+/// Settings marks the choice (#55).
+FlowNode? chosenPaceSetter(List<FlowNode> nodes, String? targetId) {
   if (targetId == null) return null;
   for (final node in nodes) {
     if (node.kind != FlowNodeKind.step) continue;
@@ -737,12 +747,13 @@ Map<String, SimWorkcenterPool> simWorkcenterPools(List<SimStudy> studies) {
 
 /// How long the stock in [queue] represents (§5.5).
 ///
-/// A fixed wait is what was typed. A quantity is `pieces × takt` — days of stock
-/// at the rate the parts drain — resolved at the workcenter the queue feeds, which
+/// A fixed wait is what was typed. A quantity is `pieces ÷ batch × takt` — days of
+/// stock at the rate the orders drain it — resolved at the workcenter the queue feeds, which
 /// is how the map reads it. Zero where nothing is standing there, and zero when
 /// no schedule gives the workcenter a productive day to measure a takt against.
 Duration _stockAt(
   SimQueue? queue, {
+  required double batchSize,
   required TaktPeriodSpec takt,
   required Duration productiveDay,
 }) {
@@ -752,5 +763,9 @@ Duration _stockAt(
   }
   final pieces = queue.stockQuantity ?? 0;
   if (pieces <= 0 || productiveDay == Duration.zero) return Duration.zero;
-  return takt.equivalentAt(productiveDay) * pieces;
+  return stockDuration(
+    pieces: pieces,
+    batchSize: batchSize,
+    takt: takt.equivalentAt(productiveDay),
+  );
 }

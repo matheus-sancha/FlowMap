@@ -54,4 +54,4 @@ final class StudiesRepositoryProvider
   }
 }
 
-String _$studiesRepositoryHash() => r'c827a101309f16eb309033c4ac75dfa906173efc';
+String _$studiesRepositoryHash() => r'd24fb1c7c503689f41c383ebfc58b01f1a5090ec';

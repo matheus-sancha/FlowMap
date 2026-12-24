@@ -677,6 +677,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Es tiempo de reloj, no las horas-operario de su fila de abajo, porque un takt es el tiempo entre dos pedidos.';
 
   @override
+  String get summaryPaceSetterOneMachine =>
+      'Es el tiempo de una sola máquina: su fila de abajo suma varias, y el takt configurado también es el de una.';
+
+  @override
   String get summaryTaktConfigured => 'Takt configurado';
 
   @override
@@ -1030,7 +1034,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get footerTaktHelp =>
-      'El ritmo de la línea de producción en este periodo — una unidad sale de la línea cada takt.';
+      'El ritmo de la línea de producción en este periodo — un pedido sale de la línea cada takt.';
 
   @override
   String get footerProcessTimeHelp =>
@@ -1113,6 +1117,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get stepTeardown => 'Desmontaje';
 
   @override
+  String get stepSetupHelp =>
+      'Preparar el centro de trabajo para una orden, en horas en que se puede usar, como los tiempos de proceso. Con un 80% de disponibilidad, 1 hora ocupa 1 hora y 15 minutos de reloj.';
+
+  @override
   String get stepTeardownHelp =>
       'Desmontar el centro de trabajo después de una orden. Se cobra junto con la preparación de la orden siguiente, porque si hace falta depende de lo que venga después.';
 
@@ -1158,6 +1166,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get studyPaceSetterAutomatic => 'Automático — el paso más cargado';
 
   @override
+  String studyPaceSetterLost(String target) {
+    return '$target — ya no está en este flujo';
+  }
+
+  @override
+  String get studyPaceSetterDeleted => 'Centro de trabajo o pool eliminado';
+
+  @override
   String get simBlocked => 'Bloqueado';
 
   @override
@@ -1178,7 +1194,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get stepEquivalentHelp =>
-      'El takt propio de este paso, usado por el equivalente del flujo en lugar del de la línea. Déjalo vacío para seguir el takt de la línea. Rellénalo cuando un takt completo desequilibraría la comparación — una inspección que vale solo una fracción. Los días son días productivos de este centro de trabajo, así que 1 día equivale a un día de takt.';
+      'El takt propio de este paso, usado por el equivalente del flujo en lugar del de la línea. Donde centros de trabajo contiguos del mismo tipo reparten su trabajo, este también se llena hasta él, en el mapa, en el Resumen y en una corrida, salvo que sea el último de ellos, que se queda con el resto. Déjalo vacío para seguir el takt de la línea. Rellénalo cuando un takt completo desequilibraría la comparación — una inspección que vale solo una fracción. Los días son días productivos de este centro de trabajo, así que 1 día equivale a un día de takt.';
 
   @override
   String get stepProblemUnbound =>
@@ -1211,7 +1227,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get inventoryPiecesHelp =>
-      'Contadas como días de stock: piezas × takt del periodo mostrado.';
+      'Contadas como días de stock: piezas ÷ el tamaño de lote promedio de los pedidos de este estudio × takt del periodo mostrado. Un takt cubre un pedido completo.';
 
   @override
   String get inventoryWait => 'Espera';
@@ -1344,6 +1360,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Ningún paso puede marcar el ritmo de los lanzamientos: todos están sin asignar.';
 
   @override
+  String get simWarningPaceSetterLost =>
+      'El marcapasos elegido ya no está en este flujo, así que el ritmo del estudio se marca automáticamente.';
+
+  @override
   String get simulationNeverRun => 'Aún no hay ninguna ejecución';
 
   @override
@@ -1380,7 +1400,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get simOnTimeHelp =>
-      'Se cuenta sobre todas las órdenes, no solo las entregadas: una orden que nunca salió no está a tiempo, diga lo que diga su fecha de necesidad.';
+      'Una orden está a tiempo cuando termina en su fecha de necesidad o antes, a cualquier hora de ese día. Se cuenta sobre todas las órdenes, no solo las entregadas: una orden que nunca salió no está a tiempo, diga lo que diga su fecha de necesidad.';
 
   @override
   String get simDelivered => 'Entregadas';
@@ -1395,7 +1415,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get simAverageFloatHelp =>
-      'Fecha de necesidad menos fin de la orden, promediado sobre las órdenes que terminaron. Positivo es adelanto, con ese margen a favor; negativo es ese retraso. Una orden que nunca terminó no tiene holgura y queda fuera de aquí; arriba sigue contando como tarde.';
+      'Del fin de la orden al final de su fecha de necesidad, promediado sobre las órdenes que terminaron. Positivo es adelanto, con ese margen a favor; negativo es ese retraso. Una orden que nunca terminó no tiene holgura y queda fuera de aquí; arriba sigue contando como tarde.';
 
   @override
   String get simAverageLeadTime => 'Lead time medio';
@@ -1937,7 +1957,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get projectFloatRedHelp =>
-      'Un pedido con esta holgura o menos se dibuja en rojo. Cero significa que un pedido entregado justo en su fecha no tiene ninguna.';
+      'Un pedido con esta holgura o menos se dibuja en rojo. 0 es un pedido entregado en su fecha, a tiempo y sin ninguna; por debajo de 0 es tarde.';
 
   @override
   String get projectFloatGreenHelp =>
@@ -1948,7 +1968,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get floatMatrixHelp =>
-      'Las columnas son el mes de la fecha de necesidad del pedido; las filas, su orden dentro de ese mes por fecha. Las celdas son holgura en días: positivo es adelantado.';
+      'Las columnas son el mes de la fecha de necesidad del pedido; las filas, su orden dentro de ese mes por fecha. Las celdas son holgura en días: 0 es entregado en la fecha, positivo es adelantado y negativo es tarde.';
 
   @override
   String get floatMatrixUndelivered => 'Nunca entregado';

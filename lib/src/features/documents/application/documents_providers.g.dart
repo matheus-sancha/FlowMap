@@ -202,7 +202,7 @@ final class OpenDocumentProvider
   }
 }
 
-String _$openDocumentHash() => r'9a3b3cbc7fad88e56cbbc09e1e9aa409ce55be91';
+String _$openDocumentHash() => r'ed1f31d2fdb3622a07e30b20621ceccf17bc6d01';
 
 /// The document that is open, or null when the app is showing the start screen.
 ///

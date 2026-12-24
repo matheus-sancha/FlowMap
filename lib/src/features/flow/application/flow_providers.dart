@@ -8,15 +8,18 @@ import '../../demand/application/demand_providers.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../resources/application/resources_providers.dart';
 import '../../schedules/application/schedules_providers.dart';
+import '../../schedules/data/schedules_repository.dart';
 import '../../studies/application/studies_providers.dart';
 import '../data/flow_queues_repository.dart';
+import 'flow_layout.dart';
 import 'flow_view.dart';
+import 'takt_balance.dart' show averageBatchSize;
 
 part 'flow_providers.g.dart';
 
 /// The queue in front of each dispatch target, for one project (§7.3).
 final flowQueuesRepositoryProvider = Provider(
-  (ref) => FlowQueuesRepository(ref.watch(appDatabaseProvider)),
+  (ref) => FlowQueuesRepository(ref.watch(documentDatabaseProvider)),
 );
 
 /// Every queue the project has, by target — a workcenter id or a pool id.
@@ -119,19 +122,34 @@ int modalBatchSize(Iterable<int> batches) {
   return best;
 }
 
+/// How many pieces a study's orders hold on average, which is what a pile of stock
+/// is divided by to say how many orders it is (§5.5).
+///
+/// A provider of its own so the map redraws when this figure moves and not at
+/// every edit to an order.
+final averageBatchSizeProvider = Provider.family<double, String>(
+  (ref, studyId) => averageBatchSize([
+    for (final order in ref.watch(demandOrdersProvider(studyId)).value ??
+        const <DemandOrder>[])
+      order.batchSize,
+  ]),
+);
+
 /// What the map reads out of the demand table for a study at one period.
 ///
-/// Empty under [FlowDataSource.flowEquivalent] — assembling a mix nothing will
-/// read would make every map redraw on every demand edit.
+/// Empty but for that average under [FlowDataSource.flowEquivalent] — assembling a
+/// mix nothing will read would make every map redraw on every demand edit.
 final flowDemandProvider = Provider.family<FlowDemandInput, String>((
   ref,
   studyId,
 ) {
   final source = ref.watch(flowDataSourceSelectionProvider(studyId));
-  if (!source.isDemandPart) return const FlowDemandInput();
+  final stockBatch = ref.watch(averageBatchSizeProvider(studyId));
+  final empty = FlowDemandInput(stockBatchSize: stockBatch);
+  if (!source.isDemandPart) return empty;
 
   final table = ref.watch(demandTableProvider(studyId));
-  if (table == null) return const FlowDemandInput();
+  if (table == null) return empty;
 
   // Null means "the first part", resolved here rather than stored, so a
   // deleted part cannot leave the map pointing at nothing.
@@ -176,108 +194,137 @@ final flowDemandProvider = Provider.family<FlowDemandInput, String>((
     selectedPartId: selected?.id,
     selectedPartNumber: selected?.partNumber,
     batchSize: batch,
+    stockBatchSize: stockBatch,
   );
 });
 
-/// The assembled map.
+/// The assembled map, or why there is none yet.
 ///
-/// Watches every stream that can change a number on it — the flow itself, the
-/// schedules, the takt, the resource rows and the exceptions — then does the
-/// asynchronous gathering of calendars in one pass. Anything the user edits
-/// anywhere redraws the map, with no manual invalidation.
-final flowViewProvider = FutureProvider.family<FlowView?, String>((
+/// **Computed from what is already loaded, with no read of its own** (DESIGN.md
+/// §16.25). Every input is a provider and each is used by value, so one that
+/// changes reaches the map without anybody having listed it, and one that has
+/// not changed costs nothing: an edit to a step leaves the calendars standing.
+///
+/// Null once loaded when the study or its project is gone. An input still
+/// loading, or being read again because another document was opened, is a map
+/// still loading: never one drawn without it, nor from two documents at once.
+/// One that could not be read is that error, and not a map of what it said last.
+final flowViewProvider = Provider.family<AsyncValue<FlowView?>, String>((
   ref,
   studyId,
-) async {
-  final study = ref.watch(studyProvider(studyId)).value;
-  if (study == null) return null;
+) {
+  final study = ref.watch(studyProvider(studyId));
+  if (_unready(study) case final waiting?) return waiting;
+  final studyRow = study.value;
+  if (studyRow == null) return const AsyncData(null);
 
-  final project = ref.watch(projectProvider(study.projectId)).value;
-  if (project == null) return null;
+  final project = ref.watch(projectProvider(studyRow.projectId));
+  if (_unready(project) case final waiting?) return waiting;
+  final projectRow = project.value;
+  if (projectRow == null) return const AsyncData(null);
 
-  final nodes = ref.watch(flowNodesProvider(studyId)).value;
-  if (nodes == null) return null;
-
-  // Watched purely so an edit to any of them rebuilds this provider. The
-  // values themselves are re-read below through the repositories, which is
-  // also where the calendars are assembled.
-  ref.watch(projectSchedulesProvider(project.id));
-  ref.watch(calendarExceptionsProvider(project.id));
-  ref.watch(shiftPatternsProvider);
-
-  final workcenters = ref.watch(workcentersProvider(project.plantId)).value;
-  final pools = ref.watch(poolsProvider(project.plantId)).value;
-  final membership = ref.watch(poolMembershipProvider(project.plantId)).value;
-  final types = ref.watch(workcenterTypesProvider).value;
-  final labourPacedTypes = ref.watch(labourPacedTypeIdsProvider).value;
-  if (workcenters == null ||
-      pools == null ||
-      membership == null ||
-      types == null ||
-      labourPacedTypes == null) {
-    return null;
-  }
-
+  final nodes = ref.watch(flowNodesProvider(studyId));
+  final calendars = ref.watch(projectCalendarsProvider(projectRow.id));
+  final workcenters = ref.watch(workcentersProvider(projectRow.plantId));
+  final pools = ref.watch(poolsProvider(projectRow.plantId));
+  final membership = ref.watch(poolMembershipProvider(projectRow.plantId));
+  final types = ref.watch(workcenterTypesProvider);
+  final labourPacedTypes = ref.watch(labourPacedTypeIdsProvider);
   final taktPeriods = ref.watch(
     taktPeriodsProvider((
-      projectId: project.id,
-      productionLineId: study.productionLineId,
+      projectId: projectRow.id,
+      productionLineId: studyRow.productionLineId,
     )),
   );
-  if (!taktPeriods.hasValue) return null;
+  final queues = ref.watch(projectQueuesProvider(projectRow.id));
+  for (final input in <AsyncValue<Object?>>[
+    nodes,
+    calendars,
+    workcenters,
+    pools,
+    membership,
+    types,
+    labourPacedTypes,
+    taktPeriods,
+    queues,
+  ]) {
+    if (_unready(input) case final waiting?) return waiting;
+  }
 
-  final queues = ref.watch(projectQueuesProvider(project.id)).value;
-  if (queues == null) return null;
+  // Whether the demand has arrived and nothing more of it: an edit to it reaches
+  // the map as the figures [flowDemandProvider] makes of it. Asked under every
+  // source, so that choosing another one does not load the map again.
+  for (final waiting in [
+    ref.watch(demandOrdersProvider(studyId).select(_unready)),
+    ref.watch(demandPartsProvider(studyId).select(_unready)),
+    ref.watch(processTimesProvider(studyId).select(_unready)),
+  ]) {
+    if (waiting != null) return waiting;
+  }
 
-  final schedules = ref.watch(schedulesRepositoryProvider);
   final period = ref.watch(viewedPeriodProvider(studyId));
-  final dataSource = ref.watch(flowDataSourceSelectionProvider(studyId));
-  final demand = ref.watch(flowDemandProvider(studyId));
 
   // Only the workcenters this map actually touches, directly or through a
   // pool — a plant may have fifty and a study ten.
   final needed = <String>{};
-  for (final node in nodes) {
+  for (final node in nodes.requireValue) {
     if (node.workcenterId != null) needed.add(node.workcenterId!);
-    if (node.poolId != null) needed.addAll(membership[node.poolId] ?? const []);
+    if (node.poolId != null) {
+      needed.addAll(membership.requireValue[node.poolId] ?? const []);
+    }
   }
 
-  final byId = {for (final w in workcenters) w.id: w};
-  final typeNames = {for (final t in types) t.id: t.name};
+  final byId = {for (final w in workcenters.requireValue) w.id: w};
+  final typeNames = {for (final t in types.requireValue) t.id: t.name};
   final contexts = <String, WorkcenterContext>{};
   for (final id in needed) {
     final workcenter = byId[id];
-    if (workcenter == null) continue;
-    final calendar = await schedules.loadWorkcenterCalendar(
-      projectId: project.id,
-      workcenterId: id,
-    );
-    if (calendar == null) continue;
+    final hours = calendars.requireValue?.of(id);
+    if (workcenter == null || hours == null) continue;
     contexts[id] = WorkcenterContext(
       workcenter: workcenter,
-      calendar: calendar,
-      schedule: await schedules.loadWorkcenterSchedule(project.id, id),
+      calendar: hours.calendar,
+      schedule: hours.schedule,
       typeName: typeNames[workcenter.typeId],
-      labourPaced: labourPacedTypes.contains(workcenter.typeId),
+      labourPaced: labourPacedTypes.requireValue.contains(workcenter.typeId),
     );
   }
 
-  return buildFlowView(
-    study: study,
-    nodes: nodes,
-    contexts: contexts,
-    pools: {for (final p in pools) p.id: p},
-    poolMembers: membership,
-    queues: queues,
-    taktSchedule: await schedules.loadTaktSchedule(
-      project.id,
-      study.productionLineId,
+  return AsyncData(
+    buildFlowView(
+      study: studyRow,
+      nodes: nodes.requireValue,
+      contexts: contexts,
+      pools: {for (final p in pools.requireValue) p.id: p},
+      poolMembers: membership.requireValue,
+      queues: queues.requireValue,
+      taktSchedule: SchedulesRepository.taktScheduleOf(
+        taktPeriods.requireValue,
+      ),
+      asOf: period.anchor,
+      granularity: period.granularity,
+      dataSource: ref.watch(flowDataSourceSelectionProvider(studyId)),
+      demand: ref.watch(flowDemandProvider(studyId)),
     ),
-    asOf: period.anchor,
-    granularity: period.granularity,
-    dataSource: dataSource,
-    demand: demand,
   );
+});
+
+/// What the map is while [input] is loading or has failed, or null once there is
+/// something to draw from it.
+///
+/// Riverpod keeps the last value beside a failure, which after another document
+/// was opened is the previous one's.
+AsyncValue<FlowView?>? _unready(AsyncValue<Object?> input) => switch (input) {
+  AsyncValue(isLoading: true) => const AsyncLoading(),
+  AsyncValue(hasError: true) => input.whenData((_) => null),
+  _ => null,
+};
+
+/// The map laid out, once for everything drawn from it. Null while there is no
+/// map to draw.
+final flowLayoutProvider = Provider.family<FlowLayout?, String>((ref, studyId) {
+  final view = ref.watch(flowViewProvider(studyId)).value;
+  return view == null ? null : layoutFlow(view);
 });
 
 /// The workcenters and pools a step may target, for the step editor.

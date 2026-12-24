@@ -328,6 +328,18 @@ void main() {
       expect(steps[1].usesLocalEquivalent, isTrue);
     });
 
+    test('a step equivalent with no unit is hours, whatever the takt is in', () {
+      final own = step(0, equivalentValue: 2);
+      expect(
+        oneTaktAt(
+          own,
+          takt: (value: 3, unit: TaktUnit.days),
+          productivePerDay: const Duration(hours: 10),
+        ),
+        const Duration(hours: 2),
+      );
+    });
+
     test('a step equivalent in days means productive days of that workcenter', () {
       // `1 day` equals one takt-day, so a step overridden to the takt's own
       // value reads identically to one left alone.
@@ -1666,6 +1678,133 @@ void main() {
       expect(view.steps.map((s) => s.isBalanced), [false, false]);
     });
 
+    test('and stays one where the workcenter does work again (#69)', () {
+      // The dummy part pays no rework, so its takt of work is not over a takt.
+      // Taking the rework out of the cap alone moved 2.4 h of it to the last.
+      final view = build(
+        nodes: [
+          step(0, workcenterId: 'HBM-04'),
+          step(1, workcenterId: 'HBM-14'),
+        ],
+        contexts: {
+          'HBM-04': context('HBM-04', typeName: 'HBM', rework: 0.037),
+          'HBM-14': context('HBM-14', typeName: 'HBM', rework: 0.037),
+        },
+        demand: const FlowDemandInput(batchSize: 10),
+      );
+
+      expect(view.demandBatchSize, 1);
+      expect(
+        view.steps.map((s) => s.processTime),
+        List.filled(2, const Duration(hours: 68)),
+      );
+      expect(view.steps.map((s) => s.isBalanced), [false, false]);
+    });
+
+    test('a workcenter with no schedule takes no share, and has none', () {
+      // Its box is a dash. The two either side of it are still neighbours, and
+      // the Summary's figure for each is the box's.
+      const times = {
+        'node-0': Duration(hours: 60),
+        'node-1': Duration(hours: 60),
+        'node-2': Duration(hours: 60),
+      };
+      final view = build(
+        nodes: [
+          step(0, workcenterId: 'HBM-04'),
+          step(1, workcenterId: 'HBM-11'),
+          step(2, workcenterId: 'HBM-14'),
+        ],
+        contexts: {
+          'HBM-04': context('HBM-04', typeName: 'HBM'),
+          'HBM-11': context('HBM-11', typeName: 'HBM', scheduled: false),
+          'HBM-14': context('HBM-14', typeName: 'HBM'),
+        },
+        dataSource: FlowDataSource.singlePart,
+        demand: const FlowDemandInput(
+          processTimes: {'p1': times},
+          selectedPartId: 'p1',
+        ),
+      );
+
+      expect(view.steps.map((s) => s.processTime), [
+        const Duration(hours: 68),
+        null,
+        const Duration(hours: 52),
+      ]);
+      // Its own 60 h are stated beside them, unshared: nobody decided they are
+      // somebody else's.
+      expect(view.orderWork(times, batchSize: 1), const {
+        'node-0': Duration(hours: 68),
+        'node-1': Duration(hours: 60),
+        'node-2': Duration(hours: 52),
+      });
+    });
+
+    test('the part on screen having no time here is not another part\'s (#69)', () {
+      // The Summary asks for every part of the month whichever the map is showing,
+      // and a dash on the map is about the one it is showing.
+      final view = build(
+        nodes: [
+          step(0, workcenterId: 'HBM-04'),
+          step(1, workcenterId: 'HBM-14'),
+        ],
+        contexts: {
+          'HBM-04': context('HBM-04', typeName: 'HBM'),
+          'HBM-14': context('HBM-14', typeName: 'HBM'),
+        },
+        dataSource: FlowDataSource.singlePart,
+        demand: const FlowDemandInput(
+          processTimes: {
+            'p1': {'node-0': Duration(hours: 5)},
+          },
+          selectedPartId: 'p1',
+        ),
+      );
+      expect(view.steps.last.problems, [StepProblem.noProcessTime]);
+
+      expect(
+        view.orderWork(const {
+          'node-0': Duration(hours: 50),
+          'node-1': Duration(hours: 50),
+        }, batchSize: 1),
+        const {'node-0': Duration(hours: 68), 'node-1': Duration(hours: 32)},
+      );
+    });
+
+    test('an order is asked for whole, shared or not (#69)', () {
+      final view = build(
+        nodes: [
+          step(0, workcenterId: 'HBM-04'),
+          step(1, workcenterId: 'HBM-14'),
+          step(2, workcenterId: 'INS-01'),
+          step(3, workcenterId: 'TRN-06'),
+        ],
+        contexts: {
+          'HBM-04': context('HBM-04', typeName: 'HBM', rework: 0.25),
+          'HBM-14': context('HBM-14', typeName: 'HBM'),
+          'INS-01': context('INS-01', rework: 0.25),
+          'TRN-06': context('TRN-06'),
+        },
+      );
+
+      // 68 h of takt holds 54.4 h that a quarter is done again of, out of 100 h
+      // in ten pieces; the bench keeps its own ten, and nobody stated a time at
+      // the last. None of it has its rework charged yet.
+      expect(
+        view.orderWork(const {
+          'node-0': Duration(hours: 5),
+          'node-1': Duration(hours: 5),
+          'node-2': Duration(hours: 2),
+        }, batchSize: 10),
+        const {
+          'node-0': Duration(hours: 54, minutes: 24),
+          'node-1': Duration(hours: 45, minutes: 36),
+          'node-2': Duration(hours: 20),
+        },
+      );
+    });
+
     test('a workcenter this part does not run on keeps its zero (§7.7.1)', () {
       // The defect §7.4 shipped with, on the shape that found it: a zero is how
       // the plant says a part does not route through a workcenter, and this test
@@ -1841,6 +1980,43 @@ void main() {
       expect(view.inbound!.quantity, 2);
       expect(view.inbound!.wait, const Duration(hours: 136));
       expect(view.inbound!.waitDays, closeTo(6, 0.001));
+    });
+
+    test('a batch of nothing is read as one piece', () {
+      // The box says what a workcenter is occupied for, and no order holds none.
+      final view = build(
+        nodes: [step(0, workcenterId: 'HBM-04')],
+        contexts: {'HBM-04': context('HBM-04')},
+        dataSource: FlowDataSource.singlePart,
+        demand: const FlowDemandInput(
+          processTimes: {
+            'p1': {'node-0': Duration(hours: 5)},
+          },
+          selectedPartId: 'p1',
+          batchSize: 0,
+        ),
+      );
+
+      expect(view.steps.single.processTime, const Duration(hours: 5));
+    });
+
+    test('stock is counted in orders of the size the study makes (#69)', () {
+      // Twenty pieces in orders of ten are two orders, and a 3-day takt releases
+      // one: 6 days, not 60. The batch the boxes are costed for is another
+      // question and does not move it.
+      final view = build(
+        nodes: [step(0, workcenterId: 'HBM-04')],
+        contexts: {'HBM-04': context('HBM-04')},
+        queues: [queue('HBM-04', quantity: 20)],
+        inbound: const Value(20),
+        outbound: const Value(5),
+        demand: const FlowDemandInput(batchSize: 4, stockBatchSize: 10),
+      );
+
+      expect(view.queues.single.wait, const Duration(hours: 136));
+      expect(view.inbound!.wait, const Duration(hours: 136));
+      // Half an order is half a takt.
+      expect(view.outbound!.wait, const Duration(hours: 34));
     });
 
     test('both ends count towards the lead time and the days of stock', () {

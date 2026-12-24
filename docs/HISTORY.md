@@ -103,6 +103,46 @@ shift at that first slot. A takt in days was then worth nothing, so every order 
 order waiting for its material kept the run from ever ending; it now takes the first day there is a
 crew. Runs stored before it keep what they have (§7.10).
 
+**A thirteenth moves only runs where a machine faces queues on different rules, or two are blocked on one
+lane: #71, 2026-12-23.** A workcenter that is a step's own target and also in a pool, or in two pools,
+has a queue in front of it for each. It now takes the head of each by that queue's own rule, and where
+the rules differ it serves the head that arrived first; before, the queues were read as one list under
+mixed rules. A machine whose queues are all on one rule chooses as it did. And where several workcenters
+hold a finished order for one full lane, the room goes to the one blocked longest instead of the one
+loaded first. Which order goes first moves, and with it queueing, changeovers and delivery dates. The
+shipped example is unchanged to the second. Runs stored before it keep what they have (§7.10).
+
+**A fourteenth moves only runs with orders of more than one piece, or a like machine with a takt of its
+own: #69, 2026-12-24.** One takt covers a whole order (§6.2.1). Where like machines stand side by side, the
+first ones now take one takt of each order's work and the last takes the rest; before, an order of ten gave
+each of the first ones up to ten takts. Work moves to the last of the run, and dates and queues with it.
+Stock typed as a quantity is worth pieces ÷ batch × takt, the batch being the average of the study's orders
+(§5.5), so theoretical lead times with stock in them are shorter and the study starts later. A step in such
+a run of machines that states its own Process Specific Takt Time fills to that one instead of the line's,
+whatever the batch. A run where every order is one piece and no such step has its own takt is unchanged,
+the shipped example included, to the second. Runs stored before it keep what they have (§7.10), and no
+marker tells the two apart.
+The map and the Summary move on the day it lands, with no run needed. On the map, the first of a run of
+like machines now reads a full takt where there is rework, and the last less by as much; days of stock
+follow that average. The Summary had not split the work at all, so its occupation moves at every such
+machine, rework or not, and the bottleneck and the demand takt measured at it can move too.
+
+**A fifteenth moves only runs with a setup or a teardown at a workcenter below 100 % availability: #70,
+2026-12-24.** A changeover is typed in hours the workcenter can be used, as the work is, so it holds the
+workcenter for that ÷ availability (§4.4): 1 h at 80 % takes 1 h 15 min. A run had charged the hour
+alone since v17. Such a run now has more changeover hours, longer theoretical lead times, a study start
+that may be earlier, and other dates and queues behind them. A run with no changeovers, or with every
+workcenter that has one at 100 %, is unchanged to the second. On the shipped example the changeovers go
+from 2,317.9 h to 3,010.1 h, nearly all at the heat treatment, the last order ends on 19 November 2026
+instead of the 20th, and the average lead time is 1,386.4 h instead of 1,383.6 h. Runs stored before it
+keep what they have (§7.10), and no marker tells the two apart.
+Two more things move with no run needed. **On time now means any hour of the need date** (§8.5.1), and it
+is worked out when a run is read, so every stored run is judged by it too: its on-time share can only go
+up, and every float is one day more. And on the Summary the demand takt changes (§8.2): an equivalent
+includes the rework, so the adjusted one is shorter wherever there is any, by 3 to 4 % on the example, and
+at a pool or a workcenter of several units both are one machine's instead of all of them added up.
+For the pool that is Matheus's answer of 2026-12-24.
+
 ---
 
 ## The state this file was split at

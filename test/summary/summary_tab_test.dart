@@ -44,7 +44,6 @@ void main() {
     operatorsAllocated: operators,
     partsWithoutTimes: missing,
     labourPaced: labourPacedCrew != null,
-    crew: labourPacedCrew ?? 1,
   );
 
   Future<void> pump(WidgetTester tester, SummaryView summary) async {
@@ -84,6 +83,7 @@ void main() {
           paceSetterTitle: 'CLAD04',
           paceSetterWorkingDay: const Duration(hours: 10),
           paceSetterLabourPaced: false,
+          paceSetterIsOneOfSeveral: false,
           available: const Duration(hours: 310),
           orders: 20,
           equivalents: 24,
@@ -102,7 +102,47 @@ void main() {
     // Its row and the takt are both on the clock, so there is nothing to tell
     // apart.
     expect(find.textContaining('on the clock'), findsNothing);
+    expect(find.textContaining("one machine's"), findsNothing);
   });
+
+  testWidgets(
+    'a pace setter of several machines says its takt is one of them',
+    (tester) async {
+      await pump(
+        tester,
+        SummaryView(
+          start: DateTime(2026, 8, 1),
+          end: DateTime(2026, 8, 31),
+          ordersInPeriod: 20,
+          targets: [
+            target(
+              'Lathes',
+              work: const Duration(hours: 349),
+              available: const Duration(hours: 930),
+            ),
+          ],
+          demandTakt: DemandTaktView(
+            paceSetterTitle: 'Lathes',
+            paceSetterWorkingDay: const Duration(hours: 10),
+            paceSetterLabourPaced: false,
+            paceSetterIsOneOfSeveral: true,
+            available: const Duration(hours: 310),
+            orders: 20,
+            equivalents: 24,
+            configured: const Duration(hours: 10),
+          ),
+        ),
+      );
+
+      expect(
+        find.textContaining(
+          "31.0 d available this period. This is one machine's time",
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('on the clock'), findsNothing);
+    },
+  );
 
   testWidgets('only an operator-paced row says its hours are operator-hours', (
     tester,
@@ -130,6 +170,7 @@ void main() {
           paceSetterTitle: 'INS-01',
           paceSetterWorkingDay: const Duration(hours: 10),
           paceSetterLabourPaced: true,
+          paceSetterIsOneOfSeveral: false,
           available: const Duration(hours: 310),
           orders: 20,
           equivalents: 24,
