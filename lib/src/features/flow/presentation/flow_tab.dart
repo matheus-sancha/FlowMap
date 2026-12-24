@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -217,7 +218,16 @@ class _CanvasState extends ConsumerState<_Canvas> {
         return Stack(
           children: [
             Positioned.fill(
-              child: _viewer(theme, layout, study),
+              // The wheel is the map's: it zooms, and must not also scroll the
+              // page under it when a banner has left that something to scroll
+              // (§12.10). `InteractiveViewer` takes a wheel without claiming it.
+              child: Listener(
+                onPointerSignal: (event) => GestureBinding
+                    .instance
+                    .pointerSignalResolver
+                    .register(event, (_) {}),
+                child: _viewer(theme, layout, study),
+              ),
             ),
             Positioned(
               right: 12,

@@ -71,10 +71,10 @@ void main() {
 
     test('the overview is first, because a bare destination redirects to it',
         () {
-      // The router sends `/simulation` here, and `_ModeSwitch` sends the
-      // Simulation segment here. Both write `SimulationTab.overview.slug`
-      // rather than a literal, so this is the assertion that the *order* is
-      // what those two mean by "first".
+      // The router sends `/simulation` here, which is where the sidebar's
+      // *Results* points. It writes `SimulationTab.overview.slug` rather than a
+      // literal, so this is the assertion that the *order* is what it means by
+      // "first".
       expect(SimulationTab.values.first, SimulationTab.overview);
       expect(StudyTab.values.first, StudyTab.flow);
     });

@@ -103,16 +103,52 @@ abstract class AppLocalizations {
   /// **'FlowMap'**
   String get appTitle;
 
-  /// No description provided for @navProjects.
+  /// No description provided for @navAllProjects.
   ///
   /// In en, this message translates to:
-  /// **'Projects'**
-  String get navProjects;
+  /// **'All projects'**
+  String get navAllProjects;
+
+  /// No description provided for @navStudies.
+  ///
+  /// In en, this message translates to:
+  /// **'Studies'**
+  String get navStudies;
+
+  /// No description provided for @navResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Results'**
+  String get navResults;
+
+  /// No description provided for @navResultsOnTime.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} on time'**
+  String navResultsOnTime(String percent);
+
+  /// No description provided for @navCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare'**
+  String get navCompare;
+
+  /// No description provided for @sidebarCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse the sidebar'**
+  String get sidebarCollapse;
+
+  /// No description provided for @sidebarExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand the sidebar'**
+  String get sidebarExpand;
 
   /// No description provided for @navTemplates.
   ///
   /// In en, this message translates to:
-  /// **'Study Templates'**
+  /// **'Study templates'**
   String get navTemplates;
 
   /// No description provided for @navResources.
@@ -312,6 +348,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Project settings'**
   String get projectSettings;
+
+  /// No description provided for @projectMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Project menu'**
+  String get projectMenu;
+
+  /// No description provided for @projectCalendarExceptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar exceptions'**
+  String get projectCalendarExceptions;
 
   /// No description provided for @projectSettingsIdentity.
   ///
@@ -937,22 +985,22 @@ abstract class AppLocalizations {
   /// **'Its flow and annotations go with it. This cannot be undone.'**
   String get studyDeleteBody;
 
-  /// No description provided for @studiesCollapse.
+  /// No description provided for @studyActions.
   ///
   /// In en, this message translates to:
-  /// **'Hide the studies list'**
-  String get studiesCollapse;
+  /// **'Actions for {name}'**
+  String studyActions(String name);
 
-  /// No description provided for @studiesExpand.
+  /// No description provided for @studyInRun.
   ///
   /// In en, this message translates to:
-  /// **'Show the studies list'**
-  String get studiesExpand;
+  /// **'Included in the simulation'**
+  String get studyInRun;
 
   /// No description provided for @studyTabSettings.
   ///
   /// In en, this message translates to:
-  /// **'Study Settings'**
+  /// **'Study settings'**
   String get studyTabSettings;
 
   /// No description provided for @studyTabTakt.
@@ -2385,12 +2433,6 @@ abstract class AppLocalizations {
   /// **'Clear Filters'**
   String get simFilterClear;
 
-  /// No description provided for @simWorkspace.
-  ///
-  /// In en, this message translates to:
-  /// **'Simulation'**
-  String get simWorkspace;
-
   /// No description provided for @simWorkcentersWholeRun.
   ///
   /// In en, this message translates to:
@@ -2588,12 +2630,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Empty release slots'**
   String get simEmptySlots;
-
-  /// No description provided for @workspaceModeCompare.
-  ///
-  /// In en, this message translates to:
-  /// **'Compare'**
-  String get workspaceModeCompare;
 
   /// No description provided for @compareStudiesDifference.
   ///
@@ -2829,12 +2865,6 @@ abstract class AppLocalizations {
   /// **'{timestamp} · {rule}'**
   String simRunLabel(String timestamp, String rule);
 
-  /// No description provided for @simViewResults.
-  ///
-  /// In en, this message translates to:
-  /// **'Simulation Results'**
-  String get simViewResults;
-
   /// No description provided for @simulationRunFailed.
   ///
   /// In en, this message translates to:
@@ -2910,7 +2940,7 @@ abstract class AppLocalizations {
   /// No description provided for @simGanttView.
   ///
   /// In en, this message translates to:
-  /// **'Production Gantt'**
+  /// **'Gantt'**
   String get simGanttView;
 
   /// No description provided for @simGanttEmpty.
@@ -3447,7 +3477,7 @@ abstract class AppLocalizations {
   /// No description provided for @floatMatrixTitle.
   ///
   /// In en, this message translates to:
-  /// **'Delivery Float'**
+  /// **'Delivery float'**
   String get floatMatrixTitle;
 
   /// No description provided for @floatMatrixHelp.
@@ -3486,22 +3516,16 @@ abstract class AppLocalizations {
   /// **'{days} d or more'**
   String floatLegendGreen(String days);
 
-  /// No description provided for @workspaceModeStudy.
-  ///
-  /// In en, this message translates to:
-  /// **'Study'**
-  String get workspaceModeStudy;
-
   /// No description provided for @simTabOverview.
   ///
   /// In en, this message translates to:
-  /// **'Simulation Overview'**
+  /// **'Overview'**
   String get simTabOverview;
 
   /// No description provided for @simTabPlan.
   ///
   /// In en, this message translates to:
-  /// **'Production Plan'**
+  /// **'Production plan'**
   String get simTabPlan;
 
   /// No description provided for @simPlanByStudy.
@@ -4019,6 +4043,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'About'**
   String get navAbout;
+
+  /// No description provided for @settingsAboutHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The build, the user guide, and where your files are'**
+  String get settingsAboutHelp;
 
   /// No description provided for @aboutBuild.
   ///

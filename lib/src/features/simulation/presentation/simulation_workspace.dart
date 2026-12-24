@@ -11,14 +11,14 @@ import 'simulation_tab.dart';
 
 /// The whole project's run, filtered (DESIGN.md §12.1).
 ///
-/// **A destination in the studies sidebar rather than a tab or an overlay.** A
+/// **A destination in the sidebar rather than a tab or an overlay.** A
 /// run spans studies (§7.7), so it does not belong inside one of them; and it is
 /// deep-linkable like every other route, because a filtered view and a run's
 /// history are both things worth sending someone a link to.
 ///
 /// It reads the same `StoredRun` a study's own Simulation tab reads, through the
 /// same `filterRun` — so the two cannot report different numbers for the same
-/// study. Simulate stays on the project app bar as well as being here: §12.1's
+/// study. Simulate stays in the header, on every view of the project: §12.1's
 /// rule is that starting a run must not require navigating somewhere first,
 /// which is the complaint that moved the button there in the first place.
 class SimulationWorkspace extends ConsumerStatefulWidget {

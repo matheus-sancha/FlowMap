@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'studies_pane.dart';
+part of 'sidebar_collapsed.dart';
 
 // **************************************************************************
 // RiverpodGenerator
@@ -9,28 +9,28 @@ part of 'studies_pane.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
-@ProviderFor(StudiesPaneCollapsed)
-final studiesPaneCollapsedProvider = StudiesPaneCollapsedProvider._();
+@ProviderFor(SidebarCollapsed)
+final sidebarCollapsedProvider = SidebarCollapsedProvider._();
 
-final class StudiesPaneCollapsedProvider
-    extends $NotifierProvider<StudiesPaneCollapsed, bool> {
-  StudiesPaneCollapsedProvider._()
+final class SidebarCollapsedProvider
+    extends $NotifierProvider<SidebarCollapsed, bool> {
+  SidebarCollapsedProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'studiesPaneCollapsedProvider',
+        name: r'sidebarCollapsedProvider',
         isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$studiesPaneCollapsedHash();
+  String debugGetCreateSourceHash() => _$sidebarCollapsedHash();
 
   @$internal
   @override
-  StudiesPaneCollapsed create() => StudiesPaneCollapsed();
+  SidebarCollapsed create() => SidebarCollapsed();
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(bool value) {
@@ -41,10 +41,9 @@ final class StudiesPaneCollapsedProvider
   }
 }
 
-String _$studiesPaneCollapsedHash() =>
-    r'0fe96c7e026e0309933db74c7c02656c356de992';
+String _$sidebarCollapsedHash() => r'7b2896661fec48804e2209c0ac82b41629fe5c4d';
 
-abstract class _$StudiesPaneCollapsed extends $Notifier<bool> {
+abstract class _$SidebarCollapsed extends $Notifier<bool> {
   bool build();
   @$mustCallSuper
   @override

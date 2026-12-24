@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/dialogs.dart';
 import '../../../common/help_icon.dart';
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../resources/application/resources_providers.dart';
+import '../../schedules/application/schedules_providers.dart';
 import '../../schedules/presentation/exceptions_view.dart';
 import '../application/projects_providers.dart';
 
@@ -37,13 +41,33 @@ import '../application/projects_providers.dart';
 /// own**, which is where §12.1's argument lands once there is a project-level
 /// place at all. Its reason for not being a dialog is untouched — a calendar is
 /// browsed, not filled in and dismissed — and it is browsed here.
-class ProjectSettingsScreen extends ConsumerWidget {
+class ProjectSettingsScreen extends ConsumerStatefulWidget {
   const ProjectSettingsScreen({super.key, required this.project});
 
   final Project project;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProjectSettingsScreen> createState() =>
+      _ProjectSettingsScreenState();
+}
+
+class _ProjectSettingsScreenState extends ConsumerState<ProjectSettingsScreen> {
+  /// The heading of the exceptions, for the sidebar's *Calendar exceptions*.
+  final _exceptions = GlobalKey();
+
+  /// Brings the exceptions into view, once, when the sidebar has asked for it.
+  void _showExceptions() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final heading = _exceptions.currentContext;
+      if (!mounted || heading == null || !heading.mounted) return;
+      unawaited(Scrollable.ensureVisible(heading, duration: Motion.base));
+      ref.read(calendarExceptionsAskedProvider.notifier).answered();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final project = widget.project;
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final plants = ref.watch(plantsProvider).value;
@@ -63,112 +87,132 @@ class ProjectSettingsScreen extends ConsumerWidget {
         .watch(patternShiftsProvider(project.shiftPatternId))
         .value;
 
-    return ListView(
+    // Asked for, and everything above and in the section is there to scroll by.
+    if (ref.watch(calendarExceptionsAskedProvider) &&
+        plants != null &&
+        patterns != null &&
+        shifts != null &&
+        ref.watch(calendarExceptionsProvider(project.id)).hasValue) {
+      _showExceptions();
+    }
+
+    // A column rather than a lazy list, which would not have built the section
+    // that has to be scrolled to.
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      children: [
-        Text(l10n.projectSettingsIdentity, style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _NameField(project: project, takenNames: others),
-                const SizedBox(height: 16),
-                // **Changeable since phase 8, by moving rather than by
-                // editing.** Every study, schedule, flow node and exception
-                // points at this plant's rows, so writing `plant_id` alone
-                // would orphan them; choosing another plant runs a move that
-                // re-points all of them, and says what it will do first.
-                _PlantField(project: project, plants: plants),
-                const SizedBox(height: 16),
-                if (patterns == null)
-                  const Center(child: CircularProgressIndicator())
-                else
-                  _PatternField(project: project, patterns: patterns),
-                const SizedBox(height: 16),
-                _NotesField(project: project),
-              ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.projectSettingsIdentity,
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _NameField(project: project, takenNames: others),
+                  const SizedBox(height: 16),
+                  // **Changeable since phase 8, by moving rather than by
+                  // editing.** Every study, schedule, flow node and exception
+                  // points at this plant's rows, so writing `plant_id` alone
+                  // would orphan them; choosing another plant runs a move that
+                  // re-points all of them, and says what it will do first.
+                  _PlantField(project: project, plants: plants),
+                  const SizedBox(height: 16),
+                  if (patterns == null)
+                    const Center(child: CircularProgressIndicator())
+                  else
+                    _PatternField(project: project, patterns: patterns),
+                  const SizedBox(height: 16),
+                  _NotesField(project: project),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 24),
-        namedHelp(
-          context,
-          l10n.projectSettingsFloat,
-          l10n.projectSettingsFloatHelp,
-          style: theme.textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: _FloatField(project: project, red: true)),
-                    const SizedBox(width: 16),
-                    Expanded(child: _FloatField(project: project, red: false)),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                // **The Occupation grid's bands, on the same card** (#9, v29).
-                // Two thresholds of the same shape, read by the surface next
-                // door — and putting them anywhere else would make a reader
-                // hunt for the second of two settings that do the same job.
-                //
-                // *The caption was standing in for a heading*, which §12.7b
-                // calls the defect rather than the case for a caption: the
-                // pair had no name, so the prose had to introduce itself. It
-                // has one now and the prose is behind it.
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: namedHelp(
-                    context,
-                    l10n.occupationBandsTitle,
-                    l10n.occupationBands,
-                    style: theme.textTheme.labelLarge,
+          const SizedBox(height: 24),
+          namedHelp(
+            context,
+            l10n.projectSettingsFloat,
+            l10n.projectSettingsFloatHelp,
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: _FloatField(project: project, red: true)),
+                      const SizedBox(width: 16),
+                      Expanded(child: _FloatField(project: project, red: false)),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _OccupationField(project: project, amber: true),
+                  const SizedBox(height: 16),
+                  // **The Occupation grid's bands, on the same card** (#9, v29).
+                  // Two thresholds of the same shape, read by the surface next
+                  // door — and putting them anywhere else would make a reader
+                  // hunt for the second of two settings that do the same job.
+                  //
+                  // *The caption was standing in for a heading*, which §12.7b
+                  // calls the defect rather than the case for a caption: the
+                  // pair had no name, so the prose had to introduce itself. It
+                  // has one now and the prose is behind it.
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: namedHelp(
+                      context,
+                      l10n.occupationBandsTitle,
+                      l10n.occupationBands,
+                      style: theme.textTheme.labelLarge,
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: _OccupationField(project: project, amber: false),
-                    ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _OccupationField(project: project, amber: true),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _OccupationField(project: project, amber: false),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 24),
-        namedHelp(
-          context,
-          l10n.calendarExceptions,
-          l10n.exceptionsScope,
-          style: theme.textTheme.titleMedium,
-        ),
-        const SizedBox(height: 16),
-        // The shift labels come from the project's own pattern, so switching it
-        // above re-labels the columns here without a reload — which is also the
-        // cheapest demonstration that the two belong on one screen.
-        if (shifts == null)
-          const Center(child: CircularProgressIndicator())
-        else
-          CalendarExceptionsView(
-            project: project,
-            shiftLabels: [for (final shift in shifts) shift.label],
+          const SizedBox(height: 24),
+          KeyedSubtree(
+            key: _exceptions,
+            child: namedHelp(
+              context,
+              l10n.calendarExceptions,
+              l10n.exceptionsScope,
+              style: theme.textTheme.titleMedium,
+            ),
           ),
-      ],
+          const SizedBox(height: 16),
+          // The shift labels come from the project's own pattern, so switching it
+          // above re-labels the columns here without a reload — which is also the
+          // cheapest demonstration that the two belong on one screen.
+          if (shifts == null)
+            const Center(child: CircularProgressIndicator())
+          else
+            CalendarExceptionsView(
+              project: project,
+              shiftLabels: [for (final shift in shifts) shift.label],
+            ),
+        ],
+      ),
     );
   }
 }

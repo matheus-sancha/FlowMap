@@ -1,5 +1,5 @@
 import 'package:flowmap/src/data/database/database.dart';
-import 'package:flowmap/src/features/projects/presentation/project_workspace_screen.dart';
+import 'package:flowmap/src/features/studies/application/studies_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Which study the workspace is about, in either mode (#18).

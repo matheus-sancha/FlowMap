@@ -34,7 +34,7 @@ class SummaryTab extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             children: [
               // The count the period bar used to carry on its right-hand end.
-              // The bar is gone — the period is one control on the tab strip
+              // The bar is gone — the period is one control in the header
               // now (§12.1) — and this is a figure about the period rather
               // than a control for it, so it stays on the page it describes.
               Text(

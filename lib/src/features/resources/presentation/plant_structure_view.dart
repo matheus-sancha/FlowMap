@@ -273,35 +273,40 @@ class _LineTile extends ConsumerWidget {
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(72, 4, 16, 12),
-            child: Row(
-              children: [
-                TextButton.icon(
-                  onPressed: () => _addWorkcenter(
-                    context,
-                    ref,
-                    plantId: plantId,
-                    allLines: allLines,
-                    initialLineId: line.line.id,
+            // Two lines of buttons when one is too narrow for both, which is what
+            // the sidebar leaves of a small window at 150 % (§12.1).
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => _addWorkcenter(
+                      context,
+                      ref,
+                      plantId: plantId,
+                      allLines: allLines,
+                      initialLineId: line.line.id,
+                    ),
+                    icon: const Icon(Icons.add),
+                    label: Text(l10n.workcenterNew),
                   ),
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.workcenterNew),
-                ),
-                const SizedBox(width: 8),
-                // A workcenter belongs to the plant, not to this line, so an
-                // existing one can be shown here **as well as** wherever else
-                // it is filed — a workcenter that genuinely serves two lines is
-                // drawn under both.
-                TextButton.icon(
-                  onPressed: () => _showExistingWorkcenter(
-                    context,
-                    ref,
-                    plantId: plantId,
-                    lineId: line.line.id,
+                  // A workcenter belongs to the plant, not to this line, so an
+                  // existing one can be shown here **as well as** wherever else
+                  // it is filed — a workcenter that genuinely serves two lines is
+                  // drawn under both.
+                  TextButton.icon(
+                    onPressed: () => _showExistingWorkcenter(
+                      context,
+                      ref,
+                      plantId: plantId,
+                      lineId: line.line.id,
+                    ),
+                    icon: const Icon(Icons.playlist_add),
+                    label: Text(l10n.workcenterAddExisting),
                   ),
-                  icon: const Icon(Icons.playlist_add),
-                  label: Text(l10n.workcenterAddExisting),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],

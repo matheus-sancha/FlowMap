@@ -1,8 +1,9 @@
-import '../../documents/presentation/document_menu.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/app_scale.dart';
+import '../../../app/window_geometry.dart';
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../demand/presentation/demand_tab.dart';
@@ -19,20 +20,17 @@ import '../../simulation/presentation/simulation_workspace.dart';
 import '../../studies/presentation/study_settings_tab.dart';
 import 'readiness_strip.dart';
 import 'studies_sidebar.dart';
+import 'workspace_header.dart';
 import 'workspace_tabs.dart';
 import '../../summary/presentation/summary_tab.dart';
 import '../application/projects_providers.dart';
-import '../../../app/studies_pane.dart';
 
-/// The project workspace: a studies sidebar and the tabs of whichever study is
-/// open — or, at `/simulation`, the one place the project's run is read
-/// (DESIGN.md §12.1).
+/// The project workspace: one header row and, under it, whichever view of the
+/// project the location names (DESIGN.md §12.1).
 ///
-/// **Simulation is not a tab.** A run spans studies (§7.7), so it was never one
-/// study's; it was a project-level tab wedged into a study's strip, and a
-/// workspace destination beside it, and a Run button on each. Opening the
-/// destination showed two Simulate buttons a few hundred pixels apart. There is
-/// one trigger now, on this app bar, and one place the result is read.
+/// What there is to go to is the sidebar's ([Sidebar], beside every screen).
+/// This says where the reader is, which views of that there are, which period
+/// they are about, and runs the project.
 class ProjectWorkspaceScreen extends ConsumerStatefulWidget {
   const ProjectWorkspaceScreen({
     super.key,
@@ -55,11 +53,11 @@ class ProjectWorkspaceScreen extends ConsumerStatefulWidget {
   /// Which of the results' five tabs the location names (#7).
   final SimulationTab simulationTab;
 
-  /// Whether the body is the project's run rather than a study's tabs (§12.1).
+  /// Whether the body is the project's run rather than a study (§12.1).
   /// A destination in the sidebar, so it is part of the location.
   final bool showSimulation;
 
-  /// Whether the body is Compare, the third mode (#26).
+  /// Whether the body is Compare (#26).
   final bool showCompare;
 
   /// Whether the body is the project's calendar exceptions (§4.3, §12.1).
@@ -71,9 +69,9 @@ class ProjectWorkspaceScreen extends ConsumerStatefulWidget {
 
   /// The study to pre-select in the run's filter, from `?study=`.
   ///
-  /// This is how a study reaches its own numbers now that its Simulation tab is
-  /// gone (§12.1). Null means the whole run, which is what the sidebar's own
-  /// entry links to.
+  /// This is how a study reaches its own numbers (§12.1): the banner a finished
+  /// run raises over it links here. Null means the whole run, which is what the
+  /// sidebar's *Results* links to.
   final String? simulationStudyId;
 
   @override
@@ -81,17 +79,12 @@ class ProjectWorkspaceScreen extends ConsumerStatefulWidget {
       _ProjectWorkspaceScreenState();
 }
 
-/// **No `TabController` here any more** (#7). Both strips read the location, so
-/// the tab a reader is on is a fact about the URL rather than about this
-/// object — which is what makes it linkable, restorable on reopen, and
-/// reachable by back and forward.
+/// **No `TabController` here** (#7). The header reads the location, so the tab a
+/// reader is on is a fact about the URL rather than about this object — which is
+/// what makes it linkable, restorable on reopen, and reachable by back and
+/// forward.
 class _ProjectWorkspaceScreenState
     extends ConsumerState<ProjectWorkspaceScreen> {
-  /// Collapsed to a rail, so the canvas gets the width on a laptop screen.
-  ///
-  /// Held here rather than in a provider: it is a property of this window, not
-  /// of the project, and it should not follow the user to another machine.
-
   /// What the last run said, until the reader dismisses it (§12.1).
   ///
   /// **A banner rather than a snackbar.** A snackbar anchors to the bottom of
@@ -112,214 +105,130 @@ class _ProjectWorkspaceScreenState
     final studies = ref.watch(studiesProvider(projectId));
 
     return project.when(
-      // Read again when another document is opened (§16.25), which the menu in
-      // this bar can do and has to outlive.
+      // Read again when another document is opened (§16.25), and what is on
+      // screen stands until it has been.
       skipLoadingOnReload: true,
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
-      error: (error, _) => Scaffold(
-        appBar: AppBar(),
-        body: Center(child: Text('$error')),
-      ),
+      error: (error, _) => Scaffold(body: Center(child: Text('$error'))),
       data: (project) {
         if (project == null) {
-          return Scaffold(
-            appBar: AppBar(),
-            body: Center(child: Text(l10n.projectMissing)),
-          );
+          return Scaffold(body: Center(child: Text(l10n.projectMissing)));
         }
 
-        final studyList = studies.value ?? const <Study>[];
-        // **Simulation mode carries its study in `?study=`, not in the path**
-        // (#18). Reading only `widget.studyId` here meant `selected` fell back
-        // to the *first* study the moment the reader crossed into Simulation —
-        // so the mode switch's way back landed them on a study they had not
-        // been on. Arriving from study B and switching straight back returned
-        // them to study A, silently, and nothing said so.
+        // **Results carries its study in `?study=`, not in the path** (#18).
+        // It is what the banner's way back to the results is filtered to.
         final selected = selectedStudy(
-          studyList,
+          studies.value ?? const <Study>[],
           pathStudyId: studyId,
           queryStudyId: widget.simulationStudyId,
         );
-
-        // **The pane is Study-mode chrome** (#18). In Simulation mode it was a
-        // study picker that navigated *out* of Simulation mode, duplicating a
-        // job the results filter bar already does — so the collapse the reader
-        // chose was not being discarded so much as being asked of a pane that
-        // had no business being there. Project Settings keeps it: that
-        // destination has no mode switch, so the pane is its only way back to a
-        // study.
-        final showsPane = !widget.showSimulation && !widget.showCompare;
-        final collapsed = ref.watch(studiesPaneCollapsedProvider);
+        final study =
+            widget.showSettings || widget.showCompare || widget.showSimulation
+            ? null
+            : selected;
 
         return Scaffold(
-          appBar: AppBar(
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () => context.go('/projects'),
-            ),
-            // Still on the left half of the bar, so the argument stands: a
-            // control across the window from what it moves reads as belonging
-            // to whatever is under it. It follows the project name rather than
-            // leading it, which puts the workspace's own name first.
-            titleSpacing: 0,
-            title: Row(
-              children: [
-                Flexible(
-                  child: Text(project.name, overflow: TextOverflow.ellipsis),
-                ),
-                // Gone with the pane in Simulation mode: a control for
-                // something not on screen is worse than no control.
-                if (showsPane) ...[
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: collapsed
-                        ? l10n.studiesExpand
-                        : l10n.studiesCollapse,
-                    icon: Icon(
-                      collapsed ? Icons.menu_open : Icons.chevron_left,
-                    ),
-                    onPressed: ref
-                        .read(studiesPaneCollapsedProvider.notifier)
-                        .toggle,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              WorkspaceHeader(
+                project: project.name,
+                place: widget.showSettings
+                    ? l10n.projectSettings
+                    : widget.showCompare
+                    ? l10n.navCompare
+                    : widget.showSimulation
+                    ? l10n.navResults
+                    : study?.name,
+                tabs: widget.showSimulation
+                    ? ResultsTabs(
+                        project: project,
+                        tab: widget.simulationTab,
+                        studyId: widget.simulationStudyId,
+                      )
+                    : study != null
+                    ? StudyTabs(study: study, tab: widget.studyTab)
+                    : null,
+                actions: [
+                  // **One period control for the workspace**, not one per tab
+                  // (§12.1) — and **hidden rather than greyed** on the views it
+                  // does not govern (#7), because a permanently dead control is
+                  // worse than an absent one.
+                  if (study != null && widget.studyTab.hasPeriod)
+                    PeriodControl(studyId: study.id),
+                  // A run spans studies and belongs to the project (§7.7), so
+                  // its trigger is on every view of the project rather than
+                  // inside one of them.
+                  _SimulateButton(
+                    project: project,
+                    onFinished: (outcome) =>
+                        setState(() => _outcome = outcome),
                   ),
                 ],
-              ],
-            ),
-            actions: [
-              // The project's own settings, on the project's own chrome. A
-              // gear rather than a labelled button: it is the one action here
-              // that is not about running anything, and §12.1 puts what spans
-              // studies on this bar rather than inside one of six tabs.
-              //
-              // **Simulate first, then the gear** (#7). The order was the other
-              // way round, which put the one control nobody presses in a
-              // session between the reader and the one they press every time.
-              // Reading order is priority order on a bar this short.
-              //
-              // A run spans studies and belongs to the project (§7.7), so its
-              // trigger belongs on the project's chrome rather than inside one
-              // of six tabs.
-              _SimulateButton(
-                project: project,
-                onFinished: (outcome) => setState(() => _outcome = outcome),
               ),
-              const SizedBox(width: 4),
-              // The document itself — save a copy, or close it. **Between
-              // Simulate and the gear** (2026-09-13): left of Simulate it
-              // stood first in the bar's reading order, ahead of the one
-              // control pressed every session, for acts done once.
-              const DocumentMenu(),
-              IconButton(
-                tooltip: l10n.projectSettings,
-                icon: const Icon(Icons.settings_outlined),
-                onPressed: () => context.go('/projects/${project.id}/settings'),
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
-          body: Column(
-            children: [
-              // **The readiness strip** (#7): a red band under the app bar
-              // whenever any study cannot run, listing each one and its first
-              // problem, and an amber one for a study that runs with a warning
-              // (#55). Full width and above everything, because it is about
-              // the project rather than about whatever is being read.
-              //
-              // *Rejected: putting it in Simulation mode, above the run.* It
-              // reads well — readiness describes a run that has not happened —
-              // but it puts the reason a button is disabled one click from the
-              // button, which is the exact fault §12.1 recorded when the panel
-              // sat on a tab the reader was not looking at.
-              //
-              // It watches the run by itself, because an edit to a step
-              // assembles the run again and the map is under this same build.
-              Consumer(
-                builder: (context, ref, _) => ReadinessStrip(
-                  input: ref.watch(simRunInputProvider(project.id)).value,
-                ),
-              ),
-              // Above the tabs and across the full width, so it pushes the
-              // workspace down rather than covering any part of it.
-              if (_outcome case final outcome?)
-                RunBanner(
-                  outcome: outcome,
-                  // A route rather than a tab index (§12.1). There is one place
-                  // a run is read now, and it is not one of these tabs — so
-                  // the action goes there, filtered to the study being read if
-                  // there is one, which is the same slice the deleted tab used
-                  // to show.
-                  onViewResults: () {
-                    setState(() => _outcome = null);
-                    context.go(
-                      '/projects/${project.id}/simulation'
-                      '${selected == null ? '' : '?study=${selected.id}'}',
-                    );
-                  },
-                  onDismiss: () => setState(() => _outcome = null),
-                ),
               Expanded(
-                child: Row(
-                  children: [
-                    // Animated rather than snapped: a pane that vanishes leaves the
-                    // reader hunting for what moved.
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 160),
-                      curve: Curves.easeOut,
-                      child: SizedBox(
-                        width: showsPane && !collapsed ? 280 : 0,
-                        child: showsPane && !collapsed
-                            ? StudiesSidebar(
-                                project: project,
-                                studies: studyList,
-                                selectedId: selected?.id,
-                              )
-                            : const SizedBox.shrink(),
+                child: _Body(
+                  notices: [
+                    // **The readiness strip** (#7): a red band under the header
+                    // whenever any study cannot run, listing each one and its
+                    // first problem, and an amber one for a study that runs
+                    // with a warning (#55). Full width and above everything,
+                    // because it is about the project rather than about
+                    // whatever is being read.
+                    //
+                    // *Rejected: putting it on Results, above the run.* It
+                    // reads well — readiness describes a run that has not
+                    // happened — but it puts the reason a button is disabled
+                    // one click from the button, which is the exact fault §12.1
+                    // recorded when the panel sat on a tab the reader was not
+                    // looking at.
+                    //
+                    // It watches the run by itself, because an edit to a step
+                    // assembles the run again and the map is under this same
+                    // build.
+                    Consumer(
+                      builder: (context, ref, _) => ReadinessStrip(
+                        input: ref.watch(simRunInputProvider(project.id)).value,
                       ),
                     ),
-                    const VerticalDivider(width: 1),
-                    Expanded(
-                      child: widget.showSettings
-                          ? ProjectSettingsScreen(project: project)
-                          // **Two modes of one project, not two places** (#7). The
-                          // switch sits above whichever strip is showing, so the
-                          // study strip and the results strip can never both claim
-                          // to be "the tabs".
-                          : Column(
-                              children: [
-                                _ModeSwitch(
-                                  project: project,
-                                  study: selected,
-                                  mode: widget.showCompare
-                                      ? _Mode.compare
-                                      : widget.showSimulation
-                                      ? _Mode.simulation
-                                      : _Mode.study,
-                                ),
-                                Expanded(
-                                  child: widget.showCompare
-                                      ? CompareView(project: project)
-                                      : widget.showSimulation
-                                      ? SimulationWorkspace(
-                                          project: project,
-                                          tab: widget.simulationTab,
-                                          // From `?study=`, so a study's own slice is
-                                          // one click and one link away (§12.1).
-                                          initialStudyId:
-                                              widget.simulationStudyId,
-                                        )
-                                      : selected == null
-                                      ? NoStudyYet(project: project)
-                                      : _StudyTabs(
-                                          project: project,
-                                          study: selected,
-                                          tab: widget.studyTab,
-                                        ),
-                                ),
-                              ],
-                            ),
-                    ),
+                    // Across the full width, so it pushes the view down rather
+                    // than covering any part of it.
+                    if (_outcome case final outcome?)
+                      RunBanner(
+                        outcome: outcome,
+                        // A route (§12.1): there is one place a run is read,
+                        // and this goes there, filtered to the study being read
+                        // if there is one.
+                        onViewResults: () {
+                          setState(() => _outcome = null);
+                          context.go(
+                            '/projects/${project.id}/simulation'
+                            '${selected == null ? '' : '?study=${selected.id}'}',
+                          );
+                        },
+                        onDismiss: () => setState(() => _outcome = null),
+                      ),
                   ],
+                  view: widget.showSettings
+                      ? ProjectSettingsScreen(project: project)
+                      : widget.showCompare
+                      ? CompareView(project: project)
+                      : widget.showSimulation
+                      ? SimulationWorkspace(
+                          project: project,
+                          tab: widget.simulationTab,
+                          // From `?study=`, so a study's own slice is one link
+                          // away (§12.1).
+                          initialStudyId: widget.simulationStudyId,
+                        )
+                      : study == null
+                      ? NoStudyYet(project: project)
+                      : _StudyViews(
+                          project: project,
+                          study: study,
+                          tab: widget.studyTab,
+                        ),
                 ),
               ),
             ],
@@ -328,6 +237,42 @@ class _ProjectWorkspaceScreenState
       },
     );
   }
+}
+
+/// What there is to say about the project, and the view under it with the rest of
+/// the room (DESIGN.md §12.10).
+///
+/// **The view never gets less than the smallest window leaves it with nothing
+/// above it.** Under [_viewFloor] the two scroll together, so that what the
+/// notices took is one turn of the wheel away. In any window with the room there
+/// is nothing to scroll.
+///
+/// Slivers whatever the height, so that a banner arriving moves the view and
+/// does not build it again: what is half typed in it stays.
+class _Body extends StatelessWidget {
+  const _Body({required this.notices, required this.view});
+
+  final List<Widget> notices;
+  final Widget view;
+
+  /// The smallest window at the largest scale, less a header that has wrapped.
+  static final double _viewFloor =
+      WindowGeometry.minimumSizeAt(AppScale.steps.last).height /
+          AppScale.steps.last -
+      WorkspaceHeader.height * 2;
+
+  @override
+  Widget build(BuildContext context) => CustomScrollView(
+    primary: false,
+    slivers: [
+      for (final notice in notices) SliverToBoxAdapter(child: notice),
+      SliverFillRemaining(
+        hasScrollBody: false,
+        // Its own height only where that is more than what remains.
+        child: SizedBox(height: _viewFloor, child: view),
+      ),
+    ],
+  );
 }
 
 /// What the last run said, until it is dismissed (DESIGN.md §12.1).
@@ -380,7 +325,7 @@ class RunBanner extends StatelessWidget {
         if (!outcome.failed)
           TextButton(
             onPressed: onViewResults,
-            child: Text(l10n.simViewResults),
+            child: Text(l10n.navResults),
           ),
         TextButton(onPressed: onDismiss, child: Text(l10n.actionClose)),
       ],
@@ -388,7 +333,7 @@ class RunBanner extends StatelessWidget {
   }
 }
 
-/// Simulate, on the project's own chrome (DESIGN.md §12.1).
+/// Simulate, in the header of every view of the project (DESIGN.md §12.1).
 ///
 /// **Pressing it never moves the reader.** A run takes a second or two on a
 /// background isolate (§7.1), and being thrown out of a half-typed sequence
@@ -412,13 +357,8 @@ class _SimulateButton extends ConsumerWidget {
     final busy = ref.watch(simulationRunnerProvider(project.id)).isLoading;
     final ready = input?.canRun ?? false;
 
-    // **The tooltip is the only thing left beside the button** (#7). The tune
-    // icon that sat here — `_RunSettingsButton`, a badge over a panel holding
-    // §11's readiness list — is gone: the readiness strip under the app bar is
-    // that list, always open while it has something to say, rather than two
-    // clicks from the disabled button it explains. The tooltip still names the
-    // first thing in the way, because a tooltip is a sentence and the strip is
-    // the list.
+    // The tooltip names the first thing in the way; the readiness strip under
+    // the header is the whole list. A tooltip is a sentence and that is not.
     return Tooltip(
       message: busy || ready ? '' : _blockedBecause(l10n, input),
       child: FilledButton.icon(
@@ -441,6 +381,9 @@ class _SimulateButton extends ConsumerWidget {
     AppLocalizations l10n,
   ) async {
     await ref.read(simulationRunnerProvider(project.id).notifier).run();
+    // Left for another view while it ran. The run is stored, and the figure
+    // beside *Results* in the sidebar says how it went.
+    if (!context.mounted) return;
 
     final run = ref.read(simulationRunnerProvider(project.id));
     final metrics = run.value?.metrics;
@@ -469,135 +412,9 @@ class _SimulateButton extends ConsumerWidget {
   }
 }
 
-/// Which study the workspace is about, whichever mode is showing (#18).
-///
-/// **Two ids reach this screen and only one of them is a path parameter.**
-/// Study mode carries the study in the path; Simulation mode carries it in
-/// `?study=` (§12.1) and leaves the path one null. Reading only the path meant
-/// `selected` silently became *the first study in the list* the moment the
-/// reader crossed into Simulation — so the mode switch, which navigates back to
-/// `selected`, returned them to a study they had never been on. Arriving from
-/// study B and switching straight back landed on study A, and nothing said so.
-///
-/// Falls back to the first study, which is what a project opened at its bare
-/// location shows and what an unknown id has to resolve to — the same
-/// forgiving rule §12.1 applies to a stale tab slug.
-///
-/// Visible for testing: the round trip this fixes is a property of three
-/// arguments, and asserting it does not need a widget tree (#18).
-@visibleForTesting
-Study? selectedStudy(
-  List<Study> studies, {
-  required String? pathStudyId,
-  required String? queryStudyId,
-}) {
-  final wanted = pathStudyId ?? queryStudyId;
-  return studies.where((s) => s.id == wanted).firstOrNull ??
-      studies.firstOrNull;
-}
-
-/// The study's tabs (DESIGN.md §12.1).
-///
-/// **Simulation is not among them.** A run spans studies (§7.7) and is read in
-/// one place; a study reaches its own slice through `?study=` on that place's
-/// route, which is the same `RunFilter` the deleted tab applied and therefore
-/// cannot report a different number for the same study.
-/// **Three modes of one project** (#7, #26): the study you are editing, the run
-/// you are reading, and two runs side by side.
-///
-/// The run is a *mode* of the workspace rather than a place inside it. That is
-/// what makes it impossible for the study strip and the results strip to both
-/// claim to be "the tabs" — the fault a flat nine-tab strip had when it was
-/// driven and rejected as shape C, which rebuilt the Simulation tab §12.1
-/// deleted and lost the boundary between what a reader is typing and what the
-/// engine said.
-enum _Mode { study, simulation, compare }
-
-class _ModeSwitch extends StatelessWidget {
-  const _ModeSwitch({
-    required this.project,
-    required this.study,
-    required this.mode,
-  });
-
-  final Project project;
-
-  /// The selected study, so Study mode returns to *that* study rather than the
-  /// first one. Null when the project has none yet.
-  final Study? study;
-
-  final _Mode mode;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: SegmentedButton<_Mode>(
-          segments: [
-            ButtonSegment(
-              value: _Mode.study,
-              label: Text(l10n.workspaceModeStudy),
-              icon: const Icon(Icons.account_tree_outlined),
-            ),
-            ButtonSegment(
-              value: _Mode.simulation,
-              // `simWorkspace` — stored in all three ARB files and unused in
-              // `lib/` since the pre-map renames. #7 spoke for it, and this is
-              // the segment it names.
-              label: Text(l10n.simWorkspace),
-              icon: const Icon(Icons.insights_outlined),
-            ),
-            // **A third mode, deliberately** (#26). #7 settled on two after
-            // four driven rounds; comparing two runs is neither editing a study
-            // nor reading one run, and a tab inside either would claim it was.
-            ButtonSegment(
-              value: _Mode.compare,
-              label: Text(l10n.workspaceModeCompare),
-              icon: const Icon(Icons.compare_arrows),
-            ),
-          ],
-          selected: {mode},
-          showSelectedIcon: false,
-          onSelectionChanged: (selection) {
-            // **Each mode goes to its own first tab.** Neither remembers which
-            // tab it was on: the location is the memory, and coming back to a
-            // mode by way of the switch is a fresh arrival at it.
-            final target = study;
-            if (selection.first == _Mode.compare) {
-              context.go('/projects/${project.id}/compare');
-            } else if (selection.first == _Mode.simulation) {
-              context.go(
-                '/projects/${project.id}/simulation'
-                '/${SimulationTab.overview.slug}'
-                '${target == null ? '' : '?study=${target.id}'}',
-              );
-            } else if (target != null) {
-              context.go(
-                '/projects/${project.id}/studies/${target.id}'
-                '/${StudyTab.flow.slug}',
-              );
-            } else {
-              context.go('/projects/${project.id}');
-            }
-          },
-        ),
-      ),
-    );
-  }
-}
-
-/// The study's five tabs, each of them a location (#7).
-///
-/// **Route-driven.** It held a `TabController` and a listener that rebuilt the
-/// strip when the index moved; the index is now
-/// [ProjectWorkspaceScreen.studyTab], read from the URL, so tapping a tab
-/// navigates and the rebuild *is* the navigation.
-class _StudyTabs extends StatefulWidget {
-  const _StudyTabs({
+/// The study's five views, of which the location names one (#7).
+class _StudyViews extends StatelessWidget {
+  const _StudyViews({
     required this.project,
     required this.study,
     required this.tab,
@@ -608,100 +425,26 @@ class _StudyTabs extends StatefulWidget {
   final StudyTab tab;
 
   @override
-  State<_StudyTabs> createState() => _StudyTabsState();
-}
-
-class _StudyTabsState extends State<_StudyTabs>
-    with SingleTickerProviderStateMixin {
-  /// **Kept only to paint the indicator.** `TabBar` needs a controller; what it
-  /// must not do is decide which tab is showing, which is the location's job.
-  /// So this is driven *from* the route on every build and never the other way
-  /// — `onTap` navigates, and the navigation is what moves it.
-  late final TabController _tabs = TabController(
-    length: StudyTab.values.length,
-    initialIndex: widget.tab.index,
-    vsync: this,
-  );
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final study = widget.study;
-    if (_tabs.index != widget.tab.index) _tabs.index = widget.tab.index;
-
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(child: _tabBar(l10n)),
-            // **One period control for the workspace**, not one per tab
-            // (§12.1) — and **hidden rather than greyed** on the three tabs it
-            // does not govern (#7). §12.1 dimmed it so the strip would not
-            // jump; the strip no longer carries the results link, so there is
-            // nothing left to jump, and a permanently dead control is worse
-            // than an absent one.
-            if (widget.tab.hasPeriod)
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: PeriodControl(studyId: study.id, enabled: true),
-              ),
-          ],
-        ),
-        // **All five mounted, like the results strip** (#18). This was a
-        // `switch`, so only the current tab existed and its view state died
-        // when the reader looked at another one: the VSM map's zoom and pan
-        // (`_fitted`) re-fitted itself, and Demand's `Parts | Sequence | MM3`
-        // went back to Parts. The results tabs have never lost their grouping,
-        // unit or sort because they are an `IndexedStack` — one strip
-        // remembering and the other forgetting, with nothing on screen saying
-        // why, is the quiet inconsistency this map keeps finding.
-        //
-        // **The cost is real and accepted**: the VSM canvas, the demand grid
-        // and the summary now build on every study open rather than on first
-        // sight. That is the same bargain `simulation_tab.dart` already made.
-        Expanded(
-          child: IndexedStack(
-            index: widget.tab.index,
-            sizing: StackFit.expand,
-            children: [
-              FlowTab(study: study),
-              StudySettingsTab(project: widget.project, study: study),
-              CapacityTab(project: widget.project, study: study),
-              DemandTab(study: study),
-              SummaryTab(study: study),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Scrollable, so the strip can lose width to the period control without the
-  /// last tab falling off the end.
-  ///
-  /// **The `View results` link has gone from here.** It was the one-click path
-  /// from a study to its own slice; the mode switch above is that path now, and
-  /// it carries the same `?study=`.
-  Widget _tabBar(AppLocalizations l10n) => TabBar(
-    controller: _tabs,
-    isScrollable: true,
-    tabAlignment: TabAlignment.start,
-    onTap: (index) => context.go(
-      '/projects/${widget.project.id}/studies/${widget.study.id}'
-      '/${StudyTab.values[index].slug}',
-    ),
-    tabs: [
-      Tab(text: l10n.studyTabFlow),
-      Tab(text: l10n.studyTabSettings),
-      Tab(text: l10n.studyTabCapacity),
-      Tab(text: l10n.studyTabDemand),
-      Tab(text: l10n.studyTabSummary),
+  Widget build(BuildContext context) => IndexedStack(
+    // **All five mounted, like the results** (#18). This was a `switch`, so only
+    // the current view existed and its state died when the reader looked at
+    // another one: the VSM map's zoom and pan (`_fitted`) re-fitted itself, and
+    // Demand's `Parts | Sequence | MM3` went back to Parts.
+    //
+    // **The cost is real and accepted**: the VSM canvas, the demand grid and the
+    // summary build on every study open rather than on first sight. That is the
+    // same bargain `simulation_tab.dart` already made.
+    index: tab.index,
+    sizing: StackFit.expand,
+    children: [
+      for (final view in StudyTab.values)
+        switch (view) {
+          StudyTab.flow => FlowTab(study: study),
+          StudyTab.capacity => CapacityTab(project: project, study: study),
+          StudyTab.demand => DemandTab(study: study),
+          StudyTab.summary => SummaryTab(study: study),
+          StudyTab.settings => StudySettingsTab(project: project, study: study),
+        },
     ],
   );
 }

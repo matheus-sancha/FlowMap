@@ -14,7 +14,7 @@ import 'period_label.dart';
 /// What the map is showing, and one way to get it out (DESIGN.md §12.1).
 ///
 /// **Two controls, from eight.** The period stepper and its granularity moved
-/// to the tab strip, where one control serves the whole workspace instead of a
+/// to the header, where one control serves the whole workspace instead of a
 /// copy per tab. What is left were never two choices: `Part` only exists under
 /// `FlowDataSource.singlePart`, so a source dropdown and a part dropdown were
 /// one decision split across two controls with a label in front of each. They
@@ -46,43 +46,49 @@ class FlowToolbar extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            l10n.flowShowing,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.outline,
+          // **More than one line when one is too narrow**, which is what the
+          // sidebar leaves of a small window at 150 %, and sooner in a longer
+          // language or beside a batch (§12.1). The export keeps its corner.
+          Expanded(
+            child: Wrap(
+              spacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  l10n.flowShowing,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                ),
+                _ShowingPicker(
+                  study: study,
+                  source: source,
+                  parts: parts,
+                  selectedPart: selectedPart,
+                ),
+                // How many pieces the boxes are costing (§7.6). Beside the part,
+                // because it is the other half of "which order is this" — and
+                // absent under the flow equivalent, whose dummy part is one piece
+                // by definition (§6.1) and for which a lot size would be
+                // meaningless.
+                if (source.isDemandPart)
+                  _BatchField(study: study, batch: view?.demandBatchSize ?? 1),
+                // The schedule varies inside the period the map is drawn for, so
+                // the figures are one moment of several (§4.2). A takt change
+                // reads in words (§7.7.3); a staffing-only change keeps the icon.
+                // A caption longer than a whole line ellipsises rather than
+                // overflowing.
+                if (view != null &&
+                    (view.taktChange != null || view.scheduleVariesInPeriod))
+                  PeriodVariesCaption(
+                    taktChange: view.taktChange,
+                    scheduleVaries: view.scheduleVariesInPeriod,
+                  ),
+              ],
             ),
           ),
-          const SizedBox(width: 8),
-          _ShowingPicker(
-            study: study,
-            source: source,
-            parts: parts,
-            selectedPart: selectedPart,
-          ),
-          // How many pieces the boxes are costing (§7.6). Beside the part,
-          // because it is the other half of "which order is this" — and absent
-          // under the flow equivalent, whose dummy part is one piece by
-          // definition (§6.1) and for which a lot size would be meaningless.
-          if (source.isDemandPart) ...[
-            const SizedBox(width: 12),
-            _BatchField(study: study, batch: view?.demandBatchSize ?? 1),
-          ],
-          // The schedule varies inside the period the map is drawn for, so the
-          // figures are one moment of several (§4.2). A takt change reads in
-          // words (§7.7.3); a staffing-only change keeps the icon. Flexible so a
-          // long caption ellipsises on a narrow toolbar rather than overflowing.
-          if (view != null &&
-              (view.taktChange != null || view.scheduleVariesInPeriod)) ...[
-            const SizedBox(width: 8),
-            Flexible(
-              child: PeriodVariesCaption(
-                taktChange: view.taktChange,
-                scheduleVaries: view.scheduleVariesInPeriod,
-              ),
-            ),
-          ],
-          const Spacer(),
           IconButton(
             tooltip: l10n.exportPdf,
             onPressed: view == null

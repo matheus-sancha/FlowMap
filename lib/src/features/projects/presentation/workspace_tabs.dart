@@ -1,4 +1,4 @@
-/// The two tab strips of the project workspace, as values rather than indices
+/// The two sets of tabs in the workspace's header, as values rather than indices
 /// (DESIGN.md §12.1, #7).
 ///
 /// **Every tab is a location.** The workspace used to hold a `TabController`
@@ -18,10 +18,12 @@ library;
 /// is what you *read*, and #7 drove and rejected splitting them the other way.
 enum StudyTab {
   flow('flow'),
-  settings('settings'),
   capacity('capacity'),
   demand('demand'),
-  summary('summary');
+  summary('summary'),
+
+  /// Last, because it is set once and the four before it are read every day.
+  settings('settings');
 
   const StudyTab(this.slug);
 
@@ -44,11 +46,11 @@ enum StudyTab {
   bool get hasPeriod => this == flow || this == summary;
 }
 
-/// The five tabs of the *Simulation results* destination.
+/// The five tabs of *Results*.
 ///
 /// **The destination and its first tab deliberately do not share a name** — the
-/// entry point says *Simulation results*, the tab says *Simulation Overview*,
-/// so the button and the tab never read as the same thing (#7).
+/// sidebar says *Results*, the tab says *Overview*, so the way in and the first
+/// thing inside never read as the same thing (#7).
 enum SimulationTab {
   overview('overview'),
   plan('plan'),

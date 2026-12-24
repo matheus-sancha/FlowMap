@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flowmap/src/features/documents/application/document_session.dart';
 import 'package:flowmap/src/features/documents/application/documents_providers.dart';
 import 'package:flowmap/src/features/documents/data/document_lock.dart';
-import 'package:flowmap/src/features/documents/presentation/document_menu.dart';
+import 'package:flowmap/src/features/documents/presentation/project_menu.dart';
 import 'package:flowmap/src/features/documents/presentation/documents_screen.dart';
 import 'package:flowmap/src/features/documents/presentation/save_indicator.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
@@ -338,7 +338,7 @@ void main() {
             routes: [
               GoRoute(
                 path: 'one',
-                builder: (_, _) => const Scaffold(body: DocumentMenu()),
+                builder: (_, _) => const Scaffold(body: ProjectMenu()),
               ),
             ],
           ),
@@ -378,7 +378,7 @@ void main() {
         tester,
       ) async {
         final l10n = await pumpApp(tester, closed: closed);
-        await tester.tap(find.byIcon(Icons.description_outlined));
+        await tester.tap(find.text('Plan Q1'));
         await tester.pumpAndSettle();
         await tester.tap(find.text(l10n.documentsSaveAs));
         await tester.pumpAndSettle();
@@ -406,7 +406,7 @@ void main() {
         saveTo: saveTo,
         conflictCopy: conflictCopy,
       );
-      GoRouter.of(tester.element(find.byType(DocumentMenu))).go('/projects');
+      GoRouter.of(tester.element(find.byType(ProjectMenu))).go('/projects');
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.documentsNew));
       await tester.pumpAndSettle();

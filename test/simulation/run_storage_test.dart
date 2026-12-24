@@ -1014,6 +1014,54 @@ void main() {
     expect(stored.studies.single.name, 'Current state');
   });
 
+  /// The sidebar asks for this figure alone (DESIGN.md §12.1), and it stands
+  /// beside a results page that says it as well.
+  test('a run says how much of it was on time without being loaded', () async {
+    SimOrderOutcome order(int sequence, {DateTime? delivered}) =>
+        SimOrderOutcome(
+          studyId: 'study-1',
+          orderId: 'order-$sequence',
+          sequence: sequence,
+          partId: 'part-1',
+          needDate: DateTime(2026, 10, 20),
+          released: DateTime(2026, 10),
+          delivered: delivered,
+        );
+    final projectId = await seedProject();
+    final (:studies, :plant) = model();
+    Future<String> store(List<SimOrderOutcome> orders) => runs.saveRun(
+      projectId: projectId,
+      result: SimRunResult(
+        start: DateTime(2026, 10),
+        end: DateTime(2026, 11),
+        guard: DateTime(2026, 12),
+        steps: const [],
+        orders: orders,
+        emptySlots: const [],
+        busyByWorkcenter: const {},
+        openByWorkcenter: const {},
+      ),
+      studies: studies,
+      workcenters: plant,
+    );
+
+    final id = await store([
+      order(0, delivered: DateTime(2026, 10, 19)),
+      // Any hour of the need date is on time (§8.5).
+      order(1, delivered: DateTime(2026, 10, 20, 23)),
+      order(2, delivered: DateTime(2026, 10, 21)),
+      // Never delivered, so not on time.
+      order(3),
+    ]);
+
+    expect(await runs.onTimeDelivery(id), 0.5);
+    expect(
+      (await runs.loadRun(id))!.metrics.onTimeDelivery,
+      await runs.onTimeDelivery(id),
+    );
+    expect(await runs.onTimeDelivery(await store(const [])), isNull);
+  });
+
   test('an aborted run keeps its reason', () async {
     final projectId = await seedProject();
     final (:studies, :plant) = model();

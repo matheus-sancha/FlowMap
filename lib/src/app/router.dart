@@ -22,7 +22,7 @@ GoRouter router(Ref ref) {
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
-            AppShell(navigationShell: navigationShell),
+            AppShell(navigationShell: navigationShell, location: state.uri),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -47,7 +47,7 @@ GoRouter router(Ref ref) {
                         // **Redirected, not built.** A bare study is not a
                         // screen — it is whichever tab the reader was on — so
                         // it resolves to the first rather than rendering a
-                        // sixth thing. The `RunBanner`, the sidebar and every
+                        // sixth thing. The sidebar and every
                         // stored location from before #7 point here, and all of
                         // them keep working.
                         //

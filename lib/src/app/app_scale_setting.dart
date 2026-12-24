@@ -1,15 +1,15 @@
 /// The scale the app is running at, and the one way to change it (#48).
 ///
 /// **Seeded before the first frame, not corrected after it.** The sibling
-/// window-chrome provider, `StudiesPaneCollapsed`, starts at a default and
-/// fixes itself when the file arrives — a pane that appears and then collapses
+/// window-chrome provider, `SidebarCollapsed`, starts at a default and
+/// fixes itself when the file arrives — a sidebar that appears and then collapses
 /// is a small wrong. A *scale* that does that is the whole app snapping size on
 /// every launch, so the value is read in `main` and handed in here instead.
 /// That is the reason the scale is in `window.json` at all rather than beside
 /// the theme in `app_settings`: a json file can be read with `dart:io` before
 /// `runApp`, and the database cannot be read until it is open.
 ///
-/// **Optimistic, like the pane.** Setting a scale moves the app immediately and
+/// **Optimistic, like the collapse.** Setting a scale moves the app immediately and
 /// the write follows. A disk write that fails leaves the app at the scale the
 /// reader picked for this session, and Diag has the error; making the whole
 /// tree wait on a file write would be worse than forgetting by tomorrow.

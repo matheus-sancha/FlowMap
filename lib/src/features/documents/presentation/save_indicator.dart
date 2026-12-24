@@ -17,7 +17,11 @@ import '../application/documents_providers.dart';
 /// It shows nothing at all when no document is open, because there is then
 /// nothing to be behind.
 class SaveIndicator extends ConsumerWidget {
-  const SaveIndicator({super.key});
+  const SaveIndicator({super.key, this.compact = false});
+
+  /// The icon alone, its words behind a tooltip, for a collapsed sidebar. The
+  /// state is never put away with the names: a failed save has to be seen.
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,6 +40,7 @@ class SaveIndicator extends ConsumerWidget {
 
         return switch (state) {
           SaveState.saving => _Line(
+            compact: compact,
             icon: SizedBox.square(
               dimension: 12,
               child: CircularProgressIndicator(strokeWidth: 2, color: muted),
@@ -44,6 +49,7 @@ class SaveIndicator extends ConsumerWidget {
             color: muted,
           ),
           SaveState.saved => _Line(
+            compact: compact,
             icon: Icon(Icons.cloud_done_outlined, size: 16, color: muted),
             text: l10n.documentsSaved(
               session.savedAt == null
@@ -57,32 +63,30 @@ class SaveIndicator extends ConsumerWidget {
           // **Not a failure to retry.** The file is somebody else's now, so
           // nothing is written to it; the work waits in the database and goes
           // beside the file, as its own copy, when the project is left.
-          SaveState.conflict => Tooltip(
-            message: l10n.documentsSaveConflictHelp,
-            child: _Line(
-              icon: Icon(
-                Icons.difference_outlined,
-                size: 16,
-                color: theme.colorScheme.error,
-              ),
-              text: l10n.documentsSaveConflict,
+          SaveState.conflict => _Line(
+            compact: compact,
+            help: l10n.documentsSaveConflictHelp,
+            icon: Icon(
+              Icons.difference_outlined,
+              size: 16,
               color: theme.colorScheme.error,
             ),
+            text: l10n.documentsSaveConflict,
+            color: theme.colorScheme.error,
           ),
           // **Never silent, and never calmer than what is true.** The work is
           // in the database and the next change tries again, but if closing
           // cannot write it either, it is lost.
-          SaveState.failed => Tooltip(
-            message: l10n.documentsSaveFailedHelp,
-            child: _Line(
-              icon: Icon(
-                Icons.sync_problem_outlined,
-                size: 16,
-                color: theme.colorScheme.error,
-              ),
-              text: l10n.documentsSaveFailed,
+          SaveState.failed => _Line(
+            compact: compact,
+            help: l10n.documentsSaveFailedHelp,
+            icon: Icon(
+              Icons.sync_problem_outlined,
+              size: 16,
               color: theme.colorScheme.error,
             ),
+            text: l10n.documentsSaveFailed,
+            color: theme.colorScheme.error,
           ),
         };
       },
@@ -91,30 +95,45 @@ class SaveIndicator extends ConsumerWidget {
 }
 
 class _Line extends StatelessWidget {
-  const _Line({required this.icon, required this.text, required this.color});
+  const _Line({
+    required this.compact,
+    required this.icon,
+    required this.text,
+    required this.color,
+    this.help,
+  });
 
+  final bool compact;
   final Widget icon;
   final String text;
   final Color color;
 
+  /// What the state means and what to do about it, on hover.
+  final String? help;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        icon,
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            text,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: color),
-          ),
-        ),
-      ],
+  Widget build(BuildContext context) => Tooltip(
+    message: [if (compact) text, ?help].join('\n'),
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: 8),
+      child: compact
+          ? icon
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                icon,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    text,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: color),
+                  ),
+                ),
+              ],
+            ),
     ),
   );
 }
