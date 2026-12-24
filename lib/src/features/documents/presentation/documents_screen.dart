@@ -220,7 +220,6 @@ Future<void> openDocumentAt(
   final messenger = ScaffoldMessenger.of(context);
 
   try {
-    final holder = DocumentLock.holderOf(path);
     final outcome = await whileOpening(
       context,
       NewDocument.projectNameFor(path),
@@ -237,6 +236,10 @@ Future<void> openDocumentAt(
     }
     _reportConflictCopy(messenger, l10n, outcome.conflictCopy);
     if (outcome.taken) {
+      // Asked only now: whoever took it a moment ago was not there before. They
+      // may also be gone already, or still writing their name, and then nobody
+      // is named.
+      final holder = DocumentLock.holderOf(path);
       // **Held by this account on this computer** is not a colleague: it is
       // another FlowMap window, or this one before it crashed. A message naming
       // the reader as the one in their own way reads as a bug.
@@ -249,12 +252,27 @@ Future<void> openDocumentAt(
           content: Text(
             here
                 ? l10n.documentsTakenHere
-                : '${l10n.documentsTaken(holder?.describe() ?? '')}\n'
-                      '${l10n.documentsTakenHelp}',
+                : [
+                    if (holder != null) l10n.documentsTaken(holder.describe()),
+                    l10n.documentsTakenHelp,
+                  ].join('\n'),
           ),
         ),
       );
       return;
+    }
+    if (outcome.somethingMissing) {
+      final original = outcome.originalCopy;
+      messenger.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 10),
+          content: Text(
+            original == null
+                ? l10n.documentsOriginalNotKept
+                : l10n.documentsOriginalKept(p.basename(original.path)),
+          ),
+        ),
+      );
     }
     // **Opening a document goes to it**, which 201290c said of both paths and
     // gave to New project only. Open and every recent entry come through here,

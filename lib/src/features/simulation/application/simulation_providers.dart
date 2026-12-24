@@ -121,13 +121,18 @@ final simRunInputProvider = FutureProvider.family<SimRunInput, String>((
 /// a new one, the list stream emits, and this rebuilds onto it.
 @riverpod
 class SimulationRunner extends _$SimulationRunner {
+  /// The last run made here, which storing it brings to the top of the list this
+  /// watches. Kept so that [build] need not read back what [run] has just
+  /// written.
+  StoredRun? _made;
+
   @override
   Future<StoredRun?> build(String projectId) async {
     final runs = ref.watch(projectRunsProvider(projectId)).value;
     if (runs == null || runs.isEmpty) return null;
-    return ref
-        .read(simulationRunsRepositoryProvider)
-        .loadRun(runs.first.run.id);
+    final newest = runs.first.run.id;
+    if (_made case final made? when made.id == newest) return made;
+    return ref.read(simulationRunsRepositoryProvider).loadRun(newest);
   }
 
   /// Assembles, runs and stores. Does nothing if the run is not ready (§11) —
@@ -162,7 +167,7 @@ class SimulationRunner extends _$SimulationRunner {
             '${result.completed ? '' : ' — ${result.undelivered.length} undelivered'}',
       );
 
-      final id = await runs.saveRun(
+      await runs.saveRun(
         projectId: projectId,
         result: result,
         studies: assembled.studies,
@@ -173,8 +178,9 @@ class SimulationRunner extends _$SimulationRunner {
           ...assembled.workcenters,
           ...assembled.scheduledWorkcenters,
         },
+        onStoring: (run) => _made = run,
       );
-      return runs.loadRun(id);
+      return _made;
     });
   }
 
@@ -198,7 +204,9 @@ typedef SimRunRequest = ({
   DateTime? scheduleHorizon,
 });
 
-/// The run, on a background isolate (DESIGN.md §7.1).
+/// The run, on a background isolate (DESIGN.md §7.1), with everything that needs
+/// the plant's calendars: the capacity of every month and each order's
+/// theoretical lead time come back on the result.
 ///
 /// Top-level and public for two reasons: `compute` needs a function that
 /// closes over nothing, and whether these inputs can *cross* an isolate at all

@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show ApplyInterceptor, Value;
 import 'package:drift/native.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/database_providers.dart';
@@ -14,6 +16,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import 'busy_file.dart';
+import 'held_writes.dart';
+import 'lock_pc.dart';
+
 /// Going from one document to another (field report, 2026-09-13).
 ///
 /// **What happened:** opening B loaded B into the working tables and only then
@@ -26,6 +32,7 @@ import 'package:path/path.dart' as p;
 /// last time, before anything replaces the tables under it.**
 void main() {
   late AppDatabase db;
+  late HeldWrites writes;
   late Directory dir;
   late ProviderContainer container;
   late String pathA;
@@ -35,7 +42,8 @@ void main() {
   const machine = 'Desktop';
 
   setUp(() async {
-    db = AppDatabase(NativeDatabase.memory());
+    writes = HeldWrites();
+    db = AppDatabase(NativeDatabase.memory().interceptWith(writes));
     dir = Directory.systemTemp.createTempSync('flowmap_switch');
     container = ProviderContainer(
       overrides: [appDatabaseProvider.overrideWithValue(db)],
@@ -68,6 +76,16 @@ void main() {
     await (db.update(db.projects)..where((r) => r.id.equals(id))).write(
       ProjectsCompanion(name: Value(name)),
     );
+  }
+
+  /// Takes B's plant, which its project names, out of its file, and returns the
+  /// file's bytes.
+  Uint8List leaveOutThePlantOfB() {
+    final b = onDisk(pathB);
+    b.plant['plants']!.clear();
+    final bytes = b.write();
+    File(pathB).writeAsBytesSync(bytes);
+    return bytes;
   }
 
   Future<List<String>> projectNames() async => [
@@ -142,9 +160,123 @@ void main() {
         'After the refusal');
   });
 
+  test('a document somebody takes at the same moment leaves the open one open',
+      () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('Before the refusal');
+    final session = container.read(openDocumentProvider);
+    final pc = LockPc();
+    final opening = pc.run(
+      () => notifier().open(pathB, user: user, machine: machine),
+    );
+    await pc.waiting;
+    // B is loaded over A's tables while its lock settles, and then the lock
+    // turns out to be somebody else's.
+    for (var i = 0; i < 100; i++) {
+      if ((await projectNames()).contains('Plan Q2')) break;
+      await pumpEventQueue();
+    }
+    expect(await projectNames(), ['Plan Q2']);
+    final bobs = LockHolder(
+      user: 'bob',
+      machine: 'PC-2',
+      touched: DateTime.now(),
+      session: 'his',
+    );
+    File(
+      DocumentLock.lockPathFor(pathB),
+    ).writeAsStringSync(jsonEncode(bobs.toJson()));
+    await pc.settles();
+
+    expect((await opening).taken, isTrue);
+    expect(DocumentLock.holderOf(pathB)!.session, 'his');
+    expect(container.read(openDocumentProvider), same(session));
+    expect(await projectNames(), ['Before the refusal']);
+    await renameProject('After the refusal');
+    await session!.save();
+    expect(onDisk(pathA).project['projects']!.single['name'],
+        'After the refusal');
+    expect(onDisk(pathB).project['projects']!.single['name'], 'Plan Q2');
+  });
+
+  test('a document with something missing that somebody takes at the same '
+      'moment is not kept', () async {
+    leaveOutThePlantOfB();
+    final pc = LockPc();
+    final opening = pc.run(
+      () => notifier().open(pathB, user: user, machine: machine),
+    );
+    await pc.waiting;
+    for (var i = 0; i < 100 && (await projectNames()).isEmpty; i++) {
+      await pumpEventQueue();
+    }
+    expect(await projectNames(), ['Plan Q2'], reason: 'it was loaded');
+    final bobs = LockHolder(
+      user: 'bob',
+      machine: 'PC-2',
+      touched: DateTime.now(),
+      session: 'his',
+    );
+    File(
+      DocumentLock.lockPathFor(pathB),
+    ).writeAsStringSync(jsonEncode(bobs.toJson()));
+    await pc.settles();
+
+    expect((await opening).taken, isTrue);
+    expect(
+      File(pathB).parent.listSync().map((e) => p.basename(e.path)),
+      unorderedEquals(['Plan Q2.flowmap', 'Plan Q2.flowmap.lock']),
+    );
+  });
+
+  test('a copy saved over its own file waits for that file to be kept',
+      () async {
+    final original = leaveOutThePlantOfB();
+    var full = true;
+    await renaming(
+      () => notifier().open(pathB, user: user, machine: machine),
+      onRename: (_) => !full,
+      code: 112,
+    );
+    Future<OpenOutcome> saveAsItself() => renaming(
+      () => notifier().saveAs(pathB, user: user, machine: machine),
+      onRename: (temp) => !(full && temp.contains('(original')),
+      code: 112,
+    );
+
+    expect((await saveAsItself()).unsaved, isTrue);
+    expect(File(pathB).readAsBytesSync(), original);
+
+    full = false;
+    expect((await saveAsItself()).unsaved, isFalse);
+    expect(
+      [
+        for (final found in File(pathB).parent.listSync().whereType<File>())
+          if (found.path.contains('(original')) found.readAsBytesSync(),
+      ],
+      [original],
+    );
+  });
+
+  test('a copy can be saved elsewhere while a file cannot be kept', () async {
+    final original = leaveOutThePlantOfB();
+    final elsewhere = p.join(dir.path, 'a', 'Copy.flowmap');
+
+    await renaming(
+      () async {
+        await notifier().open(pathB, user: user, machine: machine);
+        await notifier().saveAs(elsewhere, user: user, machine: machine);
+      },
+      onRename: (temp) => !temp.contains('(original'),
+      code: 112,
+    );
+
+    expect(container.read(openDocumentProvider)!.file.path, elsewhere);
+    expect(File(pathB).readAsBytesSync(), original);
+  });
+
   test('a document that fails while loading puts the open one back', () async {
-    // A column this build does not know is refused inside the load, after the
-    // working tables have already been emptied.
+    // A column this build does not know is refused by the load.
     final b = onDisk(pathB);
     final bad = FlowmapDocument(
       manifest: b.manifest,
@@ -179,6 +311,218 @@ void main() {
     await session!.save();
     expect(onDisk(pathA).project['projects']!.single['name'],
         'After the failure');
+  });
+
+  test('a document with something missing opens, says so, and is whole once '
+      'left', () async {
+    final bytes = leaveOutThePlantOfB();
+
+    expect(
+      (await notifier().open(pathA, user: user, machine: machine))
+          .somethingMissing,
+      isFalse,
+    );
+    final outcome = await notifier().open(pathB, user: user, machine: machine);
+    expect(outcome.somethingMissing, isTrue);
+    expect(outcome.originalCopy!.readAsBytesSync(), bytes);
+    expect(await projectNames(), ['Plan Q2']);
+    expect(File(pathB).readAsBytesSync(), bytes);
+
+    await notifier().close();
+    expect(onDisk(pathB).plant['plants']!.map((r) => r['name']), ['?']);
+    expect(
+      (await notifier().open(pathB, user: user, machine: machine))
+          .somethingMissing,
+      isFalse,
+    );
+  });
+
+  test('a document replaced while open by one with something missing says so',
+      () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    final bytes = leaveOutThePlantOfB();
+    await DocumentStore.writeAtomically(File(pathA), bytes);
+
+    final outcome = await notifier().open(pathA, user: user, machine: machine);
+
+    expect(outcome.conflictCopy, isNotNull);
+    expect(outcome.somethingMissing, isTrue);
+    expect(outcome.originalCopy!.readAsBytesSync(), bytes);
+    expect(await projectNames(), ['Plan Q2']);
+  });
+
+  /// Rewrites B so that its last table holds a row the database refuses, which
+  /// it finds only after everything else of B is in.
+  Future<void> breakB() async {
+    final b = onDisk(pathB);
+    b.project['projects']!.single['name'] = null;
+    await DocumentStore.writeAtomically(File(pathB), b.write());
+  }
+
+  group('with a file that could not be kept as it was,', () {
+    late Uint8List original;
+
+    /// No copy can be made of B as it was; anything else can be written.
+    Future<T> withoutRoom<T>(Future<T> Function() body) => renaming(
+      body,
+      onRename: (temp) => !temp.contains('(original'),
+      code: 112, // the disk is full
+    );
+
+    setUp(() async {
+      original = leaveOutThePlantOfB();
+      final outcome = await withoutRoom(
+        () => notifier().open(pathB, user: user, machine: machine),
+      );
+      expect(outcome.originalCopy, isNull);
+    });
+
+    Future<OpenOutcome> openA() => withoutRoom(
+      () => notifier().open(pathA, user: user, machine: machine),
+    );
+
+    for (final saved in [true, false]) {
+      test('a project nobody edited can be left after another fails to open'
+          '${saved ? '' : ', and a save before it'}', () async {
+        final session = container.read(openDocumentProvider)!;
+        if (!saved) await withoutRoom(session.save);
+        final damaged = p.join(dir.path, 'a', 'Damaged.flowmap');
+        File(damaged).writeAsBytesSync([1]);
+        await expectLater(
+          notifier().open(damaged, user: user, machine: machine),
+          throwsA(anything),
+        );
+        expect(
+          session.state,
+          saved ? SaveState.saved : SaveState.saving,
+          reason: 'only a save that failed is tried again',
+        );
+
+        expect((await openA()).unsaved, isFalse);
+
+        expect(await projectNames(), ['Plan Q1']);
+        expect(File(pathB).readAsBytesSync(), original);
+      });
+    }
+
+    test('a project nobody edited can be left after a new one fails to open',
+        () async {
+      final path = p.join(dir.path, 'c', 'New.flowmap');
+      Directory(
+        p.join(DocumentLock.lockPathFor(path), 'in the way'),
+      ).createSync(recursive: true);
+      await expectLater(
+        notifier().create(
+          path,
+          projectName: 'New',
+          plantName: 'Demo Plant',
+          user: user,
+          machine: machine,
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect((await openA()).unsaved, isFalse);
+      expect(File(pathB).readAsBytesSync(), original);
+    });
+
+    test('an edit made while another fails to open is not left behind',
+        () async {
+      final broken = onDisk(pathA);
+      broken.project['projects']!.single['name'] = null;
+      final pathC = p.join(dir.path, 'a', 'Broken.flowmap');
+      File(pathC).writeAsBytesSync(broken.write());
+      final pc = LockPc();
+      final (:reached, :go) = pc.hold('read');
+      final opening = pc.run(
+        () => notifier().open(pathC, user: user, machine: machine),
+      );
+      await reached;
+      await renameProject('Typed in between');
+      go.complete();
+      await expectLater(opening, throwsA(anything));
+
+      expect((await openA()).unsaved, isTrue);
+
+      expect(await projectNames(), ['Typed in between']);
+      expect(File(pathB).readAsBytesSync(), original);
+    });
+  });
+
+  test('an edit made just before another fails to load is kept and saved',
+      () async {
+    await breakB();
+    await notifier().open(pathA, user: user, machine: machine);
+    final session = container.read(openDocumentProvider)!;
+    final pc = LockPc();
+    // A has been put away by the time B's lock is looked at.
+    final (:reached, :go) = pc.hold('read');
+    final opening = pc.run(
+      () => notifier().open(pathB, user: user, machine: machine),
+    );
+    await reached;
+    await renameProject('Typed in between');
+    go.complete();
+    await expectLater(opening, throwsA(anything));
+
+    expect(await projectNames(), ['Typed in between']);
+    expect(session.state, SaveState.saving, reason: 'it is owed to the file');
+    await session.save();
+    expect(
+      onDisk(pathA).project['projects']!.single['name'],
+      'Typed in between',
+    );
+  });
+
+  test('a disk with no room for another document keeps the open one going',
+      () async {
+    // The example is larger than A by far. Nor is there room to load A again.
+    File(p.join('tool', 'drop', 'example.flowmap')).copySync(pathB);
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('Before the failure');
+    final session = container.read(openDocumentProvider)!;
+    await db.customStatement('PRAGMA max_page_count = 1');
+
+    await expectLater(
+      notifier().open(pathB, user: user, machine: machine),
+      throwsA(predicate((e) => '$e'.contains('full'))),
+    );
+
+    expect(container.read(openDocumentProvider), same(session));
+    expect(await projectNames(), ['Before the failure']);
+    expect(DocumentLock.holderOf(pathB), isNull);
+    await renameProject('After the failure');
+    await session.save();
+    expect(
+      onDisk(pathA).project['projects']!.single['name'],
+      'After the failure',
+    );
+  });
+
+  test('a new document that cannot be opened puts the open one back', () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('Before the failure');
+    final session = container.read(openDocumentProvider);
+    final path = p.join(dir.path, 'c', 'New.flowmap');
+    // Written, and then its lock cannot be: something else has that name.
+    Directory(
+      p.join(DocumentLock.lockPathFor(path), 'in the way'),
+    ).createSync(recursive: true);
+
+    await expectLater(
+      notifier().create(
+        path,
+        projectName: 'New',
+        plantName: 'Demo Plant',
+        user: user,
+        machine: machine,
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    // The tables held the new one, so this one was read back from its file.
+    expect(container.read(openDocumentProvider), same(session));
+    expect(await projectNames(), ['Before the failure']);
   });
 
   test('an open document that cannot be saved is not replaced', () async {
@@ -275,5 +619,237 @@ void main() {
     // what is really open.
     await notifier().close();
     expect(onDisk(pathA).project['projects']!.single['name'], 'Plan Q2');
+  });
+
+  // --- closing while the open document is still being put away (#99) ------
+
+  final newPath = p.join('c', 'New.flowmap');
+  for (final (what, act) in <(String, Future<OpenOutcome> Function())>[
+    (
+      'opening another',
+      () => notifier().open(pathB, user: user, machine: machine),
+    ),
+    (
+      'creating another',
+      () => notifier().create(
+        p.join(dir.path, newPath),
+        projectName: 'New',
+        plantName: 'Demo Plant',
+        user: user,
+        machine: machine,
+      ),
+    ),
+    (
+      'reopening it once replaced',
+      () async {
+        await DocumentStore.writeAtomically(
+          File(pathA),
+          File(pathB).readAsBytesSync(),
+        );
+        return notifier().open(pathA, user: user, machine: machine);
+      },
+    ),
+  ]) {
+    test('closing while $what waits for the last write, and opens nothing',
+        () async {
+      await notifier().open(pathA, user: user, machine: machine);
+      final session = container.read(openDocumentProvider)!;
+      await renameProject('The last edit');
+      final (:reached, :release) = writes.holdNext();
+      final acting = act();
+      await reached;
+
+      var over = false;
+      final closed = notifier().close().whenComplete(() => over = true);
+      await pumpEventQueue();
+      expect(over, isFalse, reason: 'the write is not over');
+      expect(DocumentLock.holderOf(pathA), isNotNull);
+      release.complete();
+      await closed;
+      final outcome = await acting;
+
+      final kept = session.conflictCopy?.path ?? pathA;
+      expect(
+        onDisk(kept).project['projects']!.single['name'],
+        'The last edit',
+      );
+      expect(outcome.unsaved, isFalse);
+      expect(container.read(openDocumentProvider), isNull);
+      // Nothing to load for a window that is gone, and no lock left standing.
+      expect(await projectNames(), ['The last edit']);
+      expect(File(p.join(dir.path, newPath)).existsSync(), isFalse);
+      expect(DocumentLock.holderOf(pathA), isNull);
+      expect(DocumentLock.holderOf(pathB), isNull);
+      expect(await notifier().close(), isNull, reason: 'nothing is open');
+    });
+  }
+
+  for (final before in [null, 'another']) {
+    test('closing while a document loads over ${before ?? 'nothing'} leaves no '
+        'lock', () async {
+      if (before != null) {
+        await notifier().open(pathA, user: user, machine: machine);
+      }
+      final pc = LockPc();
+      final opening = pc.run(
+        () => notifier().open(pathB, user: user, machine: machine),
+      );
+      await pc.waiting;
+      expect(DocumentLock.holderOf(pathB), isNotNull);
+
+      var over = false;
+      final closed = notifier().close().whenComplete(() => over = true);
+      await pumpEventQueue();
+      expect(over, isFalse, reason: 'its lock is still there');
+      await pc.settles();
+      await closed;
+
+      expect(DocumentLock.holderOf(pathA), isNull);
+      expect(DocumentLock.holderOf(pathB), isNull);
+      final outcome = await opening;
+      expect(outcome.taken || outcome.unsaved, isFalse);
+      expect(container.read(openDocumentProvider), isNull);
+    });
+  }
+
+  test('closing while a document loads that turns out taken has nothing to say',
+      () async {
+    final pc = LockPc();
+    final opening = pc.run(
+      () => notifier().open(pathB, user: user, machine: machine),
+    );
+    await pc.waiting;
+    final closed = notifier().close();
+    File(DocumentLock.lockPathFor(pathB)).writeAsStringSync(
+      jsonEncode(
+        LockHolder(
+          user: 'bob',
+          machine: 'PC-2',
+          touched: DateTime.now(),
+        ).toJson(),
+      ),
+    );
+    await pc.settles();
+    await closed;
+
+    expect((await opening).taken, isFalse);
+    expect(DocumentLock.holderOf(pathB)!.user, 'bob');
+  });
+
+  test('closing while a load that failed lets its lock go waits for that',
+      () async {
+    final b = onDisk(pathB);
+    final bad = FlowmapDocument(
+      manifest: b.manifest,
+      plant: {
+        'plants': [
+          for (final row in b.plant['plants']!) {...row, 'from_the_future': 1},
+        ],
+      },
+      project: b.project,
+    );
+    await DocumentStore.writeAtomically(File(pathB), bad.write());
+    final pc = LockPc();
+    final held = pc.hold('delete');
+    final refused = expectLater(
+      pc.run(() => notifier().open(pathB, user: user, machine: machine)),
+      throwsA(isA<DocumentFormatException>()),
+    );
+    await held.reached;
+
+    var over = false;
+    final closed = notifier().close().whenComplete(() => over = true);
+    await pumpEventQueue();
+    expect(over, isFalse, reason: 'its lock is still there');
+    held.go.complete();
+    await closed;
+    expect(DocumentLock.holderOf(pathB), isNull);
+    await refused;
+  });
+
+  test('closing the window waits for a close already under way', () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('The last edit');
+    final (:reached, :release) = writes.holdNext();
+    final fromTheMenu = notifier().close();
+    expect(container.read(openDocumentProvider), isNull);
+    await reached;
+
+    var over = false;
+    final fromTheWindow = notifier().close().whenComplete(() => over = true);
+    await pumpEventQueue();
+    expect(over, isFalse, reason: 'the write is not over');
+    release.complete();
+    await fromTheWindow;
+    await fromTheMenu;
+
+    expect(onDisk(pathA).project['projects']!.single['name'], 'The last edit');
+    expect(DocumentLock.holderOf(pathA), isNull);
+  });
+
+  test('opening another waits for the one still closing', () async {
+    // Its last write is still to come, and it is read out of the tables the
+    // other document would be loaded into.
+    await notifier().open(pathA, user: user, machine: machine);
+    final session = container.read(openDocumentProvider)!;
+    final (:reached, :release) = writes.holdNext();
+    final saving = session.save();
+    await reached;
+    await renameProject('The last edit');
+    final closed = notifier().close();
+    final opening = notifier().open(pathB, user: user, machine: machine);
+    await pumpEventQueue();
+    expect(DocumentLock.holderOf(pathB), isNull, reason: 'it did not wait');
+    release.complete();
+    await saving;
+    await closed;
+    await opening;
+
+    expect(onDisk(pathA).project['projects']!.single['name'], 'The last edit');
+    expect(container.read(openDocumentProvider)?.file.path, pathB);
+    expect(await projectNames(), ['Plan Q2']);
+    // And it is held, so that closing now closes it.
+    await notifier().close();
+    expect(DocumentLock.holderOf(pathB), isNull);
+  });
+
+  test('closing the window after opening another during a close opens nothing',
+      () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('The last edit');
+    final (:reached, :release) = writes.holdNext();
+    final fromTheMenu = notifier().close();
+    await reached;
+    final opening = notifier().open(pathB, user: user, machine: machine);
+    final fromTheWindow = notifier().close();
+    release.complete();
+    await (fromTheMenu, fromTheWindow).wait;
+    final outcome = await opening;
+
+    expect(outcome.taken || outcome.unsaved, isFalse);
+    expect(onDisk(pathA).project['projects']!.single['name'], 'The last edit');
+    expect(container.read(openDocumentProvider), isNull);
+    expect(await projectNames(), ['The last edit'], reason: 'B was loaded');
+    expect(DocumentLock.holderOf(pathA), isNull);
+    expect(DocumentLock.holderOf(pathB), isNull);
+  });
+
+  test('a document opened while the one before it closes can be closed',
+      () async {
+    final closes = <Future<File?>>[];
+    await watchingLocks(
+      () => notifier().open(pathA, user: user, machine: machine),
+      // B is loaded, and A is letting go of its lock to make room for it.
+      onRelease: () => closes.add(notifier().close()),
+    );
+    await notifier().open(pathB, user: user, machine: machine);
+    await closes.single;
+    expect(container.read(openDocumentProvider)?.file.path, pathB);
+    await renameProject('Typed in B');
+
+    await notifier().close();
+
+    expect(onDisk(pathB).project['projects']!.single['name'], 'Typed in B');
+    expect(DocumentLock.holderOf(pathB), isNull);
   });
 }

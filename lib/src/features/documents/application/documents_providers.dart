@@ -1,4 +1,5 @@
 import 'package:path/path.dart' as p;
+import 'dart:async';
 import 'dart:io';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -59,8 +60,17 @@ Future<List<File>> convertedDocuments(Ref ref) async {
 class OpenDocument extends _$OpenDocument {
   /// The session this notifier holds, kept beside [state] because Riverpod
   /// forbids reading `state` inside `onDispose` — which is where the lock has
-  /// to be released when the app goes away.
+  /// to be released when the app goes away — and until it has closed, when
+  /// [state] is already null, so that nothing goes ahead of its last write.
   DocumentSession? _held;
+
+  /// How many times [close] has been asked for, so that an [open] that had to
+  /// wait can tell whether it was overtaken by one.
+  int _closes = 0;
+
+  /// Done once the last document asked for has loaded, or could not be. It has
+  /// its lock from before that, and until then nothing here can let go of it.
+  Future<void> _loading = Future.value();
 
   @override
   DocumentSession? build() {
@@ -73,10 +83,24 @@ class OpenDocument extends _$OpenDocument {
   /// Returns the holder when someone else has it, in which case nothing
   /// changed and the caller offers a read-only copy rather than a way to force
   /// it.
+  ///
+  /// `opened` is also the answer when [close] was asked for while this waited
+  /// for the document before it, or loaded this one: nothing is open then, and
+  /// there is nothing to report. A caller that goes to the open document looks
+  /// at [state] first.
   Future<OpenOutcome> open(
     String path, {
     required String user,
     required String machine,
+  }) => _open(path, user: user, machine: machine, emptied: false);
+
+  /// [open], told whether the working tables are already [emptied] of the
+  /// document that is open, as [create] leaves them.
+  Future<OpenOutcome> _open(
+    String path, {
+    required String user,
+    required String machine,
+    required bool emptied,
   }) async {
     final previous = state;
     // **The document already open here is not someone else's.** Asking the
@@ -90,26 +114,25 @@ class OpenDocument extends _$OpenDocument {
       // the next save would put them over it: the second loss of 2026-09-13.
       // The work is kept beside the file, the lock on this path is let go, and
       // what is on disk now is opened like any other document.
-      if (!await previous.detach()) {
-        await previous.resume(reload: false);
-        return const OpenOutcome.unsaved();
-      }
-      final kept = previous.conflictCopy;
-      state = _held = null;
-      await previous.close();
+      if (await _putAway(previous) case final outcome?) return outcome;
+      final kept = await close();
       final outcome = await open(path, user: user, machine: machine);
       return outcome.taken || outcome.unsaved
           ? outcome
-          : OpenOutcome.opened(conflictCopy: kept);
+          : OpenOutcome.opened(
+              conflictCopy: kept,
+              somethingMissing: outcome.somethingMissing,
+              originalCopy: outcome.originalCopy,
+            );
     }
     // **The open document gets out of the way before anything touches the
     // tables under it** — see [DocumentSession.detach] for what closing it
     // afterwards did to `Plan Q1.flowmap`.
-    if (previous != null && !await previous.detach()) {
-      await previous.resume(reload: false);
-      return const OpenOutcome.unsaved();
-    }
+    if (await _putAway(previous) case final outcome?) return outcome;
 
+    final closes = _closes;
+    final loaded = Completer<void>();
+    _loading = loaded.future;
     final DocumentSession? session;
     try {
       session = await DocumentSession.open(
@@ -118,16 +141,24 @@ class OpenDocument extends _$OpenDocument {
         user: user,
         machine: machine,
       );
+      if (_closes != closes) {
+        // The window is waiting to go, and would leave this lock behind (#76).
+        await session?.close();
+        return const OpenOutcome.opened();
+      }
     } catch (_) {
-      // The load may have emptied the tables before it failed. The previous
-      // document's file holds everything (detach said so), so it comes back
-      // whole from there.
-      await previous?.resume(reload: true);
+      // Nothing was loaded, so what the tables held they still hold, an edit
+      // made since [_putAway] included. Filling them again would lose that one,
+      // and could fail for the reason the load did.
+      await previous?.resume(reload: emptied);
       rethrow;
+    } finally {
+      loaded.complete();
     }
     if (session == null) {
-      // Refused before this load touched anything — but [create] empties the
-      // tables before it gets here, so they are refilled either way.
+      // Refused before this load touched anything, or only once it was over,
+      // when somebody took the lock at the same moment — and [create] empties
+      // the tables before it gets here. So they are refilled either way.
       await previous?.resume(reload: true);
       return const OpenOutcome.taken();
     }
@@ -142,7 +173,32 @@ class OpenDocument extends _$OpenDocument {
         .read(recentDocumentsStoreProvider)
         .remember(path, name: session.projectName);
     ref.invalidate(recentDocumentsProvider);
-    return OpenOutcome.opened(conflictCopy: previous?.conflictCopy);
+    return OpenOutcome.opened(
+      conflictCopy: previous?.conflictCopy,
+      somethingMissing: session.somethingMissing,
+      originalCopy: session.originalCopy,
+    );
+  }
+
+  /// Gets [session] out of the way of whatever is to replace it.
+  ///
+  /// Returns null when the tables are free to be replaced, and otherwise what
+  /// to answer instead.
+  Future<OpenOutcome?> _putAway(DocumentSession? session) async {
+    final closes = _closes;
+    var free = true;
+    if (session == null) {
+      // The one closed last may still be writing out of the tables.
+      await _held?.close();
+    } else {
+      free = await session.detach();
+    }
+    // Closed while this waited, usually with the window. What was to be opened
+    // next would only leave its lock behind (#99).
+    if (_closes != closes) return const OpenOutcome.opened();
+    if (free) return null;
+    await session?.resume(reload: false);
+    return const OpenOutcome.unsaved();
   }
 
   /// Writes a new document at [path] and opens it.
@@ -161,10 +217,7 @@ class OpenDocument extends _$OpenDocument {
     // `NewDocument` empties the working tables itself, so the open document
     // has to be out of the way before that rather than before the load.
     final previous = state;
-    if (previous != null && !await previous.detach()) {
-      await previous.resume(reload: false);
-      return const OpenOutcome.unsaved();
-    }
+    if (await _putAway(previous) case final outcome?) return outcome;
     try {
       await NewDocument(
         ref.read(appDatabaseProvider),
@@ -173,7 +226,7 @@ class OpenDocument extends _$OpenDocument {
       await previous?.resume(reload: true);
       rethrow;
     }
-    return open(path, user: user, machine: machine);
+    return _open(path, user: user, machine: machine, emptied: true);
   }
 
   /// Writes the open document to [path] as a **separate project**, and opens it.
@@ -194,6 +247,11 @@ class OpenDocument extends _$OpenDocument {
     // Flush first, so the copy is of what is on screen rather than of whatever
     // the debounce had last written.
     await session.save();
+    // Over the project's own file this is a save like that one, which has just
+    // failed to keep the file as it was.
+    if (session.owesOriginal && isSameDocument(path, session.file.path)) {
+      return const OpenOutcome.unsaved();
+    }
 
     final db = ref.read(appDatabaseProvider);
     final current = await DocumentStore(
@@ -213,28 +271,54 @@ class OpenDocument extends _$OpenDocument {
   /// Flushes and releases, leaving the app on the start screen.
   ///
   /// Returns where the work went when the file had been replaced on disk.
+  ///
+  /// Asked again before the first is done, it waits for the same close: the
+  /// window must not go in the middle of one either (#99). Nor in the middle of
+  /// a load, which would leave that document locked for five minutes (#76).
   Future<File?> close() async {
-    final session = state;
-    state = _held = null;
+    _closes++;
+    final session = _held;
+    state = null;
     await session?.close();
+    await _loading;
+    // Unless another document was opened meanwhile, which is now the one held.
+    if (identical(_held, session)) _held = null;
     return session?.conflictCopy;
   }
 }
 
 /// What opening a document did.
 class OpenOutcome {
-  const OpenOutcome.opened({this.conflictCopy})
-    : taken = false,
-      unsaved = false;
-  const OpenOutcome.taken() : taken = true, unsaved = false, conflictCopy = null;
+  const OpenOutcome.opened({
+    this.conflictCopy,
+    this.somethingMissing = false,
+    this.originalCopy,
+  }) : taken = false,
+       unsaved = false;
+  const OpenOutcome.taken()
+    : taken = true,
+      unsaved = false,
+      somethingMissing = false,
+      originalCopy = null,
+      conflictCopy = null;
   const OpenOutcome.unsaved()
     : taken = false,
       unsaved = true,
+      somethingMissing = false,
+      originalCopy = null,
       conflictCopy = null;
 
   /// Where the previous document's work was kept, when its own file had been
   /// replaced on disk and could not take it.
   final File? conflictCopy;
+
+  /// True when what was opened referred to something its file did not carry:
+  /// [DocumentSession.somethingMissing].
+  final bool somethingMissing;
+
+  /// Where the file of [somethingMissing] is kept as it was, or null when that
+  /// could not be done: [DocumentSession.originalCopy].
+  final File? originalCopy;
 
   /// True when another person holds the lock and nothing was opened.
   final bool taken;

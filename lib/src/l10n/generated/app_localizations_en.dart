@@ -765,6 +765,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get importUnreadableType =>
+      'only .xlsx, .csv and .txt files can be imported.';
+
+  @override
+  String get importUnreadableNotWorkbook =>
+      'it is not an .xlsx workbook. If it is an older .xls file or has a password, save it as an .xlsx without one first.';
+
+  @override
+  String get importUnreadableDamaged =>
+      'the workbook is damaged or incomplete. Open it in your spreadsheet program and save it again.';
+
+  @override
+  String get importUnreadableTooLarge =>
+      'the workbook is too large. Save a copy with only the sheet to import.';
+
+  @override
   String get importEmpty => 'That file has no rows under a heading row.';
 
   @override
@@ -1137,6 +1153,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyPaceSetterAutomatic => 'Automatic — the busiest step';
 
   @override
+  String studyPaceSetterLost(String target) {
+    return '$target — no longer in this flow';
+  }
+
+  @override
+  String get studyPaceSetterDeleted => 'Deleted workcenter or pool';
+
+  @override
   String get simBlocked => 'Blocked';
 
   @override
@@ -1157,7 +1181,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stepEquivalentHelp =>
-      'This step\'s own takt, used by the flow equivalent instead of the line\'s. Where workcenters of the same type next to each other share their work, this one also fills to it, on the map, in the Summary and in a run. Leave blank to follow the line\'s takt. Set it where a full takt would skew the balance — an inspection worth a fraction of one. Days are this workcenter\'s productive days, so 1 day equals one takt-day.';
+      'This step\'s own takt, used by the flow equivalent instead of the line\'s. Where workcenters of the same type next to each other share their work, this one also fills to it, on the map, in the Summary and in a run, unless it is the last of them, which takes the remainder. Leave blank to follow the line\'s takt. Set it where a full takt would skew the balance — an inspection worth a fraction of one. Days are this workcenter\'s productive days, so 1 day equals one takt-day.';
 
   @override
   String get stepProblemUnbound => 'No workcenter or pool selected.';
@@ -1318,6 +1342,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get simProblemNoPaceSetter =>
       'No step can pace the releases: every one of them is unbound.';
+
+  @override
+  String get simWarningPaceSetterLost =>
+      'The chosen pacemaker is no longer in this flow, so the study is paced automatically.';
 
   @override
   String get simulationNeverRun => 'No run yet';
@@ -2133,7 +2161,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get documentsSaveFailedHelp =>
-      'Your work is safe in FlowMap. The file could not be written — check the drive is connected.';
+      'Your latest changes are not in the file, and closing the project now could lose them. Check that the drive is connected and that the folder has room and lets you add files.';
 
   @override
   String get documentsSaveConflict => 'File changed elsewhere';
@@ -2161,6 +2189,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get documentsOpenFailed => 'This file could not be opened';
+
+  @override
+  String documentsOriginalKept(String name) {
+    return 'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out. The file as it was is kept as $name.';
+  }
+
+  @override
+  String get documentsOriginalNotKept =>
+      'Your changes are not being saved. Something is missing from this project\'s file, and FlowMap could not keep a copy of it as it was. Check that its folder has room and lets you add files.';
 
   @override
   String documentsOpening(String name) {

@@ -774,6 +774,22 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get importUnreadableType =>
+      'solo se pueden importar archivos .xlsx, .csv y .txt.';
+
+  @override
+  String get importUnreadableNotWorkbook =>
+      'no es un libro .xlsx. Si es un archivo .xls antiguo o tiene contraseña, guárdelo primero como .xlsx sin contraseña.';
+
+  @override
+  String get importUnreadableDamaged =>
+      'el libro está dañado o incompleto. Ábralo en su programa de hojas de cálculo y guárdelo de nuevo.';
+
+  @override
+  String get importUnreadableTooLarge =>
+      'el libro es demasiado grande. Guarde una copia que tenga solo la hoja que quiere importar.';
+
+  @override
   String get importEmpty =>
       'Ese archivo no tiene filas debajo de una fila de encabezado.';
 
@@ -1150,6 +1166,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get studyPaceSetterAutomatic => 'Automático — el paso más cargado';
 
   @override
+  String studyPaceSetterLost(String target) {
+    return '$target — ya no está en este flujo';
+  }
+
+  @override
+  String get studyPaceSetterDeleted => 'Centro de trabajo o pool eliminado';
+
+  @override
   String get simBlocked => 'Bloqueado';
 
   @override
@@ -1170,7 +1194,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get stepEquivalentHelp =>
-      'El takt propio de este paso, usado por el equivalente del flujo en lugar del de la línea. Donde centros de trabajo contiguos del mismo tipo reparten su trabajo, este también se llena hasta él, en el mapa, en el Resumen y en una corrida. Déjalo vacío para seguir el takt de la línea. Rellénalo cuando un takt completo desequilibraría la comparación — una inspección que vale solo una fracción. Los días son días productivos de este centro de trabajo, así que 1 día equivale a un día de takt.';
+      'El takt propio de este paso, usado por el equivalente del flujo en lugar del de la línea. Donde centros de trabajo contiguos del mismo tipo reparten su trabajo, este también se llena hasta él, en el mapa, en el Resumen y en una corrida, salvo que sea el último de ellos, que se queda con el resto. Déjalo vacío para seguir el takt de la línea. Rellénalo cuando un takt completo desequilibraría la comparación — una inspección que vale solo una fracción. Los días son días productivos de este centro de trabajo, así que 1 día equivale a un día de takt.';
 
   @override
   String get stepProblemUnbound =>
@@ -1334,6 +1358,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get simProblemNoPaceSetter =>
       'Ningún paso puede marcar el ritmo de los lanzamientos: todos están sin asignar.';
+
+  @override
+  String get simWarningPaceSetterLost =>
+      'El marcapasos elegido ya no está en este flujo, así que el ritmo del estudio se marca automáticamente.';
 
   @override
   String get simulationNeverRun => 'Aún no hay ninguna ejecución';
@@ -2153,7 +2181,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get documentsSaveFailedHelp =>
-      'Tu trabajo está a salvo en FlowMap. No se pudo escribir el archivo — comprueba que la unidad esté conectada.';
+      'Tus últimos cambios no están en el archivo, y podrías perderlos si cierras el proyecto ahora. Comprueba que la unidad esté conectada y que la carpeta tenga espacio y te permita añadir archivos.';
 
   @override
   String get documentsSaveConflict => 'Archivo cambiado fuera';
@@ -2182,6 +2210,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get documentsOpenFailed => 'No se pudo abrir este archivo';
+
+  @override
+  String documentsOriginalKept(String name) {
+    return 'Faltaba algo en el archivo de este proyecto, así que ahora aparece como “?” o se quitó lo que dependía de ello. El archivo como estaba se conserva como $name.';
+  }
+
+  @override
+  String get documentsOriginalNotKept =>
+      'Tus cambios no se están guardando. Falta algo en el archivo de este proyecto, y FlowMap no pudo conservar una copia de cómo estaba. Comprueba que su carpeta tenga espacio y te permita añadir archivos.';
 
   @override
   String documentsOpening(String name) {

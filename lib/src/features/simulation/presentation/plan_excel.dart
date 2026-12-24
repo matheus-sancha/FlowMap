@@ -16,7 +16,6 @@ library;
 import '../../../data/database/enums.dart';
 import 'dart:typed_data';
 
-import 'package:excel/excel.dart' as xl;
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -25,6 +24,7 @@ import '../../../app/build_info.dart';
 import '../../../common/unit_labels.dart';
 import '../../../common/date_input.dart';
 import '../../../common/date_style_scope.dart';
+import '../../../common/xlsx.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../diagnostics/application/diagnostics.dart';
 import '../application/sim_result.dart' show EmptySlotReason;
@@ -98,18 +98,19 @@ Uint8List buildPlanWorkbook({
   // the wrong list. Null means the whole run, which is what an unfiltered view
   // passes anyway.
   final rows = plan ?? run.plan;
-  final book = xl.Excel.createExcel();
-  // Whatever `createExcel` opens with. Deleted once there is something else in
-  // the file, because `delete` refuses to remove the last sheet.
-  final placeholders = book.sheets.keys.toList();
-
   final taken = <String>{};
   final runSheetName = _sheetName(
     strings.runSheet,
     taken,
     strings.unnamedStudy,
   );
-  final stamp = book[runSheetName];
+  final stamp = <List<XlsxValue?>>[
+    [XlsxText(strings.generated)],
+    [XlsxText(projectName)],
+    [XlsxText(strings.runLabel)],
+    for (final queue in strings.queueTypes) [XlsxText(queue)],
+  ];
+  final sheets = [XlsxSheet(runSheetName, stamp)];
 
   // The names the studies had when the run was made (§7.10).
   final studyNames = {
@@ -124,13 +125,6 @@ Uint8List buildPlanWorkbook({
     byStudy.putIfAbsent(row.studyId, () => []).add(row);
   }
 
-  stamp.appendRow([xl.TextCellValue(strings.generated)]);
-  stamp.appendRow([xl.TextCellValue(projectName)]);
-  stamp.appendRow([xl.TextCellValue(strings.runLabel)]);
-  for (final queue in strings.queueTypes) {
-    stamp.appendRow([xl.TextCellValue(queue)]);
-  }
-
   for (final entry in byStudy.entries) {
     final name = studyNames[entry.key] ?? entry.key;
     final sheetName = _sheetName(name, taken, strings.unnamedStudy);
@@ -138,71 +132,19 @@ Uint8List buildPlanWorkbook({
     // at 31 characters and cannot carry `:` `/` `?` `*` `[` `]`, so two long
     // study names can reach the workbook shortened and near-identical, and this
     // is the only place the full name survives.
-    stamp.appendRow([xl.TextCellValue(name), xl.TextCellValue(sheetName)]);
+    stamp.add([XlsxText(name), XlsxText(sheetName)]);
 
-    final sheet = book[sheetName];
-    sheet.appendRow([
-      for (final header in strings.headers) xl.TextCellValue(header),
-    ]);
-    for (final row in entry.value) {
-      sheet.appendRow(_planRow(row, strings.emptySlotReason, strings.takt));
-      _formatDates(sheet, sheet.maxRows - 1, dateStyle);
-    }
-  }
-
-  for (final sheet in placeholders) {
-    book.delete(sheet);
-  }
-
-  final bytes = book.encode();
-  // `encode` is nullable for the cases where there is nothing to write, which
-  // cannot happen here: the stamp sheet always has rows.
-  return Uint8List.fromList(bytes ?? const []);
-}
-
-/// The date columns of the row just written, in the user's own format (§12.4).
-///
-/// **Without this a date column reads `45 872`.** The cells are already typed —
-/// §13.1's whole claim is that they are dates rather than strings that look
-/// like dates — but a typed cell with no number format is rendered by whatever
-/// the *viewer's* Excel defaults to, which for this package is `mm-dd-yy`. So
-/// the one thing the file could not say was which way round it meant.
-///
-/// The pattern comes from the same [DateStyle] the screen renders with, so the
-/// exported file and the table it was exported from cannot disagree.
-///
-/// Applied per cell after the row is appended, because `appendRow` takes values
-/// and not styles.
-void _formatDates(xl.Sheet sheet, int row, DateStyle dateStyle) {
-  final date = xl.NumFormat.custom(formatCode: dateStyle.excelPattern);
-  // The two Order columns carry the instant, which is why the file says more
-  // than the screen does (§13.1). 24-hour, which is §12.4's split: dates follow
-  // the user, clock readings do not.
-  final instant = xl.NumFormat.custom(
-    formatCode: '${dateStyle.excelPattern} hh:mm',
-  );
-
-  for (final (column, format) in [
-    (_needDateColumn, date),
-    (_materialDateColumn, date),
-    (_orderStartColumn, instant),
-    (_orderEndColumn, instant),
-  ]) {
-    final cell = sheet.cell(
-      xl.CellIndex.indexByColumnRow(columnIndex: column, rowIndex: row),
+    sheets.add(
+      XlsxSheet(sheetName, [
+        [for (final header in strings.headers) XlsxText(header)],
+        for (final row in entry.value)
+          _planRow(row, strings.emptySlotReason, strings.takt, dateStyle),
+      ]),
     );
-    // An empty cell is left alone: a blank means blank (see `_planRow`), and
-    // giving it a date format would be claiming it holds a date.
-    if (cell.value == null) continue;
-    cell.cellStyle = xl.CellStyle(numberFormat: format);
   }
-}
 
-/// Where the dates sit in [_planRow], which is §8.5's column order.
-const _needDateColumn = 6;
-const _materialDateColumn = 7;
-const _orderStartColumn = 8;
-const _orderEndColumn = 9;
+  return writeXlsx(sheets);
+}
 
 /// One order, typed.
 ///
@@ -211,24 +153,25 @@ const _orderEndColumn = 9;
 /// someone reading; in a column about to be averaged it is text, and text in a
 /// number column is what turns a pivot into a mess. Blank means blank to a
 /// spreadsheet, which is the same statement in that language.
-List<xl.CellValue?> _planRow(
+List<XlsxValue?> _planRow(
   PlanEntry entry,
   String Function(EmptySlotReason) reasonOf,
   String Function(double, TaktUnit) taktOf,
+  DateStyle dateStyle,
 ) {
   // A slot carries a moment and a reason and nothing else, so its row is mostly
   // blank — which is the honest shape: there is no order to describe.
   if (entry is PlanEmptySlot) {
     return [
       null,
-      xl.TextCellValue(reasonOf(entry.reason)),
+      XlsxText(reasonOf(entry.reason)),
       null,
       null,
       null,
       null,
       null,
       null,
-      _instant(entry.slotAt),
+      _instant(entry.slotAt, dateStyle),
       null,
       null,
       null,
@@ -239,25 +182,25 @@ List<xl.CellValue?> _planRow(
   }
   final row = entry as ProductionPlanRow;
   return [
-  xl.IntCellValue(row.orderNumber),
-  xl.TextCellValue(row.partNumber),
+  _whole(row.orderNumber),
+  XlsxText(row.partNumber),
   _text(row.partDescription),
   _text(row.customerProject),
   _text(row.batchNumber),
-  row.batchSize == null ? null : xl.IntCellValue(row.batchSize!),
-  _date(row.outcome.needDate),
-  _date(row.materialDate),
+  _whole(row.batchSize),
+  _date(row.outcome.needDate, dateStyle),
+  _date(row.materialDate, dateStyle),
   // The instant, where the screen shows only the date: a fourteen-column table
   // has no room for a clock and a spreadsheet has no such constraint. They
   // agree about the moment; the file simply says more of it.
-  _instant(row.orderStart),
-  _instant(row.delivery),
+  _instant(row.orderStart, dateStyle),
+  _instant(row.delivery, dateStyle),
     // The takt it opened under, written as the words the screen shows rather
     // than as a number and a unit in two cells (§7.9). It is a label here — the
     // figures it explains are the arithmetic ones beside it.
     row.outcome.taktValue == null || row.outcome.taktUnit == null
         ? null
-        : xl.TextCellValue(
+        : XlsxText(
             taktOf(row.outcome.taktValue!, row.outcome.taktUnit!),
           ),
     _days(row.theoreticalLeadTime),
@@ -266,30 +209,47 @@ List<xl.CellValue?> _planRow(
     // is in the heading, so the cell stays arithmetic.
     row.leadTimeEfficiency == null
         ? null
-        : xl.DoubleCellValue(
-            (row.leadTimeEfficiency! * 1000).roundToDouble() / 10,
-          ),
+        : _decimal((row.leadTimeEfficiency! * 1000).roundToDouble() / 10),
     _days(row.float),
   ];
 }
 
-xl.TextCellValue? _text(String? value) =>
-    (value == null || value.isEmpty) ? null : xl.TextCellValue(value);
+XlsxText? _text(String? value) =>
+    (value == null || value.isEmpty) ? null : XlsxText(value);
+
+XlsxNumber? _whole(int? value) =>
+    value == null ? null : XlsxNumber(value, format: '0');
+
+/// Shown to two decimals; the cell holds all of them.
+XlsxNumber _decimal(double value) => XlsxNumber(value, format: '0.00');
 
 /// A date the plant works to — no time of day, because none was ever entered.
-xl.DateCellValue? _date(DateTime? value) =>
-    value == null ? null : xl.DateCellValue.fromDateTime(value);
+///
+/// **In the user's own format (§12.4). Without one a date column reads
+/// `45 872`.** The cell is a number of days whatever happens, and only its
+/// format says that it is a date and which way round. The pattern comes from
+/// the same [DateStyle] the screen renders with, so the exported file and the
+/// table it was exported from cannot disagree.
+XlsxDate? _date(DateTime? value, DateStyle dateStyle) => value == null
+    ? null
+    : XlsxDate(
+        DateTime(value.year, value.month, value.day),
+        format: dateStyle.excelPattern,
+      );
 
-xl.DateTimeCellValue? _instant(DateTime? value) =>
-    value == null ? null : xl.DateTimeCellValue.fromDateTime(value);
+/// The two Order columns carry the instant, which is why the file says more
+/// than the screen does (§13.1). 24-hour, which is §12.4's split: dates follow
+/// the user, clock readings do not.
+XlsxDate? _instant(DateTime? value, DateStyle dateStyle) => value == null
+    ? null
+    : XlsxDate(value, format: '${dateStyle.excelPattern} hh:mm');
 
 /// A duration, in days.
 ///
 /// **A number, not a clock reading.** Excel's own duration is a fraction of a
-/// day, and `TimeCellValue.fromDuration` maps onto it by taking the hour,
-/// minute and second of `DateTime.utc(0) + duration` — so a lead time of 30
-/// hours would land in the file as `06:00:00`, silently a day short. Every
-/// figure in this column runs to days.
+/// day shown as a clock reading, and a clock starts again at 24 — so a lead
+/// time of 30 hours would read `06:00:00`, silently a day short. Every figure
+/// in this column runs to days.
 ///
 /// A day is 24 hours here, which is what §17.4 calls a day for a headline
 /// figure and what the metrics card already divides by. The unit is in the
@@ -297,11 +257,9 @@ xl.DateTimeCellValue? _instant(DateTime? value) =>
 /// `formatAdaptiveDuration` picks one per value.
 ///
 /// Not rounded: the value is the stored seconds ÷ 86 400, so it is exactly the
-/// figure the app holds, and how many decimals to show is the spreadsheet's
-/// business rather than this file's.
-xl.DoubleCellValue? _days(Duration? value) => value == null
-    ? null
-    : xl.DoubleCellValue(value.inSeconds / Duration.secondsPerDay);
+/// figure the app holds. [_decimal] shows two decimals of it.
+XlsxNumber? _days(Duration? value) =>
+    value == null ? null : _decimal(value.inSeconds / Duration.secondsPerDay);
 
 /// A name a workbook will accept, unique within [taken].
 ///

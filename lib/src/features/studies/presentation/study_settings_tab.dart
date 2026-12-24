@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../common/help_icon.dart';
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../flow/application/flow_providers.dart';
 import '../../resources/application/resources_providers.dart';
+import '../../simulation/application/sim_assembly.dart' show chosenPaceSetter;
 import '../application/studies_providers.dart';
 
 /// Everything about a study that is not on its map (DESIGN.md §12.1).
@@ -41,7 +41,8 @@ class StudySettingsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final targets = ref.watch(flowTargetsProvider(study.id)).value;
+    final nodes = ref.watch(flowNodesProvider(study.id)).value;
+    final names = ref.watch(targetNamesProvider(project.plantId));
 
     return ListView(
       padding: const EdgeInsets.all(24),
@@ -94,13 +95,16 @@ class StudySettingsTab extends ConsumerWidget {
                   onChanged: (value) => _write(ref, includeInSimulation: value),
                 ),
                 const Divider(height: 24),
-                if (targets == null)
+                // Both before the field says anything: without either, a good
+                // choice would read as a lost one while it loads.
+                if (nodes == null || names == null)
                   const Center(child: CircularProgressIndicator())
                 else
                   _PaceSetterField(
                     study: study,
-                    workcenters: targets.workcenters,
-                    pools: targets.pools,
+                    nodes: nodes,
+                    workcenters: names.workcenters,
+                    pools: names.pools,
                   ),
                 const SizedBox(height: 16),
                 _StartBufferField(study: study),
@@ -235,22 +239,46 @@ class _NameFieldState extends ConsumerState<_NameField> {
   );
 }
 
+/// The pacemaker, chosen from the targets this study's flow reaches (§7.2).
+///
+/// **A choice no step reaches any more keeps its place in the list, marked.**
+/// The run ignores it and paces automatically, so showing nothing would read as
+/// *Automatic* while the study still held it, and a dropdown whose value is not
+/// among its items throws in a debug build (#55).
 class _PaceSetterField extends ConsumerWidget {
   const _PaceSetterField({
     required this.study,
+    required this.nodes,
     required this.workcenters,
     required this.pools,
   });
 
   final Study study;
-  final List<Workcenter> workcenters;
-  final List<WorkcenterPool> pools;
+  final List<FlowNode> nodes;
+
+  /// Names by id, archived ones included.
+  final Map<String, String> workcenters;
+  final Map<String, String> pools;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    // Both kinds of target, because a step may point at either and the
+    // pacemaker is a step (§3.1).
+    final names = {
+      ...workcenters,
+      for (final MapEntry(:key, :value) in pools.entries)
+        key: '$value (${l10n.workcenterPool})',
+    };
+    // Asked of the run's own rule, so the field and the run cannot disagree
+    // about which choices count.
+    final offered = [
+      for (final id in names.keys)
+        if (chosenPaceSetter(nodes, id) != null) id,
+    ];
+    final stored = study.paceSetterTargetId;
     return DropdownButtonFormField<String?>(
-      initialValue: study.paceSetterTargetId,
+      initialValue: stored,
       isExpanded: true,
       decoration: InputDecoration(
         labelText: l10n.studyPaceSetter,
@@ -261,15 +289,17 @@ class _PaceSetterField extends ConsumerWidget {
           value: null,
           child: Text(l10n.studyPaceSetterAutomatic),
         ),
-        // Both kinds of target, because a step may point at either and the
-        // pacemaker is a step (§3.1).
-        for (final workcenter in workcenters)
-          DropdownMenuItem(value: workcenter.id, child: Text(workcenter.name)),
-        for (final pool in pools)
+        if (stored != null && !offered.contains(stored))
           DropdownMenuItem(
-            value: pool.id,
-            child: Text('${pool.name} (${l10n.workcenterPool})'),
+            value: stored,
+            child: Text(
+              l10n.studyPaceSetterLost(
+                names[stored] ?? l10n.studyPaceSetterDeleted,
+              ),
+            ),
           ),
+        for (final id in offered)
+          DropdownMenuItem(value: id, child: Text(names[id]!)),
       ],
       onChanged: (value) => ref.read(studiesRepositoryProvider).updateStudy(
         study.id,

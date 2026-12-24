@@ -60,30 +60,39 @@ class PeriodSchedule<T extends DatedPeriod> {
 
   final List<T> periods;
 
-  /// The first and last day of each of [periods], in milliseconds and read once:
-  /// a walk looks a date up thousands of times, and a weekly schedule holds a
-  /// hundred periods to compare it with.
-  late final List<({int first, int last})> _days = [
+  /// The midnights each of [periods] runs between, in milliseconds and read
+  /// once: a walk looks a date up thousands of times, and a weekly schedule holds
+  /// a hundred periods to compare it with.
+  ///
+  /// `end` is the midnight that closes the last day, so any instant can be held
+  /// against the pair as it is. Finding its own midnight first would build a
+  /// local `DateTime` per lookup, which is most of what a walk costs (§16.9).
+  late final List<({int start, int end})> _spans = [
     for (final period in periods)
       (
-        first: dateOnly(period.startDate).millisecondsSinceEpoch,
-        last: dateOnly(period.endDate).millisecondsSinceEpoch,
+        start: dateOnly(period.startDate).millisecondsSinceEpoch,
+        end: _dayAfter(period.endDate).millisecondsSinceEpoch,
       ),
   ];
+
+  static DateTime _dayAfter(DateTime date) {
+    final day = dateOnly(date);
+    return DateTime(day.year, day.month, day.day + 1);
+  }
 
   bool get isEmpty => periods.isEmpty;
 
   PeriodLookup<T> lookup(DateTime date) {
     if (periods.isEmpty) return const PeriodLookup(PeriodMatch.missing, null);
 
-    final day = dateOnly(date).millisecondsSinceEpoch;
-    for (var i = 0; i < _days.length; i++) {
-      if (day >= _days[i].first && day <= _days[i].last) {
+    final at = date.millisecondsSinceEpoch;
+    for (var i = 0; i < _spans.length; i++) {
+      if (at >= _spans[i].start && at < _spans[i].end) {
         return PeriodLookup(PeriodMatch.exact, periods[i]);
       }
     }
 
-    if (day > _days.last.last) {
+    if (at >= _spans.last.end) {
       return PeriodLookup(PeriodMatch.carriedForward, periods.last);
     }
     // Before the first period, or in a gap between two.

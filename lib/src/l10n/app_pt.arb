@@ -395,6 +395,10 @@
       }
     }
   },
+  "importUnreadableType": "só é possível importar arquivos .xlsx, .csv e .txt.",
+  "importUnreadableNotWorkbook": "não é uma pasta de trabalho .xlsx. Se for um arquivo .xls antigo ou tiver senha, salve-o antes como .xlsx sem senha.",
+  "importUnreadableDamaged": "a pasta de trabalho está danificada ou incompleta. Abra-a no seu programa de planilhas e salve-a de novo.",
+  "importUnreadableTooLarge": "a pasta de trabalho é grande demais. Salve uma cópia só com a planilha a importar.",
   "importEmpty": "Esse arquivo não tem linhas abaixo de uma linha de cabeçalho.",
   "importIssueMissingPart": "Sem número de peça",
   "importIssueDuplicatePart": "Esta peça aparece duas vezes no arquivo",
@@ -506,13 +510,22 @@
   "studyPaceSetter": "Marca-passo",
   "studyPaceSetterHelp": "O centro de trabalho cujo relógio define a cadência de liberação, e cuja pista decide quando outra ordem pode entrar. Deixe em automático para usar a etapa mais carregada.",
   "studyPaceSetterAutomatic": "Automático — a etapa mais carregada",
+  "studyPaceSetterLost": "{target} — não está mais neste fluxo",
+  "@studyPaceSetterLost": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "studyPaceSetterDeleted": "Centro de trabalho ou pool excluído",
   "simBlocked": "Bloqueado",
   "simBlockedHelp": "Tempo que o centro de trabalho passou segurando uma ordem terminada porque a pista seguinte estava cheia. Não conta como ocupado: um centro de trabalho travado está ocupado e não produz nada.",
   "simEmptySlotLaneFull": "Pista cheia",
   "stepOperators": "Operadores",
   "stepEquivalentTime": "Takt time específico do processo",
   "stepEquivalentFollowsTakt": "Segue o takt",
-  "stepEquivalentHelp": "O takt próprio desta etapa, usado pelo equivalente do fluxo no lugar do takt da linha. Onde centros de trabalho vizinhos do mesmo tipo dividem o seu trabalho, este também é preenchido até ele, no mapa, no Resumo e em uma corrida. Deixe em branco para seguir o takt da linha. Preencha quando um takt inteiro distorceria o balanceamento — uma inspeção que vale só uma fração dele. Dias são dias produtivos deste centro de trabalho, então 1 dia equivale a um dia de takt.",
+  "stepEquivalentHelp": "O takt próprio desta etapa, usado pelo equivalente do fluxo no lugar do takt da linha. Onde centros de trabalho vizinhos do mesmo tipo dividem o seu trabalho, este também é preenchido até ele, no mapa, no Resumo e em uma corrida, a menos que seja o último deles, que fica com o resto. Deixe em branco para seguir o takt da linha. Preencha quando um takt inteiro distorceria o balanceamento — uma inspeção que vale só uma fração dele. Dias são dias produtivos deste centro de trabalho, então 1 dia equivale a um dia de takt.",
   "stepProblemUnbound": "Nenhum centro de trabalho ou pool selecionado.",
   "stepProblemArchived": "O centro de trabalho foi arquivado ou excluído.",
   "stepProblemNoSchedule": "Nenhum período de programação cobre este mês.",
@@ -567,6 +580,7 @@
   "simProblemNoOrders": "A sequência de demanda está vazia — não há o que liberar.",
   "simProblemUnboundStep": "Uma etapa não aponta para nenhum centro de trabalho, ou seu grupo está vazio.",
   "simProblemNoPaceSetter": "Nenhuma etapa pode ditar o ritmo das liberações: todas estão sem vínculo.",
+  "simWarningPaceSetterLost": "O marca-passo escolhido não está mais neste fluxo, então o ritmo do estudo é definido automaticamente.",
   "simulationNeverRun": "Ainda não há nenhuma execução",
   "simulationNeverRunHelp": "Simular executa todos os estudos selecionados contra um único modelo da planta, de modo que as ordens de uma linha realmente atrasam as de outra.",
   "simulationAbortHorizon": "A demanda excede a capacidade. {count} ordens nunca foram concluídas, e a execução foi abandonada em vez de seguir indefinidamente.",
@@ -1013,7 +1027,7 @@
   "documentsSaved": "Guardado {time}",
   "documentsSaving": "A guardar…",
   "documentsSaveFailed": "Não foi possível guardar",
-  "documentsSaveFailedHelp": "O seu trabalho está seguro no FlowMap. O ficheiro não pôde ser escrito — verifique se a unidade está ligada.",
+  "documentsSaveFailedHelp": "As suas últimas alterações não estão no ficheiro e podem perder-se se fechar o projeto agora. Verifique se a unidade está ligada e se a pasta tem espaço e lhe permite adicionar ficheiros.",
   "documentsSaveConflict": "Ficheiro alterado fora",
   "documentsSaveConflictHelp": "O ficheiro deste projeto foi substituído enquanto estava aberto, por isso o FlowMap não o sobrescreve. O seu trabalho está seguro: ao fechar o projeto, ele é guardado como uma cópia à parte junto ao ficheiro.",
   "documentsConflictKept": "O ficheiro foi substituído enquanto o projeto estava aberto, por isso o seu trabalho foi guardado à parte como {name}.",
@@ -1021,6 +1035,8 @@
   "documentsTakenHelp": "Apenas uma pessoa pode editar um projeto de cada vez. Tente novamente daqui a alguns minutos ou peça-lhe que o feche.",
   "documentsConverted": "O seu trabalho existente é agora um ficheiro de projeto.",
   "documentsOpenFailed": "Não foi possível abrir este ficheiro",
+  "documentsOriginalKept": "Faltava algo no ficheiro deste projeto, por isso aparece agora como “?” ou foi retirado o que dependia disso. O ficheiro como estava é conservado como {name}.",
+  "documentsOriginalNotKept": "As suas alterações não estão a ser guardadas. Falta algo no ficheiro deste projeto, e o FlowMap não conseguiu conservar uma cópia de como estava. Verifique se a pasta tem espaço e lhe permite adicionar ficheiros.",
   "documentsOpening": "A abrir {name}…",
   "documentsCurrentUnsaved": "Não foi possível guardar o projeto aberto, por isso continua aberto e nada mais foi aberto. Verifique se a pasta está acessível e tente novamente.",
   "resourcesNeedDocument": "Abra um projeto para ver a sua fábrica",

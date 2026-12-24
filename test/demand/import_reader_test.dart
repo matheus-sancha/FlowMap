@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:excel/excel.dart';
 import 'package:flowmap/src/features/demand/data/import_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../common/xlsx_support.dart';
 
 /// Reading a file into rows of text (DESIGN.md §9).
 void main() {
@@ -91,28 +93,113 @@ void main() {
     });
 
     test('reads an xlsx, with dates as ISO and numbers as typed', () {
-      final workbook = Excel.createExcel();
-      final sheet = workbook[workbook.getDefaultSheet()!];
-      sheet.appendRow([
-        TextCellValue('Part'),
-        TextCellValue('Need date'),
-        TextCellValue('Batch'),
-      ]);
-      sheet.appendRow([
-        TextCellValue('PN1'),
-        DateCellValue(year: 2026, month: 8, day: 3),
-        IntCellValue(4),
-      ]);
-
+      // Part, Need date, Batch; then PN1, 3 August 2026, 4. Written by the
+      // `excel` package while the app still used it (#63).
       final read = readImportFile(
         'demand.xlsx',
-        Uint8List.fromList(workbook.encode()!),
+        File('test/demand/fixtures/excel_package.xlsx').readAsBytesSync(),
       ).firstWhere((s) => s.rows.length >= 2);
 
       // ISO, deliberately: a spreadsheet date has no locale of its own, and
       // guessing one is how 03/08 becomes the wrong day.
       expect(read.rows[1][1], '2026-08-03');
       expect(read.rows[1][2], '4');
+    });
+
+    test('reads an xlsx LibreOffice saved', () {
+      // Rich text, a date, durations either side of a day, a formula, a tick
+      // box, a blank row, and a second sheet.
+      final sheets = readImportFile(
+        'demand.xlsx',
+        File('test/demand/fixtures/libreoffice.xlsx').readAsBytesSync(),
+      );
+      expect([for (final sheet in sheets) sheet.name], ['Demand', 'Notes']);
+      expect(sheets.first.rows, [
+        [
+          'Part number',
+          'Need date',
+          'Batch',
+          'Turning',
+          'Milling',
+          'Total',
+          'Rush',
+        ],
+        ['EX-100-1', '2026-08-03', '4', '55:00:00', '07:30:00', '8', 'true'],
+        <String>[],
+        ['EX-200-1', '', '2.5'],
+      ]);
+      expect(sheets.last.rows, [
+        ['x'],
+      ]);
+    });
+
+    test('writes a number as somebody would type it', () {
+      final sheet = readImportFile(
+        'demand.xlsx',
+        rawXlsx(
+          styles: '<cellXfs><xf numFmtId="0"/><xf numFmtId="21"/></cellXfs>',
+          cells:
+              '<row>${[for (final v in ['4.0', '4.5', '1.2E3', '123456789012345678', '0']) '<c><v>$v</v></c>'].join()}'
+              // One second past midnight, and the clock reading before noon.
+              '<c s="1"><v>1.1574074074074073E-5</v></c>'
+              '<c s="1"><v>0.4999884259259259</v></c>'
+              '<c t="b"><v>0</v></c></row>',
+        ),
+      ).single;
+      expect(sheet.rows.single, [
+        '4',
+        '4.5',
+        '1200',
+        '123456789012345678',
+        '0',
+        '00:00:01',
+        '11:59:59',
+        'false',
+      ]);
+    });
+
+    test('a column with no heading has a blank one', () {
+      // The mapping step offers a source per heading, so without this the
+      // values under a heading nobody wrote could not be picked.
+      final sheet = readImportFile(
+        'demand.xlsx',
+        rawXlsx(
+          cells:
+              '<row r="1">${inline('A1', 'Part')}</row>'
+              '<row r="2">${inline('A2', 'PN1')}${inline('C2', 'x')}</row>',
+        ),
+      ).single;
+      expect(sheet.rows, [
+        ['Part', '', ''],
+        ['PN1', '', 'x'],
+      ]);
+    });
+
+    test('says which way a file is unreadable', () {
+      Matcher fails(ImportReadProblem problem) => throwsA(
+        isA<ImportReadException>().having((e) => e.problem, 'problem', problem),
+      );
+      final huge = rawXlsx(
+        cells:
+            '<row>${'<c r="XFD1"><v>1</v></c></row><row>' * 400}</row>',
+      );
+
+      expect(
+        () => readImportFile('demand.ods', Uint8List(0)),
+        fails(ImportReadProblem.unsupportedType),
+      );
+      expect(
+        () => readImportFile('demand.xlsx', utf8.encode('Part;Qty')),
+        fails(ImportReadProblem.notAWorkbook),
+      );
+      expect(
+        () => readImportFile('demand.xlsx', rawXlsx(cells: '<row>')),
+        fails(ImportReadProblem.damaged),
+      );
+      expect(
+        () => readImportFile('demand.xlsx', huge),
+        fails(ImportReadProblem.tooLarge),
+      );
     });
   });
 }

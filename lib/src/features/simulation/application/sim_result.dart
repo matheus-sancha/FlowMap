@@ -347,6 +347,7 @@ class SimRunResult {
     this.scheduleHorizon,
     this.abort,
     this.cadenceEndedByStudy = const {},
+    this.theoreticalByOrder = const {},
   });
 
   /// Study id → when its cadence ran out, for the studies whose did (§7.9.2).
@@ -360,6 +361,14 @@ class SimRunResult {
   /// Absent for every study that released its whole sequence, which is every
   /// study on a plant whose takt table covers its demand.
   final Map<String, DateTime> cadenceEndedByStudy;
+
+  /// Order id → its theoretical lead time (§7.9), for the orders that finished.
+  ///
+  /// On the result because the walk needs the plant and is not cheap: it is made
+  /// where the run is, on the background isolate (§7.1). **Only a fresh run has
+  /// it here**, like [cadenceEndedByStudy]. A stored one keeps it on its order
+  /// rows, which is where the plan and the metrics read it.
+  final Map<String, Duration> theoreticalByOrder;
 
   /// Cold start: the plant is empty here (§7.8).
   final DateTime start;

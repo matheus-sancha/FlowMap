@@ -278,6 +278,15 @@ class SimulationRepository {
             studyId: study.id,
             name: study.name,
             problems: problems,
+            warnings: [
+              if (study.paceSetterTargetId != null &&
+                  chosenPaceSetter(
+                        nodesByStudy[study.id] ?? const [],
+                        study.paceSetterTargetId,
+                      ) ==
+                      null)
+                SimAssemblyWarning.paceSetterLost,
+            ],
           ),
         );
       }

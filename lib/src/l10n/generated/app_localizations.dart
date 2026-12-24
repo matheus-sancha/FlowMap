@@ -1443,6 +1443,30 @@ abstract class AppLocalizations {
   /// **'That file could not be read: {error}'**
   String importUnreadable(String error);
 
+  /// No description provided for @importUnreadableType.
+  ///
+  /// In en, this message translates to:
+  /// **'only .xlsx, .csv and .txt files can be imported.'**
+  String get importUnreadableType;
+
+  /// No description provided for @importUnreadableNotWorkbook.
+  ///
+  /// In en, this message translates to:
+  /// **'it is not an .xlsx workbook. If it is an older .xls file or has a password, save it as an .xlsx without one first.'**
+  String get importUnreadableNotWorkbook;
+
+  /// No description provided for @importUnreadableDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'the workbook is damaged or incomplete. Open it in your spreadsheet program and save it again.'**
+  String get importUnreadableDamaged;
+
+  /// No description provided for @importUnreadableTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'the workbook is too large. Save a copy with only the sheet to import.'**
+  String get importUnreadableTooLarge;
+
   /// No description provided for @importEmpty.
   ///
   /// In en, this message translates to:
@@ -2109,6 +2133,18 @@ abstract class AppLocalizations {
   /// **'Automatic — the busiest step'**
   String get studyPaceSetterAutomatic;
 
+  /// No description provided for @studyPaceSetterLost.
+  ///
+  /// In en, this message translates to:
+  /// **'{target} — no longer in this flow'**
+  String studyPaceSetterLost(String target);
+
+  /// No description provided for @studyPaceSetterDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted workcenter or pool'**
+  String get studyPaceSetterDeleted;
+
   /// No description provided for @simBlocked.
   ///
   /// In en, this message translates to:
@@ -2148,7 +2184,7 @@ abstract class AppLocalizations {
   /// No description provided for @stepEquivalentHelp.
   ///
   /// In en, this message translates to:
-  /// **'This step\'s own takt, used by the flow equivalent instead of the line\'s. Where workcenters of the same type next to each other share their work, this one also fills to it, on the map, in the Summary and in a run. Leave blank to follow the line\'s takt. Set it where a full takt would skew the balance — an inspection worth a fraction of one. Days are this workcenter\'s productive days, so 1 day equals one takt-day.'**
+  /// **'This step\'s own takt, used by the flow equivalent instead of the line\'s. Where workcenters of the same type next to each other share their work, this one also fills to it, on the map, in the Summary and in a run, unless it is the last of them, which takes the remainder. Leave blank to follow the line\'s takt. Set it where a full takt would skew the balance — an inspection worth a fraction of one. Days are this workcenter\'s productive days, so 1 day equals one takt-day.'**
   String get stepEquivalentHelp;
 
   /// No description provided for @stepProblemUnbound.
@@ -2432,6 +2468,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No step can pace the releases: every one of them is unbound.'**
   String get simProblemNoPaceSetter;
+
+  /// No description provided for @simWarningPaceSetterLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The chosen pacemaker is no longer in this flow, so the study is paced automatically.'**
+  String get simWarningPaceSetterLost;
 
   /// No description provided for @simulationNeverRun.
   ///
@@ -3765,7 +3807,7 @@ abstract class AppLocalizations {
   /// No description provided for @documentsSaveFailedHelp.
   ///
   /// In en, this message translates to:
-  /// **'Your work is safe in FlowMap. The file could not be written — check the drive is connected.'**
+  /// **'Your latest changes are not in the file, and closing the project now could lose them. Check that the drive is connected and that the folder has room and lets you add files.'**
   String get documentsSaveFailedHelp;
 
   /// No description provided for @documentsSaveConflict.
@@ -3809,6 +3851,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This file could not be opened'**
   String get documentsOpenFailed;
+
+  /// No description provided for @documentsOriginalKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out. The file as it was is kept as {name}.'**
+  String documentsOriginalKept(String name);
+
+  /// No description provided for @documentsOriginalNotKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes are not being saved. Something is missing from this project\'s file, and FlowMap could not keep a copy of it as it was. Check that its folder has room and lets you add files.'**
+  String get documentsOriginalNotKept;
 
   /// No description provided for @documentsOpening.
   ///
