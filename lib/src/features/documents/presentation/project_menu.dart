@@ -175,10 +175,13 @@ class ProjectMenu extends ConsumerWidget {
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
+    // Before the question, which waits for a person: this menu may be gone by
+    // the time it is answered.
+    final document = ref.read(openDocumentProvider.notifier);
     if (!await ref.read(unsavedEditsProvider).mayLeave()) return;
     // Closing flushes and releases the lock before it returns, so the next
     // person opens a file that is current rather than one edit behind.
-    final kept = await ref.read(openDocumentProvider.notifier).close();
+    final kept = await document.close();
     reportConflictCopy(messenger, l10n, kept);
     router.go('/projects');
   }

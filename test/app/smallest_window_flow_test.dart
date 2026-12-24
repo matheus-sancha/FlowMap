@@ -1,7 +1,13 @@
+import 'dart:async';
+
 import 'package:flowmap/src/app/app_scale.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
+import 'package:flowmap/src/common/unit_labels.dart';
+import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/flow/application/flow_data_source.dart';
 import 'package:flowmap/src/features/flow/application/flow_providers.dart';
+import 'package:flowmap/src/features/flow/application/open_step.dart';
+import 'package:flowmap/src/features/flow/presentation/step_fields.dart';
 import 'package:flowmap/src/features/flow/presentation/step_panel.dart';
 import 'package:flowmap/src/features/projects/presentation/workspace_header.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
@@ -69,6 +75,66 @@ void main() {
     }
   }
 
+  // **On every step, and in every list one is chosen from.** What a step runs on
+  // is a name somebody typed, and a pool's says that it is one as well, so it is
+  // the longest thing in the panel (#118).
+  for (final language in ['en', 'es', 'pt']) {
+    for (final (window, scale) in [
+      (const Size(1440, 900), 1.0),
+      for (final scale in AppScale.steps.where((s) => s >= 1))
+        (WindowGeometry.minimumSizeAt(scale), scale),
+    ]) {
+      testWidgets('cuts nothing off any step in $language at $scale, '
+          '${window.width.round()} wide', (tester) async {
+        final locale = Locale(language);
+        final l10n = lookupAppLocalizations(locale);
+        final id = app.studies.first.id;
+        await app.pump(
+          tester,
+          location: '/projects/${app.projectId}/studies/$id/flow',
+          window: window,
+          scale: scale,
+          locale: locale,
+        );
+        final panel = find.byType(StepPanel);
+        final steps = app.container.read(flowViewProvider(id)).value!.nodes;
+        for (final step in steps) {
+          unawaited(
+            app.container.read(openStepProvider(id).notifier).edit(step.id),
+          );
+          await app.settle(tester);
+          app.expectWhole(tester, panel);
+          expect(tester.takeException(), isNull, reason: step.title);
+        }
+
+        // A pool chosen from the list, as the first step's was.
+        await app.openPanel(tester, onNew: true);
+        Finder list<T>() => find.descendant(
+          of: panel,
+          matching: find.byType(DropdownButtonFormField<T>),
+        );
+        await app.choose(
+          tester,
+          list<String?>(),
+          find.textContaining(' (${l10n.workcenterPool})'),
+        );
+        app.expectWhole(tester, panel);
+        for (final rule in [
+          DispatchRule.earliestDueDate,
+          DispatchRule.shortestProcessing,
+        ]) {
+          await app.choose(
+            tester,
+            list<QueueTypeChoice>(),
+            find.text(dispatchRuleLabel(l10n, rule)),
+          );
+          app.expectWhole(tester, panel);
+          expect(tester.takeException(), isNull, reason: rule.name);
+        }
+      });
+    }
+  }
+
   // The smallest window has the height for the map and the panel and not for the
   // row over them, which is one turn of the wheel up.
   testWidgets('shows the open step and its panel together', (tester) async {
@@ -106,6 +172,41 @@ void main() {
     // Closed, the row is back.
     await app.closePanel(tester);
     expect(tester.getRect(map).top, greaterThan(header));
+  });
+
+  testWidgets('says that a step could not be saved in full, clear of the panel', (
+    tester,
+  ) async {
+    final scale = AppScale.steps.last;
+    await app.db.customStatement(
+      'CREATE TRIGGER full BEFORE UPDATE ON flow_nodes '
+      "BEGIN SELECT RAISE(ABORT, 'no room on the disk'); END",
+    );
+    for (final locale in AppLocalizations.supportedLocales) {
+      final window = WindowGeometry.minimumSizeAt(scale);
+      await app.pump(
+        tester,
+        location:
+            '/projects/${app.projectId}/studies/${app.studies.first.id}/flow',
+        window: window,
+        scale: scale,
+        locale: locale,
+      );
+      final l10n = lookupAppLocalizations(locale);
+      await app.openPanel(tester);
+      await tester.enterText(find.widgetWithText(TextField, '13'), '12');
+      await tester.pump();
+      final save = find.text(l10n.stepSave);
+      await app.tap(tester, save);
+
+      final said = find.byType(SnackBar);
+      expect(find.text(l10n.stepSaveFailed), findsOneWidget);
+      app.expectWhole(tester, said);
+      expect(tester.getRect(said).bottom, lessThanOrEqualTo(window.height));
+      // It can be tried again at once.
+      expect(tester.getRect(said).overlaps(tester.getRect(save)), isFalse);
+      expect(tester.takeException(), isNull, reason: '$locale');
+    }
   });
 
   testWidgets('asks about what is not saved in full', (tester) async {

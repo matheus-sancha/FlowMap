@@ -1496,6 +1496,7 @@
     }
   },
   "stepSave": "Save step",
+  "stepSaveFailed": "The step could not be saved, and nothing was changed. What you typed is still in the panel.",
   "stepUnsavedTitle": "Save the changes to {step}?",
   "@stepUnsavedTitle": {
     "placeholders": {

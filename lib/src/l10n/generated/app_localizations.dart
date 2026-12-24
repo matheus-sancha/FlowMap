@@ -4320,6 +4320,12 @@ abstract class AppLocalizations {
   /// **'Save step'**
   String get stepSave;
 
+  /// No description provided for @stepSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The step could not be saved, and nothing was changed. What you typed is still in the panel.'**
+  String get stepSaveFailed;
+
   /// No description provided for @stepUnsavedTitle.
   ///
   /// In en, this message translates to:

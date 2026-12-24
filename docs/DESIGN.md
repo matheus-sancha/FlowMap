@@ -83,14 +83,15 @@ other way is refused as before.
 **A save reads all the tables in one transaction** (#75), which is what stops such files from being
 written: an edit is in all of them or in none, and waits the few milliseconds the read takes.
 
-**There is no Save.** Every edit commits to the database as it always has, and the file follows a
-couple of seconds later; the indicator at the foot of the sidebar reads `saved 14:22` or `saving…`. §12 has
-never had a Save and this does not introduce one: unsaved work would be new vocabulary on every
-screen, for people who cannot be walked through recovery. Every write is whole, to a temporary
-sibling, then renamed atomically — a zipped document is only safe in a synced folder because it is
-never observed half-written. When a save has failed the indicator says that the latest changes are
-not in the file and that closing could lose them. It used to call them safe, which they are only
-until then: closing tries once more, and what it cannot write is lost.
+**There is no Save for the project.** Every edit commits to the database as it always has, and the file
+follows a couple of seconds later; the indicator at the foot of the sidebar reads `saved 14:22` or
+`saving…`. Unsaved work would be new vocabulary on every screen, for people who cannot be walked through
+recovery. The one place that has it is a step open in its panel, whose fields wait for *Save step* and
+are asked about before they are lost (§12.2); until then they are not in the database either. Every
+write is whole, to a temporary sibling, then renamed atomically — a zipped document is only safe in a
+synced folder because it is never observed half-written. When a save has failed the indicator says that
+the latest changes are not in the file and that closing could lose them. It used to call them safe,
+which they are only until then: closing tries once more, and what it cannot write is lost.
 
 **A document is packed and unpacked on a background isolate** (#74). Every autosave used to turn all
 the tables into JSON and zip them where the app draws, and every opening did the reverse. Only
@@ -178,7 +179,9 @@ close, and a crash in between lost it from the file under an indicator reading `
 
 **Closing waits, and the wait is the point.** The close button does not end the process: `CloseGuard`
 refuses it, flushes the document, releases the lock, and only then destroys the window — bounded at
-eight seconds, because a close button that never closes is worse than the lock it was protecting.
+eight seconds, because a close button that never closes is worse than the lock it was protecting. A
+step with something typed in it is asked about before any of that (§12.2), which waits as long as the
+reader takes, and *Keep editing* or a save that fails leaves the window open.
 Before this (drive, 2026-09-13) nothing between the button and the exit ran `DocumentSession.close`,
 so every close lost whatever was still inside the two-second debounce *and* left the lock standing
 for five minutes, telling the same person on their next launch that somebody else had the file.
@@ -3662,7 +3665,8 @@ whole flow stays in sight, and every figure moves where it is read when the step
   *Calculated for* the period. That last one is read only and has every row of the box (§5.4), from the same
   `stepRows`, whole and at reading size whatever the zoom. Four in a row where each has 216 px, and
   otherwise two or one, never three and one. A field's name is over it and not in its border, where a name
-  too long for the field is cut.
+  too long for the field is cut. For the same reason what is chosen from a list goes on to another line where
+  it is too long for one, in the field and in the list: a dropdown gives it one, and cut a pool's name off.
 - **`<` and `>` go to the step before and after**, and are greyed at the ends. Beside them, *More* has *Move
   earlier*, *Move later* and *Delete*, which the dialog had at its foot. A move goes past the step drawn
   next to this one. The dialog's went one stored position along, which in a flow that keeps its old
@@ -3675,11 +3679,23 @@ queue are one decision, and writing each key as it is typed would redraw the map
 way to the right one. *Save step* writes them once and closes the panel. It is outlined, since the view's one
 filled button is Simulate (§12.11). *Cancel* and Escape put down what was typed, as they did in the dialog.
 
-**Anything else that would lose it asks**: another step, a new one, the panel's `X`, any other place in the
-app, a copy of the study or of the project, closing the project, closing the window. The answers are *Save
-step*, *Discard* and *Keep editing*, and Escape is the last. Fields that are as they were loaded, put back
-to it included, are nothing to ask about. What cannot be saved, a word where a number goes, can be put right
-or discarded.
+**The step and its queue are written in one transaction**, so either both are stored or neither is. They are
+two rows in two tables, and were two writes: when the second failed, the first had been made.
+
+**A save that fails says so and changes nothing.** The panel stays open with what was typed in it, to be tried
+again, and a message at the foot of the window says that the step could not be saved. Whoever was waiting to go
+on does not. The dialog closed whatever happened, which lost what had been typed; and a panel that stayed open
+in silence would look like a button that does nothing. That it can be pressed again is also why the write had
+to be one: a new step stored without its queue was added a second time.
+
+**Anything else that would lose it asks**: another step, a new one, the panel's `X`, any other place in the app,
+a copy of the study or of the project, closing the project, closing the window. **So does what is made from the
+study**: *Simulate*, *Export PDF* and *Save as template* read what is stored, and would run, print or keep
+figures older than the ones on screen without a word. After *Save step* each of them has what was just saved;
+where the step saved is one that cannot run, there is no run and the strip under the header says why. The
+answers are *Save step*, *Discard* and *Keep editing*, and Escape is the last. Fields that are as they were
+loaded, put back to it included, are nothing to ask about. What cannot be saved, a word where a number goes, can
+be put right or discarded.
 
 - **The question is `UnsavedEdits`, which the panel holds while it is on screen**, so the router, the window
   and the project menu ask without knowing what about. The router asks before every move (`onEnter`) and not
@@ -3697,11 +3713,15 @@ _Rejected: keeping the dialog for a new step._ Two forms for one thing is how th
 
 ### 12.3 Undo
 
-Flow and grid edits inside an open study go through **command objects that know their inverse**
-(add/remove/reorder step, edit field, paste block, delete rows). The stack is in memory for the
-open workspace and discarded on close; writes still hit the DB immediately, so nothing is ever
-unsaved but a step open in its panel, which *Save step* writes as one edit (§12.2). Resources edits and destructive project actions are **not** undoable — they use confirm
-dialogs, the right trade for infrequent deliberate operations.
+**Not built yet.** There is no undo for an edit: one to the flow or to a grid is put right by hand, a step saved
+from its panel (§12.2) included. What follows is the design for it.
+
+Flow and grid edits inside an open study will go through **command objects that know their inverse**
+(add/remove/reorder step, edit field, paste block, delete rows). The stack will be in memory for the
+open workspace and discarded on close; writes will still hit the DB immediately, so nothing is unsaved
+but a step open in its panel, which *Save step* writes as one edit (§12.2). Resources edits and
+destructive project actions will **not** be undoable — they use confirm dialogs, as they do today, the
+right trade for infrequent deliberate operations.
 
 ### 12.4 Units, dates, locales
 

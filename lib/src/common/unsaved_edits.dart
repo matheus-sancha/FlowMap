@@ -8,7 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Almost everything in the app is written as it is typed. What is saved by a
 /// button instead is held here while it is on screen, so that whatever would take
 /// the reader away from it (another place, another document, closing the window)
-/// can ask without knowing what it is asking about.
+/// can ask without knowing what it is asking about. So does whatever is made from
+/// what is stored, a run or a printed map, which would be older than the screen.
 class UnsavedEdits {
   FutureOr<bool> Function()? _ask;
   Future<bool>? _asking;

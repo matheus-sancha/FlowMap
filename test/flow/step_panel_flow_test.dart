@@ -1,18 +1,24 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:ui' show Tristate;
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show CustomExpression, OrderingTerm, Value;
 import 'package:flowmap/src/data/database/database.dart';
+import 'package:flowmap/src/features/documents/application/templates_providers.dart';
+import 'package:flowmap/src/features/documents/data/flow_template.dart';
 import 'package:flowmap/src/features/flow/application/flow_data_source.dart';
 import 'package:flowmap/src/features/flow/application/flow_providers.dart';
 import 'package:flowmap/src/features/flow/application/flow_step_view.dart';
 import 'package:flowmap/src/features/flow/application/open_step.dart';
 import 'package:flowmap/src/features/flow/presentation/step_fields.dart';
 import 'package:flowmap/src/features/flow/presentation/step_panel.dart';
+import 'package:flowmap/src/features/projects/presentation/project_workspace_screen.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations_en.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../app/shell_app.dart';
 
@@ -296,6 +302,60 @@ void main() {
     expect((queue.targetId, queue.capacity), (target, 4));
   });
 
+  // The queue is written second, so it is the one whose failure could leave half
+  // of an edit behind.
+  group('a step whose queue cannot be stored is not stored either:', () {
+    Future<void> refuseQueues() => app.db.customStatement(
+      'CREATE TRIGGER full BEFORE INSERT ON project_queues '
+      "BEGIN SELECT RAISE(ABORT, 'no room on the disk'); END",
+    );
+    Future<void> takeQueues() => app.db.customStatement('DROP TRIGGER full');
+
+    testWidgets('one of the flow', (tester) async {
+      await open(tester);
+      final before = await stored();
+      await refuseQueues();
+      await app.tap(tester, box(1));
+      await type(tester, l10n.stepSetup, '12');
+      await type(tester, l10n.laneCapacity, '4');
+      await app.tap(tester, find.text(l10n.stepSave));
+
+      expect(find.text(l10n.stepSaveFailed), findsOneWidget);
+      expectOn('HTR-01');
+      expect(await stored(), before);
+    });
+
+    testWidgets('a new one, which is then added once', (tester) async {
+      await open(tester);
+      final before = await stored();
+      final flow = titles();
+      await refuseQueues();
+      await app.tap(tester, find.text(l10n.flowAddStep));
+      await app.choose(
+        tester,
+        inPanel(find.byType(DropdownButtonFormField<String?>)),
+        find.text('HTR-01'),
+      );
+      await type(tester, l10n.laneCapacity, '4');
+      for (var i = 0; i < 2; i++) {
+        await app.tap(tester, find.text(l10n.stepSave));
+        expectOn(l10n.stepPanelNew);
+        expect(await stored(), before);
+      }
+
+      await takeQueues();
+      await app.tap(tester, find.text(l10n.stepSave));
+      expect(panel, findsNothing);
+      expect(titles(), [...flow, 'HTR-01']);
+      expect(
+        (await stored()).whereType<ProjectQueue>().where(
+          (queue) => queue.capacity == 4,
+        ),
+        hasLength(1),
+      );
+    });
+  });
+
   group('puts down what was typed, and asks nothing', () {
     for (final (name, leave) in [
       (
@@ -349,6 +409,24 @@ void main() {
   });
 
   group('leaving asks about what is not saved, and only then:', () {
+    final asked = find.text(l10n.stepUnsavedTitle('HTR-01'));
+    Finder inQuestion(String answer) => find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text(answer),
+    );
+
+    /// Waits for what is done on an isolate or on the disk, in real time.
+    Future<void> waitFor(WidgetTester tester, Finder said) async {
+      for (var i = 0; i < 2000 && said.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(said, findsOneWidget);
+      await app.settle(tester);
+    }
+
     /// The ways away from HTR-01, and where each has arrived.
     final ways = <(String, Finder Function(), void Function())>[
       (
@@ -402,7 +480,6 @@ void main() {
     for (final (name, way, arrived) in ways) {
       testWidgets(name, (tester) async {
         await open(tester);
-        final asked = find.text(l10n.stepUnsavedTitle('HTR-01'));
         final started = app.location;
         final id = steps()[1].id;
         Future<String?> notes() async => (await stored())
@@ -566,6 +643,160 @@ void main() {
       await app.tap(tester, find.text(l10n.stepUnsavedKeep));
       expectOn('HTR-01');
       expect(find.text('x'), findsOneWidget);
+    });
+
+    testWidgets('a template, which has what was saved for it', (tester) async {
+      await open(tester);
+      await app.tap(tester, box(1));
+      await type(tester, l10n.flowNodeNotes, 'In the template');
+      Future<List<TemplateOnDisk>> shelf() async => (await tester.runAsync(
+        app.container.read(templatesRepositoryProvider).shelf,
+      ))!;
+      Future<void> save() async {
+        await app.tap(
+          tester,
+          find.byTooltip(l10n.studyActions(app.studies.first.name)),
+        );
+        await app.tap(tester, find.text(l10n.templatesSaveStudy));
+        await app.tap(tester, find.text(l10n.actionSave));
+      }
+
+      await save();
+      expect(asked, findsOneWidget);
+      await app.tap(tester, find.text(l10n.stepUnsavedKeep));
+      expectOn('HTR-01');
+      expect(await shelf(), isEmpty);
+
+      await save();
+      await app.tap(tester, inQuestion(l10n.stepSave));
+      await waitFor(tester, find.text(l10n.templatesSaved));
+      final template = FlowTemplate.read(
+        (await shelf()).single.file.readAsBytesSync(),
+      );
+      expect('${template.study}', contains('In the template'));
+    });
+
+    /// What the last run made of the second step of the first study.
+    Future<List<(String, int?, int?)>> lastRun() async {
+      final db = app.db;
+      // As they were stored: what they are dated by is to the second.
+      final runs =
+          await (db.select(db.simulationRuns)..orderBy([
+                (_) => OrderingTerm.desc(const CustomExpression<int>('rowid')),
+              ]))
+              .get();
+      final rows =
+          await (db.select(db.simulationRunSteps)
+                ..where((s) => s.runId.equals(runs.first.id))
+                ..where((s) => s.nodeId.equals(steps()[1].id))
+                ..orderBy([(s) => OrderingTerm.asc(s.orderId)]))
+              .get();
+      return [
+        for (final row in rows)
+          (row.orderId, row.changeoverSeconds, row.processSeconds),
+      ];
+    }
+
+    Future<int> runs() async =>
+        (await app.db.select(app.db.simulationRuns).get()).length;
+
+    final simulate = find.byIcon(Icons.play_arrow);
+
+    testWidgets('a run, which is of what was saved for it', (tester) async {
+      await open(tester);
+      await tester.runAsync(app.storeRun);
+      await app.settle(tester);
+      final before = await lastRun();
+      await app.tap(tester, box(1));
+      await type(tester, l10n.stepSetup, '40');
+
+      // Back to the step, and there is no run and nothing said of one.
+      await app.tap(tester, simulate);
+      expect(asked, findsOneWidget);
+      await app.tap(tester, find.text(l10n.stepUnsavedKeep));
+      expectOn('HTR-01');
+      expect(await runs(), 1);
+      expect(find.byType(RunBanner), findsNothing);
+
+      await app.tap(tester, simulate);
+      await app.tap(tester, inQuestion(l10n.stepSave));
+      await waitFor(tester, find.byType(RunBanner));
+      expect(await runs(), 2);
+      final ran = await lastRun();
+      expect(ran, isNot(before));
+      // The same as a run of what the database holds.
+      await tester.runAsync(app.storeRun);
+      expect(ran, await lastRun());
+    });
+
+    testWidgets('a run, of what was there before what is discarded', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.runAsync(app.storeRun);
+      await app.settle(tester);
+      final before = await lastRun();
+      await app.tap(tester, box(1));
+      await type(tester, l10n.stepSetup, '40');
+      await app.tap(tester, simulate);
+      await app.tap(tester, find.text(l10n.stepUnsavedDiscard));
+      await waitFor(tester, find.byType(RunBanner));
+      expect(await runs(), 2);
+      expect(await lastRun(), before);
+    });
+
+    // The step just saved names no workcenter, so no study of it can run.
+    testWidgets('a run that then cannot be made, which nothing claims it was', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.runAsync(app.storeRun);
+      await app.settle(tester);
+      await app.tap(tester, box(1));
+      await app.choose(
+        tester,
+        inPanel(find.byType(DropdownButtonFormField<String?>)),
+        find.text(l10n.valueNone),
+      );
+      await app.tap(tester, simulate);
+      await app.tap(tester, inQuestion(l10n.stepSave));
+      await waitFor(tester, find.text(l10n.simulationStudiesNotReady(1)));
+      await app.settle(tester);
+      expect(find.byType(RunBanner), findsNothing);
+      expect(await runs(), 1);
+    });
+
+    testWidgets('the printed map, which has what was saved for it', (
+      tester,
+    ) async {
+      final file = File(p.join(app.folder.path, 'Map.pdf'));
+      const files = MethodChannel('plugins.flutter.io/file_selector');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        files,
+        (call) async => file.path,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          files,
+          null,
+        ),
+      );
+      await open(tester);
+      await app.tap(tester, box(1));
+      // A letter that is nowhere else on the page: a printed page names the ones
+      // it has, and not what they spell.
+      await type(tester, l10n.flowNodeNotes, 'Ω');
+
+      await app.tap(tester, find.text(l10n.exportPdf));
+      expect(asked, findsOneWidget);
+      await app.tap(tester, find.text(l10n.stepUnsavedKeep));
+      expectOn('HTR-01');
+      expect(file.existsSync(), isFalse);
+
+      await app.tap(tester, find.text(l10n.exportPdf));
+      await app.tap(tester, inQuestion(l10n.stepSave));
+      await waitFor(tester, find.text(l10n.exportSaved(file.path)));
+      expect(_letters(file.readAsBytesSync()), contains('Ω'));
     });
 
     testWidgets('closing the project', (tester) async {
@@ -871,4 +1102,37 @@ void main() {
     expect(find.byType(FilledButton), findsOneWidget);
     expect(inPanel(find.byType(FilledButton)), findsNothing);
   });
+}
+
+/// Every letter a PDF has, from the tables it carries for a reader to copy text
+/// out of it with.
+Set<String> _letters(Uint8List pdf) {
+  const start = 'stream';
+  final text = latin1.decode(pdf);
+  final letters = <String>{};
+  for (
+    var at = text.indexOf(start);
+    at >= 0;
+    at = text.indexOf(start, at + start.length)
+  ) {
+    if (text.startsWith('end', at - 3)) continue;
+    var from = at + start.length;
+    while (pdf[from] == 0x0d || pdf[from] == 0x0a) {
+      from++;
+    }
+    final to = text.indexOf('endstream', from);
+    final String table;
+    try {
+      table = latin1.decode(zlib.decode(pdf.sublist(from, to)));
+    } on FormatException {
+      continue;
+    }
+    if (!table.contains('beginbfchar') && !table.contains('beginbfrange')) {
+      continue;
+    }
+    for (final code in RegExp('<[0-9A-F]{4}> <([0-9A-F]{4})>').allMatches(table)) {
+      letters.add(String.fromCharCode(int.parse(code[1]!, radix: 16)));
+    }
+  }
+  return letters;
 }

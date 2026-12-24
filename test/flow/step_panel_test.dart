@@ -1153,24 +1153,27 @@ void main() {
       });
     });
 
-    testWidgets('a step that could not be stored is still there to be', (
-      tester,
-    ) async {
+    testWidgets('a step that could not be stored is still there to be, and '
+        'says so', (tester) async {
       final unsaved = UnsavedEdits();
+      final steps = _FailingSteps();
+      final said = find.text(l10n.stepSaveFailed);
       await openPanel(
         tester,
         step: full(),
         overrides: [
           unsavedEditsProvider.overrideWithValue(unsaved),
           flowQueuesRepositoryProvider.overrideWithValue(_RecordingQueues()),
-          studiesRepositoryProvider.overrideWithValue(_FailingSteps()),
+          studiesRepositoryProvider.overrideWithValue(steps),
         ],
       );
       await tester.enterText(field(l10n.stepSetup), '7');
       await tester.pump();
+      expect(said, findsNothing);
       await tester.tap(find.text(l10n.stepSave));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextField, '7'), findsOneWidget);
+      expect(said, findsOneWidget);
 
       // Saved on the way somewhere else, which is then not gone to.
       final may = Future.value(unsaved.mayLeave());
@@ -1179,6 +1182,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(await may, isFalse);
       expect(find.widgetWithText(TextField, '7'), findsOneWidget);
+      expect(said, findsOneWidget);
+
+      // Once there is room, what it said before is not true any more.
+      steps.full = false;
+      await tester.tap(find.text(l10n.stepSave));
+      await tester.pumpAndSettle();
+      expect(find.byType(StepPanel), findsNothing);
+      expect(said, findsNothing);
+    });
+
+    testWidgets('a save under way is waited for, and is made once', (
+      tester,
+    ) async {
+      final unsaved = UnsavedEdits();
+      final steps = _HeldSteps();
+      await openPanel(
+        tester,
+        overrides: [
+          unsavedEditsProvider.overrideWithValue(unsaved),
+          studiesRepositoryProvider.overrideWithValue(steps),
+        ],
+      );
+      await tester.enterText(field(l10n.flowNodeNotes), 'New');
+      await tester.pump();
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.text(l10n.stepSave));
+        await tester.pump();
+      }
+      expect(steps.calls, 1);
+
+      // Nothing to ask of whoever would leave now: it is being saved.
+      bool? may;
+      unawaited(Future.value(unsaved.mayLeave()).then((v) => may = v));
+      await tester.pump();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(may, isNull);
+
+      steps.written.complete('node-2');
+      await tester.pumpAndSettle();
+      expect(may, isTrue);
+      expect(steps.calls, 1);
+      expect(find.byType(StepPanel), findsNothing);
     });
 
     testWidgets('a target no longer offered is still named', (tester) async {
@@ -1214,8 +1259,15 @@ void main() {
   });
 }
 
+/// Stands in for the steps where a test has no database, and so nothing to hold
+/// two writes together.
+abstract class _Steps implements StudiesRepository {
+  @override
+  Future<void> asOne(Future<void> Function() writes) => writes();
+}
+
 /// Keeps what each call was given, by name.
-class _RecordingSteps implements StudiesRepository {
+class _RecordingSteps extends _Steps {
   final List<Map<Symbol, Object?>> calls = [];
 
   @override
@@ -1235,7 +1287,7 @@ class _RecordingSteps implements StudiesRepository {
 /// `noSuchMethod` rather than the twenty-odd members `implements` would demand:
 /// what is under test is what happens *after* the step is stored, and every one
 /// of those members would be a stub returning nothing.
-class _SilentSteps implements StudiesRepository {
+class _SilentSteps extends _Steps {
   @override
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
@@ -1243,17 +1295,32 @@ class _SilentSteps implements StudiesRepository {
 /// Like [_SilentSteps], but the step write takes a turn of the event loop —
 /// long enough for the panel's host to be torn down before the queue write
 /// runs, which is the order the app actually does it in.
-class _SlowSteps implements StudiesRepository {
+class _SlowSteps extends _Steps {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       Future<void>.delayed(Duration.zero);
 }
 
-/// A database with no room left.
-class _FailingSteps implements StudiesRepository {
+/// A step write that ends when the test says so.
+class _HeldSteps extends _Steps {
+  final written = Completer<String>();
+  int calls = 0;
+
   @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      Future<void>.error(StateError('no room on the disk'));
+  dynamic noSuchMethod(Invocation invocation) {
+    calls++;
+    return written.future;
+  }
+}
+
+/// A database with no room left, until there is.
+class _FailingSteps extends _Steps {
+  bool full = true;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => full
+      ? Future<void>.error(StateError('no room on the disk'))
+      : Future<void>.value();
 }
 
 /// A stand-in that records what the step panel asked to be written.

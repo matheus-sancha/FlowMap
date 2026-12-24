@@ -412,12 +412,16 @@ class _StepPanelState extends ConsumerState<StepPanel> {
     _open.cancel();
   }
 
-  /// Stores the step and closes the panel, and answers whether it did. The panel
-  /// stays as it is where it could not, and so does whoever would have gone on.
+  /// Stores the step and closes the panel, and answers whether it did. Where it
+  /// could not it says so, and the panel stays as it is, and so does whoever would
+  /// have gone on.
   Future<bool> _save() =>
       _saving ??= _write().whenComplete(() => _saving = null);
 
   Future<bool> _write() async {
+    final l10n = AppLocalizations.of(context);
+    // Without what an earlier try said, which this one may put right.
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     // Before the first await: see `step_saver.dart`.
     final save = stepSaver(
       ref,
@@ -429,6 +433,10 @@ class _StepPanelState extends ConsumerState<StepPanel> {
       await save(_draft());
     } catch (error, stack) {
       Diag.error('step.save', error, stack);
+      // Gone with the whole app, when that is what is being closed.
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(l10n.stepSaveFailed)));
+      }
       return false;
     }
     if (mounted) _close();
@@ -743,15 +751,12 @@ class _StepPanelState extends ConsumerState<StepPanel> {
           ),
           NamedField(
             label: l10n.flowNodeNotes,
-            child: Semantics(
-              label: l10n.flowNodeNotes,
-              child: TextField(
-                controller: _notes,
-                minLines: 1,
-                maxLines: 4,
-                style: Theme.of(context).textTheme.bodyMedium,
-                decoration: stepFieldDecoration(),
-              ),
+            child: TextField(
+              controller: _notes,
+              minLines: 1,
+              maxLines: 4,
+              style: Theme.of(context).textTheme.bodyMedium,
+              decoration: stepFieldDecoration(),
             ),
           ),
         ],
@@ -783,20 +788,17 @@ class _StepPanelState extends ConsumerState<StepPanel> {
             NamedField(
               label: l10n.stepSamePart,
               help: l10n.stepSamePartHelp,
-              child: Semantics(
-                label: l10n.stepSamePart,
-                child: TextField(
-                  controller: _samePart,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  style: stepFieldStyle(context),
-                  decoration: stepFieldDecoration(
-                    suffix: '%',
-                    error: _samePartInvalid ? l10n.validationNumber : null,
-                  ),
-                  onChanged: (_) => setState(() {}),
+              child: TextField(
+                controller: _samePart,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
+                style: stepFieldStyle(context),
+                decoration: stepFieldDecoration(
+                  suffix: '%',
+                  error: _samePartInvalid ? l10n.validationNumber : null,
+                ),
+                onChanged: (_) => setState(() {}),
               ),
             ),
         ],
@@ -821,25 +823,22 @@ class _StepPanelState extends ConsumerState<StepPanel> {
             NamedField(
               label: l10n.laneCapacity,
               help: l10n.laneCapacityHelp,
-              child: Semantics(
-                label: l10n.laneCapacity,
-                child: TextField(
-                  controller: _queueCapacity,
-                  keyboardType: TextInputType.number,
-                  style: stepFieldStyle(context),
-                  decoration: stepFieldDecoration(
-                    // **Zero really is refused here**, and this is the one field
-                    // where it is: a queue that holds nothing would stop the line
-                    // for good, and is far more likely to be a typo than an
-                    // intention (§5.5). Blank is unlimited. So the message says
-                    // what is wrong rather than claiming a field nobody has to
-                    // fill in is required.
-                    error: _queueCapacityInvalid
-                        ? l10n.validationAboveZero
-                        : null,
-                  ),
-                  onChanged: (_) => setState(() {}),
+              child: TextField(
+                controller: _queueCapacity,
+                keyboardType: TextInputType.number,
+                style: stepFieldStyle(context),
+                decoration: stepFieldDecoration(
+                  // **Zero really is refused here**, and this is the one field
+                  // where it is: a queue that holds nothing would stop the line
+                  // for good, and is far more likely to be a typo than an
+                  // intention (§5.5). Blank is unlimited. So the message says
+                  // what is wrong rather than claiming a field nobody has to
+                  // fill in is required.
+                  error: _queueCapacityInvalid
+                      ? l10n.validationAboveZero
+                      : null,
                 ),
+                onChanged: (_) => setState(() {}),
               ),
             ),
             // **One section, not two** (#5, v27). The discipline and the stock
@@ -871,17 +870,14 @@ class _StepPanelState extends ConsumerState<StepPanel> {
                 label: l10n.inventoryPieces,
                 // How a pile becomes days of stock (§5.5).
                 help: l10n.inventoryPiecesHelp,
-                child: Semantics(
-                  label: l10n.inventoryPieces,
-                  child: TextField(
-                    controller: _stockQuantity,
-                    keyboardType: TextInputType.number,
-                    style: stepFieldStyle(context),
-                    decoration: stepFieldDecoration(
-                      error: _stockInvalid ? l10n.validationNumber : null,
-                    ),
-                    onChanged: (_) => setState(() {}),
+                child: TextField(
+                  controller: _stockQuantity,
+                  keyboardType: TextInputType.number,
+                  style: stepFieldStyle(context),
+                  decoration: stepFieldDecoration(
+                    error: _stockInvalid ? l10n.validationNumber : null,
                   ),
+                  onChanged: (_) => setState(() {}),
                 ),
               )
             else
@@ -916,40 +912,26 @@ class _StepPanelState extends ConsumerState<StepPanel> {
     return NamedField(
       label: l10n.flowStepTarget,
       help: l10n.flowStepTargetHelp,
-      child: Semantics(
-        label: l10n.flowStepTarget,
-        child: DropdownButtonFormField<String?>(
-          elevation: 0,
-          initialValue: _target,
-          isExpanded: true,
-          style: stepFieldStyle(context),
-          decoration: stepFieldDecoration(),
-          items: [
-            DropdownMenuItem(
-              value: null,
-              child: stepFieldChoice(l10n.valueNone),
-            ),
-            // What the step stands on, where that is no longer offered: archived
-            // since, or the list is still being read.
-            if (_target case final target? when !targets.containsKey(target))
-              DropdownMenuItem(
-                value: target,
-                child: stepFieldChoice(_targetName),
-              ),
-            for (final MapEntry(key: target, value: name) in targets.entries)
-              DropdownMenuItem(value: target, child: stepFieldChoice(name)),
-          ],
-          // **The queue section follows this picker.** Repointing a step from
-          // CLD-11 to CLD-07 means the fields on screen describe a workcenter the
-          // step no longer feeds, so they are reloaded from the new target —
-          // including from a row another study has already configured, which is
-          // then shown rather than overwritten. What the heading names is what
-          // Save writes.
-          onChanged: (value) => setState(() {
-            _target = value;
-            _loadQueue();
-          }),
-        ),
+      child: StepChoice<String?>(
+        value: _target,
+        choices: {
+          null: l10n.valueNone,
+          // What the step stands on, where that is no longer offered: archived
+          // since, or the list is still being read.
+          if (_target case final target? when !targets.containsKey(target))
+            target: _targetName,
+          ...targets,
+        },
+        // **The queue section follows this picker.** Repointing a step from
+        // CLD-11 to CLD-07 means the fields on screen describe a workcenter the
+        // step no longer feeds, so they are reloaded from the new target —
+        // including from a row another study has already configured, which is
+        // then shown rather than overwritten. What the heading names is what
+        // Save writes.
+        onChanged: (value) => setState(() {
+          _target = value;
+          _loadQueue();
+        }),
       ),
     );
   }

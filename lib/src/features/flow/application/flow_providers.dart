@@ -322,6 +322,24 @@ AsyncValue<FlowView?>? _unready(AsyncValue<Object?> input) => switch (input) {
   _ => null,
 };
 
+/// The map of [study] with everything stored so far in it.
+///
+/// **Not the one on screen.** What has just been written comes back to
+/// [flowViewProvider] a moment after the write is done, so a map read straight
+/// after *Save step* is the one from before it. The streams it is made from are
+/// told of a write before whoever wrote is, so their next answer has it, and the
+/// map is given that answer first.
+Future<FlowView?> storedFlowView(ProviderContainer container, Study study) async {
+  await (
+    container.read(studiesRepositoryProvider).watchNodes(study.id).first,
+    container
+        .read(flowQueuesRepositoryProvider)
+        .watchQueues(study.projectId)
+        .first,
+  ).wait;
+  return container.read(flowViewProvider(study.id)).value;
+}
+
 /// The map laid out, once for everything drawn from it. Null while there is no
 /// map to draw.
 final flowLayoutProvider = Provider.family<FlowLayout?, String>((ref, studyId) {

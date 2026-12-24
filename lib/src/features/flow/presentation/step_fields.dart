@@ -189,11 +189,14 @@ class FieldGroup extends StatelessWidget {
 /// **The name is over the field and not in its border.** A label in the border is
 /// one line and is cut where it does not fit, and four groups side by side leave
 /// a number half the width it had in the dialog. Here it wraps.
+///
+/// Said of [child] too, to a reader who cannot see it over it.
 class NamedField extends StatelessWidget {
   const NamedField({
     super.key,
     required this.label,
     required this.child,
+    this.unit,
     this.help,
   });
 
@@ -204,9 +207,13 @@ class NamedField extends StatelessWidget {
 
   final Widget child;
 
+  /// What [child] is counted in, beside it and with a name of its own.
+  final Widget? unit;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final named = Semantics(label: label, child: child);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -220,7 +227,17 @@ class NamedField extends StatelessWidget {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        child,
+        if (unit case final unit?)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: Space.sm,
+            children: [
+              Expanded(child: named),
+              unit,
+            ],
+          )
+        else
+          named,
       ],
     );
   }
@@ -255,10 +272,63 @@ InputDecoration stepFieldDecoration({
   suffixText: suffix,
 );
 
-/// One entry of a dropdown, which says its last letters are missing rather than
-/// dropping them.
-Widget stepFieldChoice(String text, {TextStyle? style}) =>
-    Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+/// One of a list.
+///
+/// **A name too long for the field goes on to another line**, in the field and in
+/// the list. A dropdown gives what is chosen one line, and cut the name of a pool
+/// off in most windows.
+class StepChoice<T> extends StatelessWidget {
+  const StepChoice({
+    super.key,
+    required this.value,
+    required this.choices,
+    required this.onChanged,
+    this.unavailable,
+  });
+
+  final T value;
+
+  /// What each is called, in the order they are listed.
+  final Map<T, String> choices;
+
+  /// One that is listed and cannot be chosen.
+  final T? unavailable;
+
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) => DropdownButtonFormField<T>(
+    elevation: 0,
+    initialValue: value,
+    isExpanded: true,
+    // As tall as what is chosen, and not as one line of it.
+    isDense: false,
+    style: stepFieldStyle(context),
+    decoration: stepFieldDecoration(),
+    // Every one of these is laid out, and the tallest sets the height.
+    selectedItemBuilder: (context) => [
+      for (final MapEntry(key: each, value: name) in choices.entries)
+        each == value ? Text(name) : const SizedBox.shrink(),
+    ],
+    items: [
+      for (final MapEntry(key: each, value: name) in choices.entries)
+        DropdownMenuItem(
+          value: each,
+          enabled: unavailable == null || each != unavailable,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.xs),
+            child: Text(
+              name,
+              style: unavailable != null && each == unavailable
+                  ? TextStyle(color: Theme.of(context).disabledColor)
+                  : null,
+            ),
+          ),
+        ),
+    ],
+    onChanged: (value) => onChanged(value as T),
+  );
+}
 
 /// A number, and what it is counted in beside it.
 class _ValueAndUnit<T> extends StatelessWidget {
@@ -293,51 +363,26 @@ class _ValueAndUnit<T> extends StatelessWidget {
     return NamedField(
       label: label,
       help: help,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: Space.sm,
-        children: [
-          Expanded(
-            child: Semantics(
-              label: label,
-              child: TextField(
-                controller: controller,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                style: stepFieldStyle(context),
-                decoration: stepFieldDecoration(
-                  hint: hint,
-                  error: invalid ? l10n.validationNumber : null,
-                ),
-                onChanged: (_) => onChanged(),
-              ),
-            ),
+      unit: SizedBox(
+        width: _unitWidth,
+        child: Semantics(
+          label: l10n.taktUnit,
+          child: StepChoice<T>(
+            value: unit,
+            choices: units,
+            onChanged: onUnitChanged,
           ),
-          SizedBox(
-            width: _unitWidth,
-            child: Semantics(
-              label: l10n.taktUnit,
-              child: DropdownButtonFormField<T>(
-                elevation: 0,
-                initialValue: unit,
-                isExpanded: true,
-                style: stepFieldStyle(context),
-                decoration: stepFieldDecoration(),
-                items: [
-                  for (final MapEntry(key: value, value: name) in units.entries)
-                    DropdownMenuItem(
-                      value: value,
-                      child: stepFieldChoice(name),
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value != null) onUnitChanged(value);
-                },
-              ),
-            ),
-          ),
-        ],
+        ),
+      ),
+      child: TextField(
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        style: stepFieldStyle(context),
+        decoration: stepFieldDecoration(
+          hint: hint,
+          error: invalid ? l10n.validationNumber : null,
+        ),
+        onChanged: (_) => onChanged(),
       ),
     );
   }
@@ -453,48 +498,28 @@ class QueueTypeField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-
     return NamedField(
       label: l10n.flowQueueType,
       help: l10n.flowQueueTypeHelp,
-      child: Semantics(
-        label: l10n.flowQueueType,
-        child: DropdownButtonFormField<QueueTypeChoice>(
-          elevation: 0,
-          initialValue: value,
-          isExpanded: true,
-          style: stepFieldStyle(context),
-          decoration: stepFieldDecoration(),
-          items: [
-            for (final type in QueueTypeChoice.values)
-              DropdownMenuItem(
-                value: type,
-                // **Supermarket is named and not selectable** (§7.3). It is the
-                // type the field asked for and the one the engine cannot honour:
-                // it decouples — downstream withdraws from stock rather than
-                // waiting for a specific order — and it needs stock levels, a
-                // replenishment trigger and stockout metrics (§9). A supermarket
-                // symbol over FIFO behaviour would be a map that lies about the
-                // plant. Listed rather than omitted so a reader looking for it
-                // finds out why it is not there.
-                enabled: type != QueueTypeChoice.supermarket,
-                child: stepFieldChoice(
-                  switch (type) {
-                    QueueTypeChoice.queue => l10n.queueTypeQueue,
-                    QueueTypeChoice.supermarket => l10n.queueTypeSupermarket,
-                    _ => dispatchRuleLabel(l10n, type.rule!),
-                  },
-                  style: type == QueueTypeChoice.supermarket
-                      ? TextStyle(color: theme.disabledColor)
-                      : null,
-                ),
-              ),
-          ],
-          onChanged: (type) {
-            if (type != null) onChanged(type);
-          },
-        ),
+      child: StepChoice(
+        value: value,
+        choices: {
+          for (final type in QueueTypeChoice.values)
+            type: switch (type) {
+              QueueTypeChoice.queue => l10n.queueTypeQueue,
+              QueueTypeChoice.supermarket => l10n.queueTypeSupermarket,
+              _ => dispatchRuleLabel(l10n, type.rule!),
+            },
+        },
+        // **Supermarket is named and not selectable** (§7.3). It is the type the
+        // field asked for and the one the engine cannot honour: it decouples —
+        // downstream withdraws from stock rather than waiting for a specific
+        // order — and it needs stock levels, a replenishment trigger and stockout
+        // metrics (§9). A supermarket symbol over FIFO behaviour would be a map
+        // that lies about the plant. Listed rather than omitted so a reader
+        // looking for it finds out why it is not there.
+        unavailable: QueueTypeChoice.supermarket,
+        onChanged: onChanged,
       ),
     );
   }

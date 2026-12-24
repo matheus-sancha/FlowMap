@@ -1,13 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/database/database.dart';
-import '../../diagnostics/application/diagnostics.dart';
 import '../../studies/application/studies_providers.dart';
 import '../application/flow_providers.dart';
 import 'step_draft.dart';
 
 /// What stores a [StepDraft]: over the step [nodeId], or as a new step at the
 /// stored position [insertAt], and then the queue in front of it.
+///
+/// **Both or neither** (DESIGN.md §12.2). The panel stays open when a save fails,
+/// to be saved again, and a new step that was stored without its queue would then
+/// be added a second time.
 ///
 /// **Reads both repositories now, not when it writes**, and that is the whole of
 /// a defect the field hit four times in one evening: *"I'm trying to input the
@@ -24,7 +27,7 @@ Future<void> Function(StepDraft draft) stepSaver(
 }) {
   final studies = ref.read(studiesRepositoryProvider);
   final queues = ref.read(flowQueuesRepositoryProvider);
-  return (draft) async {
+  return (draft) => studies.asOne(() async {
     if (nodeId == null) {
       await studies.insertStep(
         studyId: study.id,
@@ -69,23 +72,15 @@ Future<void> Function(StepDraft draft) stepSaver(
     final targetId = draft.targetId;
     if (queue == null || targetId == null) return;
 
-    // **Said in the log, because the step is already stored by now.** A row that
-    // did not move beside one that did is what a reader reports, and this is the
-    // only trace of why.
-    try {
-      await queues.saveQueue(
-        projectId: study.projectId,
-        targetId: targetId,
-        rule: queue.rule,
-        capacity: queue.capacity,
-        stockMode: queue.stockMode,
-        stockQuantity: queue.stockQuantity,
-        stockSeconds: queue.stockSeconds,
-        stockUnit: queue.stockUnit,
-      );
-    } catch (error, stack) {
-      Diag.error('queue.save', error, stack);
-      rethrow;
-    }
-  };
+    await queues.saveQueue(
+      projectId: study.projectId,
+      targetId: targetId,
+      rule: queue.rule,
+      capacity: queue.capacity,
+      stockMode: queue.stockMode,
+      stockQuantity: queue.stockQuantity,
+      stockSeconds: queue.stockSeconds,
+      stockUnit: queue.stockUnit,
+    );
+  });
 }

@@ -55,9 +55,9 @@ class FlowQueuesRepository {
   }) {
     final now = DateTime.now();
     // The other half of the same question: the panel says it decided to
-    // write, this says whether the write landed. A throw here used to reach
-    // nobody — the write is awaited inside an async gap with no handler, so
-    // the panel closes and the row does not move.
+    // write, this says whether it was asked for. A throw here used to reach
+    // nobody, and the editor closed on a row that had not moved. The panel
+    // logs it now and says so (§12.2).
     Diag.event('queue.write', 'target $targetId capacity $capacity');
     return _db
         .into(_db.projectQueues)

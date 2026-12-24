@@ -411,6 +411,14 @@ class StudiesRepository {
     await _touchStudyOfNode(nodeId);
   }
 
+  /// Runs [writes] as one: either all of them are stored or none is.
+  ///
+  /// For an edit that is partly another repository's, as a step and the queue in
+  /// front of it are. Both are over one database, so what the other one writes
+  /// meanwhile is held to it too.
+  Future<void> asOne(Future<void> Function() writes) =>
+      _db.transaction(writes);
+
   /// Removes a node and closes the gap, so positions stay dense.
   Future<void> deleteNode(String studyId, String nodeId) => _db.transaction(
     () async {

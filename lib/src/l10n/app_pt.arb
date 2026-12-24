@@ -1120,6 +1120,7 @@
   "stepPanelQueue": "Fila antes de {step}",
   "stepPanelCalculated": "Calculado para {period}",
   "stepSave": "Salvar etapa",
+  "stepSaveFailed": "Não foi possível salvar a etapa, e nada foi alterado. O que você digitou continua no painel.",
   "stepUnsavedTitle": "Salvar as alterações de {step}?",
   "stepUnsavedBody": "Elas ainda não foram salvas.",
   "stepUnsavedInvalid": "Elas ainda não foram salvas, e só poderão ser depois de corrigir os campos marcados em vermelho.",

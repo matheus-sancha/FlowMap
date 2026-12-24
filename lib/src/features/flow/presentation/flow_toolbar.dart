@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/tokens.dart';
 import '../../../common/help_icon.dart';
+import '../../../common/unsaved_edits.dart';
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../demand/application/demand_providers.dart';
@@ -62,13 +63,21 @@ class FlowToolbar extends ConsumerWidget {
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: Space.sm),
           ),
-          onPressed: view == null
-              ? null
-              : () => exportFlowPdf(context, ref, view: view),
+          onPressed: view == null ? null : () => _export(context, ref),
           child: Text(l10n.exportPdf),
         ),
       ],
     );
+  }
+
+  /// Prints the map, once a step with something typed in it is saved or put down:
+  /// the page would have the figures from before it (§12.2).
+  Future<void> _export(BuildContext context, WidgetRef ref) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!await container.read(unsavedEditsProvider).mayLeave()) return;
+    final view = await storedFlowView(container, study);
+    if (view == null || !context.mounted) return;
+    await exportFlowPdf(context, ref, view: view);
   }
 }
 

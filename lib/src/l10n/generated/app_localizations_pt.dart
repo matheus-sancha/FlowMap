@@ -2509,6 +2509,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get stepSave => 'Salvar etapa';
 
   @override
+  String get stepSaveFailed =>
+      'Não foi possível salvar a etapa, e nada foi alterado. O que você digitou continua no painel.';
+
+  @override
   String stepUnsavedTitle(String step) {
     return 'Salvar as alterações de $step?';
   }

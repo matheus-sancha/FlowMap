@@ -1120,6 +1120,7 @@
   "stepPanelQueue": "Cola antes de {step}",
   "stepPanelCalculated": "Calculado para {period}",
   "stepSave": "Guardar paso",
+  "stepSaveFailed": "No se pudo guardar el paso y no se cambió nada. Lo que escribiste sigue en el panel.",
   "stepUnsavedTitle": "¿Guardar los cambios de {step}?",
   "stepUnsavedBody": "Todavía no están guardados.",
   "stepUnsavedInvalid": "Todavía no están guardados, y no se podrá hasta corregir los campos marcados en rojo.",

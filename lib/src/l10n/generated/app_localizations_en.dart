@@ -2486,6 +2486,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stepSave => 'Save step';
 
   @override
+  String get stepSaveFailed =>
+      'The step could not be saved, and nothing was changed. What you typed is still in the panel.';
+
+  @override
   String stepUnsavedTitle(String step) {
     return 'Save the changes to $step?';
   }

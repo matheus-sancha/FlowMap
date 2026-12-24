@@ -380,7 +380,12 @@ class _SimulateButton extends ConsumerWidget {
     WidgetRef ref,
     AppLocalizations l10n,
   ) async {
-    await ref.read(simulationRunnerProvider(project.id).notifier).run();
+    final ran = await ref
+        .read(simulationRunnerProvider(project.id).notifier)
+        .run();
+    // Nothing to report: the last run is an older one. Where a step saved on the
+    // way cannot run, the strip under the header says why.
+    if (!ran) return;
     // Left for another view while it ran. The run is stored, and the figure
     // beside *Results* in the sidebar says how it went.
     if (!context.mounted) return;

@@ -276,6 +276,9 @@ class _StudyTileState extends ConsumerState<_StudyTile> {
             // is flow-only unless someone says otherwise.
             final includeDemand = await askIncludeDemand(context);
             if (includeDemand == null || !mounted) return;
+            // The template is of what is saved, as a copy is.
+            if (!await ref.read(unsavedEditsProvider).mayLeave()) return;
+            if (!mounted) return;
             final messenger = ScaffoldMessenger.of(context);
             final container = ProviderScope.containerOf(
               context,

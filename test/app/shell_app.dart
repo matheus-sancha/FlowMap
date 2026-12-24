@@ -233,14 +233,48 @@ class ShellApp {
     unawaited(onNew ? open.add() : open.edit(steps[1].id));
     await settle(tester);
     expect(find.byType(StepPanel), findsOneWidget);
+    expectWhole(tester, find.byType(StepPanel));
+  }
+
+  /// Checks that every word in [within] is there in full: no line of it left out,
+  /// and none cut off by the room it was given.
+  void expectWhole(WidgetTester tester, Finder within) {
     for (final text in tester.renderObjectList<RenderParagraph>(
-      find.descendant(
-        of: find.byType(StepPanel),
-        matching: find.byType(RichText),
-      ),
+      find.descendant(of: within, matching: find.byType(RichText)),
     )) {
-      expect(text.didExceedMaxLines, isFalse, reason: text.text.toPlainText());
+      final said = text.text.toPlainText();
+      expect(text.didExceedMaxLines, isFalse, reason: said);
+      expect(
+        text.getMaxIntrinsicHeight(text.size.width),
+        lessThanOrEqualTo(text.size.height + 0.01),
+        reason: said,
+      );
     }
+  }
+
+  /// Chooses the first of [field]'s list that [name] finds, and checks that the
+  /// list has it, and what is around it, in full.
+  Future<void> choose(WidgetTester tester, Finder field, Finder name) async {
+    await tester.ensureVisible(field);
+    await tap(tester, field);
+    final list = find.byType(ListView).last;
+    final choices = find.descendant(of: list, matching: name);
+    // From its start: it opens where what is chosen now is.
+    final position = tester
+        .state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)),
+        )
+        .position;
+    position.jumpTo(0);
+    await tester.pump();
+    while (choices.evaluate().isEmpty && position.extentAfter > 0) {
+      position.jumpTo(position.pixels + 60);
+      await tester.pump();
+    }
+    await tester.ensureVisible(choices.first);
+    await tester.pump();
+    expectWhole(tester, list);
+    await tap(tester, choices.first);
   }
 
   Future<void> closePanel(WidgetTester tester) async {

@@ -2508,6 +2508,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get stepSave => 'Guardar paso';
 
   @override
+  String get stepSaveFailed =>
+      'No se pudo guardar el paso y no se cambió nada. Lo que escribiste sigue en el panel.';
+
+  @override
   String stepUnsavedTitle(String step) {
     return '¿Guardar los cambios de $step?';
   }
