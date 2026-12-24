@@ -171,9 +171,30 @@ class FlowmapDocument {
   ///
   /// A [DocumentFormatException] arrives as one, its sentence with it.
   static Future<FlowmapDocument> readInBackground(Uint8List bytes) =>
-      compute(read, bytes);
+      unpackOn(read, bytes);
 
-  /// [readInBackground] on the isolate that calls it. The app never does.
+  /// Starts the isolate that [readInBackground] unpacks on. Only a test puts
+  /// something else here, because no document makes one fail to start.
+  @visibleForTesting
+  static Future<FlowmapDocument> Function(
+    FlowmapDocument Function(Uint8List) read,
+    Uint8List bytes,
+  )
+  unpackOn = compute;
+
+  /// [readInBackground], or on this isolate when that fails: for a document
+  /// that was open a moment ago, where holding the window a little is better
+  /// than not having it back.
+  static Future<FlowmapDocument> readBack(Uint8List bytes) async {
+    try {
+      return await readInBackground(bytes);
+    } catch (_) {
+      return read(bytes);
+    }
+  }
+
+  /// [readInBackground] on the isolate that calls it. The app does only for
+  /// [readBack].
   @visibleForTesting
   static FlowmapDocument read(Uint8List bytes) {
     final archive = ZipDecoder().decodeBytes(bytes);

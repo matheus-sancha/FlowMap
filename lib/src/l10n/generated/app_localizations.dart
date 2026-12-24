@@ -415,6 +415,12 @@ abstract class AppLocalizations {
   /// **'Icon'**
   String get workcenterTypeIcon;
 
+  /// No description provided for @workcenterTypeLabourPaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Operators set the pace'**
+  String get workcenterTypeLabourPaced;
+
   /// No description provided for @workcenterCapacityType.
   ///
   /// In en, this message translates to:
@@ -1776,7 +1782,7 @@ abstract class AppLocalizations {
   /// No description provided for @scheduleOperatorsHelp.
   ///
   /// In en, this message translates to:
-  /// **'How many people are on each shift. A zero closes that shift. Whether more of them finish the work sooner is a property of the workcenter\'s type, not of this number — choose “Operator Pace” as the “Workcenter Capacity Type” under Resources › Workcenter types, or the crew only opens the shift.'**
+  /// **'How many people are on each shift. A zero closes that shift. Whether more of them finish the work sooner is a property of the workcenter\'s type, not of this number — turn on “Operators set the pace” under Resources › Workcenter types, or the crew only opens the shift.'**
   String get scheduleOperatorsHelp;
 
   /// No description provided for @availability.
@@ -3875,6 +3881,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The project that is open could not be saved, so it was kept open and nothing else was opened. Check that its folder is reachable, then try again.'**
   String get documentsCurrentUnsaved;
+
+  /// Said after another project could not be opened, when the one that was open could not be shown again either
+  ///
+  /// In en, this message translates to:
+  /// **'{name} had to be closed as well. Your work in it is saved: open it again to go on.'**
+  String documentsClosedToo(String name);
+
+  /// As documentsClosedToo, when the project's file could not take the work and a copy did
+  ///
+  /// In en, this message translates to:
+  /// **'{name} had to be closed as well. Its file had been replaced while it was open, so your work was kept separately as {copy}: open that file to go on.'**
+  String documentsClosedTooCopy(String name, String copy);
 
   /// No description provided for @resourcesNeedDocument.
   ///

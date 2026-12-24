@@ -112,6 +112,25 @@ before the rename. **An isolate that cannot start, fails or ends without an answ
 like a full disk: the state says so, the file is left as it was, the next edit tries again and
 closing still ends.
 
+**A document that cannot be put back is closed, with its work in its file** (#74). What was to replace
+the open one can be in the tables before it is refused: somebody took its lock at the same moment, or
+*New project* had emptied them. The open one is then read back from what its last write left. It is
+unpacked on a background isolate, and where the app runs when that fails, because a held window is
+better than a project gone from it. Should the tables not take it either (a full disk), it is closed
+and its lock let go, and a message says that it was closed, and that its work is saved or in which
+`(conflict …)` copy. After *New project* saved over that very file, only a copy is told of: the work
+in the file was replaced, as the person agreed to.
+Before this it stayed on screen, reading `saved`, over tables that held the other project, and what
+was typed then reached no file. _Rejected: following the tables again regardless._ They may hold a
+copy of the same project, under the same id, and the next save would put that one over its file.
+
+**One project is opened at a time** (#74). Opening, *New project* and *Save a copy* each wait for what
+was asked for before them, because there is one set of tables. Two at once could end with one
+project's session following the other's tables and saving them over its own file. The opening screen
+covers the window, so nobody has been seen to do it; random sequences of openings did. Closing does
+not wait in that line: it calls off whatever has not begun, and a document that is being put back
+when it is asked to go stays put away.
+
 **The JSON carries no spaces.** Nobody reads it by eye, the indentation was a quarter of it, and
 2.2.0 opens it all the same.
 
