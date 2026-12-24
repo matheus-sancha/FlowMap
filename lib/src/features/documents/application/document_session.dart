@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -99,6 +100,10 @@ class DocumentSession {
   /// How many edits this session has heard, so that a write can tell whether
   /// one arrived while it ran.
   int _edits = 0;
+
+  /// [_edits] as the last [detach] left it, so that [resume] can tell whether
+  /// one was made since.
+  int _editsPutAway = 0;
 
   /// The one [close] there is, however many asked for it.
   Future<void>? _closing;
@@ -222,7 +227,7 @@ class DocumentSession {
   /// **Called before a session follows, never after.** Drift delivers these
   /// synchronously to the listeners present at that moment, so the session about
   /// to follow does not hear its own load as an edit; and a session that was
-  /// following has already [detach]ed, so it cannot hear it either.
+  /// following has already [detach]ed, so what it hears saves nothing.
   static void announceLoad(GeneratedDatabase db) {
     db.notifyUpdates({
       for (final info in db.allTables)
@@ -244,6 +249,10 @@ class DocumentSession {
 
   void _markDirty() {
     _edits++;
+    _saveSoon();
+  }
+
+  void _saveSoon() {
     // In conflict nothing is written until the document is left, so there is
     // nothing to schedule. While it is being left the last write counts the
     // edits itself, and goes again for one it missed.
@@ -309,9 +318,12 @@ class DocumentSession {
   /// conflict copy instead, because this is the last chance to keep it.
   /// Returns whether the work is now in a file somewhere.
   Future<bool> _write({bool leaving = false}) async {
-    // Nothing was changed, so the file as it is holds everything already.
-    if (owesOriginal && leaving && _edits == 0) return true;
     try {
+      // Nothing was changed, so the file holds everything already, if it is
+      // still there.
+      if (owesOriginal && leaving && _edits == 0 && await file.exists()) {
+        return true;
+      }
       final edits = _edits;
       _emit(SaveState.saving);
       if (owesOriginal) {
@@ -413,9 +425,21 @@ class DocumentSession {
     return null;
   }
 
-  static String _stemOf(String path) => p
-      .basename(path)
-      .replaceFirst(RegExp(r'\.flowmap$', caseSensitive: false), '');
+  /// What the names of [path]'s siblings begin with: its own without the
+  /// ending, cut where a longer one would leave no room for what
+  /// [_pathBeside] and a temporary file add to it.
+  ///
+  /// A name can have 255 bytes, or on Windows 255 characters, which are never
+  /// more than its bytes. What is added takes up to 55.
+  static String _stemOf(String path) {
+    var stem = p
+        .basename(path)
+        .replaceFirst(RegExp(r'\.flowmap$', caseSensitive: false), '');
+    while (utf8.encode(stem).length > 200) {
+      stem = String.fromCharCodes(stem.runes.take(stem.runes.length - 1));
+    }
+    return stem;
+  }
 
   /// A sibling of [path] that says [what] it holds: `conflict` for work its
   /// file could not take — `Plan Q1 (conflict 2026-09-13 2031).flowmap` — and
@@ -440,7 +464,7 @@ class DocumentSession {
     if (!_states.isClosed) _states.add(next);
   }
 
-  /// Writes one last time and stops following the database, **keeping the
+  /// Writes one last time and stops saving what is edited, **keeping the
   /// lock**.
   ///
   /// **Called before anything replaces the working tables** — opening another
@@ -467,9 +491,9 @@ class DocumentSession {
   }
 
   /// Writes until the file holds every edit sent to the database by the end of
-  /// the write, then stops listening.
+  /// the write.
   ///
-  /// **It listens until the end**, because on a slow folder an edit can be made
+  /// **It listens all along**, because on a slow folder an edit can be made
   /// after the write has read the tables and before it is over (#99).
   Future<bool> _writeLast() async {
     await _writing;
@@ -483,8 +507,7 @@ class DocumentSession {
       kept = await _write(leaving: true);
       await _hearEditsUnderWay();
     } while (_edits != edits);
-    await _watch?.cancel();
-    _watch = null;
+    _editsPutAway = edits;
     return kept;
   }
 
@@ -522,21 +545,23 @@ class DocumentSession {
       // What [detach] wrote, wherever it went: the file, or the conflict copy
       // when the file was no longer this session's.
       //
-      // **The tables are claimed before it is unpacked**, which takes a moment
-      // on another isolate: a document opened meanwhile then loads after this
-      // one, and is not overwritten by it.
-      await _db.transaction(
-        () async => _store.load(
-          await FlowmapDocument.readInBackground(_detachedAs),
-        ),
-      );
+      // **The tables are claimed before anything is waited for**, and unpacking
+      // it takes a moment on another isolate: a document opened meanwhile then
+      // loads after this one, and is not overwritten by it.
+      await _db.transaction(() async {
+        await _watch?.cancel();
+        await _store.load(await FlowmapDocument.readInBackground(_detachedAs));
+      });
       announceLoad(_db);
+      // What was heard meanwhile was about the rows this has just replaced.
+      _edits = _editsPutAway;
+      _follow();
     }
     _detached = false;
-    _follow();
     // A write that failed before is still owed to the file, and so is an edit
-    // made while nobody listened, which is still in tables that were kept.
-    if (!reload || _state == SaveState.failed) _markDirty();
+    // made meanwhile, which is still in tables that were kept. Neither is an
+    // edit of its own: a project nobody changed can still be left as it is.
+    if (_edits != _editsPutAway || _state == SaveState.failed) _saveSoon();
   }
 
   /// Flushes anything outstanding, releases the lock, and stops following.
@@ -554,6 +579,7 @@ class DocumentSession {
 
   Future<void> _close() async {
     await (_detaching ?? detach());
+    await _watch?.cancel();
     await lock.release();
     await _states.close();
   }
