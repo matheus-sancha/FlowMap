@@ -1178,17 +1178,17 @@ void main() {
     // One shift where the flow's own two machines have three, so a 3-day takt
     // measured on its clock is 26 h 24 min and on theirs 68 h: which of them
     // paces the run is in every release.
-    late String drill;
+    late String lathe;
     late String studyId;
 
     setUp(() async {
-      drill = await resources.createWorkcenter(
+      lathe = await resources.createWorkcenter(
         plantId: plantId,
-        name: 'DRIL01',
+        name: 'TRN-06',
         lineIds: {lineId},
       );
       await staff(
-        drill,
+        lathe,
         crew: const [1, 0, 0],
         from: DateTime(2026),
         until: DateTime(2026, 12, 31),
@@ -1204,10 +1204,10 @@ void main() {
       paceSetterGiven: true,
     );
 
-    Future<String> insertDrill() => studies.insertStep(
+    Future<String> insertLathe() => studies.insertStep(
       studyId: studyId,
       atPosition: 2,
-      workcenterId: drill,
+      workcenterId: lathe,
     );
 
     /// When each order was released and delivered, by the calendar.
@@ -1230,7 +1230,7 @@ void main() {
         reason: 'a study left on automatic has lost nothing',
       );
 
-      await pace(drill);
+      await pace(lathe);
       final input = await simulation.assembleRun(projectId);
 
       expect(input.canRun, isTrue);
@@ -1247,8 +1247,8 @@ void main() {
 
     test('and so is one whose workcenter was deleted', () async {
       final automatic = await figures();
-      await pace(drill);
-      await resources.deleteWorkcenter(drill);
+      await pace(lathe);
+      await resources.deleteWorkcenter(lathe);
 
       final input = await simulation.assembleRun(projectId);
       expect(input.canRun, isTrue);
@@ -1260,8 +1260,8 @@ void main() {
 
     test('and counts again once the step is put back', () async {
       const chosen = Duration(hours: 26, minutes: 24);
-      await pace(drill);
-      final step = await insertDrill();
+      await pace(lathe);
+      final step = await insertLathe();
 
       Future<void> expectPacedAt(
         Duration interval,
@@ -1278,16 +1278,16 @@ void main() {
       await expectPacedAt(const Duration(hours: 68), const [
         SimAssemblyWarning.paceSetterLost,
       ]);
-      expect((await studies.loadStudy(studyId))!.paceSetterTargetId, drill);
+      expect((await studies.loadStudy(studyId))!.paceSetterTargetId, lathe);
 
-      await insertDrill();
+      await insertLathe();
       await expectPacedAt(chosen, const []);
     });
 
     test('is still known of a study that cannot run', () async {
       // A sequence that starts past the last takt period is refused after the
       // study has been assembled, and that must not lose what was found.
-      await pace(drill);
+      await pace(lathe);
       await db.delete(db.taktPeriods).go();
       await taktFor(lineId, days: 3, until: DateTime(2026, 6, 30));
 
