@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
@@ -8,6 +7,7 @@ import 'package:flowmap/src/app/app_scale.dart';
 import 'package:flowmap/src/app/drop_files.dart';
 import 'package:flowmap/src/app/router.dart';
 import 'package:flowmap/src/app/theme.dart';
+import 'package:flowmap/src/app/tokens.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/database_providers.dart';
@@ -16,6 +16,8 @@ import 'package:flowmap/src/features/documents/application/documents_providers.d
 import 'package:flowmap/src/features/documents/application/templates_providers.dart';
 import 'package:flowmap/src/features/documents/data/document_store.dart';
 import 'package:flowmap/src/features/documents/data/flowmap_document.dart';
+import 'package:flowmap/src/features/projects/presentation/project_workspace_screen.dart';
+import 'package:flowmap/src/features/projects/presentation/workspace_tabs.dart';
 import 'package:flowmap/src/features/simulation/application/engine.dart';
 import 'package:flowmap/src/features/simulation/application/simulation_providers.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
@@ -44,6 +46,16 @@ class ShellApp {
 
   /// The example's studies, in the order it lists them.
   final List<Study> studies;
+
+  /// Every view of the first study, every view of the run, and the rest, as
+  /// places in the project.
+  List<String> get everyView => [
+    for (final tab in StudyTab.values)
+      'studies/${studies.first.id}/${tab.slug}',
+    for (final tab in SimulationTab.values) 'simulation/${tab.slug}',
+    'compare',
+    'settings',
+  ];
 
   late ProviderContainer container;
 
@@ -103,6 +115,30 @@ class ShellApp {
           workcenters: {...input.workcenters, ...input.scheduledWorkcenters},
         );
     container.dispose();
+  }
+
+  /// Takes a study's orders away, so that it cannot run.
+  Future<void> removeOrders(Study study) async {
+    await (db.delete(
+      db.demandOrders,
+    )..where((o) => o.studyId.equals(study.id))).go();
+  }
+
+  /// Presses *Simulate* and waits for what it says.
+  Future<void> simulate(WidgetTester tester) async {
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    // The engine is on an isolate of its own, which takes real time.
+    for (
+      var i = 0;
+      i < 2000 && find.byType(RunBanner).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    await settle(tester);
   }
 
   /// The app at [location], in a window of [window] logical pixels.
@@ -190,29 +226,26 @@ class ShellApp {
   }
 }
 
-/// A font with real widths under the names the theme may ask for, so that what
-/// fits in a row here is what fits in the app. The test font's letters are
-/// squares, about twice as wide.
+/// The app's own font, so that what fits in a row here is what fits in the app.
+/// The test font's letters are squares, about twice as wide.
 Future<void> loadRealFont() async {
-  final fonts = p.join(
-    Platform.environment['FLUTTER_ROOT']!,
-    'bin',
-    'cache',
-    'artifacts',
-    'material_fonts',
-  );
-  Future<ByteData> bytes(String name) async =>
-      ByteData.sublistView(File(p.join(fonts, name)).readAsBytesSync());
-  for (final family in ['Roboto', 'Segoe UI', 'Inter']) {
-    final loader = FontLoader(family)
-      ..addFont(bytes('Roboto-Regular.ttf'))
-      ..addFont(bytes('Roboto-Medium.ttf'))
-      ..addFont(bytes('Roboto-Bold.ttf'));
-    await loader.load();
-  }
-  await (FontLoader(
+  Future<void> load(String family, String path) =>
+      (FontLoader(family)..addFont(
+            Future.value(File(path).readAsBytesSync().buffer.asByteData()),
+          ))
+          .load();
+  await load(appFontFamily, p.join('assets', 'fonts', 'InterVariable.ttf'));
+  await load(
     'MaterialIcons',
-  )..addFont(bytes('MaterialIcons-Regular.otf'))).load();
+    p.join(
+      Platform.environment['FLUTTER_ROOT']!,
+      'bin',
+      'cache',
+      'artifacts',
+      'material_fonts',
+      'MaterialIcons-Regular.otf',
+    ),
+  );
 }
 
 /// Has a document open, or none, without a file behind it.

@@ -295,11 +295,6 @@ class FlowMapTheme {
         selectedColor: palette.ink,
         selectedTileColor: palette.surface2,
       ),
-      navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: palette.ground,
-        indicatorColor: palette.surface2,
-        indicatorShape: _control,
-      ),
       tabBarTheme: TabBarThemeData(
         labelColor: palette.ink,
         unselectedLabelColor: palette.inkMuted,

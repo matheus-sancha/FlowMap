@@ -229,6 +229,15 @@ class _StudyTileState extends ConsumerState<_StudyTile> {
 
     return PopupMenuButton<String>(
       popUpAnimationStyle: Motion.menu,
+      // Inside its edge, like the row's own: the list would cut off one that
+      // stood clear of it.
+      style: ButtonStyle(
+        side: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.focused)
+              ? SidebarEntry.focusRing(context)
+              : null,
+        ),
+      ),
       tooltip: name,
       padding: EdgeInsets.zero,
       iconSize: 18,

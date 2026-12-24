@@ -101,10 +101,7 @@ class _Brand extends ConsumerWidget {
     final toggle = IconButton(
       tooltip: name,
       iconSize: 20,
-      icon: Icon(
-        collapsed ? Icons.menu : Icons.menu_open,
-        semanticLabel: name,
-      ),
+      icon: Icon(collapsed ? Icons.menu : Icons.menu_open, semanticLabel: name),
       onPressed: ref.read(sidebarCollapsedProvider.notifier).toggle,
     );
 
@@ -130,9 +127,7 @@ class _Brand extends ConsumerWidget {
             child: Text(
               l10n.appTitle,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
           toggle,

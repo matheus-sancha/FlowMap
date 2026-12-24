@@ -61,7 +61,6 @@ class ProjectMenu extends ConsumerWidget {
               foregroundColor: theme.colorScheme.onSurface,
               minimumSize: const Size.fromHeight(40),
               padding: const EdgeInsets.symmetric(horizontal: Space.md),
-              side: BorderSide(color: theme.colorScheme.outlineVariant),
               textStyle: theme.textTheme.titleSmall,
             ),
             onPressed: toggle,

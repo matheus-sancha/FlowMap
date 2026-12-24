@@ -2,23 +2,20 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flowmap/src/app/app_scale.dart';
 import 'package:flowmap/src/app/sidebar.dart';
 import 'package:flowmap/src/app/sidebar_entry.dart';
+import 'package:flowmap/src/app/tokens.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
 import 'package:flowmap/src/features/about/presentation/about_screen.dart';
 import 'package:flowmap/src/features/demand/presentation/demand_tab.dart';
 import 'package:flowmap/src/features/documents/presentation/documents_screen.dart';
 import 'package:flowmap/src/features/documents/presentation/save_indicator.dart';
-import 'package:flowmap/src/features/flow/application/flow_data_source.dart';
-import 'package:flowmap/src/features/flow/application/flow_providers.dart';
 import 'package:flowmap/src/features/flow/presentation/flow_tab.dart';
 import 'package:flowmap/src/features/flow/presentation/period_control.dart';
 import 'package:flowmap/src/features/projects/presentation/project_settings_screen.dart';
 import 'package:flowmap/src/features/projects/presentation/workspace_header.dart';
 import 'package:flowmap/src/features/projects/presentation/workspace_tabs.dart';
 import 'package:flowmap/src/features/schedules/presentation/exceptions_view.dart';
-import 'package:flowmap/src/l10n/generated/app_localizations.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations_en.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -464,6 +461,54 @@ void main() {
     }
   });
 
+  /// The look's ring (DESIGN.md §12.11) is easily lost: a style of a button's own
+  /// that says `side` takes it away.
+  testWidgets('what the keyboard is on is ringed', (tester) async {
+    await app.pump(tester, location: flowOf(0));
+    final ring = Palette.of(Brightness.light).focus;
+    bool isRing(BorderSide side) => side.color == ring && side.width == 2;
+
+    final ringed = <String>[];
+    for (final node in FocusManager.instance.rootScope.descendants.toList()) {
+      final at = node.context;
+      if (at == null || !node.canRequestFocus || node.skipTraversal) continue;
+      final inShell =
+          at.findAncestorWidgetOfExactType<Sidebar>() != null ||
+          at.findAncestorWidgetOfExactType<WorkspaceHeader>() != null;
+      // A tab has the underline and Material's tint, and no ring.
+      if (!inShell || at.findAncestorWidgetOfExactType<TabBar>() != null) {
+        continue;
+      }
+      node.requestFocus();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      var found = false;
+      String? control;
+      at.visitAncestorElements((element) {
+        final widget = element.widget;
+        found |= switch (widget) {
+          Material(shape: OutlinedBorder(:final side)) => isRing(side),
+          DecoratedBox(decoration: BoxDecoration(border: Border(:final top))) =>
+            isRing(top),
+          _ => false,
+        };
+        control = switch (widget) {
+          SidebarEntry() => widget.label,
+          ButtonStyleButton() => 'a button',
+          _ => null,
+        };
+        return control == null;
+      });
+      expect(found, isTrue, reason: '$control, $node');
+      ringed.add(control!);
+    }
+    expect(ringed, containsAll(['Cell 2B', l10n.navResults, l10n.navSettings]));
+    // Collapse, the project, New study, three studies' menus, the scale, and
+    // the header's period and Simulate.
+    expect(ringed.where((control) => control == 'a button'), hasLength(11));
+  });
+
   testWidgets('Close project puts it down', (tester) async {
     await app.pump(tester, location: flowOf(0));
 
@@ -531,99 +576,6 @@ void main() {
     await app.tap(tester, find.byTooltip(l10n.navStudies));
     await app.tap(tester, find.text('Cell 2D'));
     expect(app.location, flowOf(2));
-  });
-
-  group('the smallest window', () {
-    testWidgets('has room for Resources in the longest words', (tester) async {
-      await app.pump(
-        tester,
-        location: '/resources',
-        window: WindowGeometry.minimumSizeAt(1.5),
-        scale: 1.5,
-        locale: const Locale('pt'),
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    // **The Flow view's own row in every language and for every source**: it is
-    // the widest there is, and a language or a source is what makes it wider.
-    // Three scales, because below 100 % the window's floor shrinks with the
-    // scale and what is laid out is the 100 % window again (§12.10).
-    for (final language in ['en', 'es', 'pt']) {
-      for (final scale in AppScale.steps.where((s) => s >= 1)) {
-        for (final theme in [ThemeMode.light, ThemeMode.dark]) {
-          testWidgets('has room for Flow in $language at $scale, ${theme.name}', (
-            tester,
-          ) async {
-            final locale = Locale(language);
-            final l10n = lookupAppLocalizations(locale);
-            await app.pump(
-              tester,
-              location: flowOf(0),
-              window: WindowGeometry.minimumSizeAt(scale),
-              scale: scale,
-              theme: theme,
-              locale: locale,
-            );
-            for (final collapsed in [false, true]) {
-              if (collapsed) {
-                await app.tap(tester, find.byTooltip(l10n.sidebarCollapse));
-              }
-              for (final source in FlowDataSource.values) {
-                app.container
-                    .read(
-                      flowDataSourceSelectionProvider(
-                        app.studies.first.id,
-                      ).notifier,
-                    )
-                    .select(source);
-                await app.settle(tester);
-                expect(tester.takeException(), isNull, reason: source.name);
-              }
-            }
-          });
-        }
-      }
-    }
-
-    for (final theme in [ThemeMode.light, ThemeMode.dark]) {
-      for (final scale in AppScale.steps) {
-        testWidgets('overflows nowhere at $scale, ${theme.name}', (
-          tester,
-        ) async {
-          await app.storeRun();
-          await app.pump(
-            tester,
-            location: flowOf(0),
-            window: WindowGeometry.minimumSizeAt(scale),
-            scale: scale,
-            theme: theme,
-          );
-          // One place for each header there is, and at the scale that leaves
-          // the least room every view of them.
-          final all = scale == AppScale.steps.last;
-          final places = [
-            for (final tab in StudyTab.values)
-              if (all || tab == StudyTab.flow)
-                'studies/${app.studies.first.id}/${tab.slug}',
-            for (final tab in SimulationTab.values)
-              if (all || tab == SimulationTab.occupation)
-                'simulation/${tab.slug}',
-            'compare',
-            'settings',
-          ];
-          for (final collapsed in [false, true]) {
-            if (collapsed) {
-              await app.tap(tester, find.byTooltip(l10n.sidebarCollapse));
-            }
-            for (final place in places) {
-              await app.go(tester, at(place));
-              expect(tester.takeException(), isNull, reason: place);
-            }
-          }
-        });
-      }
-    }
   });
 }
 

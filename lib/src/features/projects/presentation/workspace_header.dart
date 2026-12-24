@@ -181,9 +181,7 @@ class _Path extends StatelessWidget {
     final quiet = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final name = theme.textTheme.titleMedium?.copyWith(
-      fontWeight: FontWeight.w600,
-    );
+    final name = theme.textTheme.titleMedium;
 
     // The place keeps its name longest: it is the half that differs between
     // two views of one project.

@@ -4363,8 +4363,8 @@ opened in both by `both_themes_test.dart`.
 - **One filled button a view**, ink on ground, and it is the thing the view is for. The rest are
   outlined, or plain text in the second grey. The `+` between two steps of the map is outlined for that
   reason, and fills only while a dragged step would land there.
-- **What is chosen is filled with `surface-2`**: a study in the sidebar, a mode, a destination. There is
-  no accent to write it in.
+- **What is chosen is filled with `surface-2`**: a study in the sidebar, a destination, one of a
+  `SegmentedButton`'s. There is no accent to write it in.
 - **A caution is written in `FlowStatus.warning` and a problem's band is `FlowStatus.critical`**, through
   the scheme's `tertiary` and `errorContainer`. The design system has no token for either, and these
   two states already had a colour everywhere else.
@@ -4393,7 +4393,7 @@ The token file's font list names Science Gothic first. The system's README gives
 | `body` | 16/24 | 400 | `bodyLarge`; `titleMedium` at 500 | form fields, list rows, section titles |
 | `small` | 14/20 | 400 | `bodyMedium` | running text, table and grid cells |
 | `data` | 14/20 | 500 | `labelLarge`, `titleSmall` | buttons, tabs, table headings |
-| `label` | 12/16 | 500 | `labelMedium`, `labelSmall`; `bodySmall` at 400 | captions, the map's boxes, the rail |
+| `label` | 12/16 | 500 | `labelMedium`, `labelSmall`; `bodySmall` at 400 | captions, the map's boxes, the sidebar's heading and foot |
 
 - **Running text is `small`, not `body`.** The system is written for pages that are read; this is a dense
   desktop tool whose screens are mostly tables, and 16 px would cost it rows.
@@ -4412,8 +4412,10 @@ The token file's font list names Science Gothic first. The system's README gives
 - **No shadow and no elevation tint, anywhere.** Two layers are told apart by a step in the surface and a
   `line` round the upper one. A `DropdownButton`'s list can have no border, so it takes the raised step.
 - **The focus ring is 2 px of `focus`, 2 px clear of a button's edge.** A field thickens its own border
-  instead: grid cells stand closer together than a ring would need. A `SegmentedButton`, such as the mode
-  switch, has no ring: its focused segment shows only Material's faint tint.
+  instead: grid cells stand closer together than a ring would need. A `SegmentedButton`, such as Demand's
+  *Parts | Sequence | MM3*, has no ring: its focused segment shows only Material's faint tint, and so does
+  a tab. **A row of the sidebar wears its ring inside its edge**, with the menu on a study's row: the rows
+  touch, and the list would cut off a ring that stood clear.
 - **Material's switch keeps its round track.** It has no shape to set, and one stands in the app.
 
 #### Motion

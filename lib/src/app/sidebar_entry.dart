@@ -8,7 +8,10 @@ import 'tokens.dart';
 /// **Words while the sidebar is open and an icon once it is collapsed**, and in
 /// both it says its name: collapsed, [label] is the tooltip and what a screen
 /// reader hears, so no icon stands for something nobody can look up.
-class SidebarEntry extends StatelessWidget {
+///
+/// **Its focus ring is inside it.** The rows stand edge to edge, which leaves no
+/// room for one clear of them (§12.11).
+class SidebarEntry extends StatefulWidget {
   const SidebarEntry({
     super.key,
     required this.label,
@@ -24,6 +27,12 @@ class SidebarEntry extends StatelessWidget {
   /// The height of a row, here and in the headings between them. Eleven of them,
   /// the project and the brand fit the shortest window at 150 % (§12.10).
   static const height = 32.0;
+
+  /// The focus ring of a row and of a control in it, drawn inside its edge.
+  static BorderSide focusRing(BuildContext context) => BorderSide(
+    color: Palette.of(Theme.of(context).brightness).focus,
+    width: 2,
+  );
 
   final String label;
 
@@ -45,7 +54,26 @@ class SidebarEntry extends StatelessWidget {
   final Widget? trailing;
 
   @override
+  State<SidebarEntry> createState() => _SidebarEntryState();
+}
+
+class _SidebarEntryState extends State<SidebarEntry> {
+  static const _corners = BorderRadius.all(Radius.circular(Radii.sm));
+
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
+    final SidebarEntry(
+      :label,
+      :icon,
+      :onTap,
+      :collapsed,
+      :selected,
+      :detail,
+      :tooltip,
+      :trailing,
+    ) = widget;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final ink = onTap == null
@@ -58,10 +86,9 @@ class SidebarEntry extends StatelessWidget {
 
     return Material(
       color: selected ? scheme.surfaceContainerHighest : Colors.transparent,
-      borderRadius: BorderRadius.circular(Radii.md),
-      clipBehavior: Clip.antiAlias,
+      borderRadius: _corners,
       child: SizedBox(
-        height: height,
+        height: SidebarEntry.height,
         child: Row(
           children: [
             Expanded(
@@ -73,41 +100,55 @@ class SidebarEntry extends StatelessWidget {
                   selected: selected,
                   enabled: onTap != null,
                   label: collapsed ? name : null,
-                  child: InkWell(
-                    onTap: onTap,
-                    child: collapsed
-                        ? Center(child: Icon(icon, size: 20, color: ink))
-                        : Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: Space.md,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: ink,
-                                      fontWeight: selected
-                                          ? FontWeight.w600
-                                          : null,
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      borderRadius: _corners,
+                      border: _focused
+                          ? Border.fromBorderSide(
+                              SidebarEntry.focusRing(context),
+                            )
+                          : null,
+                    ),
+                    child: InkWell(
+                      onTap: onTap,
+                      borderRadius: _corners,
+                      onFocusChange: (focused) =>
+                          setState(() => _focused = focused),
+                      child: collapsed
+                          ? Center(child: Icon(icon, size: 20, color: ink))
+                          : Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Space.md,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style:
+                                          (selected
+                                                  ? theme.textTheme.labelLarge
+                                                  : theme.textTheme.bodyMedium)
+                                              ?.copyWith(color: ink),
                                     ),
                                   ),
-                                ),
-                                if (detail case final detail?) ...[
-                                  const SizedBox(width: Space.sm),
-                                  Text(
-                                    detail,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
+                                  if (detail case final detail?) ...[
+                                    const SizedBox(width: Space.sm),
+                                    Text(
+                                      detail,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
                                     ),
-                                  ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
-                          ),
+                    ),
                   ),
                 ),
               ),
