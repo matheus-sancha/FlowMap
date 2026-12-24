@@ -1025,6 +1025,7 @@
   "documentsOpenFailed": "Não foi possível abrir este ficheiro",
   "documentsSomethingMissing": "Faltava algo no ficheiro deste projeto, por isso aparece agora como “?” ou foi retirado o que dependia disso; para conservar o ficheiro como estava, copie-o antes de alterar ou fechar o projeto.",
   "documentsOpening": "A abrir {name}…",
+  "workingOnFile": "Trabalhando no arquivo…",
   "documentsCurrentUnsaved": "Não foi possível guardar o projeto aberto, por isso continua aberto e nada mais foi aberto. Verifique se a pasta está acessível e tente novamente.",
   "resourcesNeedDocument": "Abra um projeto para ver a sua fábrica",
   "resourcesNeedDocumentHelp": "Os centros de trabalho, células, linhas e padrões de turno pertencem a um projeto e viajam dentro do seu ficheiro.",

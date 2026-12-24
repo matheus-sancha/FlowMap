@@ -7,10 +7,7 @@ import 'package:flowmap/src/common/pdf_document.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 /// The theme the app embeds, read off disk rather than out of the bundle.
-pw.ThemeData testPdfTheme() {
-  final (:regular, :bold, :fallback) = testPdfFonts();
-  return pdfThemeFrom(regular, bold, fallback);
-}
+pw.ThemeData testPdfTheme() => pdfThemeFrom(testPdfFonts());
 
 PdfFonts testPdfFonts() {
   ByteData read(String name) =>

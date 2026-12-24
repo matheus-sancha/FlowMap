@@ -2202,6 +2202,9 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get workingOnFile => 'Trabalhando no arquivo…';
+
+  @override
   String get documentsCurrentUnsaved =>
       'Não foi possível guardar o projeto aberto, por isso continua aberto e nada mais foi aberto. Verifique se a pasta está acessível e tente novamente.';
 

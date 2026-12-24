@@ -2838,8 +2838,8 @@ judgeable against what it produces, and a preview with no way back to the mappin
   password look the same from here), damaged, or too large. The limits are 100 MB unpacked, checked
   before unpacking, and five million cells: past those a small file could take all the memory.
 - **It is read on a background isolate** (#74), with the window covered as an export covers it (§13).
-  Two thousand rows of fifteen columns held the app for 152 ms and now hold it for 2, and twenty
-  thousand for 1.4 s and now 11 ms.
+  Compiled ahead of time as a release build is (§2), two thousand rows of fifteen columns held the
+  app for 152 ms and now hold it for 2, and twenty thousand for 1.4 s and now 11 ms.
 
 ---
 
@@ -4045,7 +4045,8 @@ All exports stamped with app version, project/study name and run timestamp.
   provider or a database handle cannot cross. The fonts are loaded first and go along as bytes,
   because an isolate has no asset bundle.
 - **The window is covered until the file is ready to be named.** The app stays awake, so a second
-  click would land and ask for a second file. Half a second in, a bar says that the first one did.
+  click would land and ask for a second file. Half a second in, a bar says that the first one did,
+  with words under it, because a bar alone tells a screen reader nothing.
 
 The simulation report of the shipped example held the app for 64 ms and now holds it for 4, its flow
 map for 9 and now 1, and a plan of 2,000 orders for 62 and now 15, all in a debug build.

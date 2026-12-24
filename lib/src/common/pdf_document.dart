@@ -18,15 +18,14 @@ import 'vector_pen.dart';
 /// triangles did not draw. Accented Latin happened to survive, which is why the
 /// trilingual text never showed the fault.
 ///
-/// [fallback] carries what Roboto lacks and the app prints — `⇄`, the balanced
+/// `fallback` carries what Roboto lacks and the app prints — `⇄`, the balanced
 /// mark on a process box, and `→` — found by checking every rune of all three
 /// ARB files against the font rather than by waiting for a page to lose one.
-pw.ThemeData pdfThemeFrom(ByteData regular, ByteData bold, ByteData fallback) =>
-    pw.ThemeData.withFont(
-      base: pw.Font.ttf(regular),
-      bold: pw.Font.ttf(bold),
-      fontFallback: [pw.Font.ttf(fallback)],
-    );
+pw.ThemeData pdfThemeFrom(PdfFonts fonts) => pw.ThemeData.withFont(
+  base: pw.Font.ttf(fonts.regular),
+  bold: pw.Font.ttf(fonts.bold),
+  fontFallback: [pw.Font.ttf(fonts.fallback)],
+);
 
 /// The bytes [pdfThemeFrom] takes, which can be sent to another isolate.
 typedef PdfFonts = ({ByteData regular, ByteData bold, ByteData fallback});
