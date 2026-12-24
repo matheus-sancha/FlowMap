@@ -5,32 +5,91 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../projects/application/projects_providers.dart';
 import '../application/documents_providers.dart';
 import 'documents_screen.dart' show reportClosedToo, reportConflictCopy;
 import 'opening_screen.dart';
 
-/// The two things you can do to the document itself: save a copy, or close it.
+/// The open project by name, and what can be done with it as a whole: its
+/// settings, its calendar, a copy of it, and putting it down (DESIGN.md §12.1).
 ///
 /// **There is no Save here and there never will be** (#37). The file follows
-/// the database on its own; the only reason this menu exists is for the two
-/// acts that are not editing — making a separate copy, and putting it down.
-class DocumentMenu extends ConsumerWidget {
-  const DocumentMenu({super.key});
+/// the database on its own; what this does to the document is the two acts that
+/// are not editing — making a separate copy, and closing it.
+///
+/// It was two icons at the top right, a page and a gear, which said what they
+/// were only on hover. The name of the project is what both were about.
+class ProjectMenu extends ConsumerWidget {
+  const ProjectMenu({super.key, this.name, this.collapsed = false});
+
+  /// The project's name as it stands. Null while it is still being read, when
+  /// the document's own is shown.
+  final String? name;
+
+  /// Whether to stand as an icon, in a collapsed sidebar.
+  final bool collapsed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    if (ref.watch(openDocumentProvider) == null) return const SizedBox.shrink();
+    final session = ref.watch(openDocumentProvider);
+    if (session == null) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final label = name ?? session.projectName;
+    final settings = '/projects/${session.projectId}/settings';
 
     return MenuAnchor(
-      builder: (context, controller, _) => IconButton(
-        tooltip: l10n.documentsTitle,
-        icon: const Icon(Icons.description_outlined),
-        onPressed: () =>
-            controller.isOpen ? controller.close() : controller.open(),
-      ),
+      builder: (context, controller, _) {
+        void toggle() =>
+            controller.isOpen ? controller.close() : controller.open();
+        if (collapsed) {
+          return IconButton(
+            tooltip: '${l10n.projectMenu} · $label',
+            iconSize: 20,
+            icon: const Icon(Icons.description_outlined),
+            onPressed: toggle,
+          );
+        }
+        return Tooltip(
+          message: l10n.projectMenu,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: theme.colorScheme.onSurface,
+              minimumSize: const Size.fromHeight(40),
+              padding: const EdgeInsets.symmetric(horizontal: Space.md),
+              side: BorderSide(color: theme.colorScheme.outlineVariant),
+              textStyle: theme.textTheme.titleSmall,
+            ),
+            onPressed: toggle,
+            child: Row(
+              children: [
+                Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
+                const Icon(Icons.expand_more, size: 18),
+              ],
+            ),
+          ),
+        );
+      },
       menuChildren: [
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.settings_outlined),
+          onPressed: () => context.go(settings),
+          child: Text(l10n.projectSettings),
+        ),
+        // **A section of the settings rather than a screen** (§4.3), so this
+        // goes there and asks for that section to be brought into view.
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.event_busy_outlined),
+          onPressed: () {
+            ref.read(calendarExceptionsAskedProvider.notifier).ask();
+            context.go(settings);
+          },
+          child: Text(l10n.projectCalendarExceptions),
+        ),
+        const Divider(height: Space.sm),
         MenuItemButton(
           leadingIcon: const Icon(Icons.save_as_outlined),
           onPressed: () => _saveAs(context, ref),

@@ -472,6 +472,37 @@ class SimulationRunsRepository {
     );
   }
 
+  /// The share of a stored run's orders that were on time, or null for a run
+  /// with no order in it, which has no figure rather than a zero.
+  ///
+  /// **For the sidebar, which shows it on every screen** (§12.1), so it reads the
+  /// orders and none of the steps. Counted by the rule [loadRun]'s own metrics
+  /// use, off the same [SimOrderOutcome].
+  Future<double?> onTimeDelivery(String runId) async {
+    final orders = await (_db.select(
+      _db.simulationRunOrders,
+    )..where((o) => o.runId.equals(runId))).get();
+    if (orders.isEmpty) return null;
+    return orders.where((row) => _outcome(row).isOnTime).length / orders.length;
+  }
+
+  static SimOrderOutcome _outcome(SimulationRunOrder row) => SimOrderOutcome(
+    studyId: row.studyId,
+    orderId: row.orderId,
+    sequence: row.sequence,
+    partId: row.partId,
+    needDate: row.needDate,
+    released: row.released,
+    delivered: row.delivered,
+    // The takt it opened under (§7.9, v22). Null on a run stored before it,
+    // which is *made before a run said this* — the plan's column and the hover
+    // card show nothing rather than guessing.
+    taktValue: row.taktValue,
+    taktUnit: row.taktUnit == null
+        ? null
+        : _parseOrNull(TaktUnit.values, row.taktUnit!),
+  );
+
   /// A run as its rows tell it: the engine's own result plus what it reported.
   ///
   /// The one way to a [StoredRun], whether the rows were read or are about to be
@@ -529,23 +560,7 @@ class SimulationRunsRepository {
           ),
       ],
       orders: [
-        for (final row in orders)
-          SimOrderOutcome(
-            studyId: row.studyId,
-            orderId: row.orderId,
-            sequence: row.sequence,
-            partId: row.partId,
-            needDate: row.needDate,
-            released: row.released,
-            delivered: row.delivered,
-            // The takt it opened under (§7.9, v22). Null on a run stored
-            // before it, which is *made before a run said this* — the plan's
-            // column and the hover card show nothing rather than guessing.
-            taktValue: row.taktValue,
-            taktUnit: row.taktUnit == null
-                ? null
-                : _parseOrNull(TaktUnit.values, row.taktUnit!),
-          ),
+        for (final row in orders) _outcome(row),
       ],
       emptySlots: [
         for (final row in emptySlots)

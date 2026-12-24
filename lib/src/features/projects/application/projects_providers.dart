@@ -25,3 +25,23 @@ final projectsListProvider = StreamProvider<List<Project>>(
 final projectProvider = StreamProvider.family<Project?, String>(
   (ref, id) => ref.watch(projectsRepositoryProvider).watchProject(id),
 );
+
+/// Whether the project's settings have been asked to show its calendar
+/// exceptions, until they have (§12.1).
+///
+/// **Not in the location.** How far down a page is scrolled is a way of looking
+/// at one place and not another place, which is §12.9's rule for what stays out
+/// of a URL; and a location asked for twice would scroll once.
+final calendarExceptionsAskedProvider =
+    NotifierProvider<CalendarExceptionsAsked, bool>(
+      CalendarExceptionsAsked.new,
+    );
+
+class CalendarExceptionsAsked extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void ask() => state = true;
+
+  void answered() => state = false;
+}

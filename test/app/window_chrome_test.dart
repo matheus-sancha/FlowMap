@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flowmap/src/app/app_scale.dart';
-import 'package:flowmap/src/app/studies_pane.dart';
+import 'package:flowmap/src/app/sidebar_collapsed.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,24 +50,24 @@ void main() {
     // The state a reader can act on. Hiding the study list because there is no
     // json file yet would be the app losing a pane on a first run.
     expect(file().existsSync(), isFalse);
-    expect(await WindowChrome.studiesPaneCollapsed(), isFalse);
+    expect(await WindowChrome.sidebarCollapsed(), isFalse);
   });
 
   test('the collapse round-trips through the file', () async {
-    await WindowChrome.setStudiesPaneCollapsed(true);
-    expect(await WindowChrome.studiesPaneCollapsed(), isTrue);
+    await WindowChrome.setSidebarCollapsed(true);
+    expect(await WindowChrome.sidebarCollapsed(), isTrue);
 
-    await WindowChrome.setStudiesPaneCollapsed(false);
-    expect(await WindowChrome.studiesPaneCollapsed(), isFalse);
+    await WindowChrome.setSidebarCollapsed(false);
+    expect(await WindowChrome.sidebarCollapsed(), isFalse);
   });
 
   test('saving geometry does not drop the pane', () async {
     // **The reason `save` merges.** Written the obvious way, the next window
     // move after a collapse would have quietly restored the pane.
-    await WindowChrome.setStudiesPaneCollapsed(true);
+    await WindowChrome.setSidebarCollapsed(true);
     await geometry.save();
 
-    expect(await WindowChrome.studiesPaneCollapsed(), isTrue);
+    expect(await WindowChrome.sidebarCollapsed(), isTrue);
     expect(onDisk()['maximized'], isTrue);
     expect(onDisk()['left'], 100);
   });
@@ -76,7 +76,7 @@ void main() {
     // And the other way round, which is the half that would have shown up as
     // the window forgetting where it was.
     await geometry.save();
-    await WindowChrome.setStudiesPaneCollapsed(true);
+    await WindowChrome.setSidebarCollapsed(true);
 
     final restored = WindowGeometry.fromJson(onDisk());
     expect(restored, isNotNull);
@@ -89,16 +89,16 @@ void main() {
     // Same rule `fromJson` already follows: this file is plain text in a folder
     // users are told to open when sending diagnostics.
     file().writeAsStringSync('{"studiesPaneCollapsed": "yes please"}');
-    expect(await WindowChrome.studiesPaneCollapsed(), isFalse);
+    expect(await WindowChrome.sidebarCollapsed(), isFalse);
   });
 
   test('a corrupt file loses nothing but the file', () async {
     file().writeAsStringSync('{not json at all');
-    expect(await WindowChrome.studiesPaneCollapsed(), isFalse);
+    expect(await WindowChrome.sidebarCollapsed(), isFalse);
 
     // And writing over it recovers, rather than failing forever.
-    await WindowChrome.setStudiesPaneCollapsed(true);
-    expect(await WindowChrome.studiesPaneCollapsed(), isTrue);
+    await WindowChrome.setSidebarCollapsed(true);
+    expect(await WindowChrome.sidebarCollapsed(), isTrue);
   });
 
   /// None of the callers waits for its change, so two can be asked for at once
@@ -109,7 +109,7 @@ void main() {
       final asked = [
         geometry.save(),
         WindowChrome.setScale(0.9),
-        WindowChrome.setStudiesPaneCollapsed(true),
+        WindowChrome.setSidebarCollapsed(true),
       ];
       await WindowGeometry.written;
 
@@ -125,7 +125,7 @@ void main() {
       final first = WindowChrome.setScale(0.9);
       final waiting = geometry.save();
       await first;
-      await WindowChrome.setStudiesPaneCollapsed(true);
+      await WindowChrome.setSidebarCollapsed(true);
       await waiting;
 
       final json = onDisk();
@@ -135,8 +135,8 @@ void main() {
     });
 
     test('are read back by whoever asks after them', () async {
-      final asked = WindowChrome.setStudiesPaneCollapsed(true);
-      expect(await WindowChrome.studiesPaneCollapsed(), isTrue);
+      final asked = WindowChrome.setSidebarCollapsed(true);
+      expect(await WindowChrome.sidebarCollapsed(), isTrue);
       await asked;
     });
 
@@ -144,7 +144,7 @@ void main() {
       final failing = WindowGeometry.saveMeasured(
         () async => throw StateError('no window'),
       );
-      await WindowChrome.setStudiesPaneCollapsed(true);
+      await WindowChrome.setSidebarCollapsed(true);
 
       expect(onDisk()['studiesPaneCollapsed'], isTrue);
       await failing;
@@ -153,12 +153,12 @@ void main() {
     test('a pane toggled before the file was read stays put', () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      expect(container.read(studiesPaneCollapsedProvider), isFalse);
-      container.read(studiesPaneCollapsedProvider.notifier).toggle();
+      expect(container.read(sidebarCollapsedProvider), isFalse);
+      container.read(sidebarCollapsedProvider.notifier).toggle();
       await WindowGeometry.written;
       await pumpEventQueue();
 
-      expect(container.read(studiesPaneCollapsedProvider), isTrue);
+      expect(container.read(sidebarCollapsedProvider), isTrue);
       expect(onDisk()['studiesPaneCollapsed'], isTrue);
     });
 
@@ -166,11 +166,11 @@ void main() {
       file().writeAsStringSync('{"studiesPaneCollapsed": true}');
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      expect(container.read(studiesPaneCollapsedProvider), isFalse);
+      expect(container.read(sidebarCollapsedProvider), isFalse);
       await WindowGeometry.written;
       await pumpEventQueue();
 
-      expect(container.read(studiesPaneCollapsedProvider), isTrue);
+      expect(container.read(sidebarCollapsedProvider), isTrue);
     });
   });
 
@@ -239,7 +239,7 @@ void main() {
     test('does not drop the keys beside it', () async {
       launchedOn(laptop);
       await geometry.save();
-      await WindowChrome.setStudiesPaneCollapsed(true);
+      await WindowChrome.setSidebarCollapsed(true);
       await WindowChrome.setScale(0.9);
 
       final json = onDisk();

@@ -12,7 +12,27 @@ class AppLocalizationsEs extends AppLocalizations {
   String get appTitle => 'FlowMap';
 
   @override
-  String get navProjects => 'Proyectos';
+  String get navAllProjects => 'Todos los proyectos';
+
+  @override
+  String get navStudies => 'Estudios';
+
+  @override
+  String get navResults => 'Resultados';
+
+  @override
+  String navResultsOnTime(String percent) {
+    return '$percent a tiempo';
+  }
+
+  @override
+  String get navCompare => 'Comparar';
+
+  @override
+  String get sidebarCollapse => 'Contraer la barra lateral';
+
+  @override
+  String get sidebarExpand => 'Expandir la barra lateral';
 
   @override
   String get navTemplates => 'Plantillas de estudio';
@@ -117,6 +137,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get projectSettings => 'Ajustes del proyecto';
+
+  @override
+  String get projectMenu => 'Menú del proyecto';
+
+  @override
+  String get projectCalendarExceptions => 'Excepciones de calendario';
 
   @override
   String get projectSettingsIdentity => 'Identidad';
@@ -459,10 +485,12 @@ class AppLocalizationsEs extends AppLocalizations {
       'Su flujo y sus anotaciones se van con él. Esto no se puede deshacer.';
 
   @override
-  String get studiesCollapse => 'Ocultar la lista de estudios';
+  String studyActions(String name) {
+    return 'Acciones de $name';
+  }
 
   @override
-  String get studiesExpand => 'Mostrar la lista de estudios';
+  String get studyInRun => 'Incluido en la simulación';
 
   @override
   String get studyTabSettings => 'Ajustes del estudio';
@@ -1311,9 +1339,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get simFilterClear => 'Quitar Filtros';
 
   @override
-  String get simWorkspace => 'Simulación';
-
-  @override
   String get simWorkcentersWholeRun =>
       'Utilización y Bloqueado describen la corrida completa — la corrida no guarda lo que haría falta para acotar el tiempo abierto. Las demás columnas siguen el filtro.';
 
@@ -1440,9 +1465,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get simEmptySlots => 'Ranuras de lanzamiento vacías';
-
-  @override
-  String get workspaceModeCompare => 'Comparar';
 
   @override
   String get compareStudiesDifference => 'Diferencias entre estudios';
@@ -1620,7 +1642,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Se borra la ejecución y todo lo que registró. Los estudios con los que se hizo no se tocan.';
 
   @override
-  String get simGanttView => 'Gantt de producción';
+  String get simGanttView => 'Gantt';
 
   @override
   String get simGanttEmpty =>
@@ -1993,10 +2015,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get workspaceModeStudy => 'Estudio';
-
-  @override
-  String get simTabOverview => 'Resumen de simulación';
+  String get simTabOverview => 'Resumen';
 
   @override
   String get simTabPlan => 'Plan de producción';
@@ -2320,6 +2339,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get navAbout => 'Acerca de';
+
+  @override
+  String get settingsAboutHelp =>
+      'La versión, la guía de uso y dónde están los archivos';
 
   @override
   String get aboutBuild => 'Versión';

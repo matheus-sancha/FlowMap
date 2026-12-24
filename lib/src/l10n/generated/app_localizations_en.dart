@@ -12,10 +12,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'FlowMap';
 
   @override
-  String get navProjects => 'Projects';
+  String get navAllProjects => 'All projects';
 
   @override
-  String get navTemplates => 'Study Templates';
+  String get navStudies => 'Studies';
+
+  @override
+  String get navResults => 'Results';
+
+  @override
+  String navResultsOnTime(String percent) {
+    return '$percent on time';
+  }
+
+  @override
+  String get navCompare => 'Compare';
+
+  @override
+  String get sidebarCollapse => 'Collapse the sidebar';
+
+  @override
+  String get sidebarExpand => 'Expand the sidebar';
+
+  @override
+  String get navTemplates => 'Study templates';
 
   @override
   String get navResources => 'Resources';
@@ -117,6 +137,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get projectSettings => 'Project settings';
+
+  @override
+  String get projectMenu => 'Project menu';
+
+  @override
+  String get projectCalendarExceptions => 'Calendar exceptions';
 
   @override
   String get projectSettingsIdentity => 'Identity';
@@ -454,13 +480,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Its flow and annotations go with it. This cannot be undone.';
 
   @override
-  String get studiesCollapse => 'Hide the studies list';
+  String studyActions(String name) {
+    return 'Actions for $name';
+  }
 
   @override
-  String get studiesExpand => 'Show the studies list';
+  String get studyInRun => 'Included in the simulation';
 
   @override
-  String get studyTabSettings => 'Study Settings';
+  String get studyTabSettings => 'Study settings';
 
   @override
   String get studyTabTakt => 'Flow Takt';
@@ -1296,9 +1324,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get simFilterClear => 'Clear Filters';
 
   @override
-  String get simWorkspace => 'Simulation';
-
-  @override
   String get simWorkcentersWholeRun =>
       'Utilization and Blocked describe the whole run — the run does not store what a narrowed open time would need. The other columns follow the filter.';
 
@@ -1424,9 +1449,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get simEmptySlots => 'Empty release slots';
-
-  @override
-  String get workspaceModeCompare => 'Compare';
 
   @override
   String get compareStudiesDifference => 'Studies Difference';
@@ -1603,7 +1625,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The run and everything it recorded go. The studies it was made from are untouched.';
 
   @override
-  String get simGanttView => 'Production Gantt';
+  String get simGanttView => 'Gantt';
 
   @override
   String get simGanttEmpty =>
@@ -1944,7 +1966,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'An order with at least this much slack is drawn green.';
 
   @override
-  String get floatMatrixTitle => 'Delivery Float';
+  String get floatMatrixTitle => 'Delivery float';
 
   @override
   String get floatMatrixHelp =>
@@ -1973,13 +1995,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get workspaceModeStudy => 'Study';
+  String get simTabOverview => 'Overview';
 
   @override
-  String get simTabOverview => 'Simulation Overview';
-
-  @override
-  String get simTabPlan => 'Production Plan';
+  String get simTabPlan => 'Production plan';
 
   @override
   String get simPlanByStudy => 'By Study';
@@ -2298,6 +2317,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navAbout => 'About';
+
+  @override
+  String get settingsAboutHelp =>
+      'The build, the user guide, and where your files are';
 
   @override
   String get aboutBuild => 'Build';

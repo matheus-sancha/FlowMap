@@ -13,6 +13,7 @@ import 'package:flowmap/src/features/simulation/presentation/gantt_painter.dart'
 import 'package:flowmap/src/features/simulation/presentation/gantt_view.dart';
 import 'package:flowmap/src/features/projects/presentation/workspace_tabs.dart';
 import 'package:flowmap/src/features/simulation/presentation/occupation_view.dart';
+import 'package:flowmap/src/features/simulation/presentation/production_plan_tab.dart';
 import 'package:flowmap/src/features/simulation/presentation/run_filter_bar.dart';
 import 'package:flowmap/src/features/simulation/presentation/simulation_workspace.dart';
 import 'package:flowmap/src/features/studies/application/studies_providers.dart';
@@ -858,10 +859,9 @@ void main() {
       tab: SimulationTab.plan,
     );
 
-    // **The heading is the tab now** (#7): the plan was a titled section in a
-    // scrolling page and is a tab of its own, so what identifies it is the
-    // strip above rather than a line of text over the table.
-    expect(find.text('Production Plan'), findsOne);
+    // The plan has no heading of its own: its tab is that, and it is in the
+    // workspace's header (#116).
+    expect(find.byType(ProductionPlanTab), findsOne);
 
     // The Order column is the sequence position, 1-based — the same number the
     // demand grid's row header shows, not a works order number (§9.1).
@@ -961,7 +961,7 @@ void main() {
 
     List<String?> coloured() {
       final error = Theme.of(
-        tester.element(find.text('Production Plan')),
+        tester.element(find.byType(ProductionPlanTab)),
       ).colorScheme.error;
       return [
         for (final text in tester.widgetList<Text>(find.byType(Text)))
@@ -1055,10 +1055,9 @@ void main() {
     );
 
     // Still a plan — the six columns the run did record are all there.
-    // **The heading is the tab now** (#7): the plan was a titled section in a
-    // scrolling page and is a tab of its own, so what identifies it is the
-    // strip above rather than a line of text over the table.
-    expect(find.text('Production Plan'), findsOne);
+    // The plan has no heading of its own: its tab is that, and it is in the
+    // workspace's header (#116).
+    expect(find.byType(ProductionPlanTab), findsOne);
     expect(find.text('—'), findsWidgets);
     expect(find.text('Project C'), findsNothing);
   });
@@ -1093,38 +1092,8 @@ void main() {
     await mount(SimulationTab.overview);
     expect(find.text('On-time delivery: 75%'), findsOne);
     expect(find.text('Ranked by queue time'), findsOne);
-    // The five labels are the strip, and they are there whichever tab is up.
-    for (final label in const [
-      'Simulation Overview',
-      'Production Plan',
-      'Production Gantt',
-      'Occupation',
-      'Delivery Float',
-    ]) {
-      expect(find.text(label), findsOne, reason: 'the strip names every tab');
-    }
-
-    // **The definitions the captions used to paint are on the tab labels**
-    // (§12.7b): the `ⓘ` sits beside the name of the thing it explains, and a
-    // results tab has no other name. Four tabs carry one; Occupation does not,
-    // because its chart and grid say what they are.
-    //
-    // Asserted from the strip rather than from each body, because the strip is
-    // there whichever tab is up — which is also why moving them here means a
-    // reader can find any surface's definition without visiting it.
-    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    for (final message in [
-      l10n.simRankingsHelp,
-      l10n.simProductionPlanHelp,
-      l10n.simGanttGapHelp,
-      l10n.floatMatrixHelp,
-    ]) {
-      expect(
-        find.byWidgetPredicate((w) => w is Tooltip && w.message == message),
-        findsOne,
-        reason: 'the tab strip carries the surface definition',
-      );
-    }
+    // The five labels and the definitions beside them are in the workspace's
+    // header, and `shell_test.dart` holds those.
     expect(
       find.textContaining('A gap is a workcenter not running'),
       findsNothing,

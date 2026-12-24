@@ -8,7 +8,7 @@ import 'period_label.dart';
 
 /// The period every figure in a study is about (DESIGN.md §12.1).
 ///
-/// **One control, on the tab strip, rather than one per tab.** The Flow tab and
+/// **One control, in the header, rather than one per tab.** The Flow tab and
 /// the Summary each carried their own copy of this — the same four widgets over
 /// the same `viewedPeriodProvider`, so the state could not disagree, but the
 /// reader met a stepper that moved position when they switched tabs and had to

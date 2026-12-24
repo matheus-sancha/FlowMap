@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../common/app_language.dart';
 import '../../../common/app_theme_mode.dart';
@@ -236,6 +237,20 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // **About is a page of Settings** (§12.1). It is opened once a drop, to
+          // read a build out over the phone, which is not worth a line of the
+          // sidebar every day.
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              title: Text(l10n.navAbout),
+              subtitle: Text(l10n.settingsAboutHelp),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.go('/about'),
             ),
           ),
         ],

@@ -14,7 +14,7 @@ import 'period_label.dart';
 /// What the map is showing, and one way to get it out (DESIGN.md §12.1).
 ///
 /// **Two controls, from eight.** The period stepper and its granularity moved
-/// to the tab strip, where one control serves the whole workspace instead of a
+/// to the header, where one control serves the whole workspace instead of a
 /// copy per tab. What is left were never two choices: `Part` only exists under
 /// `FlowDataSource.singlePart`, so a source dropdown and a part dropdown were
 /// one decision split across two controls with a label in front of each. They

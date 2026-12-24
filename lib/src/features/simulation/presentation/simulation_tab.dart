@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../common/help_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../projects/presentation/workspace_tabs.dart';
 import '../application/run_filter.dart';
@@ -19,8 +17,8 @@ import 'run_report_pdf.dart';
 /// (#7).
 ///
 /// **The run header, the incomplete-run banner and the headline stay put**,
-/// because they describe *the run* rather than a view of it; the strip switches
-/// only the body beneath them. That is what lets the Gantt take the full body
+/// because they describe *the run* rather than a view of it; the tabs, in the
+/// workspace's header, switch only the body beneath them. That is what lets the Gantt take the full body
 /// height — it was a section below the production plan in the first draft, which
 /// would have needed a height cap, a second vertical scrollbar and a nested
 /// scroll to fit.
@@ -110,7 +108,7 @@ class RunResults extends StatelessWidget {
             ],
           ),
         ),
-        _ResultsTabBar(project: project, tab: tab),
+        const SizedBox(height: 8),
         Expanded(
           child: IndexedStack(
             index: tab.index,
@@ -125,88 +123,6 @@ class RunResults extends StatelessWidget {
               OccupationView(slice: slice, project: project),
               _FloatTab(slice: slice, project: project),
             ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The five tabs, each of them a location (#7).
-///
-/// Scrollable for the same reason the study strip is: five labels of this length
-/// do not fit a narrow window, and a tab falling off the end is a screen with no
-/// way to it.
-class _ResultsTabBar extends StatefulWidget {
-  const _ResultsTabBar({required this.project, required this.tab});
-
-  final Project project;
-  final SimulationTab tab;
-
-  @override
-  State<_ResultsTabBar> createState() => _ResultsTabBarState();
-}
-
-class _ResultsTabBarState extends State<_ResultsTabBar>
-    with SingleTickerProviderStateMixin {
-  /// Paints the indicator and nothing else — the location decides which tab is
-  /// showing, and `onTap` navigates. Driven *from* the route on every build.
-  late final TabController _tabs = TabController(
-    length: SimulationTab.values.length,
-    initialIndex: widget.tab.index,
-    vsync: this,
-  );
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    if (_tabs.index != widget.tab.index) _tabs.index = widget.tab.index;
-
-    return TabBar(
-      controller: _tabs,
-      isScrollable: true,
-      tabAlignment: TabAlignment.start,
-      // **`?study=` is carried across**, or moving between tabs would silently
-      // widen a reader's filter from one study to the whole run.
-      onTap: (index) {
-        final study = GoRouterState.of(context).uri.queryParameters['study'];
-        context.go(
-          '/projects/${widget.project.id}/simulation'
-          '/${SimulationTab.values[index].slug}'
-          '${study == null ? '' : '?study=$study'}',
-        );
-      },
-      // **Each tab carries its own definition, not a caption above the table**
-      // (§12.7b). A results tab has no heading widget — the strip *is* the
-      // heading — so the `ⓘ` hangs here, beside the name of the thing it
-      // explains. Occupation has none: its chart and grid say what they are.
-      tabs: [
-        // The destination is *Simulation results* and this tab is *Simulation
-        // Overview*, deliberately not the same words — so the way in and the
-        // first thing inside never read as one thing (#7).
-        Tab(
-          child: namedHelp(context, l10n.simTabOverview, l10n.simRankingsHelp),
-        ),
-        Tab(
-          child: namedHelp(
-            context,
-            l10n.simTabPlan,
-            l10n.simProductionPlanHelp,
-          ),
-        ),
-        Tab(child: namedHelp(context, l10n.simGanttView, l10n.simGanttGapHelp)),
-        Tab(text: l10n.occupationView),
-        Tab(
-          child: namedHelp(
-            context,
-            l10n.floatMatrixTitle,
-            l10n.floatMatrixHelp,
           ),
         ),
       ],

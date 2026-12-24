@@ -28,7 +28,7 @@ import 'window_geometry.dart';
 /// in the working database, and the lock goes stale on its own.
 ///
 /// **The window's own file is waited for as well**, for up to two seconds: its
-/// place, its scale and the studies pane are written as they change, by callers
+/// place, its scale and the sidebar are written as they change, by callers
 /// that do not wait, and an exit in the middle of a write leaves the file cut
 /// short and all three forgotten.
 class CloseGuard extends ConsumerStatefulWidget {

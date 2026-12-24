@@ -4,8 +4,21 @@
   "@appTitle": {
     "description": "Application name, shown in the window title and the About screen."
   },
-  "navProjects": "Projects",
-  "navTemplates": "Study Templates",
+  "navAllProjects": "All projects",
+  "navStudies": "Studies",
+  "navResults": "Results",
+  "navResultsOnTime": "{percent} on time",
+  "@navResultsOnTime": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "navCompare": "Compare",
+  "sidebarCollapse": "Collapse the sidebar",
+  "sidebarExpand": "Expand the sidebar",
+  "navTemplates": "Study templates",
   "navResources": "Resources",
   "navSettings": "Settings",
   "actionEdit": "Edit",
@@ -39,6 +52,8 @@
   "studyTabCapacity": "Capacity",
   "exceptionsScope": "Applies to the whole project — every study in it.",
   "projectSettings": "Project settings",
+  "projectMenu": "Project menu",
+  "projectCalendarExceptions": "Calendar exceptions",
   "projectSettingsIdentity": "Identity",
   "projectPatternHelp": "The shift pattern every workcenter in this project reads its open hours from. Changing it re-times every workcenter, and every figure derived from one.",
   "calendarExceptions": "Exceptions",
@@ -178,9 +193,16 @@
   "studyNeedsLine": "This plant has no production lines yet.",
   "studyLineHelp": "A study belongs to one line. Several studies of the same line are scenarios; only one can be selected for a simulation.",
   "studyDeleteBody": "Its flow and annotations go with it. This cannot be undone.",
-  "studiesCollapse": "Hide the studies list",
-  "studiesExpand": "Show the studies list",
-  "studyTabSettings": "Study Settings",
+  "studyActions": "Actions for {name}",
+  "@studyActions": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "studyInRun": "Included in the simulation",
+  "studyTabSettings": "Study settings",
   "studyTabTakt": "Flow Takt",
   "studySettingsIdentity": "Identity",
   "studySettingsInRuns": "Simulation settings",
@@ -672,7 +694,6 @@
     }
   },
   "simFilterClear": "Clear Filters",
-  "simWorkspace": "Simulation",
   "simWorkcentersWholeRun": "Utilization and Blocked describe the whole run — the run does not store what a narrowed open time would need. The other columns follow the filter.",
   "simulationRun": "Simulate",
   "simulationRunning": "Running…",
@@ -740,7 +761,6 @@
   "simLeadTimeEfficiency": "Lead-time efficiency",
   "simLeadTimeEfficiencyHelp": "Theoretical ÷ actual. Above 100% the flow queued less than the standard expects; below 100% it queued more. Warm-up orders — those released before their line's first delivery, when the flow was still empty — are left out.",
   "simEmptySlots": "Empty release slots",
-  "workspaceModeCompare": "Compare",
   "compareStudiesDifference": "Studies Difference",
   "compareOccupation": "Occupation",
   "compareLine": "Cell and line",
@@ -840,7 +860,7 @@
     }
   },
   "simRunDeleteBody": "The run and everything it recorded go. The studies it was made from are untouched.",
-  "simGanttView": "Production Gantt",
+  "simGanttView": "Gantt",
   "simGanttEmpty": "This run recorded no steps, so there is nothing to draw.",
   "simGanttGapHelp": "A bar is the workcenter committed to that order, closed hours included. A gap is a workcenter not running: closed, or starved. How much of it was open at all is in the Queue table.",
   "simGanttOrder": "Order {number}",
@@ -1082,7 +1102,7 @@
   "projectFloatGreen": "Green at or above (days)",
   "projectFloatRedHelp": "An order with this much slack or less is drawn red. 0 is an order delivered on its need date, which is on time with none left; below 0 is late.",
   "projectFloatGreenHelp": "An order with at least this much slack is drawn green.",
-  "floatMatrixTitle": "Delivery Float",
+  "floatMatrixTitle": "Delivery float",
   "floatMatrixHelp": "Columns are the month of the order's need date, rows its rank in that month by need date. Cells are slack in days: 0 is delivered on the need date, positive is early, negative is late.",
   "floatMatrixUndelivered": "Never delivered",
   "floatMatrixEmpty": "No orders in this slice have a need date to place.",
@@ -1113,9 +1133,8 @@
       }
     }
   },
-  "workspaceModeStudy": "Study",
-  "simTabOverview": "Simulation Overview",
-  "simTabPlan": "Production Plan",
+  "simTabOverview": "Overview",
+  "simTabPlan": "Production plan",
   "simPlanByStudy": "By Study",
   "simPlanCombined": "Combined",
   "simPlanStudy": "Study",
@@ -1320,6 +1339,7 @@
   },
   "navScaleTooltip": "Interface scale",
   "navAbout": "About",
+  "settingsAboutHelp": "The build, the user guide, and where your files are",
   "aboutBuild": "Build",
   "aboutCopy": "Copy",
   "aboutUnstamped": "This build was packaged without a version label, so exports from it cannot be traced back to a release.",

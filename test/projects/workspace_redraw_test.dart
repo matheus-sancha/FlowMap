@@ -1,5 +1,7 @@
 import 'package:flowmap/src/data/database/database.dart';
-import 'package:flowmap/src/features/documents/presentation/document_menu.dart';
+import 'package:flowmap/src/app/sidebar.dart';
+import 'package:flowmap/src/features/documents/application/documents_providers.dart';
+import 'package:flowmap/src/features/documents/presentation/project_menu.dart';
 import 'package:flowmap/src/features/projects/application/projects_providers.dart';
 import 'package:flowmap/src/features/projects/presentation/project_workspace_screen.dart';
 import 'package:flowmap/src/features/resources/application/resources_providers.dart';
@@ -10,6 +12,8 @@ import 'package:flowmap/src/l10n/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../app/shell_app.dart';
 
 /// What leaves the workspace standing (DESIGN.md §16.25): the run assembled
 /// again, and the project read again.
@@ -23,11 +27,15 @@ void main() {
 
   /// The workspace of a project that is never read a second time: once [loads]
   /// moves, it is loading for good.
+  ///
+  /// The sidebar stands beside it, as in the app: its menu is what reads the
+  /// project again.
   Future<ProviderContainer> pumpWorkspace(WidgetTester tester) async {
     final now = DateTime(2026, 8);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          openDocumentProvider.overrideWith(() => ShellDocument(ShellSession('project-1'))),
           projectProvider('project-1').overrideWith(
             (ref) => ref.watch(loads) > 0
                 ? const Stream.empty()
@@ -59,10 +67,18 @@ void main() {
             'project-1',
           ).overrideWith((ref) => ref.watch(assembled)),
         ],
-        child: const MaterialApp(
+        child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: ProjectWorkspaceScreen(projectId: 'project-1'),
+          home: Row(
+            children: [
+              Sidebar(
+                location: Uri(path: '/projects/project-1'),
+                onOpen: (_) {},
+              ),
+              const Expanded(child: ProjectWorkspaceScreen(projectId: 'project-1')),
+            ],
+          ),
         ),
       ),
     );
@@ -108,12 +124,17 @@ void main() {
     tester,
   ) async {
     final container = await pumpWorkspace(tester);
-    final menu = tester.element(find.byType(DocumentMenu));
+    final menu = tester.element(find.byType(ProjectMenu));
 
     container.read(loads.notifier).another();
     await tester.pump();
 
     expect(container.read(projectProvider('project-1')).isLoading, isTrue);
+    expect(menu.mounted, isTrue);
+
+    // Nothing is open at all for a moment while a copy is saved and opened.
+    await container.read(openDocumentProvider.notifier).close();
+    await tester.pump();
     expect(menu.mounted, isTrue);
   });
 }

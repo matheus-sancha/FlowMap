@@ -63,6 +63,24 @@ final projectRunsProvider = StreamProvider.family<List<RunListing>, String>(
       ref.watch(simulationRunsRepositoryProvider).watchRuns(projectId),
 );
 
+/// How much of the project's **last** run was on time, or null when none is
+/// stored (§12.1).
+///
+/// The last one made rather than the one being looked at: an earlier run opened
+/// from the runs menu does not change what the project's latest answer is.
+final lastRunOnTimeProvider = FutureProvider.family<double?, String>((
+  ref,
+  projectId,
+) async {
+  final newest = ref.watch(
+    projectRunsProvider(
+      projectId,
+    ).select((runs) => runs.value?.firstOrNull?.run.id),
+  );
+  if (newest == null) return null;
+  return ref.watch(simulationRunsRepositoryProvider).onTimeDelivery(newest);
+});
+
 /// The assembled run, rebuilt whenever anything it reads changes (§11).
 ///
 /// This is the readiness panel's source: it carries the problems as well as

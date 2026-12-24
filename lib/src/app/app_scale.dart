@@ -36,8 +36,8 @@ import 'package:flutter/widgets.dart';
 /// Delivery Float cell overflowed, and Capacity, Demand, the Plan and the Gantt
 /// clipped part numbers and dates **with no error at all**. #52 proved every
 /// screen holds across [steps] because they keep every proportion; so bigger
-/// text in FlowMap is 125 % or 150 % from the control at the foot of the rail,
-/// which is always visible. *Rejected: honouring it outside the canvas* and
+/// text in FlowMap is 125 % or 150 % from the control at the foot of the
+/// sidebar, which is always visible. *Rejected: honouring it outside the canvas* and
 /// rebuilding the boxes to grow — it leaves the silent clipping, which only an
 /// eye can find; *and clamping it*, which is the same breakage by fewer pixels.
 /// The canvas has a second reason to refuse it: its PDF is drawn with none.

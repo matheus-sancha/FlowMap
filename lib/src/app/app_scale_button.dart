@@ -6,21 +6,19 @@ import '../l10n/generated/app_localizations.dart';
 import 'app_scale.dart';
 import 'app_scale_setting.dart';
 
-/// The one control for the app-wide scale (#51), at the foot of the rail.
+/// The one control for the app-wide scale (#51), at the foot of the sidebar.
 ///
-/// **Under the rail because the scale belongs to the window, not to a screen.**
+/// **In the sidebar because the scale belongs to the window, not to a screen.**
 /// That is #37's argument for putting `SaveIndicator` here, and it applies
-/// unchanged: the rail is the only chrome present on every screen, so this is
-/// reachable from Projects and Settings as well as from a study. It also keeps
-/// it off the bottom-right corner, where the VSM canvas's own zoom card already
-/// lives — two zoom controls stacked in one corner is how someone comes to zoom
-/// the wrong thing.
+/// unchanged: the sidebar is the only chrome present on every screen, so this is
+/// reachable from All projects and Settings as well as from a study. It also
+/// keeps it off the bottom-right corner, where the VSM canvas's own zoom card
+/// already lives — two zoom controls stacked in one corner is how someone comes
+/// to zoom the wrong thing.
 ///
-/// **The percentage alone, with no icon.** The rail already carries six
-/// destinations and a save line; a glyph beside the number would be decoration.
-/// The cost is that it sits under a timestamp and is the only bare figure in
-/// the chrome, which the tooltip answers on hover rather than a permanent icon
-/// answering it for everyone forever.
+/// **The percentage alone, with no icon.** It sits beside the save line and is
+/// the only bare figure at the foot, which the tooltip answers on hover rather
+/// than a permanent icon answering it for everyone forever.
 ///
 /// **Always visible, including at 100 %.** §12 says a permanently dead control
 /// is worse than an absent one, and this resolves the other way for the reason
@@ -33,9 +31,12 @@ import 'app_scale_setting.dart';
 ///
 /// *Its layout does not change with the scale.* Everything scales uniformly, so
 /// in the tree this is always the same number of logical pixels inside the same
-/// rail; only its physical size moves, which is what #49's walk judged.
+/// sidebar; only its physical size moves, which is what #49's walk judged.
 class AppScaleButton extends ConsumerWidget {
-  const AppScaleButton({super.key});
+  const AppScaleButton({super.key, this.compact = false});
+
+  /// Without the room either side, for a collapsed sidebar.
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -71,19 +72,21 @@ class AppScaleButton extends ConsumerWidget {
       builder: (context, controller, _) => Tooltip(
         message: l10n.navScaleTooltip,
         child: TextButton(
-          // Sized and padded to match `SaveIndicator`'s `_Line` above it, so
-          // the foot of the rail reads as two rows of one thing rather than a
-          // label and a button.
+          // Sized and padded to match `SaveIndicator`'s `_Line` beside it, so
+          // the two read as one row rather than as a label and a button.
           style: TextButton.styleFrom(
             minimumSize: Size.zero,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 0 : 12,
+              vertical: 8,
+            ),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             foregroundColor: muted,
             textStyle: theme.textTheme.labelSmall,
           ),
           onPressed: () =>
               controller.isOpen ? controller.close() : controller.open(),
-          child: Text(percent.format(scale)),
+          child: Text(percent.format(scale), softWrap: false),
         ),
       ),
     );

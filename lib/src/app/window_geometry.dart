@@ -164,9 +164,10 @@ class WindowGeometry {
   }
 
   /// **Merges rather than overwrites** (#18). This file gained a second writer
-  /// when the studies pane's collapse moved into it, and a plain write here on
-  /// the next window move would have silently dropped it — a fault that would
-  /// only ever show up as *"it forgot again, sometimes"*.
+  /// when the studies pane's collapse moved into it (the sidebar's, since #116),
+  /// and a plain write here on the next window move would have silently dropped
+  /// it — a fault that would only ever show up as *"it forgot again,
+  /// sometimes"*.
   Future<void> save() => saveMeasured(() async => this);
 
   /// [save] for what [measure] finds when its turn comes, unless that is null.
@@ -440,7 +441,7 @@ class WindowGeometry {
 /// reason (#18).
 ///
 /// `window.json` exists because window chrome is not domain state and would
-/// otherwise cost a schema migration for every field. A collapsed studies pane
+/// otherwise cost a schema migration for every field. A collapsed sidebar
 /// is exactly that: a layout choice, made once, that a reader expects to still
 /// hold tomorrow — the same expectation `maximized` next door already meets.
 ///
@@ -448,26 +449,28 @@ class WindowGeometry {
 /// own the file without either dropping the other's key.
 ///
 /// Failure is always *not collapsed*: a missing, corrupt or unreadable file
-/// opens the workspace with its study list showing, which is the state a reader
-/// can act on. Hiding the list because a json file could not be parsed would be
-/// the app losing a pane for a reason nobody can see.
+/// opens the app with the whole sidebar showing, which is the state a reader can
+/// act on. Hiding its names because a json file could not be parsed would be the
+/// app losing them for a reason nobody can see.
 abstract final class WindowChrome {
-  static const _paneKey = 'studiesPaneCollapsed';
+  /// **The key of the studies pane, which the sidebar replaced** (§12.1). Kept,
+  /// so that a reader who had put that pane away finds the sidebar put away too.
+  static const _sidebarKey = 'studiesPaneCollapsed';
   static const _scalesKey = 'scales';
 
   /// Where the single machine-wide scale lived before #56.
   static const _legacyScaleKey = 'scale';
 
-  static Future<bool> studiesPaneCollapsed() => WindowGeometry._inTurn(
-    () async => (await WindowGeometry._readAll())[_paneKey] == true,
+  static Future<bool> sidebarCollapsed() => WindowGeometry._inTurn(
+    () async => (await WindowGeometry._readAll())[_sidebarKey] == true,
   );
 
-  static Future<void> setStudiesPaneCollapsed(bool collapsed) =>
+  static Future<void> setSidebarCollapsed(bool collapsed) =>
       WindowGeometry._inTurn(() async {
         try {
-          await WindowGeometry._writeMerged({_paneKey: collapsed});
+          await WindowGeometry._writeMerged({_sidebarKey: collapsed});
         } catch (error, stack) {
-          Diag.error('window.pane', error, stack);
+          Diag.error('window.sidebar', error, stack);
         }
       });
 

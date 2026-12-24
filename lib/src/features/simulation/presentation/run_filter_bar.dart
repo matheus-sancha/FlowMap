@@ -200,7 +200,7 @@ class RunFilterBar extends StatelessWidget {
           const SizedBox(width: 12),
           // **Which run is being read**, beside the filters that narrow it.
           //
-          // Simulate itself is not here: the app bar's button is the one
+          // Simulate itself is not here: the header's button is the one
           // trigger now, and two buttons for one action about 200 px apart is
           // what the field reported on opening this screen (§12.1).
           RunsMenu(projectId: project.id),

@@ -3166,10 +3166,57 @@ warning rather than as everything being past it.
 
 ### 12.1 Shell
 
-A persistent left rail: Projects · Study Templates · Resources · Settings (· About/diagnostics).
-Opening a project gives a workspace with a studies sidebar and, per study, tabs
-**Flow / Study Settings / Flow Takt / Workcenters / Demand / Summary / Simulation**. Resources uses a hierarchical tree (Plant → Cells → Lines → Workcenters, plus
-Pools and Shift Patterns). All routes deep-linkable via go_router.
+**One sidebar on every screen, and one header row over a project** (#116). Everything there is to go
+to is in the sidebar, 224 px wide, top to bottom:
+
+- the mark, the name and the control that collapses the sidebar;
+- the open project's name, which is a menu: *Project settings*, *Calendar exceptions*, *Save a copy…*,
+  *Close project*;
+- **Studies**, with *New study* beside the heading. A study's row carries a mark when a run takes it,
+  its line as a tooltip, and a menu with *Duplicate*, *Save as template* and *Delete*;
+- **Results**, with the last run's on-time delivery beside it, and **Compare**;
+- at the foot *All projects*, *Study templates*, *Resources*, *Settings*, then the save state and the
+  scale.
+
+With no project open the middle three are absent and *Resources* is disabled, because the plant is the
+document (#37).
+
+The header is 56 px: the path (project, then study or *Results*), the tabs of the place, the period
+where it governs what is on screen, and **Simulate, the one filled button**. A study's tabs are
+**Flow · Capacity · Demand · Summary · Study settings**, a run's **Overview · Production plan · Gantt ·
+Occupation · Delivery float**. When the three do not fit in one row the tabs take a second one; the
+path and Simulate never move. Resources uses a hierarchical tree (Plant → Cells → Lines → Workcenters,
+plus Pools and Shift Patterns). All routes deep-linkable via go_router.
+
+**Why it replaced the rail, the studies pane, the switch and the strip of tabs.** They were four
+pieces of navigation around one screen: a rail of places, then an app bar with the project's name,
+then a `Study | Simulation | Compare` switch, then a strip of tabs, with a pane of studies beside the
+last two. Each was argued for on its own below, and together they put two columns to the left of a
+map and three rows above it, so the reader chose *which kind of place* before choosing the place. Now
+a click in the sidebar is a place, and the header says what there is to see of it. At 1440 x 900 the
+map starts 57 px below the top of the window. **No location changed**: `router_walk_test.dart` opens
+every one and names its screen.
+
+- **Results opens the whole run**, because the figure beside it counts the whole run. The switch used
+  to arrive filtered to the study being left; the banner of a finished run still does, and the filter
+  bar is one click from either.
+- **Coming back from Resources, Settings or another place at the foot returns to the view that was
+  left**, Demand if it was Demand. Choosing a study from inside the project opens it on Flow, as
+  below.
+- **About is a page of Settings, and the scale stays at the sidebar's foot.** About is opened once a
+  drop, to say which build is running, and its location is still `/about`. The scale is a property of
+  the window and has to be reachable from the screen it made too small.
+- **Calendar exceptions is a section of Project settings**, scrolled into view. It is not a location of
+  its own, so there is nothing new in the URL.
+- **An icon alone always says what it is**, in a tooltip and to a screen reader. `shell_test.dart`
+  asks every control in the sidebar and the header.
+
+_Rejected: the rail kept, and the studies in a menu._ The studies are what a planner moves between all
+day, and a menu makes each move two clicks.
+
+The rest of this section is the record of how the pieces came to be. Where it says *rail*, *studies
+pane*, *app bar* or *mode*, this shell has taken their place, and what each argued for still holds
+unless a note says otherwise.
 
 **That last sentence was not true until v2.0's phase 3, and this is the record of it** (#7). The
 study's tabs were a `TabController` and the run's views a `setState` segmented button, so **six
@@ -3206,7 +3253,9 @@ rather than the location, because the location was the one thing that looked rig
 sidebar's study link is left pointing at the bare location: it lands on Flow, which is the reset
 `_StudyTabs.didUpdateWidget` used to arrange by hand.
 
-**Two modes of one project, not two places.** A `Study | Simulation` switch sits above whichever
+**Two modes of one project, not two places.** *Superseded by #116: Results and Compare are lines of
+the sidebar, and the header shows the tabs of one place at a time, so the two strips still never meet.*
+A `Study | Simulation` switch sits above whichever
 strip is showing, so the study strip and the results strip can never both claim to be *"the tabs"* —
 the fault a flat nine-tab strip had when it was driven and rejected. Flow stays a study tab: the map
 is what you edit, the Gantt is what you read. *Rejected: "Define vs Read", moving Flow beside the
@@ -3244,13 +3293,12 @@ menu and in Compare alike. It was the date, the dispatch rule and the takt, so e
 `FIFO — by arrival`: a caption naming nothing anyone had chosen, missing the one fact that tells runs
 apart at a glance.
 
-**The results are five tabs**: Simulation Overview, Production Plan, Production Gantt, Occupation,
-Delivery Float. The destination is *Simulation results* and its first tab is *Simulation Overview*,
-deliberately not the same words, so the way in and the first thing inside never read as one thing.
-The run header, the incomplete-run banner and the headline stay above the strip, because they
-describe *the run* rather than a view of it.
+**The results are five tabs**: Overview, Production plan, Gantt, Occupation, Delivery float. The
+destination is *Results* and its first tab is *Overview*, deliberately not the same words, so the way
+in and the first thing inside never read as one thing. The run header, the incomplete-run banner and
+the headline are above every one of them, because they describe *the run* rather than a view of it.
 
-**Readiness is a strip under the app bar**, whenever any study cannot run, naming each study and its
+**Readiness is a strip under the header**, whenever any study cannot run, naming each study and its
 first problem. It replaces `_RunSettingsButton` — a badge over a panel, two clicks from the disabled
 button it explained. *Rejected: putting it in Simulation mode above the run*, which reads well and
 puts the reason a button is disabled one click from the button, the exact fault this section
@@ -3303,21 +3351,18 @@ in release and correct in debug. `workcenterIconGlyph` is an exhaustive switch o
 which the compiler does see, and which cannot gain a member without gaining a glyph. Naming a type
 guesses its icon until the user picks one by hand.
 
-**The studies sidebar collapses.** A property of the window rather than of the project, so it is
-held in the screen's state and does not follow the user to another machine. Its toggle follows the
-project name in the app bar — still on the left half, so the argument stands that a control across
-the window from what it moves reads as belonging to whatever is under it.
+**The sidebar collapses** to 56 px of icons, each with its name in a tooltip; the studies become a menu
+behind one of them, and the save state and the scale stay in sight. A property of the window rather
+than of the project, so it is kept with the window (§12.9) and does not follow the user to another
+machine.
 
-**Simulate is on the project's app bar, not on the Simulation tab.** A run spans studies and belongs
-to the project (§7.7), so it should not require being on one of six tabs to start.
+**Simulate is in the project's header, not on a view of the run.** A run spans studies and belongs to
+the project (§7.7), so it should not require being on one of ten tabs to start.
 
 - **Pressing it never moves the reader.** A run takes a second or two on a background isolate
   (§7.1); being thrown out of a half-typed sequence cell to watch it is worse than not seeing the
-  result the instant it exists. The spinner stays on the button, and a **banner above the tabs**
-  reports the headline with one action that brings you to the rest and a close button. The tab
-  controller therefore belongs to the workspace rather than to the tab strip — a controller one
-  level below the button that needs it cannot be reached without threading a callback down and an
-  index back up.
+  result the instant it exists. The spinner stays on the button, and a **banner under the header**
+  reports the headline with one action that brings you to the rest and a close button.
 
   **A banner, not a snackbar, and it stays until it is dismissed.** It was a plain `SnackBar` on
   Flutter's four-second default, which is not long enough to read a figure you asked for and is
@@ -3336,8 +3381,8 @@ to the project (§7.7), so it should not require being on one of six tabs to sta
 - **The Simulation tab keeps the rest** — the rule to dispatch by, the runs already made, the
   readiness panel and the results. Only the trigger moved.
 
-**The project's whole run is a destination in the studies sidebar**, under New study, and selecting
-it replaces the tabs. A run spans studies (§7.7), so it sits beside them rather than inside one; a
+**The project's whole run is a destination in the sidebar**, *Results*, under the studies, and
+selecting it replaces the tabs. A run spans studies (§7.7), so it sits beside them rather than inside one; a
 route rather than an overlay, because a filtered view and a run's history are both things worth
 sending someone a link to, and because the window should reopen where it was left.
 
@@ -3348,10 +3393,9 @@ that is never blank — so an order the run never completed still appears in its
 abort case is exactly what a planner filters to find. Filtering by delivery would drop those and make
 every filtered view optimistic.
 
-**Simulate is in both places.** The workspace carries a Run button, and the project app bar keeps
-its own: §12.1's rule is that starting a run must not require navigating somewhere first, which is
-the complaint that put the button on the app bar to begin with. Two entry points, one action, one
-disabled reason.
+**Simulate is once, in the header.** The run's own view carried a second one until two buttons for one
+action, 200 px apart, was what the field reported on opening it. The rule stands that starting a run
+must not require navigating somewhere first, and the header is on every view of the project.
 
 **A study's Simulation tab is its slice of the project's run, never a run of the study alone.**
 §7.7 builds one resource model of the plant so that line A's orders genuinely delay line B's; a solo
@@ -3960,6 +4004,11 @@ it was."* `_sidebarCollapsed` was a plain `bool` on `_ProjectWorkspaceScreenStat
 mode is a `go_router` navigation to a *different route* — so the screen was rebuilt and the flag went
 with it. **The last piece of in-memory UI state phase 3 did not convert** (§12.1).
 
+**It is the sidebar's collapse since #116.** The studies pane and the modes are gone (§12.1), and the one
+sidebar is on every screen, so its collapse is asked of all of them. It is the same choice of the same
+reader, so it keeps the pane's key in the file, `studiesPaneCollapsed`: whoever had put the pane away
+finds the sidebar put away. The paragraph below is the record of the pane.
+
 **The pane is Study-mode chrome.** Before deciding where the collapse lives, the question underneath
 it: in Simulation mode the pane was a study picker whose taps navigated *out* of Simulation mode,
 duplicating a job the results filter bar already does with a multi-select. It is not shown there —
@@ -3977,7 +4026,7 @@ fault reportable only as *"it forgets, sometimes"*.
 
 **One change at a time** (#78). Merging is a read and then a write, and nobody waits for either, so
 two changes asked for together each read the file before the other had written it, and the last one
-put back a file without the first. They queue now, and the studies pane's read waits its turn too, so
+put back a file without the first. They queue now, and the sidebar's read waits its turn too, so
 it never finds a file half written. The window's place and the scale are read once, in `main`
 before the app is drawn, and don't queue.
 
@@ -3986,8 +4035,8 @@ flag next door does not reset every morning and neither should this.
 _Rejected: `?pane=collapsed` in the location._ §12.1 reserves the URL for `?study=` — the one filter
 you navigate *from* — and §12.8 re-affirmed that a view setting stays out of it.
 
-**Failure is always *not collapsed*.** A missing, corrupt or hand-edited file opens the workspace
-with its study list showing. Hiding a pane because some json could not be parsed would be the app
+**Failure is always *not collapsed*.** A missing, corrupt or hand-edited file opens the app with the
+whole sidebar showing. Hiding it because some json could not be parsed would be the app
 losing a control for a reason nobody on screen can see.
 
 #### The window opens where the caption can be reached — as built (field report, 2026-09-14)
@@ -4033,6 +4082,10 @@ needs, not about what the screen has, and it belongs to §12.2 rather than to a 
 machine the suite runs on is not the machine that had the bug.
 
 #### The study a mode switch comes back to
+
+*The switch is gone (#116), and the rule it settled is what the sidebar marks as the open study:
+`selectedStudy` still takes both ids. It is no longer `@visibleForTesting`, because the sidebar calls
+it.*
 
 **A second defect, unreported, found under the first.** Two ids reach this screen and only one is a
 path parameter: Study mode carries the study in the path, Simulation mode in `?study=`. `selected`

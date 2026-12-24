@@ -5,7 +5,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../simulation/application/sim_assembly.dart';
 import '../../simulation/presentation/simulation_tab.dart';
 
-/// §11's readiness as a strip under the app bar, whenever any study cannot run
+/// §11's readiness as a strip under the header, whenever any study cannot run
 /// (#7) or runs otherwise than it says (#55).
 ///
 /// **It replaces `_RunSettingsButton`**, the tune icon with a badge whose panel
