@@ -12,7 +12,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../studies/application/studies_providers.dart';
 import '../application/run_comparison.dart';
 import '../application/simulation_providers.dart';
-import '../data/simulation_runs_repository.dart';
+import '../data/stored_run.dart';
 
 /// One stored run, loaded whole — the two halves of a comparison.
 final storedRunProvider = FutureProvider.autoDispose.family<StoredRun?, String>(

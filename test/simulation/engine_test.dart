@@ -3,6 +3,7 @@ import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dar
 import 'package:flowmap/src/features/calendar/application/working_calendar.dart';
 import 'package:flowmap/src/features/schedules/application/workcenter_schedule.dart';
 import 'package:flowmap/src/features/simulation/application/engine.dart';
+import 'package:flowmap/src/features/simulation/application/run_plan.dart';
 import 'package:flowmap/src/features/simulation/application/sim_model.dart';
 import 'package:flowmap/src/features/simulation/application/sim_result.dart';
 import 'package:flutter_test/flutter_test.dart';

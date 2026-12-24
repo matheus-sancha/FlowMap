@@ -3,7 +3,7 @@
 /// Pure, so what the printed page *says* is a unit test; the page only sets it.
 library;
 
-import '../data/simulation_runs_repository.dart';
+import '../data/stored_run.dart';
 import 'run_metrics.dart';
 
 /// The orders that were not on time, worst first.

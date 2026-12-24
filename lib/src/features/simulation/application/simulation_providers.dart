@@ -15,6 +15,7 @@ import '../../schedules/application/schedules_providers.dart';
 import '../../studies/application/studies_providers.dart';
 import '../data/simulation_repository.dart';
 import '../data/simulation_runs_repository.dart';
+import '../data/stored_run.dart';
 import 'engine.dart';
 import 'sim_assembly.dart';
 import 'sim_model.dart';

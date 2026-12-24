@@ -2628,7 +2628,7 @@ order, which is the one thing §7.7 exists to model.
   where it turned out that a Gantt is read as a flow and a ranked chart makes an order's path
   zig-zag. The bottleneck is still ranked, in the Queue table, which is where a ranking belongs.
 
-#### Geometry, in `gantt_layout.dart`
+#### Geometry, in `gantt_chart_builder.dart` and `gantt_layout.dart`
 
 Pure, widget-free and under `application/`, in **two functions rather than one**: `buildGanttChart`
 resolves rows and bars in `DateTime` terms — the join, once per run — and `layoutGantt` turns that
@@ -2689,8 +2689,9 @@ selection, the floored count and the hit test; widget tests for the view; then i
 
 #### The view, in `gantt_view.dart`
 
-Its own view rather than a section of the results (§12.1), and **nothing in it decides a position**:
-it reads the layout, paints it, and hands the pointer straight back to `barAt`.
+Its own view rather than a section of the results (§12.1), and **nothing in it decides a position**,
+nor in the `gantt_*.dart` widgets and painter beside it: it reads the layout, paints it, and hands the
+pointer straight back to `barAt`.
 
 - **A real scroll view, not drag-to-pan.** §12.6's rule is that a wide thing must scroll *and say
   so*, and a bare drag re-creates the complaint that rule exists to answer — nothing on screen would
@@ -4232,7 +4233,7 @@ Occupation's header squeezes its grid at 150 % (#54). **Fixed without unpinning 
 fits**: below a pane height of 360 the controls stop being pinned and the pane scrolls as one, so they
 leave with the grid but stay directly over the rows they reorder, and the legend moved into the
 scroll beside the chart it keys, which it should always have been. Nothing else needed touching, which is the
-claim at the top of this section holding up: `simulation_tab.dart`'s `maxWidth < 1100` branch,
+claim at the top of this section holding up: `run_overview.dart`'s `maxWidth < 1100` branch,
 `result_table.dart`'s column widths and the Gantt's label width were never edited and never
 misbehaved, because none of them can tell anything changed. **Clipping is not breakage**: the
 results filter bar and both tab strips all run out of room at 150 % and all three scroll, because
@@ -4827,11 +4828,12 @@ interrupted run had already dropped — so the replay died before it could reach
 genuinely outstanding. One interrupted upgrade had locked the user out of their own data
 permanently, and no amount of restarting would help.
 
-**Every step now asks the database what it has rather than inferring it from `from`.** `_hasTable`,
-`_hasColumn`, `_ensureTable` and `_ensureColumn` make a step that has already run a no-op instead of
-an error. That also retires the `from >= 2` and `from >= 6` guards this replaces: those were the
-same lesson, learned one column at a time and re-derived by hand each time a column was added, and
-they could only ever express what a *complete* earlier upgrade would have left behind.
+**Every step now asks the database what it has rather than inferring it from `from`.** `hasTable`,
+`hasColumn`, `ensureTable` and `ensureColumn` make a step that has already run a no-op instead of
+an error. They are in `migrations/schema_questions.dart`, beside one file per step. That also retires
+the `from >= 2` and `from >= 6` guards this replaces: those were the same lesson, learned one column
+at a time and re-derived by hand each time a column was added, and they could only ever express what
+a *complete* earlier upgrade would have left behind.
 
 The fixture for this state is in the migration suite beside the version fixtures, because it is not
 a version — it is the shape an interrupted upgrade leaves, and it is the one that was actually on a
@@ -4916,7 +4918,7 @@ than a decision being re-litigated.
 - **No rebuild, and no hostage.** `simulation_run_orders` is never touched by a `TableMigration`,
   so §16.13's closing warning — every future column on `demand_orders` needs a constant in the v9
   step's `columnTransformer` — does not reach this table. `addColumn` through the idempotent
-  `_ensureColumn` is the whole step, so an upgrade interrupted here replays cleanly (§16.11).
+  `ensureColumn` is the whole step, so an upgrade interrupted here replays cleanly (§16.11).
 - **Two tests, one per link of the chain**, because §16.13's own experience was a column that
   existed and nothing wrote: the assembly test asserts a `DemandPart`'s description reaches
   `SimPart`, and the run-storage test asserts it survives `saveRun` → `loadRun` and comes back on
@@ -5002,10 +5004,10 @@ versions in their future. This is §16.13's rule and §16.15's restatement of it
 time, now on a second table: **every column added to `workcenters` or `demand_orders` needs a line
 in the old steps that rebuild them.**
 
-**`_ensureColumn` now asks whether the table exists**, not only whether the column does. A step adds
+**`ensureColumn` now asks whether the table exists**, not only whether the column does. A step adds
 columns to tables an earlier step creates, and `from` says only where the counter stopped — a
 database whose upgrade died between the two has the version of the second and the tables of neither.
-`_ensureTable` had always asked; this is the same rule applied to the other half, and it is what the
+`ensureTable` had always asked; this is the same rule applied to the other half, and it is what the
 note at the top of `onUpgrade` requires. Skipping is safe rather than quiet: whatever creates the
 table later builds it from the current definition, which already carries the column.
 

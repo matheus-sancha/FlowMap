@@ -2,8 +2,7 @@ import '../data/database/enums.dart';
 import '../features/simulation/application/sim_result.dart'
     show EmptySlotReason;
 import '../data/database/database.dart' show SimulationRunStudy;
-import '../features/simulation/data/simulation_runs_repository.dart'
-    show RunQueues, taktSequences;
+import '../features/simulation/data/stored_run.dart' show RunQueues, taktSequences;
 import '../l10n/generated/app_localizations.dart';
 
 /// Localized names for the takt units.

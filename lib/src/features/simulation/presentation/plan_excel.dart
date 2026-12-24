@@ -27,7 +27,7 @@ import '../../../common/xlsx.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../diagnostics/application/diagnostics.dart';
 import '../application/sim_result.dart' show EmptySlotReason;
-import '../data/simulation_runs_repository.dart';
+import '../data/stored_run.dart';
 
 /// The strings the workbook needs, captured before the export goes async.
 ///

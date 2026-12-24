@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../common/data_grid.dart';
+import '../../../common/data_grid_column.dart';
 import '../../../common/date_input.dart';
 import '../../../common/date_style_scope.dart';
 import '../../../common/dialogs.dart';

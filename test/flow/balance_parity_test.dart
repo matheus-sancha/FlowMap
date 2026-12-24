@@ -9,7 +9,9 @@ import 'package:flowmap/src/features/calendar/application/working_calendar.dart'
 import 'package:flowmap/src/features/demand/application/demand_table.dart';
 import 'package:flowmap/src/features/demand/data/demand_repository.dart';
 import 'package:flowmap/src/features/flow/application/flow_providers.dart';
+import 'package:flowmap/src/features/flow/application/flow_data_source.dart';
 import 'package:flowmap/src/features/flow/application/flow_view.dart';
+import 'package:flowmap/src/features/flow/application/flow_view_builder.dart';
 import 'package:flowmap/src/features/flow/data/flow_queues_repository.dart';
 import 'package:flowmap/src/features/projects/data/projects_repository.dart';
 import 'package:flowmap/src/features/resources/data/resources_repository.dart';

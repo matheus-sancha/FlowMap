@@ -13,6 +13,7 @@ import '../../../data/database/database.dart';
 import '../../calendar/application/shift_pattern_spec.dart' show dateOnly;
 import '../../demand/application/demand_table.dart';
 import '../../demand/application/mm3.dart' show mm3StepsOf, partEquivalence;
+import '../../flow/application/flow_step_view.dart';
 import '../../flow/application/flow_view.dart';
 import '../../flow/application/takt_balance.dart' show OrderLot, withRework;
 import '../../schedules/application/takt_schedule.dart';

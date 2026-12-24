@@ -1,3 +1,5 @@
+import 'package:flowmap/src/features/simulation/application/gantt_chart.dart';
+import 'package:flowmap/src/features/simulation/application/gantt_chart_builder.dart';
 import 'package:flowmap/src/features/simulation/application/gantt_layout.dart';
 import 'package:flowmap/src/features/simulation/application/run_metrics.dart';
 import 'package:flowmap/src/features/simulation/application/sim_model.dart' show SimWorkcenterPool;

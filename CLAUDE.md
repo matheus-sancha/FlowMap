@@ -33,6 +33,7 @@ One commit carries all of these that apply:
   plus the output of `flutter gen-l10n`.
 - **Drift tables or Riverpod providers:** the output of build_runner. Generated files are committed
   here, `*.g.dart` included; never edit one by hand.
+- **The schema:** a new version, its step and its dump (README.md, *Changing the schema*).
 
 Two conventions the tools don't check:
 
