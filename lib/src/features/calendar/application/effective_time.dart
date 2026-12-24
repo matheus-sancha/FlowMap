@@ -24,8 +24,9 @@ library;
 /// opens the shift and this stays 1, which is what every workcenter did before the
 /// distinction existed.
 ///
-/// **Availability appears exactly once in the whole app, and this is it.** The
-/// calendar deliberately does not derate its open time (see
+/// **This is the only place availability turns into time on the clock**, for the
+/// work and for the changeover before it ([effectiveChangeover]). The calendar
+/// deliberately does not derate its open time (see
 /// [WorkingCalendar.openTimePerWorkingDay]); doing both would count the loss
 /// twice.
 ///
@@ -54,3 +55,17 @@ Duration effectiveProcessTime({
   }
   return work * ((1 + rework) / availability / operators);
 }
+
+/// How long [changeover] holds a workcenter, before the work it is for.
+///
+/// **A setup spends the same usable hours the work does** (§4.4): ten hours a day
+/// at 80 % is eight that can be used, whatever they are used on. So an hour of
+/// setup there takes an hour and a quarter of the clock, and a setup of one
+/// productive day takes one whole day.
+///
+/// The loss is all it shares with the work. Nothing about a setup is done again,
+/// and a crew does not get through it sooner (§7.5).
+Duration effectiveChangeover({
+  required Duration changeover,
+  required double availability,
+}) => effectiveProcessTime(work: changeover, availability: availability);

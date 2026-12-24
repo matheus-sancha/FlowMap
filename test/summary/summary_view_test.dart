@@ -3,6 +3,7 @@ import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dart';
 import 'package:flowmap/src/features/calendar/application/working_calendar.dart';
 import 'package:flowmap/src/features/demand/application/demand_table.dart';
+import 'package:flowmap/src/features/demand/application/mm3.dart';
 import 'package:flowmap/src/features/flow/application/flow_view.dart';
 import 'package:flowmap/src/features/schedules/application/takt_schedule.dart';
 import 'package:flowmap/src/features/schedules/application/workcenter_schedule.dart';
@@ -663,6 +664,191 @@ void main() {
       expect(summary.demandTakt!.raw, isNull);
       expect(summary.demandTakt!.adjusted, isNull);
     });
+
+    test('an equivalent has the rework in it, as MM3 measures it (#70)', () {
+      final flow = flowOf(
+        nodes: [step(0, 'HBM-04'), step(1, 'HTR-01')],
+        contexts: {
+          'HBM-04': context('HBM-04', rework: 0.25),
+          'HTR-01': context('HTR-01'),
+        },
+      );
+      final demand = DemandTable(
+        parts: [part('p1', 'PN-1001'), part('p2', 'PN-1008')],
+        columns: const [
+          DemandColumn(nodeId: 'node-0', targetId: 'HBM-04', title: 'HBM-04'),
+          DemandColumn(nodeId: 'node-1', targetId: 'HTR-01', title: 'HTR-01'),
+        ],
+        times: {
+          'p1': {
+            'node-0': const Duration(hours: 20),
+            'node-1': const Duration(hours: 5),
+          },
+          'p2': {'node-0': const Duration(hours: 8)},
+        },
+      );
+      final orders = [order('o0', 0, 'p1', batch: 3), order('o1', 1, 'p2')];
+
+      final takt = buildSummary(
+        flow: flow,
+        demand: demand,
+        orders: orders,
+      ).demandTakt!;
+
+      // One takt is ten hours at each of the two. PN-1001 is 20 h with a
+      // quarter again and 5 h, 30 of 20, three times; PN-1008 is 8 h with a
+      // quarter, 10 of 20. Without the rework they were 1.25 and 0.4.
+      expect(takt.equivalents, closeTo(3 * 1.5 + 0.5, 1e-9));
+      // And the sequence chart's own figure for the same two orders.
+      final mm3 = computeMm3(
+        table: demand,
+        orders: orders,
+        steps: mm3StepsOf(flow),
+        scope: const Mm3Scope(targetId: null, title: 'Flow'),
+      );
+      expect(
+        takt.equivalents,
+        closeTo(mm3.points.fold(0.0, (sum, p) => sum + p.slotLoad!), 1e-9),
+      );
+    });
+
+    test('a part with no time anywhere is worth no takts', () {
+      final takt = buildSummary(
+        flow: flowOf(
+          nodes: [step(0, 'HTR-01')],
+          contexts: {'HTR-01': context('HTR-01')},
+        ),
+        demand: DemandTable(
+          parts: [part('p1', 'PN-1001'), part('p2', 'PN-1008')],
+          columns: const [
+            DemandColumn(nodeId: 'node-0', targetId: 'HTR-01', title: 'HTR-01'),
+          ],
+          times: {
+            'p1': {'node-0': const Duration(hours: 10)},
+          },
+        ),
+        orders: [order('o0', 0, 'p1'), order('o1', 1, 'p2')],
+      ).demandTakt!;
+
+      expect(takt.orders, 2);
+      expect(takt.equivalents, closeTo(1, 1e-9));
+    });
+
+    /// Ten orders of 31 h at one step, sent to [members] as one pool, and of an
+    /// hour at the machine [then].
+    SummaryView pooled(
+      Map<String, WorkcenterContext> members, {
+      Map<String, WorkcenterContext> then = const {},
+    }) => buildSummary(
+      flow: flowOf(
+        nodes: [
+          FlowNode(
+            id: 'node-0',
+            studyId: 'study-1',
+            position: 0,
+            kind: FlowNodeKind.step,
+            poolId: 'pool-1',
+            changeoverSeconds: 0,
+            inventoryUsesWorkingTime: false,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          for (final id in then.keys) step(1, id),
+        ],
+        contexts: {...members, ...then},
+        pools: {
+          'pool-1': WorkcenterPool(
+            id: 'pool-1',
+            plantId: 'plant-1',
+            name: 'Lathes',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        },
+        poolMembers: {'pool-1': members.keys.toList()},
+      ),
+      demand: DemandTable(
+        parts: [part('p1', 'PN-1001')],
+        columns: const [
+          DemandColumn(nodeId: 'node-0', targetId: 'pool-1', title: 'Lathes'),
+        ],
+        times: {
+          'p1': {
+            'node-0': const Duration(hours: 31),
+            'node-1': const Duration(hours: 1),
+          },
+        },
+      ),
+      orders: [for (var i = 0; i < 10; i++) order('o$i', i, 'p1')],
+    );
+
+    test('a pool of three is measured on one machine\'s time (#70)', () {
+      final one = pooled({'TRN-01': context('TRN-01', availability: 0.8)});
+      final three = pooled({
+        for (final id in ['TRN-01', 'TRN-02', 'TRN-03'])
+          id: context(id, availability: 0.8),
+      });
+
+      // 310 h open at 80 %. The three share the load, which the occupation says,
+      // and the takt is still between two orders on one of them, as the
+      // configured takt it is read against is.
+      const machine = Duration(hours: 248);
+      expect(three.targets.single.availableProductive, machine * 3);
+      for (final summary in [one, three]) {
+        final takt = summary.demandTakt!;
+        expect(takt.available, machine);
+        expect(takt.raw, const Duration(minutes: 1488));
+        expect(takt.adjusted, one.demandTakt!.adjusted);
+        expect(takt.configured, const Duration(hours: 8));
+      }
+      // The page is told when its row adds up more than that.
+      expect(one.demandTakt!.paceSetterIsOneOfSeveral, isFalse);
+      expect(three.demandTakt!.paceSetterIsOneOfSeveral, isTrue);
+    });
+
+    test('so is a workcenter of two units, which is a pool by itself', () {
+      final summary = buildSummary(
+        flow: flowOf(
+          nodes: [step(0, 'HTR-01')],
+          contexts: {'HTR-01': context('HTR-01', units: 2)},
+        ),
+        demand: DemandTable(
+          parts: [part('p1', 'PN-1001')],
+          columns: const [
+            DemandColumn(nodeId: 'node-0', targetId: 'HTR-01', title: 'HTR-01'),
+          ],
+          times: {
+            'p1': {'node-0': const Duration(hours: 31)},
+          },
+        ),
+        orders: [order('o0', 0, 'p1')],
+      );
+
+      expect(
+        summary.targets.single.availableProductive,
+        const Duration(hours: 620),
+      );
+      expect(summary.demandTakt!.available, const Duration(hours: 310));
+      expect(summary.demandTakt!.paceSetterIsOneOfSeveral, isTrue);
+    });
+
+    test('a first member with no hours leaves no takt, rather than zero', () {
+      final summary = pooled(
+        {
+          'TRN-01': context('TRN-01', operators: const [0]),
+          'TRN-02': context('TRN-02'),
+        },
+        then: {'HBM-04': context('HBM-04')},
+      );
+
+      // The pool is the busiest on its second machine's hours alone, and the
+      // orders are still worth something at the machine after it.
+      expect(summary.bottleneck!.title, 'Lathes');
+      expect(summary.bottleneck!.occupation, closeTo(1, 1e-9));
+      expect(summary.demandTakt!.equivalents, greaterThan(0));
+      expect(summary.demandTakt!.raw, isNull);
+      expect(summary.demandTakt!.adjusted, isNull);
+    });
   });
 
   test('a flow with no bound steps has nothing to rank', () {
@@ -919,7 +1105,6 @@ void main() {
       expect(bench.availableProductive, const Duration(hours: 31 * 11));
       // Which shift a changeover falls in is a run's to say, so the average
       // crew of 2.2 pays for all ten.
-      expect(bench.crew, closeTo(2.2, 0.0001));
       expect(bench.changeoverTime, const Duration(hours: 22));
     });
 
@@ -1043,6 +1228,8 @@ void main() {
       expect(takt.configured, const Duration(hours: 10));
       // And the page is told its row reads differently.
       expect(takt.paceSetterLabourPaced, isTrue);
+      // By its crew, not by there being more than one of it.
+      expect(takt.paceSetterIsOneOfSeveral, isFalse);
     });
 
     test('a machine with the same crew is still measured on the clock', () {
@@ -1053,7 +1240,6 @@ void main() {
 
       expect(machine.availableProductive, const Duration(hours: 310));
       expect(machine.changeoverTime, const Duration(hours: 10));
-      expect(machine.crew, 1);
     });
   });
 

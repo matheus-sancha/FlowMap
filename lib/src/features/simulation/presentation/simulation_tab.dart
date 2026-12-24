@@ -897,7 +897,7 @@ class _CombinedPlan extends StatelessWidget {
           // is coloured. Positive is early (§8).
           _ => Text(
             _duration(l10n, row.float),
-            style: (row.float?.isNegative ?? false)
+            style: row.delivery != null && !row.outcome.isOnTime
                 ? theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.error,
                     fontWeight: FontWeight.w600,
@@ -1078,7 +1078,7 @@ class _PlanTable extends StatelessWidget {
             // late is coloured. Positive is early (§8).
             _ => Text(
               _duration(l10n, row.float),
-              style: (row.float?.isNegative ?? false)
+              style: row.delivery != null && !row.outcome.isOnTime
                   ? theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.error,
                       fontWeight: FontWeight.w600,

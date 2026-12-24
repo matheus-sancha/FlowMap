@@ -887,6 +887,130 @@ void main() {
     expect(find.text('Delivery'), findsNothing);
   });
 
+  /// A run whose orders are all due 20 August, one for each of [ends].
+  StoredRun runEnding(List<DateTime?> ends) {
+    final result = SimRunResult(
+      start: DateTime(2026, 8, 3),
+      end: DateTime(2026, 8, 28),
+      guard: DateTime(2027),
+      steps: const [],
+      orders: [
+        for (final (i, end) in ends.indexed)
+          SimOrderOutcome(
+            studyId: 'study-1',
+            orderId: 'o$i',
+            sequence: i,
+            partId: 'part-1',
+            needDate: DateTime(2026, 8, 20),
+            released: DateTime(2026, 8, 3),
+            delivered: end,
+          ),
+      ],
+      emptySlots: const [],
+      busyByWorkcenter: const {},
+      openByWorkcenter: const {},
+    );
+    return StoredRun(
+      id: 'run-1',
+      projectId: project.id,
+      createdAt: now,
+      queues: const RunQueues([]),
+      studies: const [],
+      result: result,
+      plan: [
+        for (final outcome in result.orders)
+          ProductionPlanRow(
+            outcome: outcome,
+            partNumber: 'PN-1001',
+            partDescription: null,
+            customerProject: null,
+            batchNumber: null,
+            batchSize: null,
+            materialDate: null,
+            theoreticalLeadTime: null,
+          ),
+      ],
+      metrics: summariseRun(
+        result: result,
+        partNumbers: const {'part-1': 'PN-1001'},
+        workcenterNames: const {},
+        theoreticalByOrder: const {},
+      ),
+    );
+  }
+
+  testWidgets('both plans colour what is late, not what is due today', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pump(
+      tester,
+      assembled: input(readiness: const []),
+      run: runEnding([
+        // Ten in the morning of the need date, the midnight that ends it, a
+        // day after that, and never.
+        DateTime(2026, 8, 20, 10),
+        DateTime(2026, 8, 21),
+        DateTime(2026, 8, 22),
+        null,
+      ]),
+      tab: SimulationTab.plan,
+    );
+
+    List<String?> coloured() {
+      final error = Theme.of(
+        tester.element(find.text('Production Plan')),
+      ).colorScheme.error;
+      return [
+        for (final text in tester.widgetList<Text>(find.byType(Text)))
+          if (text.style?.color == error) text.data,
+      ];
+    }
+
+    expect(find.text('14.0 h'), findsOne);
+    expect(coloured(), ['0 s', '-1.0 d']);
+
+    await tester.tap(find.text('Combined'));
+    await tester.pumpAndSettle();
+    expect(find.text('14.0 h'), findsOne);
+    expect(coloured(), unorderedEquals(['0 s', '-1.0 d']));
+  });
+
+  for (final (ends, average) in [
+    // An hour late and half an hour late: 45 minutes, which is not 0 days.
+    ([DateTime(2026, 8, 21, 0, 30), DateTime(2026, 8, 21, 1)], -1),
+    // The midnight that ends the need date, which is late, and the one that
+    // starts it, which is not a day early.
+    ([DateTime(2026, 8, 21)], -1),
+    ([DateTime(2026, 8, 20)], 0),
+    ([DateTime(2026, 8, 20, 9), DateTime(2026, 8, 20, 15)], 0),
+    ([DateTime(2026, 8, 17, 9)], 3),
+  ]) {
+    testWidgets('the average reads as its cells do, for orders ended $ends', (
+      tester,
+    ) async {
+      final run = runEnding(ends);
+      expect(run.result.orders.map((o) => o.daysEarly), everyElement(average));
+
+      await pump(
+        tester,
+        assembled: input(readiness: const []),
+        run: run,
+        tab: SimulationTab.float,
+      );
+
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Tooltip && w.message == '$average days of float on average.',
+        ),
+        // The month's and the corner's.
+        findsNWidgets(2),
+      );
+    });
+  }
+
   testWidgets('a run stored before v12 shows dashes, not invented data', (
     tester,
   ) async {

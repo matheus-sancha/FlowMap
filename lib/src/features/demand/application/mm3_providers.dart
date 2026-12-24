@@ -27,24 +27,9 @@ class Mm3ScopeSelection extends _$Mm3ScopeSelection {
 }
 
 /// The flow's steps, reduced to what MM3 needs from each.
-///
-/// Reads the flow view rather than recomputing capacity: the yardstick is the
-/// same figure the map's boxes are drawn from, so the two can never disagree
-/// about what one takt of a workcenter is worth.
 final mm3StepsProvider = Provider.family<List<Mm3Step>, String>((ref, studyId) {
   final view = ref.watch(flowViewProvider(studyId)).value;
-  if (view == null) return const [];
-
-  return [
-    for (final step in view.steps)
-      if (demandTargetOf(step.node) case final targetId?)
-        Mm3Step(
-          nodeId: step.node.id,
-          targetId: targetId,
-          equivalentProcessTime: step.equivalentProcessTime,
-          rework: step.rework ?? 0,
-        ),
-  ];
+  return view == null ? const [] : mm3StepsOf(view);
 });
 
 /// The measured sequence, ready to draw.
