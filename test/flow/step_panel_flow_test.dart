@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/features/flow/application/flow_data_source.dart';
@@ -191,9 +193,24 @@ void main() {
             i,
       ];
 
+      final semantics = tester.ensureSemantics();
       expect(inverted(), isEmpty);
       await app.tap(tester, box(1));
       expect(inverted(), [1]);
+      // And said to a reader who cannot see it.
+      for (final (step, selected) in [
+        (1, Tristate.isTrue),
+        (2, Tristate.none),
+      ]) {
+        expect(
+          tester
+              .getSemantics(find.text(titles()[step]).first)
+              .flagsCollection
+              .isSelected,
+          selected,
+        );
+      }
+      semantics.dispose();
       await app.tap(tester, find.byTooltip(l10n.stepPanelNext));
       expect(inverted(), [2]);
       // A step that is not there yet is not one of them.
@@ -477,12 +494,15 @@ void main() {
       await app.tap(tester, find.text(l10n.stepUnsavedDiscard));
       expect(app.location, contains(app.studies[1].id));
 
-      // And from a study over it, whose panel is the one that answers.
+      // And from the same study over it, whose panel is the one that answers:
+      // the page underneath has none.
+      await app.go(tester, '/projects/${app.projectId}');
+      await app.tap(tester, box(1));
       await app.go(
         tester,
         '/projects/${app.projectId}/studies/${app.studies.first.id}/flow',
       );
-      await app.tap(tester, box(1));
+      expectOn('HTR-01');
       expect(find.byType(StepPanel, skipOffstage: false), findsOneWidget);
       await type(tester, l10n.flowNodeNotes, 'y');
       await app.tap(tester, find.text(l10n.navResults));
@@ -522,6 +542,30 @@ void main() {
         ),
         hasLength(2),
       );
+    });
+
+    testWidgets('a copy of the project', (tester) async {
+      // The system's own dialog, which names a file.
+      const files = MethodChannel('plugins.flutter.io/file_selector');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        files,
+        (call) async => 'Copy.flowmap',
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          files,
+          null,
+        ),
+      );
+      await open(tester);
+      await app.tap(tester, box(1));
+      await type(tester, l10n.flowNodeNotes, 'x');
+      await app.tap(tester, find.byTooltip(l10n.projectMenu));
+      await app.tap(tester, find.text(l10n.documentsSaveAs));
+      expect(find.text(l10n.stepUnsavedTitle('HTR-01')), findsOneWidget);
+      await app.tap(tester, find.text(l10n.stepUnsavedKeep));
+      expectOn('HTR-01');
+      expect(find.text('x'), findsOneWidget);
     });
 
     testWidgets('closing the project', (tester) async {
@@ -783,6 +827,20 @@ void main() {
       // Closed, the map is as it opened.
       await app.tap(tester, find.byTooltip(l10n.stepPanelClose));
       expect(viewOf(tester).value, whole);
+    });
+
+    testWidgets('where the panel takes the room it stood in', (tester) async {
+      await open(tester);
+      // Low in the canvas, at a zoom somebody chose.
+      viewOf(tester).value = Matrix4.translationValues(-40, 420, 0);
+      await app.settle(tester);
+      expect(
+        tester.getRect(box(1)).bottom,
+        greaterThan(tester.getRect(map).bottom - 230),
+      );
+      await app.tap(tester, box(1));
+      expectInSight(tester, 1);
+      expect(viewOf(tester).value.getMaxScaleOnAxis(), 1);
     });
 
     testWidgets('at a zoom somebody chose, which is kept', (tester) async {
