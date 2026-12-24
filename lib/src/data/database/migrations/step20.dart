@@ -25,16 +25,8 @@ extension StepTo20 on AppDatabase {
     // until now a stored run could not say what it was. `release_seconds`
     // already held the *resolved* interval; these hold the figure a human
     // typed, and when it next changes inside the run's span (§7.7.2, §7.7.3).
-    await ensureColumn(
-      m,
-      simulationRunStudies,
-      simulationRunStudies.taktValue,
-    );
-    await ensureColumn(
-      m,
-      simulationRunStudies,
-      simulationRunStudies.taktUnit,
-    );
+    await ensureColumn(m, simulationRunStudies, simulationRunStudies.taktValue);
+    await ensureColumn(m, simulationRunStudies, simulationRunStudies.taktUnit);
     await ensureColumn(
       m,
       simulationRunStudies,

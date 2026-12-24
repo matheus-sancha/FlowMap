@@ -31,12 +31,12 @@ List<List<(double, String?)>> taktSequences(
   return [
     for (final found in byStudy.values)
       [
-        for (final pair in (found
-              ..sort((a, b) {
-                if (a.$1 == null) return b.$1 == null ? 0 : -1;
-                if (b.$1 == null) return 1;
-                return a.$1!.compareTo(b.$1!);
-              })))
+        for (final pair
+            in (found..sort((a, b) {
+              if (a.$1 == null) return b.$1 == null ? 0 : -1;
+              if (b.$1 == null) return 1;
+              return a.$1!.compareTo(b.$1!);
+            })))
           pair.$2,
       ].fold<List<(double, String?)>>([], (seen, pair) {
         // Distinct **consecutively**: a study that ran 4, then 5, then 4 again

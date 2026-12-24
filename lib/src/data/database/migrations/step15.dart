@@ -29,11 +29,7 @@ extension StepTo15 on AppDatabase {
       simulationRunStudies,
       simulationRunStudies.startBufferDays,
     );
-    await ensureColumn(
-      m,
-      simulationRunSteps,
-      simulationRunSteps.laneNodeId,
-    );
+    await ensureColumn(m, simulationRunSteps, simulationRunSteps.laneNodeId);
     await ensureColumn(
       m,
       simulationRunSteps,

@@ -125,7 +125,11 @@ FlowView buildFlowView({
     for (final step in draft)
       step.asBalanceStep(
         isPart
-            ? _timePerPiece(node: step.node, dataSource: dataSource, demand: demand)
+            ? _timePerPiece(
+                node: step.node,
+                dataSource: dataSource,
+                demand: demand,
+              )
             : step.equivalentProcessTime,
         rework: isPart ? step.rework ?? 0 : 0,
       ),
@@ -516,11 +520,7 @@ FlowEndStockView? _buildEndStock({
   return FlowEndStockView(
     end: end,
     quantity: quantity,
-    wait: stockDuration(
-      pieces: quantity,
-      batchSize: batchSize,
-      takt: perOrder,
-    ),
+    wait: stockDuration(pieces: quantity, batchSize: batchSize, takt: perOrder),
     referenceWorkingDay: productive,
   );
 }

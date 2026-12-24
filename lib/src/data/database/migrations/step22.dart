@@ -19,16 +19,8 @@ extension StepTo22 on AppDatabase {
     // been: a run made before this used one takt for everything, resolved
     // at a date it no longer records, and writing today's schedule onto it
     // would make it assert a cadence it never ran at.
-    await ensureColumn(
-      m,
-      simulationRunOrders,
-      simulationRunOrders.taktValue,
-    );
-    await ensureColumn(
-      m,
-      simulationRunOrders,
-      simulationRunOrders.taktUnit,
-    );
+    await ensureColumn(m, simulationRunOrders, simulationRunOrders.taktValue);
+    await ensureColumn(m, simulationRunOrders, simulationRunOrders.taktUnit);
     await ensureColumn(
       m,
       simulationRunStudies,

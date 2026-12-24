@@ -337,9 +337,8 @@ class GanttLaneRow extends GanttBand {
 
   /// Whether the stack is drawn shallower than the lane really went, so the
   /// view can say the depth is indicative here and stop saying it elsewhere.
-  bool get truncated => capacity == null
-      ? depth >= GanttMetrics.maxLaneDepth
-      : capacity! > depth;
+  bool get truncated =>
+      capacity == null ? depth >= GanttMetrics.maxLaneDepth : capacity! > depth;
 
   @override
   double get height =>

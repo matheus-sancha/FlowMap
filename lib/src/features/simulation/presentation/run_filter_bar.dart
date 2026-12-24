@@ -272,7 +272,9 @@ class _MultiPicker extends StatelessWidget {
         // Empty means every one of them, which is what the whole run is — so
         // the button says `all` rather than `0`.
         label: Text(
-          selected.isEmpty ? '$label · ${l10n.simFilterAll}' : '$label · ${selected.length}',
+          selected.isEmpty
+              ? '$label · ${l10n.simFilterAll}'
+              : '$label · ${selected.length}',
         ),
       ),
     );
@@ -442,9 +444,7 @@ class _PeriodSlicer extends StatelessWidget {
     if (months.length < 2) return const SizedBox.shrink();
 
     final last = months.length - 1;
-    final start = period == null
-        ? 0
-        : _indexFor(period!.start, fallback: 0);
+    final start = period == null ? 0 : _indexFor(period!.start, fallback: 0);
     final end = period == null ? last : _indexFor(period!.end, fallback: last);
     final values = RangeValues(
       start.clamp(0, last).toDouble(),

@@ -12,9 +12,7 @@ class _StepBox extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final step = ref.watch(
-      flowViewProvider(
-        study.id,
-      ).select((flow) => flow.value?.stepAt(nodeId)),
+      flowViewProvider(study.id).select((flow) => flow.value?.stepAt(nodeId)),
     );
     if (step == null) return const SizedBox.shrink();
     final hasProblem = step.problems.isNotEmpty;
@@ -26,7 +24,9 @@ class _StepBox extends ConsumerWidget {
       // trusted yet (§11).
       message: hasProblem
           ? _problemText(l10n, step.problems)
-          : (notes?.isNotEmpty ?? false) ? notes! : _targetText(l10n, step),
+          : (notes?.isNotEmpty ?? false)
+          ? notes!
+          : _targetText(l10n, step),
       child: InkWell(
         onTap: () => showStepEditor(
           context,
@@ -210,12 +210,11 @@ class _StepBox extends ConsumerWidget {
   double? _occupationValue(WidgetRef ref, FlowStepView step) {
     final targetId = demandTargetOf(step.node);
     if (targetId == null) return null;
-    return ref
-        .watch(
-          summaryViewProvider(
-            study.id,
-          ).select((summary) => summary?.occupationByTarget[targetId]),
-        );
+    return ref.watch(
+      summaryViewProvider(
+        study.id,
+      ).select((summary) => summary?.occupationByTarget[targetId]),
+    );
   }
 
   String _occupation(WidgetRef ref, FlowStepView step) {
