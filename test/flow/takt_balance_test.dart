@@ -578,7 +578,7 @@ void main() {
 
   group('days of stock (§5.5)', () {
     // One takt releases one order, and a takt here is 40 h.
-    Duration stock(int pieces, {required int batchSize}) => stockDuration(
+    Duration stock(int pieces, {required double batchSize}) => stockDuration(
       pieces: pieces,
       batchSize: batchSize,
       takt: const Duration(hours: 40),
@@ -593,6 +593,28 @@ void main() {
       // Half an order's worth is half a takt, not none and not a whole one.
       expect(stock(15, batchSize: 10), const Duration(hours: 60));
       expect(stock(0, batchSize: 10), Duration.zero);
+    });
+
+    test('do not jump when one order in a mixed study changes size', () {
+      // Eleven orders of one and ten of ten, all of it standing in the pile: 21
+      // orders, so 21 takts. One order more of ten is still 21 orders. The most
+      // common batch would read 111 takts and then 12.
+      double takts(List<int> batches) =>
+          stock(
+            batches.reduce((a, b) => a + b),
+            batchSize: averageBatchSize(batches),
+          ).inMinutes /
+          (40 * 60);
+
+      expect(takts([...List.filled(11, 1), ...List.filled(10, 10)]), 21);
+      expect(takts([...List.filled(10, 1), ...List.filled(11, 10)]), 21);
+    });
+
+    test('read one piece an order where no order says', () {
+      expect(averageBatchSize(const []), 1);
+      expect(averageBatchSize([0, -3]), 1);
+      // A batch nobody can order is not an order to divide by either.
+      expect(averageBatchSize([0, 10, 4]), 7);
     });
   });
 }

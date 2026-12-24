@@ -2148,7 +2148,7 @@ abstract class AppLocalizations {
   /// No description provided for @stepEquivalentHelp.
   ///
   /// In en, this message translates to:
-  /// **'This step\'s own takt, used by the flow equivalent instead of the line\'s. Leave blank to follow the line\'s takt. Set it where a full takt would skew the balance — an inspection worth a fraction of one. Days are this workcenter\'s productive days, so 1 day equals one takt-day.'**
+  /// **'This step\'s own takt, used by the flow equivalent instead of the line\'s. Where workcenters of the same type next to each other share their work, this one also fills to it, on the map, in the Summary and in a run. Leave blank to follow the line\'s takt. Set it where a full takt would skew the balance — an inspection worth a fraction of one. Days are this workcenter\'s productive days, so 1 day equals one takt-day.'**
   String get stepEquivalentHelp;
 
   /// No description provided for @stepProblemUnbound.
@@ -2202,7 +2202,7 @@ abstract class AppLocalizations {
   /// No description provided for @inventoryPiecesHelp.
   ///
   /// In en, this message translates to:
-  /// **'Counted as days of stock: pieces ÷ the most common batch size in this study\'s orders × takt of the period being viewed. One takt covers a whole order.'**
+  /// **'Counted as days of stock: pieces ÷ the average batch size of this study\'s orders × takt of the period being viewed. One takt covers a whole order.'**
   String get inventoryPiecesHelp;
 
   /// No description provided for @inventoryWait.

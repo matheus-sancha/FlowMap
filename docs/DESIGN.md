@@ -525,11 +525,18 @@ Two modes:
 They used to be twenty. Half an order is half a takt: the pile is a measure of time, not a list of
 orders, so nothing is rounded up.
 
-**The batch is the one most of the study's orders use**, a tie going to the larger. The pile is not
-the selected part's, which the figure must not follow when another is picked; it is not the toolbar's
+**The batch is the average of the study's orders**, pieces ÷ orders over its whole sequence. The pile is
+not the selected part's, which the figure must not follow when another is picked; it is not the toolbar's
 either, which asks what a lot *would* cost; and the run has neither, while its §7.9 walk counts the same
-pile. So the map and the run read one figure off the study's sequence. A study with no orders reads
-one piece, which is what every study read before.
+pile. So the map and the run read one figure off the study's sequence. Where every order is one size it
+is that size, and a study with no orders reads one piece, which is what every study read before.
+
+_Rejected: the most common batch_, which is what a box is costed for (§5.4). A pile drains through large
+orders and small ones, one a takt, so what it lasts is how many orders it is and the average is the only
+batch that says so for the study's own mix. The most common one also jumps: eleven orders of one and ten
+of ten are 111 pieces, which it reads as 111 takts, and with one order more of ten it reads 120 pieces as
+12. The average says 21 both times. _The cost:_ it takes a pile to hold the study's own mix, and nobody
+has said what is really in it.
 
 _The team's reading, not the field's answer._ Matheus settled that one takt covers a whole order; that a
 pile therefore drains an order at a time follows from it, and nobody has put it to him by itself. Undoing
@@ -1388,7 +1395,9 @@ occupancy  = (changeover + part_pt × batch_size × (1 + rework)) ÷ availabilit
 ```
 
 **Process times in the demand table are per piece.** An order of batch 10 occupies the workcenter
-for ten times the tabulated time, so Batch Size is a real lever for testing lot sizing.
+for ten times the tabulated time, so Batch Size is a real lever for testing lot sizing. Like machines
+side by side are the exception: they share the order's work, so each of the first ones takes at most one
+takt of it whatever the batch, and the last takes the rest (§6.2.1).
 
 _Rejected: process time per order with batch size as metadata._ Correct only for one-piece-flow
 heavy fabrication, and it makes the Batch Size column inert in every calculation.

@@ -980,9 +980,9 @@ void main() {
     });
   });
 
-  test('stock is counted in orders of the size most of the study makes (#69)', () {
-    // What the map says of the same pile: twenty pieces in tens are two orders,
-    // and a 3 h takt opens one. The one sample does not make it twenty.
+  test('stock is counted in orders of the study\'s average size (#69)', () {
+    // What the map says of the same pile: 21 pieces in three orders are seven to
+    // an order, so fourteen are two orders, and a 3 h takt opens one.
     final built = assembleSimStudy(
       study: study,
       nodes: [step(0, workcenterId: 'W')],
@@ -1007,7 +1007,7 @@ void main() {
           'W': SimQueue(
             targetId: 'W',
             stockMode: InventoryMode.quantity,
-            stockQuantity: 20,
+            stockQuantity: 14,
           ),
         },
       ),

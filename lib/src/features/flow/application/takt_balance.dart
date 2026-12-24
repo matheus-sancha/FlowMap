@@ -339,35 +339,25 @@ Map<int, BalanceStanding> balanceStandings(List<BalanceStep> steps) {
 /// How long a pile of [pieces] lasts (§5.5): **orders' worth of pieces × takt**.
 ///
 /// One takt releases one order, so ten pieces in front of a line whose orders are
-/// of ten go in one takt and not in ten. [takt] is that of what drains the pile.
+/// of ten go in one takt and not in ten. [takt] is that of what drains the pile,
+/// and [batchSize] is [averageBatchSize] of the study's orders.
 Duration stockDuration({
   required int pieces,
-  required int batchSize,
+  required double batchSize,
   required Duration takt,
-}) => takt * pieces ~/ batchSize;
+}) => takt * (pieces / batchSize);
 
-/// The batch a study's orders actually use.
+/// How many pieces a study's orders hold **on average**, which is what a pile of
+/// stock is divided by (§5.5). One where there is no order to read.
 ///
-/// **The most common one**, not the first and not the mean: a part ordered in
-/// tens with one sample of one should read ten. Ties break to the larger, which
-/// is the more conservative statement of what a workcenter is occupied for.
+/// **Not the most common batch**, which is what a box is costed for: a pile
+/// drains through every order of the study, large and small, so one order more of
+/// one size must not turn a hundred takts of stock into twelve.
 ///
-/// Here because the map and the run both ask it of the same orders, to say how
-/// many orders a pile of pieces is.
-int modalBatchSize(Iterable<int> batches) {
-  final counts = <int, int>{};
-  for (final batch in batches) {
-    if (batch >= 1) counts[batch] = (counts[batch] ?? 0) + 1;
-  }
-  if (counts.isEmpty) return 1;
-  var best = 1;
-  var bestCount = 0;
-  for (final entry in counts.entries) {
-    if (entry.value > bestCount ||
-        (entry.value == bestCount && entry.key > best)) {
-      best = entry.key;
-      bestCount = entry.value;
-    }
-  }
-  return best;
+/// Here because the map and the run both ask it of the same orders. A batch below
+/// one is nobody's order and is left out.
+double averageBatchSize(Iterable<int> batches) {
+  final orders = [for (final batch in batches) if (batch >= 1) batch];
+  if (orders.isEmpty) return 1;
+  return orders.fold(0, (sum, batch) => sum + batch) / orders.length;
 }

@@ -286,7 +286,7 @@ SimStudy? assembleSimStudy({
     return null;
   }
 
-  final batchSize = modalBatchSize([for (final o in orders) o.batchSize]);
+  final batchSize = averageBatchSize([for (final o in orders) o.batchSize]);
 
   final simNodes = <SimStep>[];
   for (final node in nodes) {
@@ -741,7 +741,7 @@ Map<String, SimWorkcenterPool> simWorkcenterPools(List<SimStudy> studies) {
 /// no schedule gives the workcenter a productive day to measure a takt against.
 Duration _stockAt(
   SimQueue? queue, {
-  required int batchSize,
+  required double batchSize,
   required TaktPeriodSpec takt,
   required Duration productiveDay,
 }) {
