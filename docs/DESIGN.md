@@ -59,6 +59,23 @@ Before this (drive, 2026-09-13) nothing between the button and the exit ran `Doc
 so every close lost whatever was still inside the two-second debounce *and* left the lock standing
 for five minutes, telling the same person on their next launch that somebody else had the file.
 
+**Closing also waits for a document that is already being put away.** Opening or creating another
+writes the open one a last time first, and *Close* in the menu does the same; on a slow folder the
+window can be closed in the middle of either. There is one last write and one release of the lock,
+in that order, and everyone who asks waits for them. Before this (#99) the second to ask got its
+answer at once, so the lock went and the app could end with the last edit still on its way. What was
+to be opened next is then not opened, because its lock would outlive the window; and opening waits
+for a close in the same way, because that close still reads its last write out of the tables. A last
+write that fails or never ends changes nothing about the eight seconds.
+
+**An edit made during the last write is written too.** The document is listened to until that write
+is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
+when that is where the work is going. An edit is heard only once it has committed, so after each
+write the database is asked one thing more: it answers in order, and by then every edit already sent
+to it has been heard. What is sent after that question is not waited for: an edit begun once the
+last write has ended, or the write of one that reads first, outside a transaction, and is still
+reading. It used to stop listening before it wrote, and an edit made in between reached no file.
+
 **A second of that wait is redundant, and is being kept anyway — decided 2026-09-14.** Reported from
 the field as *"the app is taking a little bit of time to close"*, and the reading is that `detach`
 writes **unconditionally**: it captures the database, serialises the zip, reads the whole file back
