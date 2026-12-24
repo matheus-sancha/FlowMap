@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/app_scale.dart';
+import '../../../app/window_geometry.dart';
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../demand/presentation/demand_tab.dart';
@@ -165,62 +167,69 @@ class _ProjectWorkspaceScreenState
                   ),
                 ],
               ),
-              // **The readiness strip** (#7): a red band under the header
-              // whenever any study cannot run, listing each one and its first
-              // problem, and an amber one for a study that runs with a warning
-              // (#55). Full width and above everything, because it is about
-              // the project rather than about whatever is being read.
-              //
-              // *Rejected: putting it on Results, above the run.* It reads well
-              // — readiness describes a run that has not happened — but it puts
-              // the reason a button is disabled one click from the button, which
-              // is the exact fault §12.1 recorded when the panel sat on a tab
-              // the reader was not looking at.
-              //
-              // It watches the run by itself, because an edit to a step
-              // assembles the run again and the map is under this same build.
-              Consumer(
-                builder: (context, ref, _) => ReadinessStrip(
-                  input: ref.watch(simRunInputProvider(project.id)).value,
-                ),
-              ),
-              // Across the full width, so it pushes the view down rather than
-              // covering any part of it.
-              if (_outcome case final outcome?)
-                RunBanner(
-                  outcome: outcome,
-                  // A route (§12.1): there is one place a run is read, and this
-                  // goes there, filtered to the study being read if there is
-                  // one.
-                  onViewResults: () {
-                    setState(() => _outcome = null);
-                    context.go(
-                      '/projects/${project.id}/simulation'
-                      '${selected == null ? '' : '?study=${selected.id}'}',
-                    );
-                  },
-                  onDismiss: () => setState(() => _outcome = null),
-                ),
               Expanded(
-                child: widget.showSettings
-                    ? ProjectSettingsScreen(project: project)
-                    : widget.showCompare
-                    ? CompareView(project: project)
-                    : widget.showSimulation
-                    ? SimulationWorkspace(
-                        project: project,
-                        tab: widget.simulationTab,
-                        // From `?study=`, so a study's own slice is one link
-                        // away (§12.1).
-                        initialStudyId: widget.simulationStudyId,
-                      )
-                    : study == null
-                    ? NoStudyYet(project: project)
-                    : _StudyViews(
-                        project: project,
-                        study: study,
-                        tab: widget.studyTab,
+                child: _Body(
+                  notices: [
+                    // **The readiness strip** (#7): a red band under the header
+                    // whenever any study cannot run, listing each one and its
+                    // first problem, and an amber one for a study that runs
+                    // with a warning (#55). Full width and above everything,
+                    // because it is about the project rather than about
+                    // whatever is being read.
+                    //
+                    // *Rejected: putting it on Results, above the run.* It
+                    // reads well — readiness describes a run that has not
+                    // happened — but it puts the reason a button is disabled
+                    // one click from the button, which is the exact fault §12.1
+                    // recorded when the panel sat on a tab the reader was not
+                    // looking at.
+                    //
+                    // It watches the run by itself, because an edit to a step
+                    // assembles the run again and the map is under this same
+                    // build.
+                    Consumer(
+                      builder: (context, ref, _) => ReadinessStrip(
+                        input: ref.watch(simRunInputProvider(project.id)).value,
                       ),
+                    ),
+                    // Across the full width, so it pushes the view down rather
+                    // than covering any part of it.
+                    if (_outcome case final outcome?)
+                      RunBanner(
+                        outcome: outcome,
+                        // A route (§12.1): there is one place a run is read,
+                        // and this goes there, filtered to the study being read
+                        // if there is one.
+                        onViewResults: () {
+                          setState(() => _outcome = null);
+                          context.go(
+                            '/projects/${project.id}/simulation'
+                            '${selected == null ? '' : '?study=${selected.id}'}',
+                          );
+                        },
+                        onDismiss: () => setState(() => _outcome = null),
+                      ),
+                  ],
+                  view: widget.showSettings
+                      ? ProjectSettingsScreen(project: project)
+                      : widget.showCompare
+                      ? CompareView(project: project)
+                      : widget.showSimulation
+                      ? SimulationWorkspace(
+                          project: project,
+                          tab: widget.simulationTab,
+                          // From `?study=`, so a study's own slice is one link
+                          // away (§12.1).
+                          initialStudyId: widget.simulationStudyId,
+                        )
+                      : study == null
+                      ? NoStudyYet(project: project)
+                      : _StudyViews(
+                          project: project,
+                          study: study,
+                          tab: widget.studyTab,
+                        ),
+                ),
               ),
             ],
           ),
@@ -228,6 +237,42 @@ class _ProjectWorkspaceScreenState
       },
     );
   }
+}
+
+/// What there is to say about the project, and the view under it with the rest of
+/// the room (DESIGN.md §12.10).
+///
+/// **The view never gets less than the smallest window leaves it with nothing
+/// above it.** Under [_viewFloor] the two scroll together, so that what the
+/// notices took is one turn of the wheel away. In any window with the room there
+/// is nothing to scroll.
+///
+/// Slivers whatever the height, so that a banner arriving moves the view and
+/// does not build it again: what is half typed in it stays.
+class _Body extends StatelessWidget {
+  const _Body({required this.notices, required this.view});
+
+  final List<Widget> notices;
+  final Widget view;
+
+  /// The smallest window at the largest scale, less a header that has wrapped.
+  static final double _viewFloor =
+      WindowGeometry.minimumSizeAt(AppScale.steps.last).height /
+          AppScale.steps.last -
+      WorkspaceHeader.height * 2;
+
+  @override
+  Widget build(BuildContext context) => CustomScrollView(
+    primary: false,
+    slivers: [
+      for (final notice in notices) SliverToBoxAdapter(child: notice),
+      SliverFillRemaining(
+        hasScrollBody: false,
+        // Its own height only where that is more than what remains.
+        child: SizedBox(height: _viewFloor, child: view),
+      ),
+    ],
+  );
 }
 
 /// What the last run said, until it is dismissed (DESIGN.md §12.1).

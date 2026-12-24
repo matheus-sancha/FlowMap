@@ -4285,6 +4285,18 @@ case that does move the window is a reader who shrank it at 70 % and then picks 
 are now under is re-applied and the window grows, because a window quietly overflowing its content is
 worse than one that moved because they told it to.
 
+**A view never gets less than the smallest window leaves it with nothing above it** (#116). The banner
+of a finished run and the strip of what cannot run take their height from the view, and at 150 % the
+smallest window has none to give: Capacity ran 30 px over under the banner, and Production plan 22 to
+34 px over under the strip, depending on the language. So the view has a floor, that window's height at
+the largest scale less a header on two rows, 355 px. Where less than that remains, the strip, the banner
+and the view scroll together under the header, and one turn of the wheel shows the whole view; closing
+the banner does too. Everywhere else there is nothing to scroll. The map keeps its wheel, which zooms.
+_Rejected: a lower floor for each view_, ten numbers to keep true for the sake of a few pixels'
+scrolling. _Rejected: the view alone scrolling under a fixed strip_, which would never show more of it
+than the strip had left. `workspace_notices_test.dart` opens every view under both, in the three
+languages.
+
 **`defaultSize` does not change.** 1600x1000 is how large a window to *open*, and `fitSize` already
 shrinks it to the work area; the floor was the thing that was wrong. On a 1280x672 work area the
 700 px minimum used to win, leaving a window 28 px taller than the screen — §12.9 accepted that
