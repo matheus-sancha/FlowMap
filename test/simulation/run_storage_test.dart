@@ -1564,7 +1564,7 @@ void main() {
     final dated = [for (final entry in plan) ?entry.at];
     expect(
       dated,
-      orderedEquals([...dated]..sort((a, b) => a.compareTo(b))),
+      orderedEquals(<DateTime>[...dated]..sort((a, b) => a.compareTo(b))),
     );
     final undated = plan.where((e) => e.at == null);
     if (undated.isNotEmpty) {

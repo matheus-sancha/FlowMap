@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -122,6 +123,31 @@ class WindowGeometry {
     await (await _file()).writeAsString(jsonEncode(merged), flush: true);
   }
 
+  /// The last change asked for, until it is done.
+  static Future<void>? _lastChange;
+
+  /// Done once every change asked for so far is on disk. `CloseGuard` waits for
+  /// it, because ending the process part-way through a write loses the file.
+  static Future<void> get written => _lastChange ?? Future.value();
+
+  /// Runs [work] once every change asked for before it is done.
+  ///
+  /// **Nobody waits for a change to this file, so two can be asked for at
+  /// once.** Each reads the file and writes it back whole, so without a queue
+  /// the second put back what it had read before the first one's key was there.
+  static Future<T> _inTurn<T>(Future<T> Function() work) async {
+    final before = _lastChange;
+    final done = Completer<void>();
+    _lastChange = done.future;
+    try {
+      if (before != null) await before;
+      return await work();
+    } finally {
+      if (identical(_lastChange, done.future)) _lastChange = null;
+      done.complete();
+    }
+  }
+
   static Future<WindowGeometry?> load() async {
     try {
       final file = await _file();
@@ -141,13 +167,22 @@ class WindowGeometry {
   /// when the studies pane's collapse moved into it, and a plain write here on
   /// the next window move would have silently dropped it — a fault that would
   /// only ever show up as *"it forgot again, sometimes"*.
-  Future<void> save() async {
+  Future<void> save() => saveMeasured(() async => this);
+
+  /// [save] for what [measure] finds when its turn comes, unless that is null.
+  ///
+  /// Measuring a window takes a few answers from the platform, so it is part of
+  /// the turn: [written] then covers it too.
+  static Future<void> saveMeasured(
+    Future<WindowGeometry?> Function() measure,
+  ) => _inTurn(() async {
     try {
-      await _writeMerged(toJson());
+      final geometry = await measure();
+      if (geometry != null) await _writeMerged(geometry.toJson());
     } catch (error, stack) {
       Diag.error('window.save', error, stack);
     }
-  }
+  });
 
   /// A display's work area — what is left of it once the taskbar is out of the
   /// way — as a rectangle, which is all any of the arithmetic below needs.
@@ -423,16 +458,18 @@ abstract final class WindowChrome {
   /// Where the single machine-wide scale lived before #56.
   static const _legacyScaleKey = 'scale';
 
-  static Future<bool> studiesPaneCollapsed() async =>
-      (await WindowGeometry._readAll())[_paneKey] == true;
+  static Future<bool> studiesPaneCollapsed() => WindowGeometry._inTurn(
+    () async => (await WindowGeometry._readAll())[_paneKey] == true,
+  );
 
-  static Future<void> setStudiesPaneCollapsed(bool collapsed) async {
-    try {
-      await WindowGeometry._writeMerged({_paneKey: collapsed});
-    } catch (error, stack) {
-      Diag.error('window.pane', error, stack);
-    }
-  }
+  static Future<void> setStudiesPaneCollapsed(bool collapsed) =>
+      WindowGeometry._inTurn(() async {
+        try {
+          await WindowGeometry._writeMerged({_paneKey: collapsed});
+        } catch (error, stack) {
+          Diag.error('window.pane', error, stack);
+        }
+      });
 
   /// The size the app is comfortable at, which is what the first-run scale is
   /// measured against (#48).
@@ -572,19 +609,20 @@ abstract final class WindowChrome {
   /// Remembers [scale] for the display the window is on **now** — which may
   /// not be the one it opened on, if it was dragged across since. Falls back to
   /// [launchDisplayId] when the displays cannot be read.
-  static Future<void> setScale(double scale) async {
-    try {
-      final display = await WindowGeometry.displayUnderWindow();
-      final id = display?.id ?? launchDisplayId;
-      final scales = _scalesIn(await WindowGeometry._readAll());
-      await WindowGeometry._writeMerged({
-        _scalesKey: {...scales, id: AppScale.clamp(scale)},
-        _legacyScaleKey: null,
+  static Future<void> setScale(double scale) =>
+      WindowGeometry._inTurn(() async {
+        try {
+          final display = await WindowGeometry.displayUnderWindow();
+          final id = display?.id ?? launchDisplayId;
+          final scales = _scalesIn(await WindowGeometry._readAll());
+          await WindowGeometry._writeMerged({
+            _scalesKey: {...scales, id: AppScale.clamp(scale)},
+            _legacyScaleKey: null,
+          });
+        } catch (error, stack) {
+          Diag.error('window.scale.save', error, stack);
+        }
       });
-    } catch (error, stack) {
-      Diag.error('window.scale.save', error, stack);
-    }
-  }
 
   /// The display [scaleFor] was read for, set by `main`.
   static String launchDisplayId = '';

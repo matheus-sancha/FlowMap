@@ -6,6 +6,9 @@ import '../../../data/database/database_providers.dart';
 import '../../documents/application/documents_providers.dart';
 import '../data/resources_repository.dart';
 
+export '../../../data/database/seed_data.dart' show guessWorkcenterIcon;
+export '../data/resources_repository.dart' show PlantLine;
+
 part 'resources_providers.g.dart';
 
 @riverpod

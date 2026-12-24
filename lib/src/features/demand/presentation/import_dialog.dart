@@ -11,7 +11,6 @@ import '../../diagnostics/application/diagnostics.dart';
 import '../application/demand_import.dart';
 import '../application/demand_providers.dart';
 import '../application/demand_table.dart';
-import '../data/import_reader.dart';
 
 /// Importing a spreadsheet into one of the demand grids (DESIGN.md §9).
 ///

@@ -110,7 +110,7 @@ class PlantMove {
 
     // **Every write names its table**, so the document session sees the move
     // and saves it, and every list on screen re-reads.
-    Set<TableInfo> touches(String table) => {
+    Set<TableInfo<Table, Object?>> touches(String table) => {
       _db.allTables.firstWhere((t) => t.actualTableName == table),
     };
 

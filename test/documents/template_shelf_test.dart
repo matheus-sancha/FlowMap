@@ -2,21 +2,23 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flowmap/src/data/database/database.dart';
-import 'package:flowmap/src/features/documents/application/templates_providers.dart';
+import 'package:flowmap/src/features/documents/data/templates_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Saving a template puts it on the shelf (field report, 2026-09-13).
 ///
 /// Saving ran inside an auto-disposing provider, which was gone by the time
 /// the file was written; refreshing the shelf through it threw, and the saved
-/// template never appeared on the Templates screen. These are functions now.
+/// template never appeared on the Templates screen. These are plain calls now.
 void main() {
   late AppDatabase db;
   late Directory dir;
+  late TemplatesRepository templates;
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     dir = Directory.systemTemp.createTempSync('flowmap_shelf');
+    templates = TemplatesRepository(db, () async => dir);
     Future<void> run(String sql) => db.customStatement(sql);
     await run('PRAGMA foreign_keys = OFF');
     await run("INSERT INTO plants (id,name,created_at,updated_at) "
@@ -49,37 +51,60 @@ void main() {
   });
 
   test('a saved template is on the shelf', () async {
-    final file = await saveStudyAsTemplate(
-      db,
-      dir,
+    final file = await templates.saveStudy(
       studyId: 's1',
       includeDemand: false,
     );
 
-    final shelf = await readTemplateShelf(dir);
+    final shelf = await templates.shelf();
     expect(shelf.map((t) => t.file.path), [file.path]);
     expect(shelf.single.manifest.studyName, 'Cell 2B (março)');
   });
 
-  test('saving the same study twice keeps both, and neither is lost', () async {
-    await saveStudyAsTemplate(db, dir, studyId: 's1', includeDemand: false);
-    await saveStudyAsTemplate(db, dir, studyId: 's1', includeDemand: true);
+  test('a folder nobody has saved into is an empty shelf', () async {
+    dir.deleteSync(recursive: true);
+    expect(await templates.shelf(), isEmpty);
+    dir.createSync();
+  });
 
-    expect(await readTemplateShelf(dir), hasLength(2));
+  test('saving the same study twice keeps both, and neither is lost', () async {
+    await templates.saveStudy(studyId: 's1', includeDemand: false);
+    await templates.saveStudy(studyId: 's1', includeDemand: true);
+
+    expect(await templates.shelf(), hasLength(2));
   });
 
   test('applying the same template twice applies it twice', () async {
-    final file = await saveStudyAsTemplate(
-      db,
-      dir,
+    final file = await templates.saveStudy(
       studyId: 's1',
       includeDemand: false,
     );
 
-    final first = await applyTemplate(db, projectId: 'prj1', file: file);
-    final second = await applyTemplate(db, projectId: 'prj1', file: file);
+    final first = await templates.apply(projectId: 'prj1', file: file);
+    final second = await templates.apply(projectId: 'prj1', file: file);
 
     expect(first.studyId, isNot(second.studyId));
     expect(await db.select(db.studies).get(), hasLength(3));
+  });
+
+  test('a template lands on the plant of its project', () async {
+    // A plant before the project's own: a document may hold several.
+    await db.customStatement("INSERT INTO plants (id,name,created_at,"
+        "updated_at) VALUES ('p0','Another plant',0,0)");
+    final file = await templates.saveStudy(studyId: 's1', includeDemand: false);
+
+    final applied = await templates.apply(projectId: 'prj1', file: file);
+
+    expect(applied.created, isEmpty, reason: 'all of it is on that plant');
+  });
+
+  test('and is refused for a project that is not there', () async {
+    final file = await templates.saveStudy(studyId: 's1', includeDemand: false);
+
+    await expectLater(
+      templates.apply(projectId: 'gone', file: file),
+      throwsStateError,
+    );
+    expect(await db.select(db.studies).get(), hasLength(1));
   });
 }

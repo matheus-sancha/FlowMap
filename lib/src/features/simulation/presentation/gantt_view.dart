@@ -35,7 +35,7 @@ import '../application/gantt_chart.dart';
 import '../application/gantt_chart_builder.dart';
 import '../application/gantt_layout.dart';
 import '../application/run_filter.dart';
-import '../data/stored_run.dart';
+import '../application/simulation_providers.dart';
 import 'gantt_footer.dart';
 import 'gantt_gestures.dart';
 import 'gantt_hover_card.dart';

@@ -13,9 +13,10 @@ import '../../../common/pdf_document.dart';
 import '../../../common/vector_pen.dart';
 import '../../../common/unit_labels.dart';
 import '../../../common/while_busy.dart';
-import '../../../data/database/staffing_codec.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../diagnostics/application/diagnostics.dart';
+import '../../schedules/application/schedules_providers.dart'
+    show formatOperatorsPerShift;
 import '../application/flow_step_view.dart';
 import '../application/flow_view.dart';
 import 'period_label.dart';

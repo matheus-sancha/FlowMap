@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,6 +22,12 @@ abstract final class Diag {
   static DiagnosticsLog? _log;
 
   static DiagnosticsLog? get log => _log;
+
+  /// The app's own folder, where the log is.
+  static Future<Directory> folder() => appDataDirectory();
+
+  /// What the log is called in it.
+  static const logFileName = DiagnosticsLog.logFileName;
 
   /// Opens the log, starts a session, and routes the three error channels into
   /// it. Call once, early in `main()`.

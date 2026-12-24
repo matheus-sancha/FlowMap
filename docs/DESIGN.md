@@ -198,6 +198,12 @@ what it loaded, within the same eight seconds. A window closed just before or ju
 can still leave that lock: before it, while *New project* or *Save a copy* is writing the file it is
 about to open, and after it, while the document that was open lets go of its own lock.
 
+**And for `window.json`** (§12.9), for up to two seconds. The window's place is written as it closes,
+and the scale and the studies pane as they change, each by code that does not wait. Before this (#78)
+the window could go first: with nothing open there was no document to wait for, so a window moved and
+closed at once could forget its place, and an exit in the middle of the write could leave a file that
+does not parse, which forgets the scale and the pane as well.
+
 **An edit made during the last write is written too.** The document is still listened to during that
 write, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
 when that is where the work is going. An edit is heard only once it has committed, so after each
@@ -3968,6 +3974,12 @@ pane is exactly that class of thing: a layout choice made once that a reader exp
 tomorrow. `WindowGeometry.save` therefore **merges rather than overwrites** — the file has two
 writers now, and a plain write on the next window move would have dropped the pane key silently, a
 fault reportable only as *"it forgets, sometimes"*.
+
+**One change at a time** (#78). Merging is a read and then a write, and nobody waits for either, so
+two changes asked for together each read the file before the other had written it, and the last one
+put back a file without the first. They queue now, and the studies pane's read waits its turn too, so
+it never finds a file half written. The window's place and the scale are read once, in `main`
+before the app is drawn, and don't queue.
 
 _Rejected: a session-scoped provider._ It fixes what was reported and nothing more; the `maximized`
 flag next door does not reset every morning and neither should this.

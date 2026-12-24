@@ -7,10 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/drop_files.dart';
 import '../../../app/build_info.dart';
 import '../../../app/flowmap_mark.dart';
-import '../../../data/app_directory.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../diagnostics/data/diagnostics_log.dart';
-import '../../documents/data/documents_directory.dart';
+import '../../diagnostics/application/diagnostics.dart';
+import '../../documents/application/documents_providers.dart';
 
 /// What build this is, and where everything lives.
 ///
@@ -93,7 +92,7 @@ class AboutScreen extends ConsumerWidget {
               const SizedBox(height: 24),
               _Section(title: l10n.aboutAppData),
               _FolderRow(
-                future: appDataDirectory(),
+                future: Diag.folder(),
                 caption: l10n.aboutAppDataHelp,
               ),
 
@@ -206,20 +205,20 @@ class _DiagnosticsRow extends StatelessWidget {
     final theme = Theme.of(context);
 
     return FutureBuilder<Directory>(
-      future: appDataDirectory(),
+      future: Diag.folder(),
       builder: (context, snapshot) {
         final dir = snapshot.data;
         final log = dir == null
             ? null
             : File('${dir.path}${Platform.pathSeparator}'
-                  '${DiagnosticsLog.logFileName}');
+                  '${Diag.logFileName}');
         final exists = log?.existsSync() ?? false;
 
         return Row(
           children: [
             Flexible(
               child: Text(
-                DiagnosticsLog.logFileName,
+                Diag.logFileName,
                 style: theme.textTheme.bodySmall,
               ),
             ),

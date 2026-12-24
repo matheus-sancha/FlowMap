@@ -4,8 +4,8 @@ import '../../../common/date_style_scope.dart';
 import '../../../common/unit_labels.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../application/run_metrics.dart';
+import '../application/simulation_providers.dart';
 import '../application/sim_result.dart';
-import '../data/stored_run.dart';
 import 'run_figures.dart';
 
 /// When the run was made, what it ran under, and where it sat in time.

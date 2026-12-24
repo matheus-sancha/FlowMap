@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -92,7 +94,9 @@ class StudySettingsTab extends ConsumerWidget {
                     l10n.studyIncludeInRuns,
                     l10n.studyIncludeInRunsHelp,
                   ),
-                  onChanged: (value) => _write(ref, includeInSimulation: value),
+                  onChanged: (value) => ref
+                      .read(studiesRepositoryProvider)
+                      .setIncludedInSimulation(study.id, value),
                 ),
                 const Divider(height: 24),
                 // Both before the field says anything: without either, a good
@@ -127,38 +131,6 @@ class StudySettingsTab extends ConsumerWidget {
         ?.where((l) => l.line.id == study.productionLineId)
         .firstOrNull;
     return line == null ? '—' : '${line.cell.name} / ${line.line.name}';
-  }
-
-  void _write(
-    WidgetRef ref, {
-    String? name,
-    bool? includeInSimulation,
-    int? wipCap,
-    bool wipCapGiven = false,
-    int? startBufferDays,
-    String? paceSetterTargetId,
-    bool paceSetterGiven = false,
-  }) {
-    final repository = ref.read(studiesRepositoryProvider);
-    if (includeInSimulation != null) {
-      repository.setIncludedInSimulation(study.id, includeInSimulation);
-      return;
-    }
-    repository.updateStudy(
-      study.id,
-      name: name ?? study.name,
-      supplierName: study.supplierName,
-      customerName: study.customerName,
-      // Null is a real answer for the cap — unlimited — so absence has to be
-      // said separately or every other field would clear it.
-      wipCap: wipCapGiven ? wipCap : study.wipCap,
-      notes: study.notes,
-      startBufferDays: startBufferDays ?? study.startBufferDays,
-      paceSetterTargetId: paceSetterGiven
-          ? paceSetterTargetId
-          : study.paceSetterTargetId,
-      paceSetterGiven: true,
-    );
   }
 }
 
@@ -215,16 +187,18 @@ class _NameFieldState extends ConsumerState<_NameField> {
       return;
     }
     if (name == widget.study.name) return;
-    ref.read(studiesRepositoryProvider).updateStudy(
-      widget.study.id,
-      name: name,
-      supplierName: widget.study.supplierName,
-      customerName: widget.study.customerName,
-      wipCap: widget.study.wipCap,
-      notes: widget.study.notes,
-      startBufferDays: widget.study.startBufferDays,
-      paceSetterTargetId: widget.study.paceSetterTargetId,
-      paceSetterGiven: true,
+    unawaited(
+      ref.read(studiesRepositoryProvider).updateStudy(
+        widget.study.id,
+        name: name,
+        supplierName: widget.study.supplierName,
+        customerName: widget.study.customerName,
+        wipCap: widget.study.wipCap,
+        notes: widget.study.notes,
+        startBufferDays: widget.study.startBufferDays,
+        paceSetterTargetId: widget.study.paceSetterTargetId,
+        paceSetterGiven: true,
+      ),
     );
   }
 

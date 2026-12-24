@@ -5,7 +5,7 @@ import '../../../common/result_table.dart';
 import '../../../common/unit_labels.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../application/run_filter.dart';
-import '../data/stored_run.dart';
+import '../application/simulation_providers.dart';
 import 'plan_excel.dart';
 import 'run_figures.dart';
 

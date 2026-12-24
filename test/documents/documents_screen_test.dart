@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:flowmap/src/features/documents/application/document_session.dart';
 import 'package:flowmap/src/features/documents/application/documents_providers.dart';
 import 'package:flowmap/src/features/documents/data/document_lock.dart';
-import 'package:flowmap/src/features/documents/data/flowmap_document.dart';
-import 'package:flowmap/src/features/documents/data/recent_documents.dart';
 import 'package:flowmap/src/features/documents/presentation/document_menu.dart';
 import 'package:flowmap/src/features/documents/presentation/documents_screen.dart';
 import 'package:flowmap/src/features/documents/presentation/save_indicator.dart';

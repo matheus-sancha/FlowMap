@@ -2,7 +2,6 @@ import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/features/simulation/application/run_metrics.dart';
 import 'package:flowmap/src/features/simulation/application/sim_result.dart';
 import 'package:flowmap/src/features/simulation/application/simulation_providers.dart';
-import 'package:flowmap/src/features/simulation/data/stored_run.dart';
 import 'package:flowmap/src/features/simulation/presentation/compare_view.dart';
 import 'package:flowmap/src/features/studies/application/studies_providers.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';

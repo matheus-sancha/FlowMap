@@ -1252,15 +1252,17 @@ void main() {
       final commit = Completer<void>();
       late final Future<void> edit;
 
+      // Heard rather than looked for in the file: Windows lets nobody open it
+      // while it is being renamed into place, nor replaces it while it is open.
+      final written = session.states.firstWhere((s) => s != SaveState.saving);
       final detached = detachAndDuringWrite(session, () {
         edit = db.transaction(() async {
           await rename('Second');
           await commit.future;
         });
       });
-      while (nameOnDisk() != 'First') {
-        await pumpEventQueue();
-      }
+      expect(await written, SaveState.saved);
+      expect(nameOnDisk(), 'First');
       // Long enough for a detach that does not wait for the edit to be over.
       await pumpEventQueue();
       commit.complete();
@@ -1479,7 +1481,7 @@ void main() {
     expect(await session.detach(), isTrue, reason: 'its file has it all');
     if (!fails) await DocumentStore(db).load(another);
     await back;
-    if (!fails) DocumentSession.announceLoad(db);
+    if (!fails) DocumentStore(db).announceLoad();
   }
 
   test('a document put away again while it is put back never saves the next '

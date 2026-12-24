@@ -55,7 +55,7 @@ class PeriodLookup<T extends DatedPeriod> {
 class PeriodSchedule<T extends DatedPeriod> {
   PeriodSchedule(Iterable<T> periods)
     : periods = List.unmodifiable(
-        [...periods]..sort((a, b) => a.startDate.compareTo(b.startDate)),
+        <T>[...periods]..sort((a, b) => a.startDate.compareTo(b.startDate)),
       );
 
   final List<T> periods;

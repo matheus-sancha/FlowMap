@@ -594,7 +594,7 @@ void main() {
       tester,
     ) async {
       // **The defect the field hit four times in one evening.** The queue is
-      // written *after* the step, which is an await — and `_saveQueue` used to
+      // written *after* the step, which is an await — and the editor used to
       // reach for its repository through the `ref` of a widget that had by then
       // been unmounted. Riverpod throws on that, so the step row moved, the
       // queue row did not, and the only trace was a platform error in the log.

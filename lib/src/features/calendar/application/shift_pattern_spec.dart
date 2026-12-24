@@ -60,7 +60,7 @@ class ShiftPatternSpec {
     required this.workingWeekdays,
     required List<ShiftWindow> shifts,
   }) : shifts = List.unmodifiable(
-         [...shifts]..sort((a, b) => a.position.compareTo(b.position)),
+         <ShiftWindow>[...shifts]..sort((a, b) => a.position.compareTo(b.position)),
        );
 
   final String name;

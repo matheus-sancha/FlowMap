@@ -41,7 +41,7 @@ final class AppScaleSettingProvider
   }
 }
 
-String _$appScaleSettingHash() => r'f3b8aa764322bec220a370f7fb89ca0813a579f9';
+String _$appScaleSettingHash() => r'ba429deb299b19adeaeda13a0d44d11cc211225c';
 
 abstract class _$AppScaleSetting extends $Notifier<double> {
   double build();

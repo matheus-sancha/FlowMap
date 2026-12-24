@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../data/database/database_providers.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../application/documents_providers.dart';
 import '../application/templates_providers.dart';
@@ -119,11 +118,9 @@ class TemplatesScreen extends ConsumerWidget {
 
     try {
       if (session == null) return;
-      final result = await applyTemplate(
-        ref.read(appDatabaseProvider),
-        projectId: session.projectId,
-        file: template.file,
-      );
+      final result = await ref
+          .read(templatesRepositoryProvider)
+          .apply(projectId: session.projectId, file: template.file);
 
       // The report is the screen §10.2 described: what matched and what was
       // made, in one line, rather than a binding wizard nobody has to use

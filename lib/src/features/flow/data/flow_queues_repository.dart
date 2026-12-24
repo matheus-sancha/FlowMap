@@ -56,7 +56,7 @@ class FlowQueuesRepository {
     final now = DateTime.now();
     // The other half of the same question: the dialog says it decided to
     // write, this says whether the write landed. A throw here used to reach
-    // nobody — `_saveQueue` is awaited inside an async gap with no handler, so
+    // nobody — the write is awaited inside an async gap with no handler, so
     // the dialog closes and the row does not move.
     Diag.event('queue.write', 'target $targetId capacity $capacity');
     return _db

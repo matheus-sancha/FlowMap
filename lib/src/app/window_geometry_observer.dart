@@ -63,11 +63,12 @@ class WindowGeometryObserver extends WindowListener {
   @override
   void onWindowBlur() => _schedule();
 
-  /// Written immediately rather than debounced: there is no later.
+  /// Written immediately rather than debounced: there is no later. `CloseGuard`
+  /// waits for it, through [WindowGeometry.written].
   @override
   void onWindowClose() {
     _timer?.cancel();
-    _persist();
+    unawaited(_persist());
   }
 
   void _schedule() {
@@ -75,30 +76,30 @@ class WindowGeometryObserver extends WindowListener {
     _timer = Timer(debounce, _persist);
   }
 
-  Future<void> _persist() async {
+  Future<void> _persist() => WindowGeometry.saveMeasured(() async {
     try {
       // **A minimised window has no frame worth keeping.** Windows parks it at
       // -32000,-32000 and 160 by 28, and saving that meant the next launch
       // read an offscreen window, threw the layout away and restored the
       // default size (drive, 2026-09-13). Blur fires on minimise, which is how
       // it got written.
-      if (await windowManager.isMinimized()) return;
+      if (await windowManager.isMinimized()) return null;
       final maximized = await windowManager.isMaximized();
       if (!maximized) _normalBounds = await windowManager.getBounds();
       // Not seeded yet; nothing trustworthy to write.
       final bounds = _normalBounds;
-      if (bounds == null) return;
+      if (bounds == null) return null;
 
       final geometry = WindowGeometry(bounds: bounds, maximized: maximized);
       if (_written != null &&
           _written!.bounds == geometry.bounds &&
           _written!.maximized == geometry.maximized) {
-        return;
+        return null;
       }
-      await geometry.save();
-      _written = geometry;
+      return _written = geometry;
     } catch (error, stack) {
       Diag.error('window.persist', error, stack);
+      return null;
     }
-  }
+  });
 }

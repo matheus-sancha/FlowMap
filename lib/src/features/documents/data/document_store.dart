@@ -77,6 +77,40 @@ class DocumentStore {
     });
   }
 
+  /// [load] for a document that still has to be unpacked.
+  ///
+  /// **The tables are claimed before [unpack] runs**, which takes a moment on
+  /// another isolate: a document opened meanwhile then loads after this one, and
+  /// is not overwritten by it.
+  Future<void> loadUnpacked(Future<FlowmapDocument> Function() unpack) =>
+      _db.transaction(() async => load(await unpack()));
+
+  /// Tells every stream reading a working table that its rows were replaced.
+  ///
+  /// **A load raises no table update of its own** (see [load]), so without this
+  /// every list already on screen went on showing the previous document — which
+  /// is what Resources did on 2026-09-13.
+  ///
+  /// Drift delivers these synchronously to the listeners present at that moment.
+  void announceLoad() => _db.notifyUpdates({
+    for (final info in _working) TableUpdate.onTable(info),
+  });
+
+  /// An event for each edit to a table the document owns, and to nothing else.
+  Stream<void> edits() =>
+      _db.tableUpdates(TableUpdateQuery.onAllTables(_working));
+
+  /// Done once the database has answered everything it was asked before this.
+  ///
+  /// A plain read on purpose: a transaction starts ahead of a single statement
+  /// sent before it.
+  Future<void> answered() => _db.customSelect('SELECT 1').get();
+
+  List<TableInfo<Table, Object?>> get _working => [
+    for (final info in _db.allTables)
+      if (workingTables.contains(info.actualTableName)) info,
+  ];
+
   /// Leaves every reference to a missing row as deleting that row would have,
   /// and returns whether there was one.
   ///
@@ -141,7 +175,7 @@ class DocumentStore {
           'plant_id': '(SELECT plant_id FROM projects)',
         },
         'production_lines' => const {'cell_id': 'production_cell_id'},
-        _ => const {},
+        _ => const <String, String>{},
       },
     };
     await _db.customStatement(

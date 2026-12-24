@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../common/help_icon.dart';
 import '../../../common/workcenter_icons.dart';
 import '../../../data/database/enums.dart';
-import '../../../data/database/seed_data.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../application/resources_providers.dart';
 
 /// What the workcenter type editor produced.
 class WorkcenterTypeDraft {

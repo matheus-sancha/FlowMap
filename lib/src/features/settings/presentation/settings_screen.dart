@@ -5,6 +5,8 @@
 /// control with its own help text — is what the next setting should follow.
 library;
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -114,9 +116,9 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                     onChanged: (chosen) {
                       if (chosen == null) return;
-                      ref
-                          .read(settingsRepositoryProvider)
-                          .setLanguage(chosen);
+                      unawaited(
+                        ref.read(settingsRepositoryProvider).setLanguage(chosen),
+                      );
                     },
                   ),
                 ],
@@ -173,9 +175,9 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                     onChanged: (chosen) {
                       if (chosen == null) return;
-                      ref
-                          .read(settingsRepositoryProvider)
-                          .setDateFormat(chosen);
+                      unawaited(
+                        ref.read(settingsRepositoryProvider).setDateFormat(chosen),
+                      );
                     },
                   ),
                 ],
@@ -227,9 +229,9 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                     onChanged: (chosen) {
                       if (chosen == null) return;
-                      ref
-                          .read(settingsRepositoryProvider)
-                          .setThemeMode(chosen);
+                      unawaited(
+                        ref.read(settingsRepositoryProvider).setThemeMode(chosen),
+                      );
                     },
                   ),
                 ],

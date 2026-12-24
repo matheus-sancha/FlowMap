@@ -21,10 +21,12 @@ void main() {
       reason: 'v${db.schemaVersion} has no ${file.path}',
     );
     final dump = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+    List<Map<String, dynamic>> listOf(Object? json) =>
+        (json! as List<dynamic>).cast();
     final dumped = {
-      for (final entity in dump['fixed_sql'] as List)
+      for (final entity in listOf(dump['fixed_sql']))
         entity['name'] as String:
-            (entity['sql'] as List).single['sql'] as String,
+            listOf(entity['sql']).single['sql'] as String,
     };
 
     final created = {

@@ -1,5 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../features/diagnostics/application/diagnostics.dart';
 import 'database.dart';
 
 part 'database_providers.g.dart';
@@ -11,6 +13,22 @@ AppDatabase appDatabase(Ref ref) {
   ref.onDispose(db.close);
   return db;
 }
+
+/// Resolves when the database has opened and every migration has run.
+///
+/// The database is lazy (`LazyDatabase`), so the first query is what opens it,
+/// copies it aside and migrates it. Asking once here, before any screen does,
+/// is what gives that moment a face of its own instead of a failed stream in
+/// whichever screen happened to query first.
+final databaseReadyProvider = FutureProvider<void>((ref) async {
+  final db = ref.watch(appDatabaseProvider);
+  try {
+    await db.customSelect('SELECT 1').get();
+  } catch (error, stack) {
+    Diag.error('startup.database', error, stack);
+    rethrow;
+  }
+});
 
 /// The same database, for reading the open document out of it.
 ///

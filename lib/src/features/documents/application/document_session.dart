@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../data/database/database.dart';
 import '../data/document_lock.dart';
 import '../data/document_store.dart';
 import '../data/flowmap_document.dart';
@@ -57,7 +58,6 @@ class DocumentSession {
     required this.file,
     required this.lock,
     required this._store,
-    required this._db,
     required this.projectId,
     required this.projectName,
     required this._debounce,
@@ -76,7 +76,6 @@ class DocumentSession {
   final File file;
   final DocumentLock lock;
   final DocumentStore _store;
-  final GeneratedDatabase _db;
   final String projectId;
   final String projectName;
 
@@ -171,7 +170,7 @@ class DocumentSession {
   /// here that can fail, and it is all or nothing.
   static Future<DocumentSession?> open(
     String path, {
-    required GeneratedDatabase db,
+    required AppDatabase db,
     required String user,
     required String machine,
     Duration debounce = defaultDebounce,
@@ -212,13 +211,15 @@ class DocumentSession {
         // tries again, and does not touch the file before it has worked.
       }
     }
-    announceLoad(db);
+    // Before the session follows, never after: it would hear its own load as an
+    // edit. One that was following has already [detach]ed, so what it hears
+    // saves nothing.
+    store.announceLoad();
 
     final session = DocumentSession._(
       file: file,
       lock: lock,
       store: store,
-      db: db,
       projectId: document.manifest.projectId,
       projectName: document.manifest.projectName,
       debounce: debounce,
@@ -231,34 +232,8 @@ class DocumentSession {
     return session;
   }
 
-  /// Tells every stream reading a working table that its rows were replaced.
-  ///
-  /// **A load raises no table update of its own** (see `DocumentStore.load`),
-  /// so without this every list already on screen went on showing the previous
-  /// document — which is what Resources did on 2026-09-13.
-  ///
-  /// **Called before a session follows, never after.** Drift delivers these
-  /// synchronously to the listeners present at that moment, so the session about
-  /// to follow does not hear its own load as an edit; and a session that was
-  /// following has already [detach]ed, so what it hears saves nothing.
-  static void announceLoad(GeneratedDatabase db) {
-    db.notifyUpdates({
-      for (final info in db.allTables)
-        if (DocumentStore.workingTables.contains(info.actualTableName))
-          TableUpdate.onTable(info),
-    });
-  }
-
-  /// Watches every table the document owns, and nothing else.
-  void _follow() {
-    final watched = [
-      for (final info in _db.allTables)
-        if (DocumentStore.workingTables.contains(info.actualTableName)) info,
-    ];
-    _watch = _db
-        .tableUpdates(TableUpdateQuery.onAllTables(watched))
-        .listen((_) => _markDirty());
-  }
+  /// Hears every edit to a table the document owns.
+  void _follow() => _watch = _store.edits().listen((_) => _markDirty());
 
   void _markDirty() {
     _edits++;
@@ -534,15 +509,14 @@ class DocumentSession {
   /// **An edit is heard only when it has committed**, so one sent during a
   /// write can still be on its way when the write ends. The database answers in
   /// the order it was asked, so by the time it answers this, it has answered
-  /// that edit. A plain read on purpose: a transaction starts ahead of a single
-  /// statement sent before it.
+  /// that edit.
   ///
   /// **What is sent after this read is not waited for**: an edit begun once the
   /// last write has ended, or the write of one that reads first, outside a
   /// transaction, and is still reading.
   Future<void> _hearEditsUnderWay() async {
     try {
-      await _db.customSelect('SELECT 1').get();
+      await _store.answered();
     } catch (_) {
       // A database that cannot answer this has no edit to hand over either, and
       // must not keep the document from closing.
@@ -568,19 +542,19 @@ class DocumentSession {
       // What [detach] wrote, wherever it went: the file, or the conflict copy
       // when the file was no longer this session's.
       //
-      // **The tables are claimed before anything is waited for**, and unpacking
-      // it takes a moment on another isolate: a document opened meanwhile then
-      // loads after this one, and is not overwritten by it.
+      // **The tables are claimed before anything is waited for**, listening
+      // included: a document opened meanwhile then loads after this one, and is
+      // not overwritten by it.
       try {
-        await _db.transaction(() async {
+        await _store.loadUnpacked(() async {
           await _watch?.cancel();
-          await _store.load(await FlowmapDocument.readBack(_detachedAs));
+          return FlowmapDocument.readBack(_detachedAs);
         });
       } catch (_) {
         _emit(SaveState.failed);
         rethrow;
       }
-      announceLoad(_db);
+      _store.announceLoad();
       if (_closing != null) return;
       // What was heard meanwhile was about the rows this has just replaced.
       _edits = _editsPutAway;

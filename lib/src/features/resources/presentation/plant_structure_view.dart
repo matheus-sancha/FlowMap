@@ -7,7 +7,6 @@ import '../../../common/workcenter_icons.dart';
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../application/resources_providers.dart';
-import '../data/resources_repository.dart';
 import 'workcenter_editor.dart';
 import '../../../common/help_icon.dart';
 

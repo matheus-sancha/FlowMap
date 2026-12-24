@@ -7,7 +7,6 @@ import 'package:flowmap/src/features/simulation/application/sim_assembly.dart';
 import 'package:flowmap/src/features/simulation/application/sim_model.dart';
 import 'package:flowmap/src/features/simulation/application/sim_result.dart';
 import 'package:flowmap/src/features/simulation/application/simulation_providers.dart';
-import 'package:flowmap/src/features/simulation/data/stored_run.dart';
 import 'package:flowmap/src/features/projects/presentation/readiness_strip.dart';
 import 'package:flowmap/src/features/resources/application/resources_providers.dart';
 import 'package:flowmap/src/features/simulation/presentation/gantt_painter.dart';
