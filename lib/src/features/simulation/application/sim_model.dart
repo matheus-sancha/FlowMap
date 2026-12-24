@@ -205,12 +205,18 @@ class SimStep {
   /// A null [takt] is a caller with no order in hand — the map's own reading is
   /// elsewhere — and falls back to the measurement, which is what every step
   /// outside a balance group is worth anyway.
+  ///
+  /// **A batch below one is refused, not multiplied.** No pieces are no work, and
+  /// an order with no work anywhere skips every step and is delivered as it opens.
   Duration? orderWork(
     String partId,
     SimPart? part, {
     required int batchSize,
     SimTakt? takt,
   }) {
+    if (batchSize < 1) {
+      throw ArgumentError.value(batchSize, 'batchSize', 'must be at least 1');
+    }
     final shares = takt == null ? null : balancedWork[takt];
     final share = shares?[(partId: partId, batchSize: batchSize)];
     if (share != null) return share;
