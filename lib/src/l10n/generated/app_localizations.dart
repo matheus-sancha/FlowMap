@@ -3858,6 +3858,12 @@ abstract class AppLocalizations {
   /// **'{name} had to be closed as well. Your work in it is saved: open it again to go on.'**
   String documentsClosedToo(String name);
 
+  /// As documentsClosedToo, when the project's file could not take the work and a copy did
+  ///
+  /// In en, this message translates to:
+  /// **'{name} had to be closed as well. Its file had been replaced while it was open, so your work was kept separately as {copy}: open that file to go on.'**
+  String documentsClosedTooCopy(String name, String copy);
+
   /// No description provided for @resourcesNeedDocument.
   ///
   /// In en, this message translates to:

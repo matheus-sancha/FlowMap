@@ -2197,6 +2197,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String documentsClosedTooCopy(String name, String copy) {
+    return '$name had to be closed as well. Its file had been replaced while it was open, so your work was kept separately as $copy: open that file to go on.';
+  }
+
+  @override
   String get resourcesNeedDocument => 'Open a project to see its plant';
 
   @override

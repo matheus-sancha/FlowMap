@@ -200,13 +200,13 @@ class DocumentsScreen extends ConsumerWidget {
         messenger.showSnackBar(
           SnackBar(content: Text(l10n.documentsTakenHelp)),
         );
-        reportClosedToo(ref, messenger, l10n, before);
+        reportClosedToo(ref, messenger, l10n, before, writtenTo: path);
         return;
       }
       if (context.mounted) _goToOpenProject(context, ref);
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.documentsOpenFailed)));
-      reportClosedToo(ref, messenger, l10n, before);
+      reportClosedToo(ref, messenger, l10n, before, writtenTo: path);
     }
   }
 }
@@ -300,20 +300,35 @@ Future<void> openDocumentAt(
 /// Says that [before] is not open any more, when what was asked for could not
 /// be opened and nor could this be put back, and where its work is. Returns
 /// whether that is so.
+///
+/// Nothing is said when a new project was [writtenTo] its own file: the work in
+/// that was replaced, as the person agreed to, so it is not saved there.
 bool reportClosedToo(
   WidgetRef ref,
   ScaffoldMessengerState messenger,
   AppLocalizations l10n,
-  DocumentSession? before,
-) {
+  DocumentSession? before, {
+  String? writtenTo,
+}) {
   if (before == null ||
       !ref.context.mounted ||
       ref.read(openDocumentProvider) != null) {
     return false;
   }
   if (before.conflictCopy case final copy?) {
-    reportConflictCopy(messenger, l10n, copy);
-  } else {
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 10),
+        content: Text(
+          l10n.documentsClosedTooCopy(
+            before.projectName,
+            p.basename(copy.path),
+          ),
+        ),
+      ),
+    );
+  } else if (writtenTo == null ||
+      !isSameDocument(writtenTo, before.file.path)) {
     messenger.showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 10),

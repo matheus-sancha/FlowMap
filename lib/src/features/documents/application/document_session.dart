@@ -20,6 +20,11 @@ enum SaveState {
 
   /// The last write failed. The work is still in the database; the file is
   /// behind.
+  ///
+  /// Or the document could not be put back after another was refused
+  /// ([DocumentSession.resume]). Then it is the other way round: its file, or
+  /// its conflict copy, has all the work, and the tables may hold another
+  /// document.
   failed,
 
   /// The file on disk is no longer the one this session read or wrote —
@@ -120,6 +125,10 @@ class DocumentSession {
 
   /// Whether [detach] was asked for since the last [resume] began, so that one
   /// still reading the document back leaves it put away.
+  ///
+  /// **A second guard.** `OpenDocument` opens one document at a time, so nothing
+  /// in the app asks for that today. It stays because without it this session,
+  /// used by itself, would save the next document over this one's file.
   bool _leftAgain = false;
 
   /// What this session last read from or wrote to [file].

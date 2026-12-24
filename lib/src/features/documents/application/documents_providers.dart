@@ -84,9 +84,9 @@ class OpenDocument extends _$OpenDocument {
 
   /// Opens [path], replacing whatever was open.
   ///
-  /// Returns the holder when someone else has it, in which case nothing
-  /// changed and the caller offers a read-only copy rather than a way to force
-  /// it.
+  /// Returns `taken` when someone else has it. What was open is then open still,
+  /// unless it could not be put back ([_putBack]) and was closed: a caller looks
+  /// at [state] to know. The same goes for when this throws.
   ///
   /// `opened` is also the answer when [close] was asked for while this waited
   /// for the document before it, or loaded this one: nothing is open then, and

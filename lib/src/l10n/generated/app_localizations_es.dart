@@ -2218,6 +2218,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String documentsClosedTooCopy(String name, String copy) {
+    return 'También hubo que cerrar $name. Su archivo se reemplazó mientras estaba abierto, así que tu trabajo se guardó aparte como $copy: abre ese archivo para continuar.';
+  }
+
+  @override
   String get resourcesNeedDocument => 'Abre un proyecto para ver su planta';
 
   @override

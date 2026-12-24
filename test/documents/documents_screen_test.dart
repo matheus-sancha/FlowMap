@@ -261,8 +261,10 @@ void main() {
         'a project closed with it says where its copy is',
         _Before(conflictCopy: File(p.join('shared', 'Plan (conflict).flowmap'))),
         true,
-        (AppLocalizations l10n) =>
-            l10n.documentsConflictKept('Plan (conflict).flowmap'),
+        (AppLocalizations l10n) => l10n.documentsClosedTooCopy(
+          'Plan Q1',
+          'Plan (conflict).flowmap',
+        ),
       ),
       ('a project still open is not called closed', _Before(), false, null),
       ('no project was closed when none was open', null, true, null),
@@ -319,12 +321,14 @@ void main() {
     Future<AppLocalizations> pumpApp(
       WidgetTester tester, {
       required bool closed,
+      File? conflictCopy,
+      String saveTo = 'Next.flowmap',
     }) async {
       const channel = MethodChannel('plugins.flutter.io/file_selector');
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(
         channel,
-        (_) async => p.join(dir.path, 'Next.flowmap'),
+        (_) async => p.join(dir.path, saveTo),
       );
       PathProviderPlatform.instance = _Folders(dir.path);
       final router = GoRouter(
@@ -349,7 +353,14 @@ void main() {
             recentDocumentsProvider.overrideWith((ref) async => []),
             convertedDocumentsProvider.overrideWith((ref) async => <File>[]),
             openDocumentProvider.overrideWith(
-              () => _NotOpened(_Before(), open, closed: closed),
+              () => _NotOpened(
+                _Before(
+                  path: p.join(dir.path, 'Plan Q1.flowmap'),
+                  conflictCopy: conflictCopy,
+                ),
+                open,
+                closed: closed,
+              ),
             ),
           ],
           child: MaterialApp.router(
@@ -385,10 +396,18 @@ void main() {
       });
     }
 
-    testWidgets('a new project that $how says what was closed with it', (
-      tester,
-    ) async {
-      final l10n = await pumpApp(tester, closed: true);
+    /// *New project*, saved as [saveTo].
+    Future<AppLocalizations> newProject(
+      WidgetTester tester, {
+      required String saveTo,
+      File? conflictCopy,
+    }) async {
+      final l10n = await pumpApp(
+        tester,
+        closed: true,
+        saveTo: saveTo,
+        conflictCopy: conflictCopy,
+      );
       GoRouter.of(tester.element(find.byType(DocumentMenu))).go('/projects');
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.documentsNew));
@@ -397,10 +416,40 @@ void main() {
       await tester.pump();
       await tester.tap(find.byType(FilledButton).last);
       await tester.pumpAndSettle();
+      return l10n;
+    }
+
+    testWidgets('a new project that $how says what was closed with it', (
+      tester,
+    ) async {
+      final l10n = await newProject(tester, saveTo: 'Next.flowmap');
 
       expect(await said(tester), [
         first(l10n),
         l10n.documentsClosedToo('Plan Q1'),
+      ]);
+    });
+
+    // That file holds the new project now, and the old work nowhere: the
+    // person agreed to replace it.
+    testWidgets('a new project that $how, saved over the open one, does not '
+        'call the old work saved', (tester) async {
+      final l10n = await newProject(tester, saveTo: 'Plan Q1.flowmap');
+
+      expect(await said(tester), [first(l10n)]);
+    });
+
+    testWidgets('a new project that $how, saved over the open one, still tells '
+        'of its copy', (tester) async {
+      final l10n = await newProject(
+        tester,
+        saveTo: 'Plan Q1.flowmap',
+        conflictCopy: File(p.join('shared', 'Plan (conflict).flowmap')),
+      );
+
+      expect(await said(tester), [
+        first(l10n),
+        l10n.documentsClosedTooCopy('Plan Q1', 'Plan (conflict).flowmap'),
       ]);
     });
   }
@@ -467,7 +516,9 @@ class _Unsaved implements DocumentSession {
 
 /// The document that was open before.
 class _Before implements DocumentSession {
-  _Before({this.conflictCopy});
+  _Before({this.path = 'Plan Q1.flowmap', this.conflictCopy});
+
+  final String path;
 
   @override
   final File? conflictCopy;
@@ -479,7 +530,7 @@ class _Before implements DocumentSession {
   String get projectId => 'one';
 
   @override
-  File get file => File('Plan Q1.flowmap');
+  File get file => File(path);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

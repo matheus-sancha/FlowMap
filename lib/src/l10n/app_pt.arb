@@ -1029,6 +1029,7 @@
   "workingOnFile": "Trabalhando no arquivo…",
   "documentsCurrentUnsaved": "Não foi possível guardar o projeto aberto, por isso continua aberto e nada mais foi aberto. Verifique se a pasta está acessível e tente novamente.",
   "documentsClosedToo": "Também foi preciso fechar {name}. O seu trabalho nele está guardado: abra-o de novo para continuar.",
+  "documentsClosedTooCopy": "Também foi preciso fechar {name}. O seu ficheiro foi substituído enquanto estava aberto, por isso o seu trabalho foi guardado à parte como {copy}: abra esse ficheiro para continuar.",
   "resourcesNeedDocument": "Abra um projeto para ver a sua fábrica",
   "resourcesNeedDocumentHelp": "Os centros de trabalho, células, linhas e padrões de turno pertencem a um projeto e viajam dentro do seu ficheiro.",
   "resourcesNoWorkcenters": "Adicione o seu primeiro centro de trabalho",

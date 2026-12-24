@@ -1251,6 +1251,18 @@
       }
     }
   },
+  "documentsClosedTooCopy": "{name} had to be closed as well. Its file had been replaced while it was open, so your work was kept separately as {copy}: open that file to go on.",
+  "@documentsClosedTooCopy": {
+    "description": "As documentsClosedToo, when the project's file could not take the work and a copy did",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "copy": {
+        "type": "String"
+      }
+    }
+  },
   "resourcesNeedDocument": "Open a project to see its plant",
   "resourcesNeedDocumentHelp": "Workcenters, cells, lines and shift patterns belong to a project, and travel inside its file.",
   "resourcesNoWorkcenters": "Add your first workcenter",

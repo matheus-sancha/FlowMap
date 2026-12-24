@@ -117,7 +117,9 @@ the open one can be in the tables before it is refused: somebody took its lock a
 *New project* had emptied them. The open one is then read back from what its last write left. It is
 unpacked on a background isolate, and where the app runs when that fails, because a held window is
 better than a project gone from it. Should the tables not take it either (a full disk), it is closed
-and its lock let go, and a message says that its work is saved, or in which `(conflict …)` copy.
+and its lock let go, and a message says that it was closed, and that its work is saved or in which
+`(conflict …)` copy. After *New project* saved over that very file, only a copy is told of: the work
+in the file was replaced, as the person agreed to.
 Before this it stayed on screen, reading `saved`, over tables that held the other project, and what
 was typed then reached no file. _Rejected: following the tables again regardless._ They may hold a
 copy of the same project, under the same id, and the next save would put that one over its file.
