@@ -1600,9 +1600,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get simViewResults => 'Resultados da Simulação';
-
-  @override
   String get simulationRunFailed => 'Não foi possível concluir a simulação';
 
   @override

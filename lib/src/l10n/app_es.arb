@@ -700,7 +700,6 @@
       }
     }
   },
-  "simViewResults": "Resultados de Simulación",
   "simulationRunFailed": "No se pudo completar la simulación",
   "simProductionPlanHelp": "Las filas van en orden de secuencia, que es también el orden de liberación: el motor libera siempre desde la cabeza de la secuencia y nunca la reordena. Las columnas vacías son de una simulación anterior a que FlowMap las registrara.",
   "simPlanOrder": "Orden",

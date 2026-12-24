@@ -45,7 +45,10 @@ class PeriodControl extends ConsumerWidget {
         children: [
           IconButton(
             tooltip: l10n.periodPrevious,
-            icon: const Icon(Icons.chevron_left),
+            icon: Icon(
+              Icons.chevron_left,
+              semanticLabel: l10n.periodPrevious,
+            ),
             onPressed: enabled ? notifier.previous : null,
           ),
           MenuAnchor(
@@ -85,7 +88,10 @@ class PeriodControl extends ConsumerWidget {
           ),
           IconButton(
             tooltip: l10n.periodNext,
-            icon: const Icon(Icons.chevron_right),
+            icon: Icon(
+              Icons.chevron_right,
+              semanticLabel: l10n.periodNext,
+            ),
             onPressed: enabled ? notifier.next : null,
           ),
         ],

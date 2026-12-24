@@ -7,7 +7,6 @@ import '../features/documents/application/documents_providers.dart';
 import '../features/documents/presentation/project_menu.dart';
 import '../features/documents/presentation/save_indicator.dart';
 import '../features/projects/application/projects_providers.dart';
-import '../features/projects/presentation/project_workspace_screen.dart';
 import '../features/projects/presentation/studies_sidebar.dart';
 import '../features/simulation/application/simulation_providers.dart';
 import '../features/simulation/presentation/run_figures.dart';
@@ -98,10 +97,14 @@ class _Brand extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final name = collapsed ? l10n.sidebarExpand : l10n.sidebarCollapse;
     final toggle = IconButton(
-      tooltip: collapsed ? l10n.sidebarExpand : l10n.sidebarCollapse,
+      tooltip: name,
       iconSize: 20,
-      icon: Icon(collapsed ? Icons.menu : Icons.menu_open),
+      icon: Icon(
+        collapsed ? Icons.menu : Icons.menu_open,
+        semanticLabel: name,
+      ),
       onPressed: ref.read(sidebarCollapsedProvider.notifier).toggle,
     );
 

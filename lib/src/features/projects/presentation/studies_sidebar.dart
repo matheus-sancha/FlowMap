@@ -71,10 +71,13 @@ class StudiesSidebar extends ConsumerWidget {
               onPressed: () => open(study),
               child: Text(study.name),
             ),
-          MenuItemButton(
-            leadingIcon: const Icon(Icons.add),
-            onPressed: create,
-            child: Text(l10n.studyNew),
+          Tooltip(
+            message: create == null ? l10n.studyNeedsLine : '',
+            child: MenuItemButton(
+              leadingIcon: const Icon(Icons.add),
+              onPressed: create,
+              child: Text(l10n.studyNew),
+            ),
           ),
         ],
       );
@@ -106,7 +109,7 @@ class StudiesSidebar extends ConsumerWidget {
                   tooltip: create == null ? l10n.studyNeedsLine : l10n.studyNew,
                   padding: EdgeInsets.zero,
                   iconSize: 18,
-                  icon: const Icon(Icons.add),
+                  icon: Icon(Icons.add, semanticLabel: l10n.studyNew),
                   onPressed: create,
                 ),
               ),
@@ -222,12 +225,13 @@ class _StudyTileState extends ConsumerState<_StudyTile> {
     final study = widget.study;
     final repository = ref.read(studiesRepositoryProvider);
     final taken = widget.takenNames;
+    final name = l10n.studyActions(study.name);
 
     return PopupMenuButton<String>(
-      tooltip: l10n.studyActions(study.name),
+      tooltip: name,
       padding: EdgeInsets.zero,
       iconSize: 18,
-      icon: const Icon(Icons.more_horiz),
+      icon: Icon(Icons.more_horiz, semanticLabel: name),
       onSelected: (action) async {
         switch (action) {
           case 'duplicate':

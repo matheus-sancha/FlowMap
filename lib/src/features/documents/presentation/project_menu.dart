@@ -46,10 +46,11 @@ class ProjectMenu extends ConsumerWidget {
         void toggle() =>
             controller.isOpen ? controller.close() : controller.open();
         if (collapsed) {
+          final name = '${l10n.projectMenu} · $label';
           return IconButton(
-            tooltip: '${l10n.projectMenu} · $label',
+            tooltip: name,
             iconSize: 20,
-            icon: const Icon(Icons.description_outlined),
+            icon: Icon(Icons.description_outlined, semanticLabel: name),
             onPressed: toggle,
           );
         }

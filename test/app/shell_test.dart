@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flowmap/src/app/app_scale.dart';
 import 'package:flowmap/src/app/sidebar.dart';
@@ -9,13 +10,17 @@ import 'package:flowmap/src/features/about/presentation/about_screen.dart';
 import 'package:flowmap/src/features/demand/presentation/demand_tab.dart';
 import 'package:flowmap/src/features/documents/presentation/documents_screen.dart';
 import 'package:flowmap/src/features/documents/presentation/save_indicator.dart';
+import 'package:flowmap/src/features/flow/application/flow_data_source.dart';
+import 'package:flowmap/src/features/flow/application/flow_providers.dart';
 import 'package:flowmap/src/features/flow/presentation/flow_tab.dart';
 import 'package:flowmap/src/features/flow/presentation/period_control.dart';
 import 'package:flowmap/src/features/projects/presentation/project_settings_screen.dart';
 import 'package:flowmap/src/features/projects/presentation/workspace_header.dart';
 import 'package:flowmap/src/features/projects/presentation/workspace_tabs.dart';
 import 'package:flowmap/src/features/schedules/presentation/exceptions_view.dart';
+import 'package:flowmap/src/l10n/generated/app_localizations.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations_en.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -183,6 +188,61 @@ void main() {
       expect(entry('Cell 2D'), findsNothing);
     });
 
+    testWidgets('show the menu of the open one and of the one pointed at', (
+      tester,
+    ) async {
+      await app.pump(tester, location: flowOf(0));
+
+      List<String> shown() => [
+        for (final name in ['Cell 2B', 'Cell 2C', 'Cell 2D'])
+          if (tester
+                  .widget<Opacity>(
+                    find.ancestor(
+                      of: find.byTooltip(l10n.studyActions(name)),
+                      matching: find.byType(Opacity),
+                    ),
+                  )
+                  .opacity ==
+              1)
+            name,
+      ];
+      expect(shown(), ['Cell 2B']);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(entry('Cell 2D')));
+      addTearDown(mouse.removePointer);
+      await app.settle(tester);
+      expect(shown(), ['Cell 2B', 'Cell 2D']);
+    });
+
+    testWidgets('say why there cannot be a new one without a line', (
+      tester,
+    ) async {
+      await app.db.delete(app.db.studies).go();
+      await app.db.delete(app.db.productionLines).go();
+      await app.pump(tester, location: at('settings'));
+
+      Finder reason() => find.descendant(
+        of: find.byType(Sidebar),
+        matching: find.byTooltip(l10n.studyNeedsLine),
+      );
+      expect(reason(), findsOneWidget);
+
+      await app.tap(tester, find.byTooltip(l10n.sidebarCollapse));
+      await app.tap(tester, find.byTooltip(l10n.navStudies));
+      expect(
+        tester.widget<MenuItemButton>(inMenu(l10n.studyNew)).onPressed,
+        isNull,
+      );
+      expect(
+        find.ancestor(
+          of: inMenu(l10n.studyNew),
+          matching: find.byTooltip(l10n.studyNeedsLine),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('say which of them a run takes, and on which line they are', (
       tester,
     ) async {
@@ -300,6 +360,33 @@ void main() {
       }
     });
 
+    testWidgets('gives the tabs a row of their own when one is too narrow', (
+      tester,
+    ) async {
+      await app.pump(tester, location: flowOf(0));
+      Rect rectOf(Finder finder) => tester.getRect(inHeader(finder));
+      final path = find.text('Cell 2B');
+      final simulate = find.byType(FilledButton);
+      final tabs = find.byType(TabBar);
+
+      expect(rectOf(tabs).center.dy, rectOf(simulate).center.dy);
+      expect(rectOf(tabs).left, greaterThan(rectOf(path).right));
+      expect(rectOf(tabs).right, lessThan(rectOf(simulate).left));
+
+      // Nothing reports it when these are laid over each other.
+      tester.view.physicalSize = WindowGeometry.minimumSize;
+      await app.settle(tester);
+      expect(tester.getRect(find.byType(WorkspaceHeader)).height, 112);
+      expect(rectOf(path).center.dy, rectOf(simulate).center.dy);
+      expect(rectOf(path).right, lessThan(rectOf(simulate).left));
+      expect(
+        rectOf(tabs).top,
+        greaterThanOrEqualTo(
+          math.max(rectOf(path).bottom, rectOf(simulate).bottom),
+        ),
+      );
+    });
+
     testWidgets('has one filled button', (tester) async {
       await app.pump(tester, location: flowOf(0));
       expect(inHeader(find.byType(FilledButton)), findsOneWidget);
@@ -405,11 +492,7 @@ void main() {
       ];
       expect(nodes.length, greaterThan(15));
       for (final node in nodes) {
-        expect(
-          node.label.isNotEmpty || node.tooltip.isNotEmpty,
-          isTrue,
-          reason: '$node',
-        );
+        expect(node.label, isNotEmpty, reason: '$node');
       }
       for (final button in tester.widgetList<IconButton>(
         find.descendant(
@@ -461,6 +544,47 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+
+    // **The Flow view's own row in every language and for every source**: it is
+    // the widest there is, and a language or a source is what makes it wider.
+    // Three scales, because below 100 % the window's floor shrinks with the
+    // scale and what is laid out is the 100 % window again (§12.10).
+    for (final language in ['en', 'es', 'pt']) {
+      for (final scale in AppScale.steps.where((s) => s >= 1)) {
+        for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+          testWidgets('has room for Flow in $language at $scale, ${theme.name}', (
+            tester,
+          ) async {
+            final locale = Locale(language);
+            final l10n = lookupAppLocalizations(locale);
+            await app.pump(
+              tester,
+              location: flowOf(0),
+              window: WindowGeometry.minimumSizeAt(scale),
+              scale: scale,
+              theme: theme,
+              locale: locale,
+            );
+            for (final collapsed in [false, true]) {
+              if (collapsed) {
+                await app.tap(tester, find.byTooltip(l10n.sidebarCollapse));
+              }
+              for (final source in FlowDataSource.values) {
+                app.container
+                    .read(
+                      flowDataSourceSelectionProvider(
+                        app.studies.first.id,
+                      ).notifier,
+                    )
+                    .select(source);
+                await app.settle(tester);
+                expect(tester.takeException(), isNull, reason: source.name);
+              }
+            }
+          });
+        }
+      }
+    }
 
     for (final theme in [ThemeMode.light, ThemeMode.dark]) {
       for (final scale in AppScale.steps) {

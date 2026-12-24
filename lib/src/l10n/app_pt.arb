@@ -700,7 +700,6 @@
       }
     }
   },
-  "simViewResults": "Resultados da Simulação",
   "simulationRunFailed": "Não foi possível concluir a simulação",
   "simProductionPlanHelp": "As linhas seguem a ordem da sequência, que é também a ordem de liberação: o motor libera sempre a partir do início da sequência e nunca a reordena. Colunas em branco são de uma simulação anterior ao registro delas.",
   "simPlanOrder": "Ordem",

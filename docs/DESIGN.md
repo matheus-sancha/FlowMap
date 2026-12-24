@@ -84,7 +84,7 @@ other way is refused as before.
 written: an edit is in all of them or in none, and waits the few milliseconds the read takes.
 
 **There is no Save.** Every edit commits to the database as it always has, and the file follows a
-couple of seconds later; the indicator under the nav rail reads `saved 14:22` or `saving…`. §12 has
+couple of seconds later; the indicator at the foot of the sidebar reads `saved 14:22` or `saving…`. §12 has
 never had a Save and this does not introduce one: unsaved work would be new vocabulary on every
 screen, for people who cannot be walked through recovery. Every write is whole, to a temporary
 sibling, then renamed atomically — a zipped document is only safe in a synced folder because it is
@@ -199,10 +199,10 @@ can still leave that lock: before it, while *New project* or *Save a copy* is wr
 about to open, and after it, while the document that was open lets go of its own lock.
 
 **And for `window.json`** (§12.9), for up to two seconds. The window's place is written as it closes,
-and the scale and the studies pane as they change, each by code that does not wait. Before this (#78)
+and the scale and the sidebar's collapse as they change, each by code that does not wait. Before this (#78)
 the window could go first: with nothing open there was no document to wait for, so a window moved and
 closed at once could forget its place, and an exit in the middle of the write could leave a file that
-does not parse, which forgets the scale and the pane as well.
+does not parse, which forgets the scale and the collapse as well.
 
 **An edit made during the last write is written too.** The document is still listened to during that
 write, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
@@ -347,8 +347,9 @@ Those uses stay.
 other half of the same ticket. Study `Cell 2B` belongs to cell `Cell 2` and is scoped to line
 `Line 2B`: it takes the word from one and the suffix from the other and is neither. The app cannot
 rename a customer's data, so wherever a study is named beside a cell or a line it is written
-**`name (cell · line)`** — the studies sidebar, the run filter's Studies menu, and the *Run covers*
-chips. This is not tidiness: the conflation produced a false drive finding on 2026-09-08 and had
+**`name (cell · line)`** — the run filter's Studies menu and the *Run covers* chips. A study's row in
+the sidebar is its name alone, because nothing beside it there is a cell or a line and 224 px does not
+hold all three (#116); its cell and line are the row's tooltip. This is not tidiness: the conflation produced a false drive finding on 2026-09-08 and had
 already been written into the v2.0 map as one sentence merging a line's name with a study's
 workcenter count.
 
@@ -3185,7 +3186,9 @@ The header is 56 px: the path (project, then study or *Results*), the tabs of th
 where it governs what is on screen, and **Simulate, the one filled button**. A study's tabs are
 **Flow · Capacity · Demand · Summary · Study settings**, a run's **Overview · Production plan · Gantt ·
 Occupation · Delivery float**. When the three do not fit in one row the tabs take a second one; the
-path and Simulate never move. Resources uses a hierarchical tree (Plant → Cells → Lines → Workcenters,
+path and Simulate never move. **The Flow view's own row gives way too**: *Showing*, the batch and the
+takt caption take a second line, and a third, when the sidebar has left them too little, which is a
+small window at 150 % and sooner in Spanish or Portuguese. Resources uses a hierarchical tree (Plant → Cells → Lines → Workcenters,
 plus Pools and Shift Patterns). All routes deep-linkable via go_router.
 
 **Why it replaced the rail, the studies pane, the switch and the strip of tabs.** They were four
@@ -3373,7 +3376,7 @@ the project (§7.7), so it should not require being on one of ten tabs to start.
 
   Two details: **the action dismisses as well as navigating**, because a bar still offering to take
   you to results you are now looking at is asking a question already answered; and **a failed run
-  offers no `View results`**, since there is no run to look at and a button promising one would be
+  offers no *Results***, since there is no run to look at and a button promising one would be
   a lie. It stays dismissible either way.
 - **The disabled tooltip names the first thing in the way, and the study it belongs to.** §11's
   readiness panel is on a tab the reader may not be looking at, so the reason travels with the
@@ -3554,7 +3557,7 @@ whole gap, with a barbed head. That is the VSM convention for material that is p
 pulled, and it is what `drawPushArrow` has always been named for — the first implementation drew a
 plain line under a doc comment promising the shaft.
 
-**The map refits itself when the space it has changes** — the studies sidebar collapsing or
+**The map refits itself when the space it has changes** — the sidebar collapsing or
 reopening, the window being resized or maximised, a step being added to the flow. It opened fitted
 already; it now stays fitted.
 
@@ -3572,7 +3575,7 @@ already; it now stays fitted.
   `setState`, which rebuilds, which asks again; at an unchanged size the answer has to be no, or the
   canvas fits forever and the app hangs rather than merely misdraws.
 - The sidebar is an `AnimatedSize` over 160 ms, so the refit runs at each width along the way and
-  the map follows the pane rather than snapping after it.
+  the map follows it rather than snapping after it.
 
 ### 12.3 Undo
 
@@ -4213,9 +4216,9 @@ stores were machine-local already. A scale is a property of the screen in front 
 one to another machine inside a document would be a bug in either.
 
 The value is **seeded into the `ProviderScope` from `main`**, not read by a provider once the tree is
-up. The sibling `StudiesPaneCollapsed` starts at a default and corrects itself when the file
-arrives — a pane that appears and then collapses is a small wrong; an app that does it is every
-launch changing size. Setting a scale is optimistic in the same way the pane is: the app moves now
+up. The sibling `SidebarCollapsed` starts at a default and corrects itself when the file
+arrives — a sidebar that appears and then collapses is a small wrong; an app that does it is every
+launch changing size. Setting a scale is optimistic in the same way the collapse is: the app moves now
 and the write follows, because making the whole tree wait on a file write is worse than forgetting
 by tomorrow.
 
@@ -4251,17 +4254,17 @@ every docking laptop re-picking its scale by hand.
 A hand-edited value that is not a number is treated as absent, which is §12.9's rule for the
 geometry fields; one that is a number is clamped. Neither can stop the app opening.
 
-**The control is the percentage at the foot of the rail** (#51), under `SaveIndicator` and for the
+**The control is the percentage at the foot of the sidebar** (#51), beside `SaveIndicator` and for the
 argument #37 wrote there: *"where it is always visible and never in the way … belongs to the window
-rather than to any one screen."* The rail is the only chrome every screen has, so the scale is
-reachable from Projects and Settings as well as from a study, and it is nowhere near the VSM canvas's
+rather than to any one screen."* The sidebar is the only chrome every screen has, so the scale is
+reachable from All projects and Settings as well as from a study, and it is nowhere near the VSM canvas's
 own zoom card at `right: 12, bottom: 12` — two zoom controls stacked in one corner is how a reader
 comes to zoom the wrong thing. `SaveIndicator` shrinks to nothing when no document is open, so on the
-opening screen the scale is the only row there.
+opening screen the scale stands alone there. Collapsed, the sidebar keeps both, one above the other.
 
-**The number alone, with no icon.** The rail already carries six destinations and a save line, and a
-glyph beside the figure would be decoration. The cost is real and is paid on hover rather than
-permanently: it is the one bare number in the chrome and it sits under a timestamp, so it carries a
+**The number alone, with no icon.** It shares one line with the save state, which has an icon of its
+own, and a second glyph beside the figure would be decoration. The cost is real and is paid on hover
+rather than permanently: it is the one bare number at the foot and it sits beside a time, so it carries a
 tooltip instead of an icon that would explain it to everyone forever. It is written with
 `NumberFormat.percentPattern`, so it is `80%` in English and `80 %` in Portuguese and Spanish rather
 than a convention invented here (§12.4).
@@ -4301,7 +4304,7 @@ scroll beside the chart it keys, which it should always have been. Nothing else 
 claim at the top of this section holding up: `run_overview.dart`'s `maxWidth < 1100` branch,
 `result_table.dart`'s column widths and the Gantt's label width were never edited and never
 misbehaved, because none of them can tell anything changed. **Clipping is not breakage**: the
-results filter bar and both tab strips all run out of room at 150 % and all three scroll, because
+results filter bar and the header's tabs all run out of room at 150 % and all three scroll, because
 they were made scrollable long before there was a zoom.
 
 **Windows' own Text size is divided out, at every scale** (#58). The embedder reads
@@ -4311,7 +4314,7 @@ opposite of the app scale: it grows the text and not the box the text sits in. S
 every value, the canvas's step boxes lost rows, and every Delivery Float cell overflowed, with
 the same pixel counts at every app scale. Capacity, Demand, the Plan and the Gantt clipped part
 numbers and dates **with no error at all**, which no console sweep can find. **Bigger text in FlowMap
-is 125 % or 150 % from the control at the foot of the rail**, which keeps every proportion #52 proved
+is 125 % or 150 % from the control at the foot of the sidebar**, which keeps every proportion #52 proved
 and is always in view. `AppScale` therefore sets `TextScaler.noScaling` even at 100 %, where the
 rest of it leaves the tree. *Rejected: honouring it everywhere but the canvas* and rebuilding the
 boxes to grow. That fixes the overflows and keeps the silent clipping. *Clamping it was also rejected*:
@@ -4323,7 +4326,7 @@ control is worse than an absent one"* is why the period control is hidden on the
 govern — and here it resolves the other way, because this control is never dead and, with no
 keyboard shortcut and no Settings row, hiding it at 100 % would make the scale unreachable rather
 than merely tidy. **Its layout does not change with the scale**: everything scales together, so in
-the tree it is always the same number of logical pixels in the same rail, and only its physical size
+the tree it is always the same number of logical pixels in the same sidebar, and only its physical size
 moves — which is the thing #49's walk already judged.
 
 ---

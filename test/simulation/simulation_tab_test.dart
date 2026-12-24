@@ -30,7 +30,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// always one `StoredRun` through one `RunFilter`.
 ///
 /// The readiness assertions moved further, to [Readiness] itself: it is under
-/// the Simulate button on the app bar now, and mounting the whole workspace
+/// the Simulate button in the header now, and mounting the whole workspace
 /// screen to read a list needs a database.
 void main() {
   final now = DateTime(2026, 8, 1);
@@ -286,7 +286,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // Simulate itself is no longer on this tab — it is on the project's app bar
+  // Simulate itself is no longer on this tab — it is in the project's header
   // (§12.1), so it can be pressed from any of the six. What it is gated on,
   // `SimRunInput.canRun`, is a pure predicate covered eight ways in
   // `simulation_repository_test.dart`; what is left here is what the tab shows
@@ -303,7 +303,7 @@ void main() {
   testWidgets('an unready study names itself and says what is wrong', (
     tester,
   ) async {
-    // **Mounted directly**, because this is a strip under the app bar (#7)
+    // **Mounted directly**, because this is a strip under the header (#7)
     // rather than a tab — and the whole screen needs a database to reach. What
     // is asserted is unchanged across three homes now: a study that cannot run
     // is named, and the reason is a sentence rather than a state.

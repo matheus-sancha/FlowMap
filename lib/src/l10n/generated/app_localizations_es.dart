@@ -1599,9 +1599,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get simViewResults => 'Resultados de Simulación';
-
-  @override
   String get simulationRunFailed => 'No se pudo completar la simulación';
 
   @override

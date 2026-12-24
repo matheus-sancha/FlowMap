@@ -103,8 +103,8 @@ class _ProjectWorkspaceScreenState
     final studies = ref.watch(studiesProvider(projectId));
 
     return project.when(
-      // Read again when another document is opened (§16.25), which the menu in
-      // this bar can do and has to outlive.
+      // Read again when another document is opened (§16.25), and what is on
+      // screen stands until it has been.
       skipLoadingOnReload: true,
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
@@ -280,7 +280,7 @@ class RunBanner extends StatelessWidget {
         if (!outcome.failed)
           TextButton(
             onPressed: onViewResults,
-            child: Text(l10n.simViewResults),
+            child: Text(l10n.navResults),
           ),
         TextButton(onPressed: onDismiss, child: Text(l10n.actionClose)),
       ],
@@ -365,28 +365,6 @@ class _SimulateButton extends ConsumerWidget {
     }
     return '';
   }
-}
-
-/// Which study the workspace is about, whichever view is showing (#18).
-///
-/// **Two ids reach this screen and only one of them is a path parameter.** A
-/// study's own views carry it in the path; Results carries it in `?study=`
-/// (§12.1) and leaves the path one null. Reading only the path made this *the
-/// first study in the list* the moment the reader crossed into the results, and
-/// nothing said so.
-///
-/// Falls back to the first study, which is what a project opened at its bare
-/// location shows and what an unknown id has to resolve to — the same
-/// forgiving rule §12.1 applies to a stale tab slug. The sidebar fills the entry
-/// this answers, so the two cannot name different studies.
-Study? selectedStudy(
-  List<Study> studies, {
-  required String? pathStudyId,
-  required String? queryStudyId,
-}) {
-  final wanted = pathStudyId ?? queryStudyId;
-  return studies.where((s) => s.id == wanted).firstOrNull ??
-      studies.firstOrNull;
 }
 
 /// The study's five views, of which the location names one (#7).
