@@ -105,8 +105,7 @@ class SettingsScreen extends ConsumerWidget {
                   DropdownButtonFormField<AppLanguage>(
                     elevation: 0,
                     initialValue: language,
-                    decoration: const InputDecoration(
-                    ),
+                    decoration: const InputDecoration(),
                     items: [
                       for (final value in AppLanguage.values)
                         DropdownMenuItem(
@@ -164,8 +163,7 @@ class SettingsScreen extends ConsumerWidget {
                   DropdownButtonFormField<DateFormatSetting>(
                     elevation: 0,
                     initialValue: setting,
-                    decoration: const InputDecoration(
-                    ),
+                    decoration: const InputDecoration(),
                     items: [
                       for (final value in DateFormatSetting.values)
                         DropdownMenuItem(
@@ -218,8 +216,7 @@ class SettingsScreen extends ConsumerWidget {
                   DropdownButtonFormField<AppThemeMode>(
                     elevation: 0,
                     initialValue: themeMode,
-                    decoration: const InputDecoration(
-                    ),
+                    decoration: const InputDecoration(),
                     items: [
                       for (final value in AppThemeMode.values)
                         DropdownMenuItem(

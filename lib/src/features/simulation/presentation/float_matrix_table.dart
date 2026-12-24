@@ -123,10 +123,10 @@ PeriodMatrixCell? _cellOf(
 
   // **The chosen status set, not the generated scheme** (v2.0). These four read
   // `errorContainer`, `tertiaryContainer` and `primaryContainer` until then —
-  // which is exactly the coupling `tokens.dart` says was removed: with the seed
-  // moved off green to a blueprint blue, `primaryContainer` is *blue*, so the
-  // band named `green` was drawing the brand's accent and the matrix no longer
-  // said what it meant. `FlowStatus` is picked rather than derived, so
+  // which is exactly the coupling `tokens.dart` says was removed: once the seed
+  // had moved off green to a blueprint blue, `primaryContainer` was *blue*, so
+  // the band named `green` was drawing the brand's accent and the matrix no
+  // longer said what it meant. `FlowStatus` is picked rather than derived, so
   // changing the chrome cannot move a delivery cell again.
   final status = FlowStatus.of(context);
   final (Color background, Color foreground) = switch (value.band) {

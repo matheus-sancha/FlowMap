@@ -4356,15 +4356,22 @@ The token file's font list names Science Gothic first. The system's README gives
 - **No shadow and no elevation tint, anywhere.** Two layers are told apart by a step in the surface and a
   `line` round the upper one. A `DropdownButton`'s list can have no border, so it takes the raised step.
 - **The focus ring is 2 px of `focus`, 2 px clear of a button's edge.** A field thickens its own border
-  instead: grid cells stand closer together than a ring would need.
+  instead: grid cells stand closer together than a ring would need. A `SegmentedButton`, such as the mode
+  switch, has no ring: its focused segment shows only Material's faint tint.
 - **Material's switch keeps its round track.** It has no shape to set, and one stands in the app.
 
 #### Motion
 
-120 to 200 ms, on a curve that does not overshoot. A page fades in, a menu opens in 160 ms, and a tab's
-underline slides without stretching. The ink ripple is off, being over half a second of it; what is
-pressed still darkens. Two of Material's own timings cannot be set and are left: 300 ms for a dropdown's
-list and 250 ms for a snack bar.
+The app's own durations are 120 to 200 ms, on a curve that does not overshoot. A page fades in and a menu
+opens, each in 160 ms. The ink ripple is off, being over half a second of it; what is pressed still
+darkens.
+
+Three things keep Material's own timing, outside that range:
+
+- **A dropdown's list, 300 ms.** It cannot be set.
+- **A change of tab, 300 ms**: the underline's slide, which does not stretch, and the pages under
+  Resources. Each tab controller could be given a duration, and none is.
+- **A snack bar, 250 ms.** Each call could be given a duration, and none is.
 
 A `DropdownButton`'s shadow and a `PopupMenuButton`'s timing have no theme either, but each call can say
 them, and `theme_test.dart` fails one that does not.

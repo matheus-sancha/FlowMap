@@ -5,8 +5,8 @@ import 'tokens.dart';
 /// App theming: the MS Engineering Labs design system over Material 3
 /// (DESIGN.md §12.11).
 ///
-/// **Every colour is written, none is derived.** The scheme used to come from
-/// `ColorScheme.fromSeed` and one blue, which tinted every surface towards it.
+/// **Every colour is written, none is derived.** The scheme used to be generated
+/// from one blue, which tinted every surface towards it.
 /// The brand is neutral, so the only hues left on a screen are the ones that
 /// mean something: a state, a series, or an error.
 ///
