@@ -3,12 +3,15 @@
 ///     dart compile exe tool/engine_bench.dart -o /tmp/engine_bench
 ///     TZ=UTC /tmp/engine_bench [orders] [runs]
 ///
-/// Without `TZ`, Linux looks the zone up again for every local date, and most of
-/// what is measured is that.
+/// `TZ` matters, so set it, and compare two engines only under the same one.
+/// Without it, Linux looks the zone up again for every local date, and most of
+/// what is measured is that: #71 made this run 29 times faster with `TZ=UTC`,
+/// and 6 to 9 times faster with `TZ` unset.
 ///
 /// Compiled, because that is what ships: the test VM is several times slower.
 /// 2000 orders through 10 steps, each a pool of 5 workcenters, released faster
-/// than the pools can take them. That is where dispatch costs the most.
+/// than one of the pools can take them. The queue in front of that one is where
+/// dispatch costs the most.
 library;
 
 import 'dart:io';

@@ -4325,12 +4325,16 @@ not in the engine at all:
   the previous-day lookup lands in a different cache slot and thrashes it. Reverted.
 
 2.8 s is measured under `dart run`'s JIT; the shipped build is AOT and the run happens on a
-background isolate (§7.1), so nothing freezes. It is still short of §14, and the remaining cost is
+background isolate (§7.1), so nothing freezes. It was short of §14, and the remaining cost was
 the same one: local `DateTime` arithmetic throughout the calendar. Closing it properly means working
 in epoch integers inside `WorkingCalendar` and converting only at its edges — a real refactor of the
 most heavily tested code in the app, worth doing deliberately rather than in the margins of building
 the engine. Recorded here so the next person starts from the measurement rather than from the guess.
-Those runs barely queue. One that does spent its time in dispatch instead, until #71 (§14).
+Those runs barely queue. One that does spent its time in dispatch instead, until #71.
+
+**§14 has the later figure, and it meets the target**: 0.34 s for 2000 orders, compiled, on Linux with
+`TZ=UTC`. The 2.8 s here is the JIT on Windows, where local dates are dear, and Windows has not been
+measured since.
 
 ### 16.10 M4, as built: storage, assembly and the tab
 
