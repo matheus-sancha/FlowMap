@@ -68,6 +68,10 @@ to be opened next is then not opened, because its lock would outlive the window;
 for a close in the same way, because that close still reads its last write out of the tables. A last
 write that fails or never ends changes nothing about the eight seconds.
 
+**And for one that is still loading** (#76). A document has its lock from before it is loaded, so a
+window that went meanwhile left it locked for five minutes. Closing waits for the load, then closes
+what it loaded, within the same eight seconds.
+
 **An edit made during the last write is written too.** The document is listened to until that write
 is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
 when that is where the work is going. An edit is heard only once it has committed, so after each
