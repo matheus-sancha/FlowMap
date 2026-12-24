@@ -2141,7 +2141,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get documentsSaveFailedHelp =>
-      'Your work is safe in FlowMap. The file could not be written — check the drive is connected.';
+      'Your latest changes are not in the file, and closing the project now could lose them. Check that the drive is connected and that the folder has room and lets you add files.';
 
   @override
   String get documentsSaveConflict => 'File changed elsewhere';
@@ -2171,8 +2171,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get documentsOpenFailed => 'This file could not be opened';
 
   @override
-  String get documentsSomethingMissing =>
-      'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out; to keep the file as it was, copy it before you change or close the project.';
+  String documentsOriginalKept(String name) {
+    return 'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out. The file as it was is kept as $name.';
+  }
+
+  @override
+  String get documentsOriginalNotKept =>
+      'Your changes are not being saved. Something is missing from this project\'s file, and FlowMap could not keep a copy of it as it was. Check that its folder has room and lets you add files.';
 
   @override
   String documentsOpening(String name) {

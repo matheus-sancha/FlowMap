@@ -122,6 +122,7 @@ class OpenDocument extends _$OpenDocument {
           : OpenOutcome.opened(
               conflictCopy: kept,
               somethingMissing: outcome.somethingMissing,
+              originalCopy: outcome.originalCopy,
             );
     }
     // **The open document gets out of the way before anything touches the
@@ -174,6 +175,7 @@ class OpenDocument extends _$OpenDocument {
     return OpenOutcome.opened(
       conflictCopy: previous?.conflictCopy,
       somethingMissing: session.somethingMissing,
+      originalCopy: session.originalCopy,
     );
   }
 
@@ -244,6 +246,11 @@ class OpenDocument extends _$OpenDocument {
     // Flush first, so the copy is of what is on screen rather than of whatever
     // the debounce had last written.
     await session.save();
+    // Over the project's own file this is a save like that one, which has just
+    // failed to keep the file as it was.
+    if (session.owesOriginal && isSameDocument(path, session.file.path)) {
+      return const OpenOutcome.unsaved();
+    }
 
     final db = ref.read(appDatabaseProvider);
     final current = await DocumentStore(
@@ -284,18 +291,23 @@ class OpenDocument extends _$OpenDocument {
 
 /// What opening a document did.
 class OpenOutcome {
-  const OpenOutcome.opened({this.conflictCopy, this.somethingMissing = false})
-    : taken = false,
-      unsaved = false;
+  const OpenOutcome.opened({
+    this.conflictCopy,
+    this.somethingMissing = false,
+    this.originalCopy,
+  }) : taken = false,
+       unsaved = false;
   const OpenOutcome.taken()
     : taken = true,
       unsaved = false,
       somethingMissing = false,
+      originalCopy = null,
       conflictCopy = null;
   const OpenOutcome.unsaved()
     : taken = false,
       unsaved = true,
       somethingMissing = false,
+      originalCopy = null,
       conflictCopy = null;
 
   /// Where the previous document's work was kept, when its own file had been
@@ -305,6 +317,10 @@ class OpenOutcome {
   /// True when what was opened referred to something its file did not carry:
   /// [DocumentSession.somethingMissing].
   final bool somethingMissing;
+
+  /// Where the file of [somethingMissing] is kept as it was, or null when that
+  /// could not be done: [DocumentSession.originalCopy].
+  final File? originalCopy;
 
   /// True when another person holds the lock and nothing was opened.
   final bool taken;

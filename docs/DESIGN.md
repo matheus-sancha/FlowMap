@@ -53,15 +53,32 @@ row it had, checked nothing, and said nothing. Refusing it would lock somebody o
 and the transaction cannot end with a reference to nothing in it, so the reference is settled as if
 the missing row had just been deleted, by the rules the schema already has: it is cleared (a
 workcenter's type, a step's workcenter), or its row goes with everything below it (the orders of a
-missing part). A message says that something was missing. The file itself is not touched until the
-next edit or until the project is left, so there is time to copy it as it was.
+missing part). A message says that something was missing, and where the file is kept as it was.
+
+**The file as it was is kept beside it**, as `<name> (original <date> <time>).flowmap`, before
+anything is saved over it (#75). Leaving a project saves it even when nobody changed anything, so
+opening such a file and closing it again used up the only copy of the rows that went, among them
+orders somebody had typed. The app makes the copy, because a message asking for one is read once, by
+people who cannot be walked through recovery.
+
+- It is made once the lock is held. A file somebody else has open is not this session's to save over,
+  and one in a folder that takes no new files does not open at all, having no room for its lock.
+- An existing file is never written over. A copy that already holds exactly the same is the one
+  named, so a file opened again before anything was saved over it, after a crash or because it is
+  read-only, is kept once.
+- **If it cannot be made, the file is not saved over.** The project still opens, and the message says
+  so. Every save tries the copy again first, and has failed like any other if that fails. *Save a
+  copy* over the project's own file waits for it too. A project left with nothing changed then leaves
+  its file alone, unless somebody has deleted it, and trying to open another in vain is no change.
+  The message begins with what matters to whoever reads it: their changes are not being saved.
+- A file name too long for the copy's to fit in 255 bytes is cut in the copy's name.
 
 **The project and its studies are never lost to this.** By those rules one missing cell deletes every
 study in it, which in the shipped example is all three and their 250 orders, for want of a name. Where
 the project, a study, a line or a cell names a plant, a shift pattern, a cell or a line that is not
 there, an empty one called `?` is put in its place, under the same id, so all that belonged to it
-still does. An empty shift pattern has no working day: hours are not guessed. A file broken in any other way is refused as
-before.
+still does. An empty shift pattern has no working day: hours are not guessed. A file broken in any
+other way is refused as before.
 
 **A save reads all the tables in one transaction** (#75), which is what stops such files from being
 written: an edit is in all of them or in none, and waits the few milliseconds the read takes.
@@ -71,7 +88,9 @@ couple of seconds later; the indicator under the nav rail reads `saved 14:22` or
 never had a Save and this does not introduce one: unsaved work would be new vocabulary on every
 screen, for people who cannot be walked through recovery. Every write is whole, to a temporary
 sibling, then renamed atomically — a zipped document is only safe in a synced folder because it is
-never observed half-written.
+never observed half-written. When a save has failed the indicator says that the latest changes are
+not in the file and that closing could lose them. It used to call them safe, which they are only
+until then: closing tries once more, and what it cannot write is lost.
 
 **A document is packed and unpacked on a background isolate** (#74). Every autosave used to turn all
 the tables into JSON and zip them where the app draws, and every opening did the reverse. Only
@@ -156,10 +175,12 @@ write that fails or never ends changes nothing about the eight seconds.
 
 **And for one that is still loading** (#76). A document has its lock from before it is loaded, so a
 window that went meanwhile left it locked for five minutes. Closing waits for the load, then closes
-what it loaded, within the same eight seconds.
+what it loaded, within the same eight seconds. A window closed just before or just after the load
+can still leave that lock: before it, while *New project* or *Save a copy* is writing the file it is
+about to open, and after it, while the document that was open lets go of its own lock.
 
-**An edit made during the last write is written too.** The document is listened to until that write
-is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
+**An edit made during the last write is written too.** The document is still listened to during that
+write, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
 when that is where the work is going. An edit is heard only once it has committed, so after each
 write the database is asked one thing more: it answers in order, and by then every edit already sent
 to it has been heard. What is sent after that question is not waited for: an edit begun once the
