@@ -415,6 +415,12 @@ abstract class AppLocalizations {
   /// **'Icon'**
   String get workcenterTypeIcon;
 
+  /// No description provided for @workcenterTypeLabourPaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Operators set the pace'**
+  String get workcenterTypeLabourPaced;
+
   /// No description provided for @workcenterCapacityType.
   ///
   /// In en, this message translates to:
@@ -1776,7 +1782,7 @@ abstract class AppLocalizations {
   /// No description provided for @scheduleOperatorsHelp.
   ///
   /// In en, this message translates to:
-  /// **'How many people are on each shift. A zero closes that shift. Whether more of them finish the work sooner is a property of the workcenter\'s type, not of this number — choose “Operator Pace” as the “Workcenter Capacity Type” under Resources › Workcenter types, or the crew only opens the shift.'**
+  /// **'How many people are on each shift. A zero closes that shift. Whether more of them finish the work sooner is a property of the workcenter\'s type, not of this number — turn on “Operators set the pace” under Resources › Workcenter types, or the crew only opens the shift.'**
   String get scheduleOperatorsHelp;
 
   /// No description provided for @availability.

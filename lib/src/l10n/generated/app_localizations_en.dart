@@ -177,6 +177,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workcenterTypeIcon => 'Icon';
 
   @override
+  String get workcenterTypeLabourPaced => 'Operators set the pace';
+
+  @override
   String get workcenterCapacityType => 'Workcenter Capacity Type';
 
   @override
@@ -946,7 +949,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scheduleOperatorsHelp =>
-      'How many people are on each shift. A zero closes that shift. Whether more of them finish the work sooner is a property of the workcenter\'s type, not of this number — choose “Operator Pace” as the “Workcenter Capacity Type” under Resources › Workcenter types, or the crew only opens the shift.';
+      'How many people are on each shift. A zero closes that shift. Whether more of them finish the work sooner is a property of the workcenter\'s type, not of this number — turn on “Operators set the pace” under Resources › Workcenter types, or the crew only opens the shift.';
 
   @override
   String get availability => 'Availability';

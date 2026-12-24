@@ -2600,8 +2600,3 @@ enough?
 tab change, the help text after its sweep, and the pacing controls (sections 5 to 7 of the 2026-09-07
 sheet, abandoned when v2.0 closed); Spanish and Portuguese, light mode, and the dialogs at any scale
 but 100 %; and text size above 150 %.
-
-**One defect was confirmed by reading and left in the app until #79.** The help under operators per
-shift told the reader to turn a setting on by the name it had before it became the Workcenter
-Capacity Type, in all three languages. It now uses the setting's own labels, and `l10n_test.dart`
-holds the two together.
