@@ -38,12 +38,93 @@ unique and `seedReferenceData` installs built-ins on every machine, so a merge w
 on every open. `%APPDATA%` keeps only what belongs to the machine rather than to the work — app
 settings, the templates folder (§10.2), the diagnostics log (§15), and stored runs.
 
+**Opening replaces everything or nothing** (#75). The tables are emptied and filled in one
+transaction, so a load that fails anywhere — a row the database refuses, a full disk, the process
+ending — leaves them holding the document that was open, and that one simply goes on; an edit made in
+the meantime is still there and is saved. Foreign keys stay on and are judged as the transaction
+ends (`defer_foreign_keys`). Before this every row was a write of its own: a failure half-way left
+half a document, put right only if the one before it could be loaded again, and the shipped example's
+765 rows took 3.3 s on a disk where they now take 17 ms.
+
+**A document with something missing opens, and says so** (#75). One can refer to a row it does not
+carry, and up to 2.2.0 FlowMap could write it that way itself: a save read the tables one at a time,
+so an edit landing between two of them reached the file in part. 2.2.0 opened such a file with every
+row it had, checked nothing, and said nothing. Refusing it would lock somebody out of their own work,
+and the transaction cannot end with a reference to nothing in it, so the reference is settled as if
+the missing row had just been deleted, by the rules the schema already has: it is cleared (a
+workcenter's type, a step's workcenter), or its row goes with everything below it (the orders of a
+missing part). A message says that something was missing, and where the file is kept as it was.
+
+**The file as it was is kept beside it**, as `<name> (original <date> <time>).flowmap`, before
+anything is saved over it (#75). Leaving a project saves it even when nobody changed anything, so
+opening such a file and closing it again used up the only copy of the rows that went, among them
+orders somebody had typed. The app makes the copy, because a message asking for one is read once, by
+people who cannot be walked through recovery.
+
+- It is made once the lock is held. A file somebody else has open is not this session's to save over,
+  and one in a folder that takes no new files does not open at all, having no room for its lock.
+- An existing file is never written over. A copy that already holds exactly the same is the one
+  named, so a file opened again before anything was saved over it, after a crash or because it is
+  read-only, is kept once.
+- **If it cannot be made, the file is not saved over.** The project still opens, and the message says
+  so. Every save tries the copy again first, and has failed like any other if that fails. *Save a
+  copy* over the project's own file waits for it too. A project left with nothing changed then leaves
+  its file alone, unless somebody has deleted it, and trying to open another in vain is no change.
+  The message begins with what matters to whoever reads it: their changes are not being saved.
+- A file name too long for the copy's to fit in 255 bytes is cut in the copy's name.
+
+**The project and its studies are never lost to this.** By those rules one missing cell deletes every
+study in it, which in the shipped example is all three and their 250 orders, for want of a name. Where
+the project, a study, a line or a cell names a plant, a shift pattern, a cell or a line that is not
+there, an empty one called `?` is put in its place, under the same id, so all that belonged to it
+still does. An empty shift pattern has no working day: hours are not guessed. A file broken in any
+other way is refused as before.
+
+**A save reads all the tables in one transaction** (#75), which is what stops such files from being
+written: an edit is in all of them or in none, and waits the few milliseconds the read takes.
+
 **There is no Save.** Every edit commits to the database as it always has, and the file follows a
 couple of seconds later; the indicator under the nav rail reads `saved 14:22` or `saving…`. §12 has
 never had a Save and this does not introduce one: unsaved work would be new vocabulary on every
 screen, for people who cannot be walked through recovery. Every write is whole, to a temporary
 sibling, then renamed atomically — a zipped document is only safe in a synced folder because it is
-never observed half-written.
+never observed half-written. When a save has failed the indicator says that the latest changes are
+not in the file and that closing could lose them. It used to call them safe, which they are only
+until then: closing tries once more, and what it cannot write is lost.
+
+**The temporary file's name is used once** (#75): `<file>.<8 hex digits>.saving`. It was
+`<file>.saving` for everybody, so two saves into one folder could write into the same one and rename
+the mixture into place. A save that fails deletes its own. One that never ended is deleted by a later
+opening of that document, the old name included, **once it is more than a day old**: it is only
+litter, while one taken from under a colleague on this version or an older one fails their save. The
+age is taken from the folder's clock as well as this computer's, whichever makes it younger, because
+a share stamps files with its server's time.
+
+**A file somebody else has open is tried again**, after 50, 100, 200 and 400 ms. Windows refuses to
+replace an open file, and a virus scanner or a sync client opens each one just after it is written.
+Three quarters of a second is short against the eight that closing waits; after it the save has
+failed as any other does, the file before it is whole, and the next edit tries again.
+
+**A file is saved over only while it is still the one this session read or wrote**, and that is asked
+after the temporary file is written, immediately before the rename and again after each of those
+waits, because whoever had it open may have been putting another version there. A file that is not
+ours is left alone, and leaving the document keeps the work beside it as a `(conflict …)` copy. The
+check may be wrong in one direction only — looking twice at a file that is ours — so (#75):
+
+- Another length: replaced.
+- The length and the modified time known: the last 64 KB are compared. The time alone would miss a
+  replacement, because FAT counts it in steps of two seconds, some sync and backup tools carry it over
+  from the original, and two documents a digit apart are often equally long. A zip ends with the
+  checksum of everything in it, so another document has another end; and one of up to 64 KB, twice the
+  shipped example, is compared whole.
+- Any other time, earlier or later: the whole file is compared, with the bytes this session keeps in
+  memory anyway. If it is the same, the new time is the one known from then on.
+
+What it cannot see is damage in the middle of a longer file that leaves its length, its time and its
+list of checksums alone, and saving over that repairs it.
+
+_Rejected: a hash of the file, computed in an isolate._ It has to read the whole file, which on a
+share is the part that costs; the comparison itself is about a millisecond.
 
 **`saved` means the file has the last edit, however slow the folder is.** On a network or synced
 folder a write can outlast the two-second pause, so an edit can come due while the one before it is
@@ -75,8 +156,8 @@ what it loaded, within the same eight seconds. A window closed just before or ju
 can still leave that lock: before it, while *New project* or *Save a copy* is writing the file it is
 about to open, and after it, while the document that was open lets go of its own lock.
 
-**An edit made during the last write is written too.** The document is listened to until that write
-is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
+**An edit made during the last write is written too.** The document is still listened to during that
+write, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
 when that is where the work is going. An edit is heard only once it has committed, so after each
 write the database is asked one thing more: it answers in order, and by then every edit already sent
 to it has been heard. What is sent after that question is not waited for: an edit begun once the
@@ -88,10 +169,11 @@ the field as *"the app is taking a little bit of time to close"*, and the readin
 writes **unconditionally**: it captures the database, serialises the zip, reads the whole file back
 off disk to compare it byte for byte, and renames a new one into place, even when nothing has
 changed since the last save. On a synced or network folder the read-back and the write are most of
-the delay. `_onDisk` and `_state` already carry enough to know the session is clean, so the write
+the delay. (Since #75 the read-back is at most 64 KB unless the file's time has changed; the write is
+what is left.) `_onDisk` and `_state` already carry enough to know the session is clean, so the write
 could be skipped outright.
 
-**It is not skipped, because the byte comparison is also what notices the file was replaced** — the
+**It is not skipped, because the comparison is also what notices the file was replaced** — the
 check that turns a lost overwrite into a `(conflict …)` copy beside it, and the half of this section
 that exists because two documents were emptied on 2026-09-13. Skipping the write skips that
 detection, which is defensible when there is no unsaved work to lose and is still a change to the

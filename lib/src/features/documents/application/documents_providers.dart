@@ -92,6 +92,15 @@ class OpenDocument extends _$OpenDocument {
     String path, {
     required String user,
     required String machine,
+  }) => _open(path, user: user, machine: machine, emptied: false);
+
+  /// [open], told whether the working tables are already [emptied] of the
+  /// document that is open, as [create] leaves them.
+  Future<OpenOutcome> _open(
+    String path, {
+    required String user,
+    required String machine,
+    required bool emptied,
   }) async {
     final previous = state;
     // **The document already open here is not someone else's.** Asking the
@@ -110,7 +119,11 @@ class OpenDocument extends _$OpenDocument {
       final outcome = await open(path, user: user, machine: machine);
       return outcome.taken || outcome.unsaved
           ? outcome
-          : OpenOutcome.opened(conflictCopy: kept);
+          : OpenOutcome.opened(
+              conflictCopy: kept,
+              somethingMissing: outcome.somethingMissing,
+              originalCopy: outcome.originalCopy,
+            );
     }
     // **The open document gets out of the way before anything touches the
     // tables under it** — see [DocumentSession.detach] for what closing it
@@ -134,10 +147,10 @@ class OpenDocument extends _$OpenDocument {
         return const OpenOutcome.opened();
       }
     } catch (_) {
-      // The load may have emptied the tables before it failed. The previous
-      // document's file holds everything (detach said so), so it comes back
-      // whole from there.
-      await previous?.resume(reload: true);
+      // Nothing was loaded, so what the tables held they still hold, an edit
+      // made since [_putAway] included. Filling them again would lose that one,
+      // and could fail for the reason the load did.
+      await previous?.resume(reload: emptied);
       rethrow;
     } finally {
       loaded.complete();
@@ -159,7 +172,11 @@ class OpenDocument extends _$OpenDocument {
         .read(recentDocumentsStoreProvider)
         .remember(path, name: session.projectName);
     ref.invalidate(recentDocumentsProvider);
-    return OpenOutcome.opened(conflictCopy: previous?.conflictCopy);
+    return OpenOutcome.opened(
+      conflictCopy: previous?.conflictCopy,
+      somethingMissing: session.somethingMissing,
+      originalCopy: session.originalCopy,
+    );
   }
 
   /// Gets [session] out of the way of whatever is to replace it.
@@ -208,7 +225,7 @@ class OpenDocument extends _$OpenDocument {
       await previous?.resume(reload: true);
       rethrow;
     }
-    return open(path, user: user, machine: machine);
+    return _open(path, user: user, machine: machine, emptied: true);
   }
 
   /// Writes the open document to [path] as a **separate project**, and opens it.
@@ -229,6 +246,11 @@ class OpenDocument extends _$OpenDocument {
     // Flush first, so the copy is of what is on screen rather than of whatever
     // the debounce had last written.
     await session.save();
+    // Over the project's own file this is a save like that one, which has just
+    // failed to keep the file as it was.
+    if (session.owesOriginal && isSameDocument(path, session.file.path)) {
+      return const OpenOutcome.unsaved();
+    }
 
     final db = ref.read(appDatabaseProvider);
     final current = await DocumentStore(
@@ -266,18 +288,36 @@ class OpenDocument extends _$OpenDocument {
 
 /// What opening a document did.
 class OpenOutcome {
-  const OpenOutcome.opened({this.conflictCopy})
-    : taken = false,
-      unsaved = false;
-  const OpenOutcome.taken() : taken = true, unsaved = false, conflictCopy = null;
+  const OpenOutcome.opened({
+    this.conflictCopy,
+    this.somethingMissing = false,
+    this.originalCopy,
+  }) : taken = false,
+       unsaved = false;
+  const OpenOutcome.taken()
+    : taken = true,
+      unsaved = false,
+      somethingMissing = false,
+      originalCopy = null,
+      conflictCopy = null;
   const OpenOutcome.unsaved()
     : taken = false,
       unsaved = true,
+      somethingMissing = false,
+      originalCopy = null,
       conflictCopy = null;
 
   /// Where the previous document's work was kept, when its own file had been
   /// replaced on disk and could not take it.
   final File? conflictCopy;
+
+  /// True when what was opened referred to something its file did not carry:
+  /// [DocumentSession.somethingMissing].
+  final bool somethingMissing;
+
+  /// Where the file of [somethingMissing] is kept as it was, or null when that
+  /// could not be done: [DocumentSession.originalCopy].
+  final File? originalCopy;
 
   /// True when another person holds the lock and nothing was opened.
   final bool taken;

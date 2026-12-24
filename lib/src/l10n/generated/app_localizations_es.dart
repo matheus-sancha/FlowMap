@@ -2181,7 +2181,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get documentsSaveFailedHelp =>
-      'Tu trabajo está a salvo en FlowMap. No se pudo escribir el archivo — comprueba que la unidad esté conectada.';
+      'Tus últimos cambios no están en el archivo, y podrías perderlos si cierras el proyecto ahora. Comprueba que la unidad esté conectada y que la carpeta tenga espacio y te permita añadir archivos.';
 
   @override
   String get documentsSaveConflict => 'Archivo cambiado fuera';
@@ -2210,6 +2210,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get documentsOpenFailed => 'No se pudo abrir este archivo';
+
+  @override
+  String documentsOriginalKept(String name) {
+    return 'Faltaba algo en el archivo de este proyecto, así que ahora aparece como “?” o se quitó lo que dependía de ello. El archivo como estaba se conserva como $name.';
+  }
+
+  @override
+  String get documentsOriginalNotKept =>
+      'Tus cambios no se están guardando. Falta algo en el archivo de este proyecto, y FlowMap no pudo conservar una copia de cómo estaba. Comprueba que su carpeta tenga espacio y te permita añadir archivos.';
 
   @override
   String documentsOpening(String name) {

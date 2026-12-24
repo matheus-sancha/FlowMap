@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flowmap/src/app/drop_files.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/database_providers.dart';
+import 'package:flowmap/src/features/documents/application/document_session.dart';
 import 'package:flowmap/src/features/documents/data/document_store.dart';
 import 'package:flowmap/src/features/documents/data/flowmap_document.dart';
 import 'package:flowmap/src/features/simulation/application/engine.dart';
@@ -58,4 +60,65 @@ void main() {
     );
     expect(result.orders, hasLength(document.project['demand_orders']!.length));
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  test('opening the shipped example is one transaction', () async {
+    final dir = Directory.systemTemp.createTempSync('flowmap_example');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = p.join(dir.path, exampleFileName);
+    File(p.join('tool', 'drop', exampleFileName)).copySync(path);
+    final writes = _CountedWrites();
+    final db = AppDatabase(NativeDatabase.memory().interceptWith(writes));
+    addTearDown(db.close);
+    await db.customSelect('SELECT 1').get();
+    writes
+      ..transactions = 0
+      ..outside.clear();
+
+    final session = await DocumentSession.open(
+      path,
+      db: db,
+      user: 'u',
+      machine: 'm',
+    );
+    addTearDown(session!.close);
+
+    expect(writes.transactions, 1);
+    expect(writes.outside, isEmpty, reason: 'each of these is a transaction as well');
+  });
+}
+
+/// Counts the transactions begun, and keeps what was written outside one.
+class _CountedWrites extends QueryInterceptor {
+  int transactions = 0;
+  final outside = <String>[];
+
+  void _note(QueryExecutor executor, String statement) {
+    if (executor is! TransactionExecutor) outside.add(statement);
+  }
+
+  @override
+  TransactionExecutor beginTransaction(QueryExecutor parent) {
+    transactions++;
+    return super.beginTransaction(parent);
+  }
+
+  @override
+  Future<void> runBatched(QueryExecutor executor, BatchedStatements batch) {
+    for (final sql in batch.statements) {
+      _note(executor, sql);
+    }
+    return super.runBatched(executor, batch);
+  }
+
+  @override
+  Future<void> runCustom(QueryExecutor executor, String sql, List<Object?> a) {
+    _note(executor, sql);
+    return super.runCustom(executor, sql, a);
+  }
+
+  @override
+  Future<int> runInsert(QueryExecutor executor, String sql, List<Object?> a) {
+    _note(executor, sql);
+    return super.runInsert(executor, sql, a);
+  }
 }

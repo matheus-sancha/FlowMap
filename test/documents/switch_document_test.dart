@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show ApplyInterceptor, Value;
 import 'package:drift/native.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import 'busy_file.dart';
 import 'held_writes.dart';
 import 'lock_pc.dart';
 
@@ -74,6 +76,16 @@ void main() {
     await (db.update(db.projects)..where((r) => r.id.equals(id))).write(
       ProjectsCompanion(name: Value(name)),
     );
+  }
+
+  /// Takes B's plant, which its project names, out of its file, and returns the
+  /// file's bytes.
+  Uint8List leaveOutThePlantOfB() {
+    final b = onDisk(pathB);
+    b.plant['plants']!.clear();
+    final bytes = b.write();
+    File(pathB).writeAsBytesSync(bytes);
+    return bytes;
   }
 
   Future<List<String>> projectNames() async => [
@@ -187,9 +199,84 @@ void main() {
     expect(onDisk(pathB).project['projects']!.single['name'], 'Plan Q2');
   });
 
+  test('a document with something missing that somebody takes at the same '
+      'moment is not kept', () async {
+    leaveOutThePlantOfB();
+    final pc = LockPc();
+    final opening = pc.run(
+      () => notifier().open(pathB, user: user, machine: machine),
+    );
+    await pc.waiting;
+    for (var i = 0; i < 100 && (await projectNames()).isEmpty; i++) {
+      await pumpEventQueue();
+    }
+    expect(await projectNames(), ['Plan Q2'], reason: 'it was loaded');
+    final bobs = LockHolder(
+      user: 'bob',
+      machine: 'PC-2',
+      touched: DateTime.now(),
+      session: 'his',
+    );
+    File(
+      DocumentLock.lockPathFor(pathB),
+    ).writeAsStringSync(jsonEncode(bobs.toJson()));
+    await pc.settles();
+
+    expect((await opening).taken, isTrue);
+    expect(
+      File(pathB).parent.listSync().map((e) => p.basename(e.path)),
+      unorderedEquals(['Plan Q2.flowmap', 'Plan Q2.flowmap.lock']),
+    );
+  });
+
+  test('a copy saved over its own file waits for that file to be kept',
+      () async {
+    final original = leaveOutThePlantOfB();
+    var full = true;
+    await renaming(
+      () => notifier().open(pathB, user: user, machine: machine),
+      onRename: (_) => !full,
+      code: 112,
+    );
+    Future<OpenOutcome> saveAsItself() => renaming(
+      () => notifier().saveAs(pathB, user: user, machine: machine),
+      onRename: (temp) => !(full && temp.contains('(original')),
+      code: 112,
+    );
+
+    expect((await saveAsItself()).unsaved, isTrue);
+    expect(File(pathB).readAsBytesSync(), original);
+
+    full = false;
+    expect((await saveAsItself()).unsaved, isFalse);
+    expect(
+      [
+        for (final found in File(pathB).parent.listSync().whereType<File>())
+          if (found.path.contains('(original')) found.readAsBytesSync(),
+      ],
+      [original],
+    );
+  });
+
+  test('a copy can be saved elsewhere while a file cannot be kept', () async {
+    final original = leaveOutThePlantOfB();
+    final elsewhere = p.join(dir.path, 'a', 'Copy.flowmap');
+
+    await renaming(
+      () async {
+        await notifier().open(pathB, user: user, machine: machine);
+        await notifier().saveAs(elsewhere, user: user, machine: machine);
+      },
+      onRename: (temp) => !temp.contains('(original'),
+      code: 112,
+    );
+
+    expect(container.read(openDocumentProvider)!.file.path, elsewhere);
+    expect(File(pathB).readAsBytesSync(), original);
+  });
+
   test('a document that fails while loading puts the open one back', () async {
-    // A column this build does not know is refused inside the load, after the
-    // working tables have already been emptied.
+    // A column this build does not know is refused by the load.
     final b = onDisk(pathB);
     final bad = FlowmapDocument(
       manifest: b.manifest,
@@ -224,6 +311,218 @@ void main() {
     await session!.save();
     expect(onDisk(pathA).project['projects']!.single['name'],
         'After the failure');
+  });
+
+  test('a document with something missing opens, says so, and is whole once '
+      'left', () async {
+    final bytes = leaveOutThePlantOfB();
+
+    expect(
+      (await notifier().open(pathA, user: user, machine: machine))
+          .somethingMissing,
+      isFalse,
+    );
+    final outcome = await notifier().open(pathB, user: user, machine: machine);
+    expect(outcome.somethingMissing, isTrue);
+    expect(outcome.originalCopy!.readAsBytesSync(), bytes);
+    expect(await projectNames(), ['Plan Q2']);
+    expect(File(pathB).readAsBytesSync(), bytes);
+
+    await notifier().close();
+    expect(onDisk(pathB).plant['plants']!.map((r) => r['name']), ['?']);
+    expect(
+      (await notifier().open(pathB, user: user, machine: machine))
+          .somethingMissing,
+      isFalse,
+    );
+  });
+
+  test('a document replaced while open by one with something missing says so',
+      () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    final bytes = leaveOutThePlantOfB();
+    await DocumentStore.writeAtomically(File(pathA), bytes);
+
+    final outcome = await notifier().open(pathA, user: user, machine: machine);
+
+    expect(outcome.conflictCopy, isNotNull);
+    expect(outcome.somethingMissing, isTrue);
+    expect(outcome.originalCopy!.readAsBytesSync(), bytes);
+    expect(await projectNames(), ['Plan Q2']);
+  });
+
+  /// Rewrites B so that its last table holds a row the database refuses, which
+  /// it finds only after everything else of B is in.
+  Future<void> breakB() async {
+    final b = onDisk(pathB);
+    b.project['projects']!.single['name'] = null;
+    await DocumentStore.writeAtomically(File(pathB), b.write());
+  }
+
+  group('with a file that could not be kept as it was,', () {
+    late Uint8List original;
+
+    /// No copy can be made of B as it was; anything else can be written.
+    Future<T> withoutRoom<T>(Future<T> Function() body) => renaming(
+      body,
+      onRename: (temp) => !temp.contains('(original'),
+      code: 112, // the disk is full
+    );
+
+    setUp(() async {
+      original = leaveOutThePlantOfB();
+      final outcome = await withoutRoom(
+        () => notifier().open(pathB, user: user, machine: machine),
+      );
+      expect(outcome.originalCopy, isNull);
+    });
+
+    Future<OpenOutcome> openA() => withoutRoom(
+      () => notifier().open(pathA, user: user, machine: machine),
+    );
+
+    for (final saved in [true, false]) {
+      test('a project nobody edited can be left after another fails to open'
+          '${saved ? '' : ', and a save before it'}', () async {
+        final session = container.read(openDocumentProvider)!;
+        if (!saved) await withoutRoom(session.save);
+        final damaged = p.join(dir.path, 'a', 'Damaged.flowmap');
+        File(damaged).writeAsBytesSync([1]);
+        await expectLater(
+          notifier().open(damaged, user: user, machine: machine),
+          throwsA(anything),
+        );
+        expect(
+          session.state,
+          saved ? SaveState.saved : SaveState.saving,
+          reason: 'only a save that failed is tried again',
+        );
+
+        expect((await openA()).unsaved, isFalse);
+
+        expect(await projectNames(), ['Plan Q1']);
+        expect(File(pathB).readAsBytesSync(), original);
+      });
+    }
+
+    test('a project nobody edited can be left after a new one fails to open',
+        () async {
+      final path = p.join(dir.path, 'c', 'New.flowmap');
+      Directory(
+        p.join(DocumentLock.lockPathFor(path), 'in the way'),
+      ).createSync(recursive: true);
+      await expectLater(
+        notifier().create(
+          path,
+          projectName: 'New',
+          plantName: 'Demo Plant',
+          user: user,
+          machine: machine,
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect((await openA()).unsaved, isFalse);
+      expect(File(pathB).readAsBytesSync(), original);
+    });
+
+    test('an edit made while another fails to open is not left behind',
+        () async {
+      final broken = onDisk(pathA);
+      broken.project['projects']!.single['name'] = null;
+      final pathC = p.join(dir.path, 'a', 'Broken.flowmap');
+      File(pathC).writeAsBytesSync(broken.write());
+      final pc = LockPc();
+      final (:reached, :go) = pc.hold('read');
+      final opening = pc.run(
+        () => notifier().open(pathC, user: user, machine: machine),
+      );
+      await reached;
+      await renameProject('Typed in between');
+      go.complete();
+      await expectLater(opening, throwsA(anything));
+
+      expect((await openA()).unsaved, isTrue);
+
+      expect(await projectNames(), ['Typed in between']);
+      expect(File(pathB).readAsBytesSync(), original);
+    });
+  });
+
+  test('an edit made just before another fails to load is kept and saved',
+      () async {
+    await breakB();
+    await notifier().open(pathA, user: user, machine: machine);
+    final session = container.read(openDocumentProvider)!;
+    final pc = LockPc();
+    // A has been put away by the time B's lock is looked at.
+    final (:reached, :go) = pc.hold('read');
+    final opening = pc.run(
+      () => notifier().open(pathB, user: user, machine: machine),
+    );
+    await reached;
+    await renameProject('Typed in between');
+    go.complete();
+    await expectLater(opening, throwsA(anything));
+
+    expect(await projectNames(), ['Typed in between']);
+    expect(session.state, SaveState.saving, reason: 'it is owed to the file');
+    await session.save();
+    expect(
+      onDisk(pathA).project['projects']!.single['name'],
+      'Typed in between',
+    );
+  });
+
+  test('a disk with no room for another document keeps the open one going',
+      () async {
+    // The example is larger than A by far. Nor is there room to load A again.
+    File(p.join('tool', 'drop', 'example.flowmap')).copySync(pathB);
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('Before the failure');
+    final session = container.read(openDocumentProvider)!;
+    await db.customStatement('PRAGMA max_page_count = 1');
+
+    await expectLater(
+      notifier().open(pathB, user: user, machine: machine),
+      throwsA(predicate((e) => '$e'.contains('full'))),
+    );
+
+    expect(container.read(openDocumentProvider), same(session));
+    expect(await projectNames(), ['Before the failure']);
+    expect(DocumentLock.holderOf(pathB), isNull);
+    await renameProject('After the failure');
+    await session.save();
+    expect(
+      onDisk(pathA).project['projects']!.single['name'],
+      'After the failure',
+    );
+  });
+
+  test('a new document that cannot be opened puts the open one back', () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('Before the failure');
+    final session = container.read(openDocumentProvider);
+    final path = p.join(dir.path, 'c', 'New.flowmap');
+    // Written, and then its lock cannot be: something else has that name.
+    Directory(
+      p.join(DocumentLock.lockPathFor(path), 'in the way'),
+    ).createSync(recursive: true);
+
+    await expectLater(
+      notifier().create(
+        path,
+        projectName: 'New',
+        plantName: 'Demo Plant',
+        user: user,
+        machine: machine,
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    // The tables held the new one, so this one was read back from its file.
+    expect(container.read(openDocumentProvider), same(session));
+    expect(await projectNames(), ['Before the failure']);
   });
 
   test('an open document that cannot be saved is not replaced', () async {

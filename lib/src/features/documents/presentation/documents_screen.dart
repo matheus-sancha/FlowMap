@@ -261,6 +261,19 @@ Future<void> openDocumentAt(
       );
       return;
     }
+    if (outcome.somethingMissing) {
+      final original = outcome.originalCopy;
+      messenger.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 10),
+          content: Text(
+            original == null
+                ? l10n.documentsOriginalNotKept
+                : l10n.documentsOriginalKept(p.basename(original.path)),
+          ),
+        ),
+      );
+    }
     // **Opening a document goes to it**, which 201290c said of both paths and
     // gave to New project only. Open and every recent entry come through here,
     // and they loaded the project while leaving the reader on this screen.
