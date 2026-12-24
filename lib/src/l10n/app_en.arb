@@ -419,6 +419,10 @@
       }
     }
   },
+  "importUnreadableType": "only .xlsx, .csv and .txt files can be imported.",
+  "importUnreadableNotWorkbook": "it is not an .xlsx workbook. If it is an older .xls file or has a password, save it as an .xlsx without one first.",
+  "importUnreadableDamaged": "the workbook is damaged or incomplete. Open it in your spreadsheet program and save it again.",
+  "importUnreadableTooLarge": "the workbook is too large. Save a copy with only the sheet to import.",
   "importEmpty": "That file has no rows under a heading row.",
   "importIssueMissingPart": "No part number",
   "importIssueDuplicatePart": "This part appears twice in the file",
@@ -587,6 +591,15 @@
   "studyPaceSetter": "Pacemaker",
   "studyPaceSetterHelp": "The workcenter whose clock sets the release cadence, and whose lane decides when another order may start. Leave on automatic to use the busiest step.",
   "studyPaceSetterAutomatic": "Automatic — the busiest step",
+  "studyPaceSetterLost": "{target} — no longer in this flow",
+  "@studyPaceSetterLost": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "studyPaceSetterDeleted": "Deleted workcenter or pool",
   "simBlocked": "Blocked",
   "simBlockedHelp": "Time the workcenter spent holding a finished order because the lane ahead was full. Not counted as busy: a jammed workcenter is occupied and producing nothing.",
   "simEmptySlotLaneFull": "Lane full",
@@ -673,6 +686,7 @@
   "simProblemNoOrders": "The demand sequence is empty — there is nothing to release.",
   "simProblemUnboundStep": "A step targets no workcenter, or its pool is empty.",
   "simProblemNoPaceSetter": "No step can pace the releases: every one of them is unbound.",
+  "simWarningPaceSetterLost": "The chosen pacemaker is no longer in this flow, so the study is paced automatically.",
   "simulationNeverRun": "No run yet",
   "simulationNeverRunHelp": "Simulate runs every selected study against one model of the plant, so one line’s orders genuinely delay another’s.",
   "simulationAbortHorizon": "Demand exceeds capacity. {count} orders never completed, and the run was abandoned rather than looping forever.",

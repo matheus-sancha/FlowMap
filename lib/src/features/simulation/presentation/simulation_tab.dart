@@ -1522,13 +1522,21 @@ class _PartsTable extends StatelessWidget {
           // Wider than the other tables' part number column by the width of
           // the swatch and its gap, so the number itself has the room it had
           // before the legend moved in.
-          ResultColumn(label: l10n.demandPartNumber, width: 172),
-          if (showStudy) ResultColumn(label: l10n.study, width: 150),
-          ResultColumn(label: l10n.simOrders, width: 100),
-          ResultColumn(label: l10n.simDelivered, width: 110),
-          ResultColumn(label: l10n.simOnTime, width: 100),
-          ResultColumn(label: l10n.simAverageLeadTime, width: 150),
-          ResultColumn(label: l10n.simAverageFloat, width: 130),
+          //
+          // **Each has an id**, because the Study column comes and goes with
+          // the filter and the sort has to stay on its own column (#98).
+          ResultColumn(id: 'part', label: l10n.demandPartNumber, width: 172),
+          if (showStudy)
+            ResultColumn(id: 'study', label: l10n.study, width: 150),
+          ResultColumn(id: 'orders', label: l10n.simOrders, width: 100),
+          ResultColumn(id: 'delivered', label: l10n.simDelivered, width: 110),
+          ResultColumn(id: 'onTime', label: l10n.simOnTime, width: 100),
+          ResultColumn(
+            id: 'leadTime',
+            label: l10n.simAverageLeadTime,
+            width: 150,
+          ),
+          ResultColumn(id: 'float', label: l10n.simAverageFloat, width: 130),
         ],
         rows: rows,
         sortKeyOf: (row, column) {
@@ -1618,6 +1626,12 @@ String simProblemLabel(AppLocalizations l10n, SimAssemblyProblem problem) =>
       SimAssemblyProblem.noOrders => l10n.simProblemNoOrders,
       SimAssemblyProblem.unboundStep => l10n.simProblemUnboundStep,
       SimAssemblyProblem.noPaceSetter => l10n.simProblemNoPaceSetter,
+    };
+
+/// What to know about a study that runs all the same (DESIGN.md §11).
+String simWarningLabel(AppLocalizations l10n, SimAssemblyWarning warning) =>
+    switch (warning) {
+      SimAssemblyWarning.paceSetterLost => l10n.simWarningPaceSetterLost,
     };
 
 /// A dash rather than a zero where there is no figure: a zero is a number

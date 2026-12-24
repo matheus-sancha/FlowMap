@@ -1,4 +1,3 @@
-import 'package:excel/excel.dart' as xl;
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/simulation/application/run_metrics.dart';
@@ -6,6 +5,8 @@ import 'package:flowmap/src/features/simulation/application/sim_result.dart';
 import 'package:flowmap/src/features/simulation/data/simulation_runs_repository.dart';
 import 'package:flowmap/src/features/simulation/presentation/plan_excel.dart';
 import 'package:flowmap/src/common/date_input.dart';
+import 'package:flowmap/src/common/xlsx.dart';
+import 'package:flowmap/src/common/xlsx_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The plan as a workbook (DESIGN.md §8.5, §13).
@@ -126,8 +127,8 @@ void main() {
     setting: DateFormatSetting.dayMonthYear,
   );
 
-  xl.Excel decoded(StoredRun run, {String projectName = 'H2 2026'}) =>
-      xl.Excel.decodeBytes(
+  List<XlsxSheet> decoded(StoredRun run, {String projectName = 'H2 2026'}) =>
+      readXlsx(
         buildPlanWorkbook(
           run: run,
           projectName: projectName,
@@ -136,8 +137,16 @@ void main() {
         ),
       );
 
-  List<xl.CellValue?> row(xl.Excel book, String sheet, int index) =>
-      book.tables[sheet]!.rows[index].map((cell) => cell?.value).toList();
+  List<String> names(List<XlsxSheet> book) => [
+    for (final sheet in book) sheet.name,
+  ];
+
+  List<XlsxValue?> row(List<XlsxSheet> book, String sheet, int index) =>
+      book.singleWhere((s) => s.name == sheet).rows[index];
+
+  String text(XlsxValue? cell) => (cell! as XlsxText).text;
+  num number(XlsxValue? cell) => (cell! as XlsxNumber).value;
+  DateTime date(XlsxValue? cell) => (cell! as XlsxDate).value;
 
   group('the sheets', () {
     test('one per study, plus the run it came from', () {
@@ -154,17 +163,17 @@ void main() {
         ),
       );
 
-      expect(book.tables.keys, ['Run', 'Célula 11B', 'Célula 12A']);
+      expect(names(book), ['Run', 'Célula 11B', 'Célula 12A']);
     });
 
-    test('the placeholder the package opens with is gone', () {
-      // `Excel.createExcel()` starts with a sheet of its own, and a workbook
-      // whose first tab is an empty `Sheet1` reads as a broken export.
+    test('there is no sheet nobody asked for', () {
+      // A workbook whose first tab is an empty `Sheet1` reads as a broken
+      // export.
       final book = decoded(
         runOf(studies: [study('study-1', 'A')], plan: [planRow(sequence: 0)]),
       );
 
-      expect(book.tables.keys, isNot(contains('Sheet1')));
+      expect(names(book), isNot(contains('Sheet1')));
     });
 
     test('a name a workbook will not take is made into one', () {
@@ -179,7 +188,7 @@ void main() {
         ),
       );
 
-      final sheet = book.tables.keys.last;
+      final sheet = names(book).last;
       expect(sheet.length, lessThanOrEqualTo(31));
       expect(sheet, isNot(contains('/')));
       expect(sheet, isNot(contains(':')));
@@ -201,7 +210,7 @@ void main() {
         ),
       );
 
-      expect(book.tables.keys, ['Run', 'Current state', 'Current state (2)']);
+      expect(names(book), ['Run', 'Current state', 'Current state (2)']);
     });
   });
 
@@ -214,17 +223,17 @@ void main() {
         ),
       );
 
-      expect(row(book, 'Run', 0).first.toString(), contains('0.1.0-test'));
-      expect(row(book, 'Run', 1).first.toString(), 'H2 2026');
-      expect(row(book, 'Run', 2).first.toString(), '8/8/2026 · mixed');
+      expect(text(row(book, 'Run', 0).first), contains('0.1.0-test'));
+      expect(text(row(book, 'Run', 1).first), 'H2 2026');
+      expect(text(row(book, 'Run', 2).first), '8/8/2026 · mixed');
       // What each workcenter dispatched by, and only when they differed (§7.3):
       // without it the file says the run was not one thing without saying what
       // it was.
       expect(
-        row(book, 'Run', 3).first.toString(),
+        text(row(book, 'Run', 3).first),
         'CLAD04: Earliest need date',
       );
-      expect(row(book, 'Run', 4).first.toString(), 'MILL02: FIFO');
+      expect(text(row(book, 'Run', 4).first), 'MILL02: FIFO');
     });
 
     test('maps each study to the sheet it went to', () {
@@ -239,14 +248,14 @@ void main() {
         ),
       );
 
-      final mapping = row(book, 'Run', 5).map((c) => c.toString()).toList();
+      final mapping = row(book, 'Run', 5).map(text).toList();
       expect(mapping.first, 'Line 3 / Cell 11B: current state, as measured');
-      expect(mapping[1], book.tables.keys.last);
+      expect(mapping[1], names(book).last);
     });
   });
 
   group('the rows', () {
-    xl.Excel single({
+    List<XlsxSheet> single({
       String? description = 'Body D S',
       String? project = 'Wing 7',
       String? batchNumber = 'B-001',
@@ -272,30 +281,37 @@ void main() {
       final headers = row(single(), 'Line', 0);
 
       expect(headers, hasLength(15));
-      expect(headers.first.toString(), 'Order');
-      expect(headers.last.toString(), 'Float (d)');
+      expect(text(headers.first), 'Order');
+      expect(text(headers.last), 'Float (d)');
       // The ratio carries `%` where its neighbours carry a unit of time (§8.7).
       // The takt introduces the three figures it explains (§7.9).
-      expect(headers[10].toString(), 'Takt');
-      expect(headers[13].toString(), 'Efficiency (%)');
+      expect(text(headers[10]), 'Takt');
+      expect(text(headers[13]), 'Efficiency (%)');
     });
 
     test('the order number is a number', () {
-      expect(row(single(), 'Line', 1)[0], const xl.IntCellValue(1));
-      expect(row(single(), 'Line', 1)[5], const xl.IntCellValue(4));
+      expect(number(row(single(), 'Line', 1)[0]), 1);
+      expect(number(row(single(), 'Line', 1)[5]), 4);
     });
 
     test('a date is a date, not the string the screen shows', () {
       // Need date and material date carry no time of day, because none was
       // ever entered for them.
       expect(
-        row(single(), 'Line', 1)[6],
-        const xl.DateCellValue(year: 2026, month: 8, day: 20),
+        date(row(single(), 'Line', 1)[6]),
+        DateTime.utc(2026, 8, 20),
       );
       expect(
-        row(single(), 'Line', 1)[7],
-        const xl.DateCellValue(year: 2026, month: 8, day: 1),
+        date(row(single(), 'Line', 1)[7]),
+        DateTime.utc(2026, 8),
       );
+      final afternoon = decoded(
+        runOf(
+          studies: [study('study-1', 'Line')],
+          plan: [planRow(sequence: 0, materialDate: DateTime(2026, 8, 1, 15))],
+        ),
+      );
+      expect(date(row(afternoon, 'Line', 1)[7]), DateTime.utc(2026, 8));
     });
 
     test('order start and end carry the instant, not just the day', () {
@@ -303,28 +319,24 @@ void main() {
       // clock; the file has no such constraint, and the two agree about the
       // moment.
       expect(
-        row(single(), 'Line', 1)[8],
-        isA<xl.DateTimeCellValue>()
-            .having((v) => v.day, 'day', 3)
-            .having((v) => v.hour, 'hour', 6)
-            .having((v) => v.minute, 'minute', 30),
+        date(row(single(), 'Line', 1)[8]),
+        DateTime.utc(2026, 8, 3, 6, 30),
       );
       expect(
-        row(single(), 'Line', 1)[9],
-        isA<xl.DateTimeCellValue>().having((v) => v.day, 'day', 4),
+        date(row(single(), 'Line', 1)[9]),
+        DateTime.utc(2026, 8, 4, 12, 30),
       );
     });
 
     test('a duration is a number of days, and survives past 24 hours', () {
-      // The trap this column exists to avoid: `TimeCellValue.fromDuration`
-      // takes the hour, minute and second of `DateTime.utc(0) + duration`, so
-      // this thirty-hour lead time would have landed in the file as `06:00:00`
-      // — silently a day short, in a column meant to be averaged.
+      // The trap this column exists to avoid: a duration shown as a clock
+      // reading starts again at 24, so this thirty-hour lead time would read
+      // `06:00:00` — silently a day short, in a column meant to be averaged.
       final cells = row(single(), 'Line', 1);
 
-      expect(cells[11], const xl.DoubleCellValue(0.25)); // 6 h theoretical
-      expect(cells[12], const xl.DoubleCellValue(1.25)); // 30 h actual
-      expect(cells[14], isA<xl.DoubleCellValue>());
+      expect(number(cells[11]), 0.25); // 6 h theoretical
+      expect(number(cells[12]), 1.25); // 30 h actual
+      expect(cells[14], isA<XlsxNumber>());
     });
 
     test('efficiency is theoretical ÷ actual, as a number (§8.7)', () {
@@ -333,19 +345,15 @@ void main() {
       // a string**: the `%` is in the heading so the cell stays arithmetic.
       final cell = row(single(), 'Line', 1)[13]!;
 
-      // Read the value rather than the type: the package narrows a whole
-      // number to an int cell on the way back out, and what this column has to
-      // be is arithmetic rather than text.
-      expect(cell, isNot(isA<xl.TextCellValue>()));
-      expect(num.parse(cell.toString()), closeTo(20, 0.05));
+      expect(number(cell), closeTo(20, 0.05));
     });
 
     test('float keeps its sign, because negative is late (§8)', () {
       // Need date 20 Aug, which lasts until its midnight; order end 4 Aug
       // 12:30: sixteen days and eleven and a half hours in hand.
-      final float = row(single(), 'Line', 1)[14]! as xl.DoubleCellValue;
+      final float = row(single(), 'Line', 1)[14];
 
-      expect(float.value, closeTo(16.479166, 0.000001));
+      expect(number(float), closeTo(16.479166, 0.000001));
     });
 
     test('a value the run did not record is blank, not a dash', () {
@@ -370,8 +378,8 @@ void main() {
       expect(cells[5], isNull);
       expect(cells[11], isNull);
       // And the columns the run *did* record are untouched by it.
-      expect(cells[0], const xl.IntCellValue(1));
-      expect(cells[1]!.toString(), 'PN1');
+      expect(number(cells[0]), 1);
+      expect(text(cells[1]), 'PN1');
     });
 
     test('an empty string is blank too', () {
@@ -392,16 +400,43 @@ void main() {
         ),
       );
 
-      expect(row(book, 'Line', 1)[0], const xl.IntCellValue(1));
-      expect(row(book, 'Line', 2)[0], const xl.IntCellValue(2));
-      expect(row(book, 'Line', 3)[0], const xl.IntCellValue(3));
+      expect(number(row(book, 'Line', 1)[0]), 1);
+      expect(number(row(book, 'Line', 2)[0]), 2);
+      expect(number(row(book, 'Line', 3)[0]), 3);
     });
   });
 
-  group('the date columns carry a number format (§12.4)', () {
-    xl.CellStyle? styleAt(xl.Excel book, int column) => book.sheets['Line']!
-        .cell(xl.CellIndex.indexByColumnRow(columnIndex: column, rowIndex: 1))
-        .cellStyle;
+  test('an empty slot is its reason and its moment, and nothing else', () {
+    final run = runOf(
+      studies: [study('study-1', 'Line')],
+      plan: [planRow(sequence: 0)],
+    );
+    final book = readXlsx(
+      buildPlanWorkbook(
+        run: run,
+        plan: [
+          PlanEmptySlot(
+            studyId: 'study-1',
+            slotAt: DateTime(2026, 8, 3, 14, 15),
+            reason: EmptySlotReason.wipCap,
+          ),
+        ],
+        projectName: 'H2 2026',
+        strings: strings,
+        dateStyle: dateStyle,
+      ),
+    );
+
+    final cells = row(book, 'Line', 1);
+    expect(text(cells[1]), 'WIP cap reached');
+    expect(date(cells[8]), DateTime.utc(2026, 8, 3, 14, 15));
+    expect(cells[8]!.format, 'dd/mm/yyyy hh:mm');
+    expect(cells.nonNulls, hasLength(2));
+  });
+
+  group('the columns carry a number format (§12.4)', () {
+    String formatAt(List<XlsxSheet> book, int column) =>
+        row(book, 'Line', 1)[column]!.format;
 
     test("a date says which way round it means, in the user's format", () {
       // Typed cells were never the problem — §13.1 already proved they are
@@ -414,8 +449,8 @@ void main() {
         ),
       );
 
-      expect(styleAt(book, 6)?.numberFormat.formatCode, 'dd/mm/yyyy');
-      expect(styleAt(book, 7)?.numberFormat.formatCode, 'dd/mm/yyyy');
+      expect(formatAt(book, 6), 'dd/mm/yyyy');
+      expect(formatAt(book, 7), 'dd/mm/yyyy');
     });
 
     test('the two Order columns keep their clock reading', () {
@@ -428,8 +463,27 @@ void main() {
         ),
       );
 
-      expect(styleAt(book, 8)?.numberFormat.formatCode, 'dd/mm/yyyy hh:mm');
-      expect(styleAt(book, 9)?.numberFormat.formatCode, 'dd/mm/yyyy hh:mm');
+      expect(formatAt(book, 8), 'dd/mm/yyyy hh:mm');
+      expect(formatAt(book, 9), 'dd/mm/yyyy hh:mm');
+    });
+
+    test('a count is whole and a figure has two decimals', () {
+      // What the file has always carried (§13.1). Without one, a lead time
+      // reads `1.52083333333333`.
+      final book = decoded(
+        runOf(
+          studies: [study('study-1', 'Line')],
+          plan: [planRow(sequence: 0)],
+        ),
+      );
+
+      for (final column in [0, 5]) {
+        expect(formatAt(book, column), '0');
+      }
+      for (final column in [11, 12, 13, 14]) {
+        expect(formatAt(book, column), '0.00');
+      }
+      expect(formatAt(book, 1), 'General');
     });
 
     test('it is the format the screen would have written', () {

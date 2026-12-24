@@ -18,7 +18,8 @@ ship in the first drop. Consequence: every model decision below had to be settle
 
 ### 1.1 Stack
 
-Flutter · Riverpod · Drift/SQLite · go_router · `pdf` · `excel` · `window_manager`.
+Flutter · Riverpod · Drift/SQLite · go_router · `pdf` · `archive` + `xml` (documents and `.xlsx`) ·
+`window_manager`.
 Feature slices `data → application → presentation`; repositories are the only code touching Drift;
 all arithmetic lives in `application/` as pure functions.
 
@@ -59,6 +60,29 @@ Before this (drive, 2026-09-13) nothing between the button and the exit ran `Doc
 so every close lost whatever was still inside the two-second debounce *and* left the lock standing
 for five minutes, telling the same person on their next launch that somebody else had the file.
 
+**Closing also waits for a document that is already being put away.** Opening or creating another
+writes the open one a last time first, and *Close* in the menu does the same; on a slow folder the
+window can be closed in the middle of either. There is one last write and one release of the lock,
+in that order, and everyone who asks waits for them. Before this (#99) the second to ask got its
+answer at once, so the lock went and the app could end with the last edit still on its way. What was
+to be opened next is then not opened, because its lock would outlive the window; and opening waits
+for a close in the same way, because that close still reads its last write out of the tables. A last
+write that fails or never ends changes nothing about the eight seconds.
+
+**And for one that is still loading** (#76). A document has its lock from before it is loaded, so a
+window that went meanwhile left it locked for five minutes. Closing waits for the load, then closes
+what it loaded, within the same eight seconds. A window closed just before or just after the load
+can still leave that lock: before it, while *New project* or *Save a copy* is writing the file it is
+about to open, and after it, while the document that was open lets go of its own lock.
+
+**An edit made during the last write is written too.** The document is listened to until that write
+is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
+when that is where the work is going. An edit is heard only once it has committed, so after each
+write the database is asked one thing more: it answers in order, and by then every edit already sent
+to it has been heard. What is sent after that question is not waited for: an edit begun once the
+last write has ended, or the write of one that reads first, outside a transaction, and is still
+reading. It used to stop listening before it wrote, and an edit made in between reached no file.
+
 **A second of that wait is redundant, and is being kept anyway — decided 2026-09-14.** Reported from
 the field as *"the app is taking a little bit of time to close"*, and the reading is that `detach`
 writes **unconditionally**: it captures the database, serialises the zip, reads the whole file back
@@ -81,6 +105,44 @@ who has it and offered a read-only copy; once the stamp stops being refreshed th
 opens it. Nobody has to understand locks or decide to break one, so a crash or a dropped VPN heals
 itself in minutes. Concurrent editing is out of scope (§16.x, #37) — that is a server and a merge
 rule, not a storage choice.
+
+**A lock is believed only once it has been read back** (#76). Whoever finds none creates the file,
+and only one can where the share honours that; some let two machines create the same file, and taking
+over a stale lock is not a single step anywhere. So whoever takes it writes their name, waits 300 ms
+and reads: of two who tried at once, the last to write has it and the other is told so. The document
+loads during that wait, so it adds nothing to an opening that takes longer than that, and a refusal
+that comes after the load puts the document that was open back, as any refusal does. A lock file
+that is empty or half written is probably being written that moment, so it is read again after the
+same wait; if it still names nobody, it stands in nobody's way. The wait has to outlast the few round
+trips between a rival's look and the rival's write. It cannot outlast a sync client that carries the
+lock to another machine in its own time: there two people can both be let in, and the replacement
+check above is what keeps both their work.
+
+**Every lock is one length, filled up with spaces to 1024 bytes** (#76). Writing a file empties it
+and then fills it, so two machines taking over one lock can both empty it before either fills it.
+The second name then lands on top of the first, and the end of a longer first one stayed behind it:
+nobody could read that, so both were refused. At one length the last to write covers the other
+whole. Any reader passes over the spaces, 2.2.0's too, which is why this and not a reader that puts
+up with a tail: 2.2.0 would still have taken such a lock for none. Writing a second file and
+renaming it over the lock would do it too, but Windows can refuse that while anybody is reading the
+lock, and a sync client carries it as a delete and a new file. Trying again after a random wait
+makes the collision rarer and the opening longer.
+
+**A lock is refreshed and deleted only by the session that took it.** Each opening writes an id of
+its own into the lock, and reads it before touching it. A laptop that wakes after somebody took over
+its stale lock leaves theirs alone and stops refreshing; its own window stays open, and the
+replacement check decides where its next save goes. Letting go waits for a refresh already under
+way, which could otherwise write the lock back after it was deleted. A lock of its own that has gone
+stale is left lying there: somebody may be taking it over that moment, the delete would land on
+theirs, and a stale one stands in nobody's way. Before this, two people opening
+at once both got the document, and an old holder's heartbeat overwrote the new holder's lock and its
+close deleted it.
+
+**The stamp is in UTC.** It was local time with no offset, so on a machine in another time zone a
+live lock could read as stale, or a dead one as held for hours. A lock written by 2.2.0 or earlier
+still says it that way and is read as this machine's local time, as before; those versions read the
+new stamp correctly and pass over the id. They still take a lock without reading it back, and refresh
+and delete it without looking, so beside one of them the two rules above hold only for this version.
 
 **A document carries its plant and never its runs.** Resources are ~135 rows against ~630 of project
 data, so the plant travels and a document opened anywhere produces the same numbers — which is the
@@ -1096,7 +1158,9 @@ As built:
 
 Discrete-event: a priority queue of timestamped events (order released, step started, step
 finished, buffer expired) advanced in absolute time, every duration added through the §4 calendar
-function. Cost scales with events, not horizon length. Runs on a background isolate.
+function. Cost scales with events, not horizon length. Runs on a background isolate, and so does
+everything a run reports that needs the plant's calendars: the open time of every month (§8.4.1) and
+each order's theoretical lead time (§7.9) are walked as the run ends and come back on its result.
 
 ### 7.2 Order release — strict takt slots, no skipping
 
@@ -1139,6 +1203,21 @@ rather than a derivation when it gained the second job above: a gate that moves 
 because someone edited a batch size, and tells nobody, is a gate nobody can reason about (§18.8). A
 named pacemaker that is no longer in the flow falls back to the derivation rather than failing the
 study — a deleted node should not read as a broken study.
+
+**The fallback is told, and the choice is kept** (#55). It used to be silent: the study held one
+pacemaker, the run used another, and nothing on screen said so.
+
+- **Readiness warns of it** (§11), naming the study. The run is still allowed, at the figures
+  *Automatic* gives.
+- **Study Settings shows the stored choice by name, marked as no longer in this flow**, and never as
+  *Automatic*. Where the workcenter or pool itself was deleted there is no name left, so it says that
+  instead. An archived one still has its name, and one a step still points at still paces the run.
+- **Nothing clears it but the reader choosing another, or *Automatic*.** Putting the step back makes
+  the choice count again and ends the warning. _Rejected: clearing it on the edit that removes the
+  step_, which would lose a setting to a step taken out and put back.
+
+The field offers only what the flow's steps reach, because any other target would be a pacemaker the
+run ignores.
 
 The workcenter is the **busiest step by work content across the whole demand** — `Σ (part_pt × batch)`
 at each step, over every order in the sequence. Deliberately not §8.2's occupation-based bottleneck,
@@ -1761,6 +1840,17 @@ something could not be answered without them:
   The typed figure and the resolved interval are both kept because neither survives the other once a
   schedule moves: one is what a reader recognises in the history picker, the other is what actually
   spaced the first slots.
+
+**A run is written once and not read back** (#72). Simulate builds the run it shows from the rows it is
+about to write, cut to the second and put in key order as the database would give them back, through the
+same code that opens a stored run. So what is on screen the moment a run ends is what opening it
+tomorrow shows, and there is one implementation of every figure still.
+
+**An order's stay in a lane is on its step, and only there.** The step names the lane, and its queue
+start and process start are the two ends of the stay. `simulation_run_lane_visits` held a second copy of
+each, about as many rows as the steps themselves, and nothing read them. Since #72 it holds only what the
+steps cannot say: an order still standing in a lane when the run ended. A run stored before that keeps
+its rows, and the ones that ended are passed over.
 
 _Rejected: backfilling a run stored before a column existed._ It would make one run a hybrid of two
 moments, which is the one thing the copy-in rule exists to prevent. A blank says "this run did not
@@ -2843,6 +2933,17 @@ judgeable against what it produces, and a preview with no way back to the mappin
   day); a duration cell arrives as `HH:MM:SS`; a CSV's delimiter is sniffed from the header line,
   because a European Excel writes `;`; a UTF-8 BOM is stripped and cp1252 is decoded rather than
   thrown on, since a `Gehäuse` that raises an exception is a row nobody can fix.
+- **A workbook is read as the program that wrote it shows it** (#63, `xlsx_reader.dart`). Excel,
+  LibreOffice and Google Sheets write the same sheet in different ways, so this covers shared, inline
+  and rich text, the 1904 date system, a cell that does not say where it is, and a sheet pointed at by
+  any path inside the file, `./` and `../` included. A formula gives the value it last came to; one
+  that was never calculated gives its text, which the preview flags where it wants a number or a
+  date, since a blank would pass for a skipped step. `[h]:mm:ss` gives hours past 24, so a process
+  time of `55:00:00` arrives as one and not as a day in 1900. An error value arrives as its text
+  (`#N/A`).
+- **A file that cannot be read says which way**: the wrong type, not a workbook (an old `.xls` and a
+  password look the same from here), damaged, or too large. The limits are 100 MB unpacked, checked
+  before unpacking, and five million cells: past those a small file could take all the memory.
 
 ---
 
@@ -2877,7 +2978,7 @@ Every study shows a **live readiness panel** splitting issues into:
   overlapping schedule periods; a part with no process time at a step it must visit; a demand row
   referencing an unknown part.
 - **Warnings** — occupation > 100 %, need date before material delivery date, unusually large
-  changeover.
+  changeover, a chosen pacemaker that is no longer in the flow (§7.2).
 
 Simulate is disabled while any error stands; each error deep-links to the offending field.
 
@@ -3020,6 +3121,10 @@ button it explained. *Rejected: putting it in Simulation mode above the run*, wh
 puts the reason a button is disabled one click from the button, the exact fault this section
 recorded when the panel sat on a tab the reader was not looking at. The button's tooltip still names
 the first thing in the way: a tooltip is a sentence, the strip is the list.
+
+**A study that runs with a warning gets its own amber band there** (#55), under the red one when both
+show, because Simulate is still enabled and a line under the red heading would read as a reason it is
+not. The one warning so far is a lost pacemaker (§7.2). A study that cannot run says only why.
 
 **The period control is hidden rather than greyed** on the three tabs it does not govern. *This
 reverses this section's own "dimmed rather than hidden, so the strip does not jump"* — the strip no
@@ -3393,7 +3498,7 @@ Start Date ascending is its honest default. #7 and #10 do not disagree; the tab 
 
 **Sorting lives in one widget**, `SortableResultTable` in `result_table.dart`, rather than in each
 of the five call sites — which would otherwise be five copies of the same toggle and five chances to
-get it subtly different. Three of its rules are worth stating because all fail quietly:
+get it subtly different. Four of its rules are worth stating because all fail quietly:
 
 - **A new column starts ascending** rather than inheriting the previous column's direction, or the
   first press sorts it the way nobody asked and the second press is the one that looks like it
@@ -3402,6 +3507,12 @@ get it subtly different. Three of its rules are worth stating because all fail q
   nothing is worse than one that cannot be pressed.
 - **Rows that tie keep the order they arrived in**, in both directions. The rankings settle their own
   ties (§8.1.1), and Dart's `List.sort` undoes that past thirty-two rows.
+- **A sort is by a column, not by a position** ([#98](https://github.com/matheus-sancha/FlowMap/issues/98)).
+  The parts table drops its Study column when a filter leaves one study (§8.1.2), so each of its
+  columns carries an id and the sort is kept on that. It used to be the column's number, and the
+  filter moved the sort one column along without saying so. While the sorted column is not shown, no
+  heading carries the arrow and the rows are in their default order; the sort comes back with the
+  column, as the Occupation grid's does with its month (§8.4.1).
 
 **And one hazard the parts table has that the others do not.** Its swatch is the Gantt's legend
 (§8.6), keyed on a part's position in `metrics.parts` — so handing `_PartSwatch` the *displayed* row
@@ -4056,18 +4167,20 @@ planner merges it into their own system, which no PDF allows.
   the date the way the app that produced it does; the two Order columns append `hh:mm`, 24-hour.
   A blank cell is left unformatted, since giving it a date format would claim it holds a date.
 - **A duration is a number of days, not a clock reading.** Excel's own duration is a fraction of a
-  day, and `excel`'s `TimeCellValue.fromDuration` maps onto it by taking the hour, minute and second
-  of `DateTime.utc(0) + duration` — so a thirty-hour lead time would land in the file as `06:00:00`,
-  silently a day short, in a column meant to be averaged. Every figure in these three columns runs
-  to days. A day is 24 hours, which is what §17.4 calls a day for a headline figure, and the unit is
-  in the heading because a column has one where `formatAdaptiveDuration` picks one per value. Not
-  rounded: the value is the stored seconds ÷ 86 400, and how many decimals to show is the
-  spreadsheet's business.
+  day shown as a clock reading, and a clock starts again at 24 — so a thirty-hour lead time would
+  read `06:00:00`, silently a day short, in a column meant to be averaged. Every figure in these
+  three columns runs to days. A day is 24 hours, which is what §17.4 calls a day for a headline
+  figure, and the unit is in the heading because a column has one where `formatAdaptiveDuration`
+  picks one per value. Not rounded: the value is the stored seconds ÷ 86 400, shown in the format
+  `0.00`. Order numbers and batch sizes are shown in `0`.
 - **A value the run did not record is a blank cell, not the dash the table shows.** A dash says
   "this run predates the column" (§16.13) to someone reading; in a column about to be pivoted it is
   text, and text in a number column is what turns the pivot into a mess. Blank is the same statement
   in the file's own language. An empty string goes the same way, so the two ways of saying nothing
   do not both appear in one column.
+- **Written by the app itself** (#63, `xlsx.dart`), as the only kind of sheet it has to write. The
+  package that did it, `excel`, was last released in 2024 and held `pdf`, `archive` and `xml` at old
+  versions. Column widths are left at the spreadsheet's default, as they always were.
 - **The stamp is its own sheet**, carrying the build label, the generation timestamp, the project
   name, the run label and any dispatch overrides (§7.4). Above the header it would put the header in
   row 2 and break exactly the pivot the export exists for. It also maps each study to the sheet it
@@ -4143,10 +4256,24 @@ average. Compiled, on Linux; medians, except that the 129 s was run once:
 Nearly all of it was looking for work: every free workcenter was held against every waiting order after
 every event. Each lane now keeps its own order (§7.4), so the cost follows the events again (§7.1).
 
-**About 0.25 s of what is left is not the simulation.** It is the monthly capacity written at the end of
-a run (§10.2), which follows the workcenters and the years they are scheduled for, not the orders. It is
-all local `DateTime`, so it is dearer where those are (§16.9): with the machine's zone left for Linux to
-look up each time it is 0.9 s, and the whole run 1.1 s. Windows has not been measured.
+**What was left was mostly the monthly capacity** written at the end of a run (§8.4.1), which follows the
+workcenters and the years they are scheduled for, not the orders. It is all local `DateTime`, so it is
+dearer where those are: with `TZ` unset, Linux looks the zone up again for each one. #72 took most of
+that out (§16.9), measured old beside new on 2026-12-24:
+
+| | zone | before #72 | after |
+|---|---|---|---|
+| capacity, 50 workcenters × 20 years | `TZ=UTC` | 1.4 s | 0.06 s |
+| | `TZ` unset | 6.0 s | 0.16 s |
+| capacity, 50 workcenters × 3 years | `TZ=UTC` | 0.22 s | 0.01 s |
+| | `TZ` unset | 0.91 s | 0.04 s |
+| 2000 orders, the whole run | `TZ=UTC` | 0.33 s | 0.19 s |
+| | `TZ` unset | 1.2 s | 0.6 s |
+| 8000 orders, the whole run | `TZ=UTC` | 0.62 s | 0.69 s |
+
+The whole run now also walks every order's theoretical lead time, which used to follow it on the
+isolate the app draws on. At 8000 orders that costs a little more than the capacity gave back. Windows
+has not been measured.
 
 **The result tables are the exception to "ordinary lazy lists", and knowingly so.** A `DataTable`
 builds every row, so a 2000-order production plan constructs 2000 rows to show the seven that fit
@@ -4475,7 +4602,22 @@ most heavily tested code in the app, worth doing deliberately rather than in the
 the engine. Recorded here so the next person starts from the measurement rather than from the guess.
 Those runs barely queue. One that does spent its time in dispatch instead, until #71.
 
-**§14 has the later figure, and it meets the target**: 0.34 s for 2000 orders, compiled, on Linux with
+**The capacity written at the end of a run was the same cost again**, once for every workcenter over
+every year it is scheduled for (§14), and #72 took most of it out without that refactor:
+
+- **A whole date is not walked.** What it offers follows from the crew on it and the crew on the date
+  before, whose night shift reaches into it, so a calendar works each pair out once from the clock
+  readings, for open time and for operator time. Only a date the span cuts, the date of a
+  change of clocks and the one before it are still read off real instants.
+- **Every workcenter shares its midnights.** Fifty calendars over twenty years ask about the same seven
+  thousand dates, so the engine builds those once and hands them to each.
+- **A period holds the instants it runs between**, so finding the one in force on a date compares
+  numbers and builds no date.
+
+_Rejected: one result shared by the workcenters whose calendars are the same._ It would do nothing for
+the plant where each is different, which the three above serve as well.
+
+**§14 has the later figure, and it meets the target**: 0.19 s for 2000 orders, compiled, on Linux with
 `TZ=UTC`. The 2.8 s here is the JIT on Windows, where local dates are dear, and Windows has not been
 measured since.
 
@@ -4492,8 +4634,8 @@ Simulation tab (§12.1) is the first thing in the app that can start one.
 - **Each order's theoretical lead time is stored with it.** It is the one figure §8 asks for that
   needs the *plant* rather than the result — §7.9 walks it through calendars that may have been
   edited since — so it is frozen at the moment of the run like the names are.
-- **A stored run and a fresh run report through the same function.** `computeRunMetrics` splits
-  into `theoreticalLeadTimes`, which needs the plant, and `summariseRun`, which needs only what is
+- **A stored run and a fresh run report through the same function.** `theoreticalLeadTimes`, which
+  needs the plant, is walked by the engine as a run ends, and `summariseRun` needs only what is
   in storage. What a run reports therefore cannot drift from what it reported when it was made,
   which is what M5's run comparison rests on.
 - **Enums are stored as plain names, not `textEnum`.** Drift's typed version throws on a value it
@@ -5182,10 +5324,12 @@ Two fixes, because the same rule has two forms:
   repeats daily, so its union is taken **on the 24-hour circle**: a window
   running past midnight wraps to the start of the cycle and merges with what
   is already there.
-- `openTimeOnDate` and `openTimeBetween` walk real dates, so each day
+- `openTimeOnDate` and `openTimeBetween` answer for real dates, so each day
   contributes only what the day before did not already claim. The overrun is
   credited to the day whose shift reached it first, which is what makes
-  `Σ openTimeOnDate` equal `openTimeBetween` over the same span.
+  `Σ openTimeOnDate` equal `openTimeBetween` over the same span. The second
+  walks only some of its dates and works the rest out from their crews (§16.9);
+  the rule is the same for both.
 
 `advance` and `nextOpen` needed no change and deliberately got none: they walk a
 cursor that never moves backwards, so an overlapping interval is already clipped

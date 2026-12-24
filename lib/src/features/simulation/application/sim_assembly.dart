@@ -33,6 +33,13 @@ enum SimAssemblyProblem {
   noPaceSetter,
 }
 
+/// What the reader should know about a study that runs all the same (§11).
+enum SimAssemblyWarning {
+  /// The pacemaker the study names is no longer in its flow, so the run paces
+  /// it automatically (§7.2).
+  paceSetterLost,
+}
+
 /// One study's standing to take part in a run (DESIGN.md §11).
 ///
 /// Carried per study rather than as one flat list, because the panel has to
@@ -43,11 +50,15 @@ class StudyReadiness {
     required this.studyId,
     required this.name,
     required this.problems,
+    this.warnings = const [],
   });
 
   final String studyId;
   final String name;
   final List<SimAssemblyProblem> problems;
+
+  /// Beside [problems] rather than among them: these stop nothing.
+  final List<SimAssemblyWarning> warnings;
 
   bool get isReady => problems.isEmpty;
 }
@@ -155,6 +166,7 @@ class SimRunInput {
                   studyId: study.studyId,
                   name: study.name,
                   problems: [...study.problems, SimAssemblyProblem.noTakt],
+                  warnings: study.warnings,
                 )
               : study,
       ],
@@ -416,7 +428,7 @@ SimStudy? assembleSimStudy({
   // as unbound rather than as having nothing to pace it — the second is true
   // but it is not the thing to go and fix.
   final paceNode =
-      _chosenPaceSetter(nodes, study.paceSetterTargetId) ??
+      chosenPaceSetter(nodes, study.paceSetterTargetId) ??
       _paceSetter(
         nodes: nodes,
         orders: orders,
@@ -620,9 +632,9 @@ List<String> _candidatesFor(FlowNode node, SimResourceContext resources) {
 /// Falling back to the derivation rather than refusing to run: a study whose
 /// pacemaker was deleted from the map still has a defensible cadence, and
 /// stopping the run over it would make a node deletion look like a broken
-/// study. The readiness panel has nothing to add that the Flow tab does not
-/// already show by not highlighting anything.
-FlowNode? _chosenPaceSetter(List<FlowNode> nodes, String? targetId) {
+/// study. The fallback is never silent: readiness warns of it, and Study
+/// Settings marks the choice (#55).
+FlowNode? chosenPaceSetter(List<FlowNode> nodes, String? targetId) {
   if (targetId == null) return null;
   for (final node in nodes) {
     if (node.kind != FlowNodeKind.step) continue;

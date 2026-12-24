@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flowmap/src/features/documents/application/documents_providers.dart';
+import 'package:flowmap/src/features/documents/data/document_lock.dart';
 import 'package:flowmap/src/features/documents/data/recent_documents.dart';
 import 'package:flowmap/src/features/documents/presentation/documents_screen.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
@@ -104,4 +105,75 @@ void main() {
     // Windows only: the folder is read off a UNC path, and `\` is a separator
     // only under Windows path rules.
   }, skip: !Platform.isWindows);
+
+  for (final named in [true, false]) {
+    testWidgets(
+        named
+            ? 'a project taken while it was being opened names who took it'
+            : 'a project taken by somebody not yet named says so without a gap',
+        (tester) async {
+      final path = p.join(dir.path, 'Plan.flowmap');
+      final lock = File(DocumentLock.lockPathFor(path));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            openDocumentProvider.overrideWith(
+              // Nobody had it when it was asked for.
+              () => _TakenMeanwhile(
+                () => lock.writeAsStringSync(
+                  named
+                      ? '{"user":"bob","machine":"PC-2",'
+                            '"touched":"${DateTime.now().toIso8601String()}"}'
+                      : '',
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) => TextButton(
+                  onPressed: () => openDocumentAt(context, ref, path),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          named
+              ? '${l10n.documentsTaken('bob (PC-2)')}\n'
+                    '${l10n.documentsTakenHelp}'
+              : l10n.documentsTakenHelp,
+        ),
+        findsOneWidget,
+      );
+    });
+  }
+}
+
+/// Answers that somebody else has the document, who took it just now.
+class _TakenMeanwhile extends OpenDocument {
+  _TakenMeanwhile(this._take);
+
+  final void Function() _take;
+
+  @override
+  Future<OpenOutcome> open(
+    String path, {
+    required String user,
+    required String machine,
+  }) async {
+    _take();
+    return const OpenOutcome.taken();
+  }
 }

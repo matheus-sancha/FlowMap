@@ -29,6 +29,7 @@ import 'workspace_tabs.dart';
 import '../../summary/presentation/summary_tab.dart';
 import '../application/projects_providers.dart';
 import '../../../app/studies_pane.dart';
+import '../../../app/tokens.dart';
 
 /// The project workspace: a studies sidebar and the tabs of whichever study is
 /// open — or, at `/simulation`, the one place the project's run is read
@@ -225,7 +226,8 @@ class _ProjectWorkspaceScreenState
             children: [
               // **The readiness strip** (#7): a red band under the app bar
               // whenever any study cannot run, listing each one and its first
-              // problem. Full width and above everything, because it is about
+              // problem, and an amber one for a study that runs with a warning
+              // (#55). Full width and above everything, because it is about
               // the project rather than about whatever is being read.
               //
               // *Rejected: putting it in Simulation mode, above the run.* It
@@ -790,7 +792,7 @@ class _ModeSwitch extends StatelessWidget {
 }
 
 /// §11's readiness as a strip under the app bar, whenever any study cannot run
-/// (#7).
+/// (#7) or runs otherwise than it says (#55).
 ///
 /// **It replaces `_RunSettingsButton`**, the tune icon with a badge whose panel
 /// held this same list plus a count of the studies in the run. That control was
@@ -813,52 +815,100 @@ class ReadinessStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final input = this.input;
+    if (input == null) return const SizedBox.shrink();
+
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final caution = FlowStatus.of(context).warning;
+    final blocked = [
+      for (final study in input.readiness)
+        if (!study.isReady) study,
+    ];
+    final warned = [
+      for (final study in input.readiness)
+        if (study.isReady && study.warnings.isNotEmpty) study,
+    ];
+
     // **Silent while everything is ready, and silent while nothing is
     // flagged.** A project with no study in the run is not a project with a
     // fault in it, and a strip that appears for both cannot be read as meaning
     // either.
-    if (input == null || input.isEmpty || input.canRun) {
-      return const SizedBox.shrink();
-    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // **The first problem per study, not all of them.** A strip is a
+        // summary; the study's own tab is where a reader fixes the thing, and a
+        // band that grows to twelve lines stops being chrome and starts being
+        // the screen.
+        if (blocked.isNotEmpty)
+          _ReadinessBand(
+            fill: scheme.errorContainer,
+            ink: scheme.onErrorContainer,
+            title: l10n.simulationStudiesNotReady(blocked.length),
+            lines: [
+              for (final study in blocked)
+                '${study.name}: '
+                    '${simProblemLabel(l10n, study.problems.first)}',
+            ],
+          ),
+        // **Its own band, in the caution colour**, because Simulate is still
+        // enabled: a warning under the red heading would read as a reason it is
+        // not. A study that cannot run says only why, being paced by nothing
+        // yet.
+        if (warned.isNotEmpty)
+          _ReadinessBand(
+            fill: caution.fill,
+            ink: caution.ink,
+            lines: [
+              for (final study in warned)
+                '${study.name}: '
+                    '${simWarningLabel(l10n, study.warnings.first)}',
+            ],
+          ),
+      ],
+    );
+  }
+}
 
-    final l10n = AppLocalizations.of(context);
+/// One colour's worth of [ReadinessStrip].
+class _ReadinessBand extends StatelessWidget {
+  const _ReadinessBand({
+    required this.fill,
+    required this.ink,
+    required this.lines,
+    this.title,
+  });
+
+  final Color fill;
+  final Color ink;
+  final String? title;
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final blocked = input.readiness.where((s) => !s.isReady).toList();
-
     return Material(
-      color: theme.colorScheme.errorContainer,
+      color: fill,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              Icons.warning_amber,
-              size: 18,
-              color: theme.colorScheme.onErrorContainer,
-            ),
+            Icon(Icons.warning_amber, size: 18, color: ink),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    l10n.simulationStudiesNotReady(blocked.length),
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.colorScheme.onErrorContainer,
-                    ),
-                  ),
-                  // **The first problem per study, not all of them.** A strip
-                  // is a summary; the study's own tab is where a reader fixes
-                  // the thing, and a band that grows to twelve lines stops
-                  // being chrome and starts being the screen.
-                  for (final study in blocked)
+                  if (title case final title?)
                     Text(
-                      '${study.name}: '
-                      '${simProblemLabel(l10n, study.problems.first)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onErrorContainer,
-                      ),
+                      title,
+                      style: theme.textTheme.labelLarge?.copyWith(color: ink),
+                    ),
+                  for (final line in lines)
+                    Text(
+                      line,
+                      style: theme.textTheme.bodySmall?.copyWith(color: ink),
                     ),
                 ],
               ),

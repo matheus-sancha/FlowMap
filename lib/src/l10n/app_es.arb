@@ -395,6 +395,10 @@
       }
     }
   },
+  "importUnreadableType": "solo se pueden importar archivos .xlsx, .csv y .txt.",
+  "importUnreadableNotWorkbook": "no es un libro .xlsx. Si es un archivo .xls antiguo o tiene contraseña, guárdelo primero como .xlsx sin contraseña.",
+  "importUnreadableDamaged": "el libro está dañado o incompleto. Ábralo en su programa de hojas de cálculo y guárdelo de nuevo.",
+  "importUnreadableTooLarge": "el libro es demasiado grande. Guarde una copia que tenga solo la hoja que quiere importar.",
   "importEmpty": "Ese archivo no tiene filas debajo de una fila de encabezado.",
   "importIssueMissingPart": "Sin número de pieza",
   "importIssueDuplicatePart": "Esta pieza aparece dos veces en el archivo",
@@ -506,6 +510,15 @@
   "studyPaceSetter": "Marcapasos",
   "studyPaceSetterHelp": "El centro de trabajo cuyo reloj marca la cadencia de liberación, y cuyo carril decide cuándo puede entrar otra orden. Déjalo en automático para usar el paso más cargado.",
   "studyPaceSetterAutomatic": "Automático — el paso más cargado",
+  "studyPaceSetterLost": "{target} — ya no está en este flujo",
+  "@studyPaceSetterLost": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "studyPaceSetterDeleted": "Centro de trabajo o pool eliminado",
   "simBlocked": "Bloqueado",
   "simBlockedHelp": "Tiempo que el centro de trabajo pasó sujetando una orden terminada porque el carril siguiente estaba lleno. No cuenta como ocupado: un centro de trabajo atascado está ocupado y no produce nada.",
   "simEmptySlotLaneFull": "Carril lleno",
@@ -567,6 +580,7 @@
   "simProblemNoOrders": "La secuencia de demanda está vacía: no hay nada que lanzar.",
   "simProblemUnboundStep": "Un paso no apunta a ningún centro de trabajo, o su grupo está vacío.",
   "simProblemNoPaceSetter": "Ningún paso puede marcar el ritmo de los lanzamientos: todos están sin asignar.",
+  "simWarningPaceSetterLost": "El marcapasos elegido ya no está en este flujo, así que el ritmo del estudio se marca automáticamente.",
   "simulationNeverRun": "Aún no hay ninguna ejecución",
   "simulationNeverRunHelp": "Simular ejecuta todos los estudios seleccionados contra un único modelo de la planta, de modo que las órdenes de una línea retrasan realmente las de otra.",
   "simulationAbortHorizon": "La demanda supera la capacidad. {count} órdenes nunca se completaron y la ejecución se abandonó en lugar de seguir indefinidamente.",
