@@ -2239,9 +2239,9 @@ meaning with the length of the run.
   days are shown, on the Delivery Float matrix, a cell counts **dates**: 0 is delivered on the need date,
   1 the day before, −1 as soon as it is late. Float cut to whole days would read 0 for an hour late as for
   an hour early, and the averages under the cells round down for the same reason. A late order's cell
-  reads what it did; one that was early by part of a day reads that day too. The colours stay the project's own
-  thresholds: red at 0 or below by default, which is an order with nothing left and not a late one, so a
-  plant that wants red to mean late sets −1.
+  reads what it did; one that was early by part of a day reads that day too. The colours stay the
+  project's own thresholds: red at 0 or below by default, which is an order with nothing left and not a
+  late one, so a plant that wants red to mean late sets −1.
 - **What does not judge a delivery still works from the date itself**: the cold start (§7.8), and the
   earliest-need-date rule, which only compares one date with another (§7.4).
 - **One section per study, rows in sequence order.** A study is one production line and a plan is a
