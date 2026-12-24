@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flowmap/src/common/while_busy.dart';
+import 'package:flowmap/src/l10n/generated/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,11 +12,14 @@ void main() {
   late Future<String> result;
   var presses = 0;
 
-  Future<void> start(WidgetTester tester) async {
+  Future<void> start(WidgetTester tester, {String language = 'en'}) async {
     work = Completer();
     presses = 0;
     await tester.pumpWidget(
       MaterialApp(
+        locale: Locale(language),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         // As the app has it: the screen has a navigator of its own, and what is
         // beside it has to be covered as well.
         home: Column(
@@ -92,6 +96,23 @@ void main() {
     work.complete('done');
     await tester.pump();
   });
+
+  for (final (language, words) in [
+    ('en', 'Working on the file…'),
+    ('es', 'Trabajando en el archivo…'),
+    ('pt', 'Trabalhando no arquivo…'),
+  ]) {
+    testWidgets('the bar has words, for a screen reader too, in $language', (
+      tester,
+    ) async {
+      await start(tester, language: language);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text(words), findsOneWidget);
+      expect(find.semantics.byLabel(words), findsOne);
+      work.complete('done');
+      await tester.pump();
+    });
+  }
 
   testWidgets('work that fails uncovers the window too', (tester) async {
     await start(tester);

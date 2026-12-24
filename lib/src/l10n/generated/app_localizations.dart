@@ -3870,6 +3870,12 @@ abstract class AppLocalizations {
   /// **'Opening {name}…'**
   String documentsOpening(String name);
 
+  /// Under the bar that covers the window while a file is exported or imported
+  ///
+  /// In en, this message translates to:
+  /// **'Working on the file…'**
+  String get workingOnFile;
+
   /// No description provided for @documentsCurrentUnsaved.
   ///
   /// In en, this message translates to:

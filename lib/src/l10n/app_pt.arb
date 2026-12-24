@@ -1038,6 +1038,7 @@
   "documentsOriginalKept": "Faltava algo no ficheiro deste projeto, por isso aparece agora como “?” ou foi retirado o que dependia disso. O ficheiro como estava é conservado como {name}.",
   "documentsOriginalNotKept": "As suas alterações não estão a ser guardadas. Falta algo no ficheiro deste projeto, e o FlowMap não conseguiu conservar uma cópia de como estava. Verifique se a pasta tem espaço e lhe permite adicionar ficheiros.",
   "documentsOpening": "A abrir {name}…",
+  "workingOnFile": "Trabalhando no arquivo…",
   "documentsCurrentUnsaved": "Não foi possível guardar o projeto aberto, por isso continua aberto e nada mais foi aberto. Verifique se a pasta está acessível e tente novamente.",
   "resourcesNeedDocument": "Abra um projeto para ver a sua fábrica",
   "resourcesNeedDocumentHelp": "Os centros de trabalho, células, linhas e padrões de turno pertencem a um projeto e viajam dentro do seu ficheiro.",

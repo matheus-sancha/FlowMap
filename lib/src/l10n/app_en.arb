@@ -1249,6 +1249,10 @@
       }
     }
   },
+  "workingOnFile": "Working on the file…",
+  "@workingOnFile": {
+    "description": "Under the bar that covers the window while a file is exported or imported"
+  },
   "documentsCurrentUnsaved": "The project that is open could not be saved, so it was kept open and nothing else was opened. Check that its folder is reachable, then try again.",
   "resourcesNeedDocument": "Open a project to see its plant",
   "resourcesNeedDocumentHelp": "Workcenters, cells, lines and shift patterns belong to a project, and travel inside its file.",
