@@ -512,7 +512,7 @@
   "stepOperators": "Operarios",
   "stepEquivalentTime": "Takt time específico del proceso",
   "stepEquivalentFollowsTakt": "Sigue el takt",
-  "stepEquivalentHelp": "El takt propio de este paso, usado por el equivalente del flujo en lugar del de la línea. Donde centros de trabajo contiguos del mismo tipo reparten su trabajo, este también se llena hasta él, en el mapa, en el Resumen y en una corrida. Déjalo vacío para seguir el takt de la línea. Rellénalo cuando un takt completo desequilibraría la comparación — una inspección que vale solo una fracción. Los días son días productivos de este centro de trabajo, así que 1 día equivale a un día de takt.",
+  "stepEquivalentHelp": "El takt propio de este paso, usado por el equivalente del flujo en lugar del de la línea. Donde centros de trabajo contiguos del mismo tipo reparten su trabajo, este también se llena hasta él, en el mapa, en el Resumen y en una corrida, salvo que sea el último de ellos, que se queda con el resto. Déjalo vacío para seguir el takt de la línea. Rellénalo cuando un takt completo desequilibraría la comparación — una inspección que vale solo una fracción. Los días son días productivos de este centro de trabajo, así que 1 día equivale a un día de takt.",
   "stepProblemUnbound": "No se ha seleccionado centro de trabajo ni pool.",
   "stepProblemArchived": "Su centro de trabajo ha sido archivado o eliminado.",
   "stepProblemNoSchedule": "Ningún periodo de programación cubre este mes.",
