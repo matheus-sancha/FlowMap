@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flowmap/src/common/unit_labels.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dart';
@@ -9,6 +10,8 @@ import 'package:flowmap/src/features/flow/application/flow_view.dart';
 import 'package:flowmap/src/features/flow/presentation/flow_pdf.dart';
 import 'package:flowmap/src/features/schedules/application/takt_schedule.dart';
 import 'package:flowmap/src/features/schedules/application/workcenter_schedule.dart';
+import 'package:flowmap/src/l10n/generated/app_localizations.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -173,6 +176,43 @@ void main() {
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
     expect(String.fromCharCodes(bytes.skip(bytes.length - 6)), contains('EOF'));
   });
+
+  for (final (locale, processTime) in [
+    ('en', 'Process time'),
+    ('es', 'Tiempo de proceso'),
+    ('pt', 'Tempo de processo'),
+  ]) {
+    test('the background draws the same page as this isolate, in $locale',
+        () async {
+      final l10n = lookupAppLocalizations(Locale(locale));
+      expect(l10n.stepProcessTime, processTime);
+      // A day and a half, a working day and an accent, each worded over there.
+      final view = viewWith(
+        [step(0, notes: 'Célula'), step(1)],
+        queues: stocked,
+        inbound: 2,
+      );
+
+      final there = await buildFlowPdfInBackground(
+        fonts: testPdfFonts(),
+        view: view,
+        strings: strings,
+        l10n: l10n,
+      );
+      final here = await buildFlowPdf(
+        theme: testPdfTheme(),
+        view: view,
+        strings: strings,
+        formatDuration: (duration, {workingDay}) =>
+            formatAdaptiveDuration(l10n, duration, workingDay: workingDay),
+        queueCaption: (queue) => flowQueueCaption(
+          queueTypeShortLabel(l10n, queue.rule),
+          queue.targetName,
+        ),
+      );
+      expect(withoutStamp(there), withoutStamp(here));
+    });
+  }
 
   test('a walk\'s findings reach the printed map', () async {
     // A note is why anyone prints a current state to take to a meeting, so a

@@ -129,11 +129,13 @@ void main() {
 
   List<XlsxSheet> decoded(StoredRun run, {String projectName = 'H2 2026'}) =>
       readXlsx(
-        buildPlanWorkbook(
-          run: run,
-          projectName: projectName,
-          strings: strings,
-          dateStyle: dateStyle,
+        writeXlsx(
+          buildPlanWorkbook(
+            run: run,
+            projectName: projectName,
+            strings: strings,
+            dateStyle: dateStyle,
+          ),
         ),
       );
 
@@ -412,18 +414,20 @@ void main() {
       plan: [planRow(sequence: 0)],
     );
     final book = readXlsx(
-      buildPlanWorkbook(
-        run: run,
-        plan: [
-          PlanEmptySlot(
-            studyId: 'study-1',
-            slotAt: DateTime(2026, 8, 3, 14, 15),
-            reason: EmptySlotReason.wipCap,
-          ),
-        ],
-        projectName: 'H2 2026',
-        strings: strings,
-        dateStyle: dateStyle,
+      writeXlsx(
+        buildPlanWorkbook(
+          run: run,
+          plan: [
+            PlanEmptySlot(
+              studyId: 'study-1',
+              slotAt: DateTime(2026, 8, 3, 14, 15),
+              reason: EmptySlotReason.wipCap,
+            ),
+          ],
+          projectName: 'H2 2026',
+          strings: strings,
+          dateStyle: dateStyle,
+        ),
       ),
     );
 

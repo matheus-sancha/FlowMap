@@ -200,6 +200,24 @@ void main() {
         () => readImportFile('demand.xlsx', huge),
         fails(ImportReadProblem.tooLarge),
       );
+      // The message shown depends on it, so it has to survive the isolate.
+      expect(
+        () => readImportFileInBackground('demand.xlsx', huge),
+        fails(ImportReadProblem.tooLarge),
+      );
+    });
+
+    test('in the background, a file reads the same', () async {
+      for (final name in ['libreoffice.xlsx', 'excel_package.xlsx']) {
+        final bytes = File('test/demand/fixtures/$name').readAsBytesSync();
+        List<Object> plain(List<ImportSheet> sheets) => [
+          for (final sheet in sheets) [sheet.name, sheet.rows],
+        ];
+        expect(
+          plain(await readImportFileInBackground(name, bytes)),
+          plain(readImportFile(name, bytes)),
+        );
+      }
     });
   });
 }

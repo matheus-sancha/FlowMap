@@ -73,6 +73,28 @@ screen, for people who cannot be walked through recovery. Every write is whole, 
 sibling, then renamed atomically — a zipped document is only safe in a synced folder because it is
 never observed half-written.
 
+**A document is packed and unpacked on a background isolate** (#74). Every autosave used to turn all
+the tables into JSON and zip them where the app draws, and every opening did the reverse. Only
+reading the tables is still done there, and handing the rows over. The longest single hold on the
+app, for that packing alone, measured compiled ahead of time as a release build is:
+
+| | before | now | the whole of it, before → now |
+|---|---|---|---|
+| packing the shipped example (765 rows) | 3.8 ms | 0.2 ms | 3.7 → 3.0 ms |
+| unpacking it | 1.3 ms | under 0.1 ms | 1.3 → 2.0 ms |
+| packing 20,765 rows | 108 ms | 22 ms | 108 → 118 ms |
+| unpacking them | 71 ms | 12 ms | 71 → 81 ms |
+
+So it pays at every size, and an isolate is started for each rather than kept waiting. Nothing about
+when a save counts as done has moved. The write waits for the packing as it does for the disk, so
+closing waits for both. The file is compared with the one this session knows after the packing, right
+before the rename. **An isolate that cannot start, fails or ends without an answer is a failed save**,
+like a full disk: the state says so, the file is left as it was, the next edit tries again and
+closing still ends.
+
+**The JSON carries no spaces.** Nobody reads it by eye, the indentation was a quarter of it, and
+2.2.0 opens it all the same.
+
 **The temporary file's name is used once** (#75): `<file>.<8 hex digits>.saving`. It was
 `<file>.saving` for everybody, so two saves into one folder could write into the same one and rename
 the mixture into place. A save that fails deletes its own. One that never ended is deleted by a later
@@ -2814,6 +2836,9 @@ judgeable against what it produces, and a preview with no way back to the mappin
 - **A file that cannot be read says which way**: the wrong type, not a workbook (an old `.xls` and a
   password look the same from here), damaged, or too large. The limits are 100 MB unpacked, checked
   before unpacking, and five million cells: past those a small file could take all the memory.
+- **It is read on a background isolate** (#74), with the window covered as an export covers it (§13).
+  Two thousand rows of fifteen columns held the app for 152 ms and now hold it for 2, and twenty
+  thousand for 1.4 s and now 11 ms.
 
 ---
 
@@ -4007,6 +4032,24 @@ moves — which is the thing #49's walk already judged.
 
 All exports stamped with app version, project/study name and run timestamp.
 
+**Each is built on a background isolate** (#74), and three rules come with that:
+
+- **Every date is worded before anything is sent**, and so is the way round an Excel date goes, so a
+  workbook's cells are made first and only packed there. `intl` keeps its date names in a global, and
+  an isolate has globals of its own, where no language is loaded and any date is an error. _Rejected:
+  loading them there too._ Flutter replaces them with its own while the app runs, so the file could
+  spell a date in a way no screen does. Durations and words need no such names: the flow map's are
+  worded where they are drawn, from the same `AppLocalizations`.
+- **What is sent is named**, never whatever a closure happens to have around it: a `BuildContext`, a
+  provider or a database handle cannot cross. The fonts are loaded first and go along as bytes,
+  because an isolate has no asset bundle.
+- **The window is covered until the file is ready to be named.** The app stays awake, so a second
+  click would land and ask for a second file. Half a second in, a bar says that the first one did.
+
+The simulation report of the shipped example held the app for 60 ms and now holds it for 4, its flow
+map for 11 ms and now 1 to 2, and a plan of 2,000 orders for 75 ms and now 12. Those are
+figures from a debug build.
+
 ### 13.1 The production plan, in Excel — as built
 
 `.xlsx`, one sheet per study, a header row, §8.5's fifteen columns, built from the same `StoredRun`
@@ -4101,7 +4144,8 @@ both there, and the copy is named), copy the details, try again. _Rejected: a Re
 
 Design target: one plant, ~50 workcenters, ≤10 studies of ~10 steps, ~500 parts, ~2000 orders over
 a 1–3 year horizon. A run is well under a second; grids need only ordinary lazy lists. The
-simulation still runs on a background isolate so the UI cannot freeze. Treat 4× these numbers as
+simulation still runs on a background isolate so the UI cannot freeze, as do saving, opening (§2),
+importing (§9.1) and exporting (§13). Treat 4× these numbers as
 the "must not fall over" ceiling.
 
 **The result tables are the exception to "ordinary lazy lists", and knowingly so.** A `DataTable`

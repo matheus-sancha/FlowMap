@@ -58,7 +58,10 @@ class DocumentMigration {
         projectName: name,
       );
       final file = File(p.join(directory.path, fileNameFor(name, directory)));
-      await DocumentStore.writeAtomically(file, document.write());
+      await DocumentStore.writeAtomically(
+        file,
+        await document.writeInBackground(),
+      );
       written.add(file);
     }
 

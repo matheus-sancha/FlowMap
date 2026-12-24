@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/native.dart';
+import 'package:flowmap/src/common/date_input.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dart';
@@ -213,6 +214,31 @@ void main() {
     expect(rectangleFills(streams), contains(plain));
     expect(rectangleFills(streams), isNot(contains(error)));
   });
+
+  for (final locale in ['en', 'es', 'pt']) {
+    test('the background draws the same report as this isolate, in $locale',
+        () async {
+      await initializeDateFormatting(locale);
+      final report = runReportFor(
+        slice: filterRun(await stored(), const RunFilter()),
+        projectName: 'H2 2026',
+        l10n: lookupAppLocalizations(Locale(locale)),
+        locale: locale,
+        date: DateStyle(locale: locale).format,
+        now: 'now',
+      );
+
+      final there = await buildRunReportPdfInBackground(
+        fonts: testPdfFonts(),
+        report: report,
+      );
+      final here = await buildRunReportPdf(
+        theme: testPdfTheme(),
+        report: report,
+      );
+      expect(withoutStamp(there), withoutStamp(here));
+    });
+  }
 
   test('a month past the schedule is on the chart, and over', () async {
     await initializeDateFormatting('en');

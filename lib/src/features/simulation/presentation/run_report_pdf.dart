@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -11,6 +12,7 @@ import '../../../common/date_style_scope.dart';
 import '../../../common/pdf_document.dart';
 import '../../../common/unit_labels.dart';
 import '../../../common/vector_pen.dart';
+import '../../../common/while_busy.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../diagnostics/application/diagnostics.dart';
 import '../application/occupation_graph.dart';
@@ -114,9 +116,12 @@ Future<void> exportRunReport(
     now: timestamp.format(DateTime.now()),
   );
 
-  final bytes = await buildRunReportPdf(
-    theme: await loadPdfTheme(),
-    report: report,
+  final bytes = await whileBusy(
+    context,
+    () async => buildRunReportPdfInBackground(
+      fonts: await loadPdfFonts(),
+      report: report,
+    ),
   );
 
   final location = await getSaveLocation(
@@ -273,10 +278,25 @@ RunReport runReportFor({
   );
 }
 
-/// Builds the document. Separated from the dialog so it renders in a test.
+/// Builds the document on a background isolate (DESIGN.md §13). [report] is
+/// nothing but words and figures by now, so nothing there asks for a language.
+Future<Uint8List> buildRunReportPdfInBackground({
+  required PdfFonts fonts,
+  required RunReport report,
+}) => compute(_buildRunReportPdf, (fonts: fonts, report: report));
+
+Future<Uint8List> _buildRunReportPdf(
+  ({PdfFonts fonts, RunReport report}) job,
+) => buildRunReportPdf(
+  theme: pdfThemeFrom(job.fonts.regular, job.fonts.bold, job.fonts.fallback),
+  report: job.report,
+);
+
+/// Builds the document on the isolate that calls it. The app never does.
 ///
 /// **A4 portrait, flowing over pages**: a late-order list can be a hundred
 /// rows, and `MultiPage` breaks a table where a single `Page` would throw.
+@visibleForTesting
 Future<Uint8List> buildRunReportPdf({
   required pw.ThemeData theme,
   required RunReport report,

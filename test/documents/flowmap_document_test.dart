@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -116,6 +117,34 @@ void main() {
       // not in some later feature that happened to read it.
       expect(encoder.convert(landed), encoder.convert(source), reason: table);
     }
+  });
+
+  test('in the background, a document is the same and this isolate goes on',
+      () async {
+    await seed();
+    final before = await capture();
+    final asked = _Asked();
+    before.project['projects']!.single['name'] = asked;
+    // An event, so it only comes if what follows waits for another isolate.
+    var turns = 0;
+
+    Timer.run(() => turns++);
+    final bytes = await before.writeInBackground();
+    expect(turns, 1);
+    expect(asked.here, isFalse, reason: 'it was packed on this isolate');
+    final parts = ZipDecoder().decodeBytes(bytes);
+    // Nobody reads it by eye, and the spaces were a quarter of what was packed.
+    expect(
+      utf8.decode(parts.findFile(FlowmapDocument.plantEntry)!.content),
+      jsonEncode(before.plant),
+    );
+
+    Timer.run(() => turns++);
+    final after = await FlowmapDocument.readInBackground(bytes);
+    expect(turns, 2);
+    expect(jsonEncode(after.plant), jsonEncode(before.plant));
+    expect(jsonEncode(after.project), jsonEncode(before.project));
+    expect(after.manifest.toJson(), before.manifest.toJson());
   });
 
   test('a row carries every column the table has', () async {
@@ -243,18 +272,23 @@ void main() {
       rebuilt.addFile(file);
     }
 
-    expect(
-      () => FlowmapDocument.read(
-        Uint8List.fromList(ZipEncoder().encode(rebuilt)),
-      ),
-      throwsA(
-        isA<DocumentFormatException>().having(
-          (e) => e.message,
-          'message',
-          contains(FlowmapDocument.plantEntry),
+    final bytes = Uint8List.fromList(ZipEncoder().encode(rebuilt));
+    for (final read in [
+      () => FlowmapDocument.read(bytes),
+      // The screen shows the sentence, so it has to come back from the isolate.
+      () => FlowmapDocument.readInBackground(bytes),
+    ]) {
+      await expectLater(
+        read,
+        throwsA(
+          isA<DocumentFormatException>().having(
+            (e) => e.message,
+            'message',
+            contains(FlowmapDocument.plantEntry),
+          ),
         ),
-      ),
-    );
+      );
+    }
   });
 
   test('an empty project is a document, not a failure', () async {
@@ -278,4 +312,15 @@ void main() {
     expect(back.project['projects'], hasLength(1));
     expect(back.manifest.projectName, 'Plan Q1');
   });
+}
+
+/// A value that knows whether it was written out on the isolate it is on. A
+/// copy sent to another tells this one nothing.
+class _Asked {
+  bool here = false;
+
+  String toJson() {
+    here = true;
+    return 'Plan Q1';
+  }
 }
