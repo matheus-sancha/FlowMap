@@ -98,7 +98,10 @@ class NewDocument {
 
     final file = File(path);
     await file.parent.create(recursive: true);
-    await DocumentStore.writeAtomically(file, document.write());
+    await DocumentStore.writeAtomically(
+      file,
+      await document.writeInBackground(),
+    );
     return file;
   }
 

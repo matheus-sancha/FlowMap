@@ -263,7 +263,10 @@ class OpenDocument extends _$OpenDocument {
       newProjectName: SaveAs.projectNameFor(path),
       appVersion: current.manifest.appVersion,
     );
-    await DocumentStore.writeAtomically(File(path), copy.write());
+    await DocumentStore.writeAtomically(
+      File(path),
+      await copy.writeInBackground(),
+    );
 
     return open(path, user: user, machine: machine);
   }

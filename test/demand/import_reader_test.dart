@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -200,6 +201,26 @@ void main() {
         () => readImportFile('demand.xlsx', huge),
         fails(ImportReadProblem.tooLarge),
       );
+      // The message shown depends on it, so it has to survive the isolate.
+      expect(
+        () => readImportFileInBackground('demand.xlsx', huge),
+        fails(ImportReadProblem.tooLarge),
+      );
+    });
+
+    test('in the background, a file reads the same', () async {
+      for (final name in ['libreoffice.xlsx', 'excel_package.xlsx']) {
+        final bytes = File('test/demand/fixtures/$name').readAsBytesSync();
+        List<Object> plain(List<ImportSheet> sheets) => [
+          for (final sheet in sheets) [sheet.name, sheet.rows],
+        ];
+        // An event, so it only comes if what follows waits for another isolate.
+        var turned = false;
+        Timer.run(() => turned = true);
+        final read = await readImportFileInBackground(name, bytes);
+        expect(turned, isTrue, reason: 'it was read on this isolate');
+        expect(plain(read), plain(readImportFile(name, bytes)));
+      }
     });
   });
 }

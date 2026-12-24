@@ -160,7 +160,7 @@ class DocumentSession {
   }) async {
     final file = File(path);
     final onDisk = await KnownContents.read(file);
-    final document = FlowmapDocument.read(onDisk.bytes);
+    final document = await FlowmapDocument.readInBackground(onDisk.bytes);
     if (document.manifest.isFromNewerFormat) {
       throw DocumentFormatException(
         'This document was written by a newer version of FlowMap. '
@@ -332,7 +332,7 @@ class DocumentSession {
         _emit(SaveState.failed);
         return leaving;
       }
-      final bytes = document.write();
+      final bytes = await document.writeInBackground();
 
       if (!await DocumentStore.writeAtomically(
         file,
@@ -521,7 +521,15 @@ class DocumentSession {
     if (reload) {
       // What [detach] wrote, wherever it went: the file, or the conflict copy
       // when the file was no longer this session's.
-      await _store.load(FlowmapDocument.read(_detachedAs));
+      //
+      // **The tables are claimed before it is unpacked**, which takes a moment
+      // on another isolate: a document opened meanwhile then loads after this
+      // one, and is not overwritten by it.
+      await _db.transaction(
+        () async => _store.load(
+          await FlowmapDocument.readInBackground(_detachedAs),
+        ),
+      );
       announceLoad(_db);
     }
     _detached = false;
