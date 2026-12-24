@@ -76,8 +76,8 @@ never observed half-written.
 **A document is packed and unpacked on a background isolate** (#74). Every autosave used to turn all
 the tables into JSON and zip them where the app draws, and every opening did the reverse. Only
 reading the tables is still done there (40 ms for the 20,765 rows below, in a debug build), and
-handing the rows over. The longest single hold on the
-app, for that packing alone, measured compiled ahead of time as a release build is:
+handing the rows over. The longest single hold on the app, for that packing alone, measured compiled
+ahead of time as a release build is:
 
 | | before | now | the whole of it, before → now |
 |---|---|---|---|
