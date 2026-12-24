@@ -99,8 +99,8 @@ final projectCalendarsProvider =
       );
       final schedules = ref.watch(projectSchedulesProvider(projectId));
       if (rules.isLoading || schedules.isLoading) return const AsyncLoading();
-      if (!rules.hasValue) return rules.whenData((_) => null);
-      if (!schedules.hasValue) return schedules.whenData((_) => null);
+      if (rules.hasError) return rules.whenData((_) => null);
+      if (schedules.hasError) return schedules.whenData((_) => null);
 
       return AsyncData(switch (rules.value) {
         null => null,

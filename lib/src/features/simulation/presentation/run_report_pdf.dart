@@ -289,7 +289,7 @@ Future<Uint8List> buildRunReportPdfInBackground({
 Future<Uint8List> _buildRunReportPdf(
   ({PdfFonts fonts, RunReport report}) job,
 ) => buildRunReportPdf(
-  theme: pdfThemeFrom(job.fonts.regular, job.fonts.bold, job.fonts.fallback),
+  theme: pdfThemeFrom(job.fonts),
   report: job.report,
 );
 

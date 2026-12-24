@@ -25,7 +25,7 @@ part 'simulation_providers.g.dart';
 
 @riverpod
 SimulationRepository simulationRepository(Ref ref) => SimulationRepository(
-  ref.watch(appDatabaseProvider),
+  ref.watch(documentDatabaseProvider),
   ref.watch(resourcesRepositoryProvider),
   ref.watch(schedulesRepositoryProvider),
   ref.watch(studiesRepositoryProvider),

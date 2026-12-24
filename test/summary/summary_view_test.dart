@@ -341,10 +341,10 @@ void main() {
         orders: [order('o0', 0, 'p1')],
       );
 
-      final clad = summary.targets.firstWhere((t) => t.targetId == 'CLD-01');
-      expect(clad.visits, 2);
+      final cladding = summary.targets.firstWhere((t) => t.targetId == 'CLD-01');
+      expect(cladding.visits, 2);
       // One machine, two passes, each charged its own work.
-      expect(clad.work, const Duration(hours: 20));
+      expect(cladding.work, const Duration(hours: 20));
       expect(summary.bottleneck?.title, 'CLD-01');
     });
 

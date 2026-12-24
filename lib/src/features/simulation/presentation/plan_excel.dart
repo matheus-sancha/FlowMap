@@ -81,9 +81,9 @@ class PlanExcelStrings {
 ///
 /// Separated from the file dialog so it can be built — and read back — in a
 /// test without a widget tree or a file system, which is the arrangement
-/// `buildFlowPdf` already has. Unlike the PDF, what comes out here can be
-/// decoded again, so the tests assert the actual cell *types* rather than only
-/// that a document was produced.
+/// `buildFlowPdf` already has. Unlike a PDF, a workbook packed from these sheets
+/// can be decoded again, so the tests assert the actual cell *types* rather than
+/// only that a document was produced.
 ///
 /// **Everything that depends on the language is settled here**, the way round a
 /// date goes included, and only cells go to the isolate that packs them: `intl`

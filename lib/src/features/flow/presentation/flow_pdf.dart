@@ -206,7 +206,7 @@ Future<Uint8List> _buildFlowPdf(
   })
   job,
 ) => buildFlowPdf(
-  theme: pdfThemeFrom(job.fonts.regular, job.fonts.bold, job.fonts.fallback),
+  theme: pdfThemeFrom(job.fonts),
   view: job.view,
   strings: job.strings,
   // The same rendering the screen uses, working day and all, so an exported map

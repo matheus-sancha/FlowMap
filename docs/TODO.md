@@ -22,8 +22,9 @@ alternatives and the live-database evidence, and is what a session building that
 first. Nothing here restates a decision — it points at the one place each lives.
 
 **Version 2.0 is complete and closed.** Its section below stays as the record. Its map closed with
-sections 5–7 of the 2026-09-07 drive sheet (`HISTORY.md` §12) **abandoned rather than deferred**, including one defect
-confirmed by reading; nothing from that sheet is inherited here.
+sections 5–7 of the 2026-09-07 drive sheet (`HISTORY.md` §12) **abandoned rather than deferred**,
+including one defect confirmed by reading, which §12 names and #79 fixed; nothing from that sheet is
+inherited here.
 
 ### How a phase works
 
@@ -390,9 +391,10 @@ downloaded cannot be recalled, and a force-push would break every clone to hide 
   buffer and pool names are gone too since #79**, which also took the customer projects and people's
   names left in fixtures. 2.1.4 had kept them as shop-floor labels. Every one is now a name from the
   sample plant, or one made up in its style, and one name stands for the same thing everywhere, so an
-  explanation that needs two workcenters still has two. The history before #79 still holds the old
-  ones, by the decision above. `test/common/plant_names_test.dart` fails when a name in the real
-  plant's format comes back.
+  explanation that needs two workcenters still has two. The one exception is `gantt_view_test.dart`,
+  whose first machine takes another sample name because the test needs it to sort last. The history before
+  #79 still holds the old ones, by the decision above. `test/common/plant_names_test.dart` fails when
+  a name in the real plant's format comes back.
 - **What it does not reach.** A machine that already pressed *Open the example* keeps its copy —
   an existing `FlowMap example.flowmap` is reopened, never replaced — so the plant PCs still hold the
   real one. That is inside the company, and was accepted.
@@ -955,7 +957,7 @@ them, and they are still *deciding*, not built.
   68.4 %.
 
 - **Phase 10 — operators scale labour-paced work · schema v30.** *"I added more operators per shift
-  to coating. But it didn't increase the capacity."*
+  to CTG-01. But it didn't increase the capacity."*
   [#20](https://github.com/matheus-sancha/FlowMap/issues/20) is the second thing in this map to
   change what a simulation writes down, and the first to be found by someone using the app rather
   than by reading it.
@@ -1002,12 +1004,12 @@ them, and they are still *deciding*, not built.
   with every workcenter forced machine-paced, so the diff is the pacing and nothing else:
 
   ```
-  operator-paced on this plant: [Coating]
-  workcenters whose grid moved: [Coating]
-    Coating  demand 6335h -> 6335h, capacity 17742h -> 48992h
+  operator-paced on this plant: [CTG-01]
+  workcenters whose grid moved: [CTG-01]
+    CTG-01  demand 6335h -> 6335h, capacity 17742h -> 48992h
   ```
 
-  **Only Coating moved, its capacity rose and its demand did not**, which is the assertion and not
+  **Only CTG-01 moved, its capacity rose and its demand did not**, which is the assertion and not
   the print. The factor is **2.76, not 3**: the crew is `3/3/2` and the shifts are 8:48, 8:34 and
   5:25, so the smallest shift carries the smallest crew.
 
@@ -1019,17 +1021,16 @@ them, and they are still *deciding*, not built.
   type arrived with the default glyph and kept the chosen one only after a second edit. Fixed with
   the column added beside it.
 
-**The 23 checks are still owed, and the sheet asking them has been rewritten.**
-The 2026-09-07 sheet is the live sitting: sections A, B, C and E of the 2026-08-31 sheet
-re-pointed at the app as it stands, plus what the six tickets closed since have never had looked at
-— the rebuilt Occupation surface, the period slicer and its granularity dropdown, and the four `ⓘ`
-left on a five-tab strip. What each sheet answered is in `HISTORY.md` §12.
+**The 23 checks went to the 2026-09-07 sheet, which was answered in part.** It asked sections A, B, C
+and E of the 2026-08-31 sheet again, re-pointed at the app as it stood, plus what the six tickets
+closed in between had never had looked at. Sections 1 to 4 were answered and 5 to 7 abandoned:
+`HISTORY.md` §12 has what each sheet found and what nobody ever looked at. No sheet is open now.
 
-**Two changes of method, both paid for.** The new sheet leads with **light mode** — four sittings
-have now missed it, every one of them because it sat last — and it names two preconditions the last
-sheet did not: **run a fresh simulation first** (the newest stored run is from 2026-08-30 and
-predates every surface change since), and **do not report `CLD-07` or the 68 % TOTAL column**, which
-are phase 9 decided and not yet built.
+**Two changes of method, both paid for.** That sheet led with **light mode** — four sittings had
+missed it, every one of them because it sat last — and it named two preconditions the one before did
+not: **run a fresh simulation first** (the newest stored run was from 2026-08-30 and
+predated every surface change after it), and **do not report `CLD-07` or the 68 % TOTAL column**,
+which were phase 9, decided and not yet built.
 
 > **The standing lesson, since this is the second time it has cost something.** A phase built is not
 > a phase seen. Five phases were built in two days; three had never been looked at by the person who

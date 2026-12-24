@@ -2666,7 +2666,7 @@ class WorkcenterType extends DataClass implements Insertable<WorkcenterType> {
   /// a spray booth, a bench, an inspection table and a weld workcenter are
   /// *labour-paced*: the crew is the constraint, and adding to it is how the
   /// work goes faster. §7.5 asserted the first for every workcenter in the plant
-  /// until the field crewed Coating from 1/1/1 to 3/2/2 and watched nothing
+  /// until the field crewed CTG-01 from 1/1/1 to 3/2/2 and watched nothing
   /// move.
   ///
   /// **On the type rather than on the workcenter**, because the pacing is a

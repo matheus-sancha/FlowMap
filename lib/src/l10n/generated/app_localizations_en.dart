@@ -177,9 +177,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workcenterTypeIcon => 'Icon';
 
   @override
-  String get workcenterTypeLabourPaced => 'Operators set the pace';
-
-  @override
   String get workcenterCapacityType => 'Workcenter Capacity Type';
 
   @override
@@ -949,7 +946,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scheduleOperatorsHelp =>
-      'How many people are on each shift. A zero closes that shift. Whether more of them finish the work sooner is a property of the workcenter\'s type, not of this number — turn on “Operators set the pace” under Resources › Workcenter types, or the crew only opens the shift.';
+      'How many people are on each shift. A zero closes that shift. Whether more of them finish the work sooner is a property of the workcenter\'s type, not of this number — choose “Operator Pace” as the “Workcenter Capacity Type” under Resources › Workcenter types, or the crew only opens the shift.';
 
   @override
   String get availability => 'Availability';
@@ -2161,7 +2158,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get documentsSaveFailedHelp =>
-      'Your work is safe in FlowMap. The file could not be written — check the drive is connected.';
+      'Your latest changes are not in the file, and closing the project now could lose them. Check that the drive is connected and that the folder has room and lets you add files.';
 
   @override
   String get documentsSaveConflict => 'File changed elsewhere';
@@ -2197,12 +2194,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get documentsOriginalNotKept =>
-      'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out. The file as it was could not be copied, so nothing is saved over it until it can be. Check that its folder has room and lets you add files.';
+      'Your changes are not being saved. Something is missing from this project\'s file, and FlowMap could not keep a copy of it as it was. Check that its folder has room and lets you add files.';
 
   @override
   String documentsOpening(String name) {
     return 'Opening $name…';
   }
+
+  @override
+  String get workingOnFile => 'Working on the file…';
 
   @override
   String get documentsCurrentUnsaved =>

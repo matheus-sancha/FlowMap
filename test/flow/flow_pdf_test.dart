@@ -115,7 +115,7 @@ void main() {
             id: 'WC',
             plantId: 'plant-1',
             parallelCapacity: 1,
-            name: 'Cladding 04',
+            name: 'CLD-04',
             createdAt: now,
             updatedAt: now,
           ),

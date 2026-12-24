@@ -280,7 +280,7 @@ void main() {
         processStart: start.add(const Duration(hours: 1)),
         processEnd: start.add(const Duration(hours: 2)),
         changeoverIncurred: false,
-        laneNodeId: 'clad-pool',
+        laneNodeId: 'cladding-pool',
       );
 
       final result = SimRunResult(
@@ -297,7 +297,7 @@ void main() {
           // study on the row is an artefact of write order since v19.
           SimLane(
             studyId: 'b',
-            nodeId: 'clad-pool',
+            nodeId: 'cladding-pool',
             position: 0,
             name: 'FIFO CLD',
           ),
@@ -375,9 +375,9 @@ void main() {
           openLaneVisits: [
             SimOpenLaneVisit(
               studyId: 'b',
-              laneNodeId: 'clad-pool',
+              laneNodeId: 'cladding-pool',
               orderId: 'o2',
-              stepNodeId: 'step-clad',
+              stepNodeId: 'step-cladding',
               enteredAt: start,
             ),
           ],

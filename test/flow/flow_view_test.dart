@@ -1546,7 +1546,7 @@ void main() {
   /// and one takt of each workcenter's capacity — and that the totals follow.
   group('the takt rebalances a group of like machines', () {
     /// Three cladding workcenters in a row, each measured at [each] hours.
-    FlowView threeClads({
+    FlowView threeAlike({
       required List<int> measured,
       String type = 'Cladding',
       String lastType = 'Cladding',
@@ -1576,7 +1576,7 @@ void main() {
     test('each fills to takt and the last takes the remainder', () {
       // A 3-day takt at ABC three shifts is 68 hours, and there are 180 hours
       // of cladding to place: 68, 68, and 44 left on the last.
-      final view = threeClads(measured: [60, 60, 60]);
+      final view = threeAlike(measured: [60, 60, 60]);
 
       expect(view.steps.map((s) => s.processTime), [
         const Duration(hours: 68),
@@ -1588,7 +1588,7 @@ void main() {
     test('the measurement is kept beside the derived share', () {
       // §5.5's rule applied a third time: the rule never overwrites the
       // observation, so the demand grid still has something to show.
-      final view = threeClads(measured: [60, 60, 60]);
+      final view = threeAlike(measured: [60, 60, 60]);
 
       expect(
         view.steps.map((s) => s.measuredProcessTime),
@@ -1600,7 +1600,7 @@ void main() {
     test('no work is created or lost', () {
       // The whole point is a redistribution. `Process time` is the sum of the
       // rungs, so if the split invented work the footer would say so.
-      final view = threeClads(measured: [60, 60, 60]);
+      final view = threeAlike(measured: [60, 60, 60]);
 
       expect(view.processTime, const Duration(hours: 180));
     });
@@ -1608,7 +1608,7 @@ void main() {
     test('a different type at the end leaves it out of the group', () {
       // Two claddings and a furnace: only the first two share the work, so the
       // furnace keeps exactly what was measured at it.
-      final view = threeClads(measured: [60, 60, 60], lastType: 'Heat treat');
+      final view = threeAlike(measured: [60, 60, 60], lastType: 'Heat treat');
 
       expect(view.steps.map((s) => s.processTime), [
         const Duration(hours: 68),
@@ -1815,7 +1815,7 @@ void main() {
       //
       // Against the real database, `PN-1043` stores 0 h at HBM-09 and 146 h
       // at HBM-12, and the map showed HBM-09 94.3 h.
-      final view = threeClads(measured: [60, 60, 0]);
+      final view = threeAlike(measured: [60, 60, 0]);
 
       expect(view.steps.last.processTime, Duration.zero);
       expect(view.steps.last.isBalanced, isFalse);
@@ -1883,7 +1883,7 @@ void main() {
     test('the map carries why a step is not sharing work', () {
       // The caption the step dialog reads. Computed from the same walk as the
       // split, so it cannot disagree with the figure on the box.
-      final view = threeClads(measured: [60, 60, 60], lastType: 'Heat treat');
+      final view = threeAlike(measured: [60, 60, 60], lastType: 'Heat treat');
 
       expect(view.steps.first.standing, BalanceStanding.balanced);
       expect(view.steps.last.standing, BalanceStanding.noLikeNeighbour);
