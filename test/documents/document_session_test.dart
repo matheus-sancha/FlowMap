@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show ApplyInterceptor, Value;
@@ -638,14 +637,9 @@ void main() {
   /// document held each time the lock was let go.
   Future<(DocumentSession, List<String> releases)> openWatched() async {
     final releases = <String>[];
-    final session = await IOOverrides.runZoned(
+    final session = await watchingLocks(
       open,
-      createFile: (path) {
-        final file = Zone.root.run(() => File(path));
-        return path.endsWith('.lock')
-            ? _WatchedLock(file, () => releases.add(nameOnDisk()))
-            : file;
-      },
+      onRelease: () => releases.add(nameOnDisk()),
     );
     return (session, releases);
   }
@@ -730,6 +724,79 @@ void main() {
     expect(nameOnDisk(), 'Typed while closing');
     expect(DocumentLock.holderOf(path), isNull);
     await expectQuiet(session);
+  });
+
+  /// Detaches [session], calling [act] once its write has read everything and
+  /// is about to touch the disk.
+  Future<bool> detachAndDuringWrite(
+    DocumentSession session,
+    void Function() act,
+  ) {
+    var acted = false;
+    return IOOverrides.runZoned(
+      session.detach,
+      createFile: (path) {
+        if (path.endsWith('.saving') && !acted) {
+          acted = true;
+          act();
+        }
+        return Zone.root.run(() => File(path));
+      },
+    );
+  }
+
+  for (final (where, inBackground) in [
+    ('in this isolate', false),
+    ('in the background, as the app has it', true),
+  ]) {
+    test('an edit begun during the last write and committed after it is in the '
+        'file, with the database $where', () async {
+      if (inBackground) {
+        await db.close();
+        db = AppDatabase(
+          NativeDatabase.createInBackground(File(p.join(dir.path, 'w.sqlite'))),
+        );
+      }
+      final session = await open();
+      closeAtEnd(session);
+      await rename('First');
+      final commit = Completer<void>();
+      late final Future<void> edit;
+
+      final detached = detachAndDuringWrite(session, () {
+        edit = db.transaction(() async {
+          await rename('Second');
+          await commit.future;
+        });
+      });
+      while (nameOnDisk() != 'First') {
+        await pumpEventQueue();
+      }
+      // Long enough for a detach that does not wait for the edit to be over.
+      await pumpEventQueue();
+      commit.complete();
+      await edit;
+
+      expect(await detached, isTrue);
+      expect(nameOnDisk(), 'Second');
+    });
+  }
+
+  test('a database that stops answering after the last write still closes',
+      () async {
+    final session = await open();
+    await rename('First');
+
+    final detached = detachAndDuringWrite(
+      session,
+      () => writes.failing = true,
+    );
+    final closed = session.close();
+
+    expect(await detached, isTrue, reason: 'the work is in the file');
+    await closed;
+    expect(nameOnDisk(), 'First');
+    expect(DocumentLock.holderOf(path), isNull);
   });
 
   test('a last write that fails still closes, and saves nothing after',
@@ -879,35 +946,6 @@ void main() {
     );
     expect(DocumentLock.holderOf(path), isNotNull);
   });
-}
-
-/// The lock's file, telling [onDelete] each time it is asked to go.
-class _WatchedLock implements File {
-  _WatchedLock(this._file, this._onDelete);
-
-  final File _file;
-  final void Function() _onDelete;
-
-  @override
-  bool existsSync() => _file.existsSync();
-
-  @override
-  Future<File> writeAsString(
-    String contents, {
-    FileMode mode = FileMode.write,
-    Encoding encoding = utf8,
-    bool flush = false,
-  }) => _file.writeAsString(contents, flush: flush);
-
-  @override
-  Future<FileSystemEntity> delete({bool recursive = false}) {
-    _onDelete();
-    return _file.delete();
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      super.noSuchMethod(invocation);
 }
 
 /// A clock for the session's timers that moves only when a test winds it.

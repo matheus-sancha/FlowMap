@@ -70,8 +70,10 @@ write that fails or never ends changes nothing about the eight seconds.
 
 **An edit made during the last write is written too.** The document is listened to until that write
 is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
-when that is where the work is going. It used to stop listening before it wrote, and an edit made
-in between reached no file.
+when that is where the work is going. An edit is heard only once it has committed, so after each
+write the database is asked one thing more: it answers in order, and by then every edit begun during
+the write has been heard. It used to stop listening before it wrote, and an edit made in between
+reached no file.
 
 **A second of that wait is redundant, and is being kept anyway — decided 2026-09-14.** Reported from
 the field as *"the app is taking a little bit of time to close"*, and the reading is that `detach`

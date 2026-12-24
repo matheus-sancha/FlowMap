@@ -294,7 +294,7 @@ void main() {
       () => notifier().create(
         p.join(dir.path, newPath),
         projectName: 'New',
-        plantName: '4003',
+        plantName: 'Demo Plant',
         user: user,
         machine: machine,
       ),
@@ -387,6 +387,46 @@ void main() {
     expect(await projectNames(), ['Plan Q2']);
     // And it is held, so that closing now closes it.
     await notifier().close();
+    expect(DocumentLock.holderOf(pathB), isNull);
+  });
+
+  test('closing the window after opening another during a close opens nothing',
+      () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('The last edit');
+    final (:reached, :release) = writes.holdNext();
+    final fromTheMenu = notifier().close();
+    await reached;
+    final opening = notifier().open(pathB, user: user, machine: machine);
+    final fromTheWindow = notifier().close();
+    release.complete();
+    await (fromTheMenu, fromTheWindow).wait;
+    final outcome = await opening;
+
+    expect(outcome.taken || outcome.unsaved, isFalse);
+    expect(onDisk(pathA).project['projects']!.single['name'], 'The last edit');
+    expect(container.read(openDocumentProvider), isNull);
+    expect(await projectNames(), ['The last edit'], reason: 'B was loaded');
+    expect(DocumentLock.holderOf(pathA), isNull);
+    expect(DocumentLock.holderOf(pathB), isNull);
+  });
+
+  test('a document opened while the one before it closes can be closed',
+      () async {
+    final closes = <Future<File?>>[];
+    await watchingLocks(
+      () => notifier().open(pathA, user: user, machine: machine),
+      // B is loaded, and A is letting go of its lock to make room for it.
+      onRelease: () => closes.add(notifier().close()),
+    );
+    await notifier().open(pathB, user: user, machine: machine);
+    await closes.single;
+    expect(container.read(openDocumentProvider)?.file.path, pathB);
+    await renameProject('Typed in B');
+
+    await notifier().close();
+
+    expect(onDisk(pathB).project['projects']!.single['name'], 'Typed in B');
     expect(DocumentLock.holderOf(pathB), isNull);
   });
 }

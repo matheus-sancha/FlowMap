@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart';
 
@@ -10,6 +12,9 @@ import 'package:drift/drift.dart';
 /// answer: an edit made meanwhile is not in what that write goes on to save.
 class HeldWrites extends QueryInterceptor {
   int begun = 0;
+
+  /// Whether every read fails from now on.
+  bool failing = false;
   Completer<void>? _reached;
   Completer<void>? _release;
 
@@ -26,6 +31,7 @@ class HeldWrites extends QueryInterceptor {
     String statement,
     List<Object?> args,
   ) async {
+    if (failing) throw StateError('the database has gone');
     final rows = await super.runSelect(executor, statement, args);
     if (!statement.startsWith('SELECT * FROM "projects"')) return rows;
     begun++;
@@ -38,4 +44,48 @@ class HeldWrites extends QueryInterceptor {
     }
     return rows;
   }
+}
+
+/// Runs [body] with every lock taken in it watched: [onRelease] runs each time
+/// one is let go, just before its file goes.
+Future<T> watchingLocks<T>(
+  Future<T> Function() body, {
+  required void Function() onRelease,
+}) => IOOverrides.runZoned(
+  body,
+  createFile: (path) {
+    final file = Zone.root.run(() => File(path));
+    return path.endsWith('.lock')
+        ? _WatchedLock(file, onRelease)
+        : file;
+  },
+);
+
+/// The lock's file, telling [onDelete] each time it is asked to go.
+class _WatchedLock implements File {
+  _WatchedLock(this._file, this._onDelete);
+
+  final File _file;
+  final void Function() _onDelete;
+
+  @override
+  bool existsSync() => _file.existsSync();
+
+  @override
+  Future<File> writeAsString(
+    String contents, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) => _file.writeAsString(contents, flush: flush);
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) {
+    _onDelete();
+    return _file.delete();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      super.noSuchMethod(invocation);
 }

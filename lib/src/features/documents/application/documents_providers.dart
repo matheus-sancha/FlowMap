@@ -63,6 +63,10 @@ class OpenDocument extends _$OpenDocument {
   /// [state] is already null, so that nothing goes ahead of its last write.
   DocumentSession? _held;
 
+  /// How many times [close] has been asked for, so that an [open] that had to
+  /// wait can tell whether it was overtaken by one.
+  int _closes = 0;
+
   @override
   DocumentSession? build() {
     ref.onDispose(() => _held?.close());
@@ -74,6 +78,10 @@ class OpenDocument extends _$OpenDocument {
   /// Returns the holder when someone else has it, in which case nothing
   /// changed and the caller offers a read-only copy rather than a way to force
   /// it.
+  ///
+  /// `opened` is also the answer when [close] was asked for while this waited
+  /// for the document before it: nothing is open then, and there is nothing to
+  /// report. A caller that goes to the open document looks at [state] first.
   Future<OpenOutcome> open(
     String path, {
     required String user,
@@ -142,17 +150,19 @@ class OpenDocument extends _$OpenDocument {
   /// Returns null when the tables are free to be replaced, and otherwise what
   /// to answer instead.
   Future<OpenOutcome?> _putAway(DocumentSession? session) async {
+    final closes = _closes;
+    var free = true;
     if (session == null) {
       // The one closed last may still be writing out of the tables.
       await _held?.close();
-      return null;
+    } else {
+      free = await session.detach();
     }
-    final kept = await session.detach();
-    // Closed while it was writing, usually with the window. What was to be
-    // opened next would only leave its lock behind (#99).
-    if (!identical(state, session)) return const OpenOutcome.opened();
-    if (kept) return null;
-    await session.resume(reload: false);
+    // Closed while this waited, usually with the window. What was to be opened
+    // next would only leave its lock behind (#99).
+    if (_closes != closes) return const OpenOutcome.opened();
+    if (free) return null;
+    await session?.resume(reload: false);
     return const OpenOutcome.unsaved();
   }
 
@@ -225,10 +235,12 @@ class OpenDocument extends _$OpenDocument {
   /// Asked again before the first is done, it waits for the same close: the
   /// window must not go in the middle of one either (#99).
   Future<File?> close() async {
+    _closes++;
     final session = _held;
     state = null;
     await session?.close();
-    _held = null;
+    // Unless another document was opened meanwhile, which is now the one held.
+    if (identical(_held, session)) _held = null;
     return session?.conflictCopy;
   }
 }

@@ -85,8 +85,8 @@ class DocumentSession {
   /// The one [close] there is, however many asked for it.
   Future<void>? _closing;
 
-  /// True once this session has stopped following the database, and so must
-  /// not write again until it [resume]s — see [detach].
+  /// True once this session is being put away, and after: nothing schedules a
+  /// save, and only [detach]'s own last write runs, until it [resume]s.
   bool _detached = false;
 
   /// Whether the last [detach] left the work in a file.
@@ -390,7 +390,8 @@ class DocumentSession {
     return _detachedOk;
   }
 
-  /// Writes until the file holds every edit heard, then stops listening.
+  /// Writes until the file holds every edit made by the end of the write, then
+  /// stops listening.
   ///
   /// **It listens until the end**, because on a slow folder an edit can be made
   /// after the write has read the tables and before it is over (#99).
@@ -404,10 +405,27 @@ class DocumentSession {
     do {
       edits = _edits;
       kept = await _write(leaving: true);
+      await _hearEditsUnderWay();
     } while (_edits != edits);
     await _watch?.cancel();
     _watch = null;
     return kept;
+  }
+
+  /// Returns once every edit already sent to the database has been heard.
+  ///
+  /// **An edit is heard only when it has committed**, so one begun during a
+  /// write can still be on its way when the write ends. The database answers in
+  /// the order it was asked, so by the time it answers this, it has answered
+  /// that edit. A plain read on purpose: a transaction starts ahead of a single
+  /// statement sent before it.
+  Future<void> _hearEditsUnderWay() async {
+    try {
+      await _db.customSelect('SELECT 1').get();
+    } catch (_) {
+      // A database that cannot answer this has no edit to hand over either, and
+      // must not keep the document from closing.
+    }
   }
 
   /// Follows the database again after a [detach] that led nowhere.
