@@ -52,15 +52,30 @@ row it had, checked nothing, and said nothing. Refusing it would lock somebody o
 and the transaction cannot end with a reference to nothing in it, so the reference is settled as if
 the missing row had just been deleted, by the rules the schema already has: it is cleared (a
 workcenter's type, a step's workcenter), or its row goes with everything below it (the orders of a
-missing part). A message says that something was missing. The file itself is not touched until the
-next edit or until the project is left, so there is time to copy it as it was.
+missing part). A message says that something was missing, and where the file is kept as it was.
+
+**The file as it was is kept beside it**, as `<name> (original <date> <time>).flowmap`, before
+anything is saved over it (#75). Leaving a project saves it even when nobody changed anything, so
+opening such a file and closing it again used up the only copy of the rows that went, among them
+orders somebody had typed. The app makes the copy, because a message asking for one is read once, by
+people who cannot be walked through recovery.
+
+- It is made once the lock is held. A file somebody else has open is not this session's to save over,
+  and one in a folder that takes no new files does not open at all, having no room for its lock.
+- An existing file is never written over. A copy that already holds exactly the same is the one
+  named, so a file opened again before anything was saved over it, after a crash or because it is
+  read-only, is kept once.
+- **If it cannot be made, the file is not saved over.** The project still opens, and the message says
+  so. Every save tries the copy again first, and has failed like any other if that fails. *Save a
+  copy* over the project's own file waits for it too. A project left with nothing changed then leaves
+  its file alone.
 
 **The project and its studies are never lost to this.** By those rules one missing cell deletes every
 study in it, which in the shipped example is all three and their 250 orders, for want of a name. Where
 the project, a study, a line or a cell names a plant, a shift pattern, a cell or a line that is not
 there, an empty one called `?` is put in its place, under the same id, so all that belonged to it
-still does. An empty shift pattern has no working day: hours are not guessed. A file broken in any other way is refused as
-before.
+still does. An empty shift pattern has no working day: hours are not guessed. A file broken in any
+other way is refused as before.
 
 **A save reads all the tables in one transaction** (#75), which is what stops such files from being
 written: an edit is in all of them or in none, and waits the few milliseconds the read takes.

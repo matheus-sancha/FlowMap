@@ -160,15 +160,28 @@ void main() {
     });
   }
 
-  for (final missing in [true, false]) {
-    testWidgets(
-        missing
-            ? 'a project opened with something missing says so'
-            : 'a project opened whole says nothing', (tester) async {
+  for (final (what, outcome, message) in [
+    ('whole says nothing', const OpenOutcome.opened(), null),
+    (
+      'with something missing says where the file is kept as it was',
+      OpenOutcome.opened(
+        somethingMissing: true,
+        originalCopy: File(p.join('shared', 'Plan (original).flowmap')),
+      ),
+      (AppLocalizations l10n) =>
+          l10n.documentsOriginalKept('Plan (original).flowmap'),
+    ),
+    (
+      'with something missing says when the file could not be kept',
+      const OpenOutcome.opened(somethingMissing: true),
+      (AppLocalizations l10n) => l10n.documentsOriginalNotKept,
+    ),
+  ]) {
+    testWidgets('a project opened $what', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            openDocumentProvider.overrideWith(() => _Opened(missing)),
+            openDocumentProvider.overrideWith(() => _Opened(outcome)),
           ],
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -189,27 +202,29 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(SnackBar), missing ? findsOneWidget : findsNothing);
       expect(
-        find.text(l10n.documentsSomethingMissing),
-        missing ? findsOneWidget : findsNothing,
+        [
+          for (final bar in tester.widgetList<SnackBar>(find.byType(SnackBar)))
+            (bar.content as Text).data,
+        ],
+        [if (message != null) message(l10n)],
       );
     });
   }
 }
 
-/// Answers that the document is open, with something missing from it or not.
+/// Answers that the document is open.
 class _Opened extends OpenDocument {
-  _Opened(this._somethingMissing);
+  _Opened(this._outcome);
 
-  final bool _somethingMissing;
+  final OpenOutcome _outcome;
 
   @override
   Future<OpenOutcome> open(
     String path, {
     required String user,
     required String machine,
-  }) async => OpenOutcome.opened(somethingMissing: _somethingMissing);
+  }) async => _outcome;
 }
 
 /// Answers that somebody else has the document, who took it just now.

@@ -57,6 +57,7 @@ class DocumentSession {
     required this._debounce,
     required this._onDisk,
     required this.somethingMissing,
+    required this._originalCopy,
   }) : _detachedAs = _onDisk.bytes;
 
   /// How long a change waits before it is written.
@@ -76,6 +77,16 @@ class DocumentSession {
   /// Whether the file referred to something it did not carry, so that what is
   /// open is not quite what it held. See [DocumentStore.load].
   final bool somethingMissing;
+
+  /// Where the file as it was opened is kept, when [somethingMissing]: what is
+  /// saved over it no longer has all it held. Null until that worked, and until
+  /// then nothing is saved over it.
+  File? get originalCopy => _originalCopy;
+  File? _originalCopy;
+
+  /// Whether [file] is the only one that holds all it was opened with.
+  bool get owesOriginal => somethingMissing && _originalCopy == null;
+
   final Duration _debounce;
 
   StreamSubscription<void>? _watch;
@@ -172,6 +183,17 @@ class DocumentSession {
       ]),
     );
     if (lock == null) return null;
+    // Only now: a file somebody else has is not this session's to save over, so
+    // there is nothing to keep it from.
+    File? originalCopy;
+    if (somethingMissing) {
+      try {
+        originalCopy = await _keepOriginal(file, onDisk.bytes);
+      } catch (_) {
+        // Still opened, because nobody is kept out of their own work. [_write]
+        // tries again, and does not touch the file before it has worked.
+      }
+    }
     announceLoad(db);
 
     final session = DocumentSession._(
@@ -184,6 +206,7 @@ class DocumentSession {
       debounce: debounce,
       onDisk: onDisk,
       somethingMissing: somethingMissing,
+      originalCopy: originalCopy,
     );
     session._savedAt = DateTime.now();
     session._follow();
@@ -286,9 +309,14 @@ class DocumentSession {
   /// conflict copy instead, because this is the last chance to keep it.
   /// Returns whether the work is now in a file somewhere.
   Future<bool> _write({bool leaving = false}) async {
+    // Nothing was changed, so the file as it is holds everything already.
+    if (owesOriginal && leaving && _edits == 0) return true;
     try {
       final edits = _edits;
       _emit(SaveState.saving);
+      if (owesOriginal) {
+        _originalCopy = await _keepOriginal(file, _onDisk.bytes);
+      }
       final document = await _store.capture(
         projectId: projectId,
         projectName: projectName,
@@ -318,7 +346,8 @@ class DocumentSession {
         // The same copy when this leaving has already made one, and is
         // writing again for an edit made meanwhile.
         final copy =
-            _conflictCopy ?? File(conflictPathFor(file.path, DateTime.now()));
+            _conflictCopy ??
+            File(_pathBeside(file.path, 'conflict', DateTime.now()));
         await DocumentStore.writeAtomically(copy, bytes);
         _conflictCopy = copy;
         _detachedAs = bytes;
@@ -344,22 +373,63 @@ class DocumentSession {
     }
   }
 
-  /// A sibling of [path] that says it holds work its file could not take —
-  /// `Plan Q1 (conflict 2026-09-13 2031).flowmap` — and is never a name
-  /// already taken.
-  static String conflictPathFor(String path, DateTime at) {
+  /// Writes [bytes], which [file] was opened with, beside it, and returns where.
+  ///
+  /// **One copy, however often the file is opened before anything is saved over
+  /// it**: a copy that already holds just this is the answer.
+  static Future<File> _keepOriginal(File file, Uint8List bytes) async {
+    final kept = await _originalAlreadyKept(file, bytes);
+    if (kept != null) return kept;
+    while (true) {
+      final copy = File(_pathBeside(file.path, 'original', DateTime.now()));
+      if (await DocumentStore.writeAtomically(
+        copy,
+        bytes,
+        // Taken since the name was chosen, it is somebody's.
+        onlyIf: () async => !await copy.exists(),
+      )) {
+        return copy;
+      }
+    }
+  }
+
+  static Future<File?> _originalAlreadyKept(File file, Uint8List bytes) async {
+    final stem = RegExp.escape(_stemOf(file.path));
+    final name = RegExp(
+      '^$stem \\(original [^)]*\\)\\.flowmap\$',
+      caseSensitive: false,
+    );
+    try {
+      await for (final found in file.parent.list()) {
+        if (found is File &&
+            name.hasMatch(p.basename(found.path)) &&
+            await KnownContents(bytes).isStillIn(found)) {
+          return found;
+        }
+      }
+    } catch (_) {
+      // One copy too many is better than none.
+    }
+    return null;
+  }
+
+  static String _stemOf(String path) => p
+      .basename(path)
+      .replaceFirst(RegExp(r'\.flowmap$', caseSensitive: false), '');
+
+  /// A sibling of [path] that says [what] it holds: `conflict` for work its
+  /// file could not take — `Plan Q1 (conflict 2026-09-13 2031).flowmap` — and
+  /// `original` for a file as it was opened. Never a name already taken.
+  static String _pathBeside(String path, String what, DateTime at) {
     String two(int n) => n.toString().padLeft(2, '0');
     final dir = p.dirname(path);
-    final stem = p.basename(path).replaceFirst(
-      RegExp(r'\.flowmap$', caseSensitive: false),
-      '',
-    );
+    final stem = _stemOf(path);
     final stamp =
         '${at.year}-${two(at.month)}-${two(at.day)} '
         '${two(at.hour)}${two(at.minute)}';
-    var candidate = p.join(dir, '$stem (conflict $stamp).flowmap');
+    var candidate = p.join(dir, '$stem ($what $stamp).flowmap');
     for (var n = 2; File(candidate).existsSync(); n++) {
-      candidate = p.join(dir, '$stem (conflict $stamp, $n).flowmap');
+      candidate = p.join(dir, '$stem ($what $stamp, $n).flowmap');
     }
     return candidate;
   }
@@ -441,9 +511,8 @@ class DocumentSession {
   /// Follows the database again after a [detach] that led nowhere.
   ///
   /// With [reload] the tables are refilled from this session's own file first,
-  /// for when they hold something else by now. That is exact,
-  /// because a replacement only starts once [detach] said the file held
-  /// everything.
+  /// for when they hold something else by now. That is exact, because a
+  /// replacement only starts once [detach] said the file held everything.
   ///
   /// Does nothing while the detach is still writing, or once the document is
   /// being closed: following again would save after the lock is gone.

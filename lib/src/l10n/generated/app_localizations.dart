@@ -3798,11 +3798,17 @@ abstract class AppLocalizations {
   /// **'This file could not be opened'**
   String get documentsOpenFailed;
 
-  /// No description provided for @documentsSomethingMissing.
+  /// No description provided for @documentsOriginalKept.
   ///
   /// In en, this message translates to:
-  /// **'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out; to keep the file as it was, copy it before you change or close the project.'**
-  String get documentsSomethingMissing;
+  /// **'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out. The file as it was is kept as {name}.'**
+  String documentsOriginalKept(String name);
+
+  /// No description provided for @documentsOriginalNotKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out. The file as it was could not be copied, so nothing is saved over it until it can be. Check that its folder has room and lets you add files.'**
+  String get documentsOriginalNotKept;
 
   /// No description provided for @documentsOpening.
   ///

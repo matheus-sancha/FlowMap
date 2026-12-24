@@ -2155,8 +2155,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get documentsOpenFailed => 'This file could not be opened';
 
   @override
-  String get documentsSomethingMissing =>
-      'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out; to keep the file as it was, copy it before you change or close the project.';
+  String documentsOriginalKept(String name) {
+    return 'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out. The file as it was is kept as $name.';
+  }
+
+  @override
+  String get documentsOriginalNotKept =>
+      'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out. The file as it was could not be copied, so nothing is saved over it until it can be. Check that its folder has room and lets you add files.';
 
   @override
   String documentsOpening(String name) {
