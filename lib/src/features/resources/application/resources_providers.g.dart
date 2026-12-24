@@ -55,7 +55,7 @@ final class ResourcesRepositoryProvider
 }
 
 String _$resourcesRepositoryHash() =>
-    r'a9307a3be1047644316d9761020bfd21e6885417';
+    r'87042cba4c5b6b84759b5e65651606602fe2c222';
 
 /// Whether archived resources are listed.
 ///

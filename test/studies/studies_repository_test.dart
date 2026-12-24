@@ -560,4 +560,99 @@ void main() {
       expect(await studies.watchAnnotations(studyId).first, isEmpty);
     });
   });
+
+  group('what is watched speaks up only for a change of its own (§16.25)', () {
+    late String studyId;
+    late String otherId;
+
+    setUp(() async {
+      studyId = await newStudy();
+      otherId = await studies.createStudy(
+        projectId: projectId,
+        productionCellId: cellId,
+        productionLineId: otherLineId,
+        name: 'Line 2C',
+      );
+      for (final id in [studyId, otherId]) {
+        await studies.setIncludedInSimulation(id, true);
+        await studies.insertStep(studyId: id, atPosition: 0);
+      }
+    });
+
+    /// How often [stream] speaks again over [edit].
+    Future<int> heard(Stream<Object?> stream, Future<void> Function() edit) async {
+      Future<void> quiet() =>
+          Future<void>.delayed(const Duration(milliseconds: 20));
+      var events = 0;
+      final listening = stream.listen((_) => events++);
+      await quiet();
+      expect(events, 1);
+      await edit();
+      await quiet();
+      await listening.cancel();
+      return events - 1;
+    }
+
+    Map<String, Stream<Object?>> watched() => {
+      'the project': studies.watchStudies(projectId),
+      'the study': studies.watchStudy(studyId),
+      'the run': studies.watchFlaggedStudies(projectId),
+    };
+
+    test('a study only touched is the same study', () async {
+      for (final MapEntry(key: who, value: stream) in watched().entries) {
+        expect(
+          await heard(
+            stream,
+            () => (db.update(db.studies)..where((s) => s.id.equals(studyId)))
+                .write(
+                  StudiesCompanion(updatedAt: Value(DateTime(2020, 1, who.length))),
+                ),
+          ),
+          0,
+          reason: who,
+        );
+      }
+    });
+
+    test('anything else about it is news', () async {
+      for (final MapEntry(key: who, value: stream) in watched().entries) {
+        expect(
+          await heard(
+            stream,
+            () => studies.setFlowEnd(
+              studyId,
+              inbound: true,
+              name: null,
+              stock: who.length,
+            ),
+          ),
+          1,
+          reason: who,
+        );
+      }
+    });
+
+    test('so is one study more, or one fewer', () async {
+      expect(
+        await heard(studies.watchStudies(projectId), () => newStudy('Cell 2D')),
+        1,
+      );
+      expect(
+        await heard(
+          studies.watchFlaggedStudies(projectId),
+          () => studies.setIncludedInSimulation(otherId, false),
+        ),
+        1,
+      );
+    });
+
+    test('the steps of one study say nothing of another\'s', () async {
+      Future<void> addTo(String id) =>
+          studies.insertStep(studyId: id, atPosition: 1);
+      final nodes = studies.watchNodes(studyId);
+      expect(await heard(nodes, () => addTo(otherId)), 0);
+      expect(await heard(studies.watchNodes(studyId), () => addTo(studyId)), 1);
+    });
+  });
 }
