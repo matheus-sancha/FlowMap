@@ -176,10 +176,6 @@ const typesForScreens = {
   'lib/src/data/database/database.dart',
   // The enums those rows hold.
   'lib/src/data/database/enums.dart',
-  // The `1/1/0` notation one of their columns is written in.
-  'lib/src/data/database/staffing_codec.dart',
-  // A run as it comes back out of storage, which is made of those rows.
-  'lib/src/features/simulation/data/stored_run.dart',
 };
 
 /// What each of [files], by path, does that its layer may not.

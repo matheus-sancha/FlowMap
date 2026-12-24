@@ -6,9 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../common/formatters.dart';
 import '../../../common/unit_labels.dart';
 import '../../../data/database/database.dart';
-import '../../../data/database/staffing_codec.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../demand/application/demand_table.dart' show demandTargetOf;
+import '../../schedules/application/schedules_providers.dart'
+    show formatOperatorsPerShift;
 import '../../studies/application/studies_providers.dart';
 import '../../summary/application/summary_providers.dart';
 import '../application/flow_layout.dart';

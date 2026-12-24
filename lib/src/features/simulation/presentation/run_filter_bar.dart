@@ -6,7 +6,7 @@ import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../application/run_filter.dart';
 import '../application/run_filter_options.dart';
-import '../data/stored_run.dart' show StoredRun;
+import '../application/simulation_providers.dart';
 import 'runs_menu.dart';
 
 /// The filters over a run: what it is narrowed to, and what else it could be.

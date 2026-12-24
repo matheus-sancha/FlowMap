@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../common/dialogs.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../application/simulation_providers.dart';
-import '../data/stored_run.dart';
 import 'compare_view.dart';
 
 /// The project's stored runs: open an earlier one, or delete one (§7.10).

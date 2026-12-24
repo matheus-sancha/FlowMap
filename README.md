@@ -170,15 +170,21 @@ streams off the database, so a write anywhere refreshes every screen showing tha
 `test/common/layers_test.dart` reads the imports and fails a change that breaks these:
 
 - **A screen gets its data from an application provider**, never from a file in `data/`. The
-  exceptions are the four files whose types a repository hands back: the row classes, their enums, the
-  `1/1/0` staffing notation and a stored run. They are listed in the test with the reason, and that
-  list only gets shorter. The application layer can pass on another plain type or function by name,
-  with `export … show`.
+  exceptions are two files: the row classes, and the enums they hold. They are listed in the test with
+  the reason, and that list only gets shorter. The application layer can pass on another plain type or
+  function by name, with `export … show`.
 - **Drift and SQL stay in `data/`.** An application file may name the database, to build a repository
   with it, and asks it nothing itself. Nothing else names it.
 
-It goes by paths and names, so it can't see a database held in a variable that isn't called `db`. It
-also leaves alone what is true today: screens draw the row classes as they are, `data/` uses the
+It goes by paths and names, so none of these fails it, and each is a reviewer's to catch:
+
+- a query on a database held in a variable that isn't called `db`, or on a `ref.read(…)` of the
+  database written with a comma after the provider's name;
+- an `export … show` of a class that writes, when its name doesn't end in `Repository`;
+- a screen or widget kept in a feature but outside its `presentation/` folder, which may then import
+  `data/`.
+
+It also leaves alone what is true today: screens draw the row classes as they are, `data/` uses the
 application layer's types and calculations, and `app/` and `common/` may import a file from `data/`.
 
 The calendar engine (`features/calendar/application/`) is pure — no Drift, no widgets — because

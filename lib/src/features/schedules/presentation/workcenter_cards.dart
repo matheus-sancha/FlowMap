@@ -10,7 +10,6 @@ import '../../../common/date_input.dart';
 import '../../../common/date_style_scope.dart';
 import '../../../common/dialogs.dart';
 import '../../../data/database/database.dart';
-import '../../../data/database/staffing_codec.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../resources/application/resources_providers.dart';
 import '../../studies/application/studies_providers.dart';

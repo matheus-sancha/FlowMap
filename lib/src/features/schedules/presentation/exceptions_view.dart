@@ -6,7 +6,6 @@ import '../../../common/help_icon.dart';
 import '../../../common/dialogs.dart';
 import '../../../data/database/database.dart';
 import '../../../data/database/enums.dart';
-import '../../../data/database/staffing_codec.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../resources/application/resources_providers.dart';
 import '../application/schedules_providers.dart';

@@ -8,6 +8,9 @@ import '../../resources/application/resources_providers.dart';
 import '../data/schedules_repository.dart';
 import 'project_calendars.dart';
 
+export '../../../data/database/staffing_codec.dart'
+    show formatOperatorsPerShift, parseOperatorsPerShift, staffedShiftCount;
+
 part 'schedules_providers.g.dart';
 
 @riverpod
