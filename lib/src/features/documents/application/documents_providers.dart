@@ -127,8 +127,9 @@ class OpenDocument extends _$OpenDocument {
       rethrow;
     }
     if (session == null) {
-      // Refused before this load touched anything — but [create] empties the
-      // tables before it gets here, so they are refilled either way.
+      // Refused before this load touched anything, or only once it was over,
+      // when somebody took the lock at the same moment — and [create] empties
+      // the tables before it gets here. So they are refilled either way.
       await previous?.resume(reload: true);
       return const OpenOutcome.taken();
     }

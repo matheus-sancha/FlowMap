@@ -69,7 +69,12 @@ class _WatchedLock implements File {
   final void Function() _onDelete;
 
   @override
-  bool existsSync() => _file.existsSync();
+  Future<String> readAsString({Encoding encoding = utf8}) =>
+      _file.readAsString(encoding: encoding);
+
+  @override
+  Future<File> create({bool recursive = false, bool exclusive = false}) =>
+      _file.create(recursive: recursive, exclusive: exclusive);
 
   @override
   Future<File> writeAsString(

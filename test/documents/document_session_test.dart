@@ -963,13 +963,17 @@ class _HandClock {
 
   /// Runs [body] so that it, and everything it subscribes to, keeps time by
   /// this clock. Zero-length timers are only turns of the event loop, and
-  /// periodic ones are the lock's heartbeat, so both stay real.
+  /// periodic ones are the lock's heartbeat, so both stay real. The wait for the
+  /// lock to settle is skipped: nobody here is after the same document.
   T run<T>(T Function() body) => runZoned(
     body,
     zoneSpecification: ZoneSpecification(
       createTimer: (self, parent, zone, duration, callback) {
         if (duration == Duration.zero) {
           return parent.createTimer(zone, duration, callback);
+        }
+        if (duration == DocumentLock.settle) {
+          return parent.createTimer(zone, Duration.zero, callback);
         }
         final timer = _HandTimer(_now + duration, callback);
         _timers.add(timer);

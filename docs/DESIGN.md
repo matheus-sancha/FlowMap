@@ -98,6 +98,32 @@ opens it. Nobody has to understand locks or decide to break one, so a crash or a
 itself in minutes. Concurrent editing is out of scope (§16.x, #37) — that is a server and a merge
 rule, not a storage choice.
 
+**A lock is believed only once it has been read back** (#76). Whoever finds none creates the file,
+and only one can where the share honours that; some let two machines create the same file, and taking
+over a stale lock is not a single step anywhere. So whoever takes it writes their name, waits 300 ms
+and reads: of two who tried at once, the last to write has it and the other is told so. The document
+loads during that wait, so it adds nothing to an opening that takes longer than that, and a refusal
+that comes after the load puts the document that was open back, as any refusal does. A lock file
+that is empty or half written is probably being written that moment, so it is read again after the
+same wait; if it still names nobody, it stands in nobody's way. The wait has to outlast the few round
+trips between a rival's look and the rival's write. It cannot outlast a sync client that carries the
+lock to another machine in its own time: there two people can both be let in, and the replacement
+check above is what keeps both their work.
+
+**A lock is refreshed and deleted only by the session that took it.** Each opening writes an id of
+its own into the lock, and reads it before touching it. A laptop that wakes after somebody took over
+its stale lock leaves theirs alone and stops refreshing; its own window stays open, and the
+replacement check decides where its next save goes. Letting go waits for a refresh already under
+way, which could otherwise write the lock back after it was deleted. Before this, two people opening
+at once both got the document, and an old holder's heartbeat overwrote the new holder's lock and its
+close deleted it.
+
+**The stamp is in UTC.** It was local time with no offset, so on a machine in another time zone a
+live lock could read as stale, or a dead one as held for hours. A lock written by 2.2.0 or earlier
+still says it that way and is read as this machine's local time, as before; those versions read the
+new stamp correctly and pass over the id. They still take a lock without reading it back, and refresh
+and delete it without looking, so beside one of them the two rules above hold only for this version.
+
 **A document carries its plant and never its runs.** Resources are ~135 rows against ~630 of project
 data, so the plant travels and a document opened anywhere produces the same numbers — which is the
 whole of what makes sharing mean anything. Runs are ~489,000 rows against those 630, a factor of

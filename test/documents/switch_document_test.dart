@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show ApplyInterceptor, Value;
@@ -15,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 import 'held_writes.dart';
+import 'lock_pc.dart';
 
 /// Going from one document to another (field report, 2026-09-13).
 ///
@@ -144,6 +146,41 @@ void main() {
     await session!.save();
     expect(onDisk(pathA).project['projects']!.single['name'],
         'After the refusal');
+  });
+
+  test('a document somebody takes at the same moment leaves the open one open',
+      () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('Before the refusal');
+    final session = container.read(openDocumentProvider);
+    final pc = LockPc();
+    final opening = pc.run(
+      () => notifier().open(pathB, user: user, machine: machine),
+    );
+    await pc.waiting;
+    // B is loaded over A's tables while its lock settles, and then the lock
+    // turns out to be somebody else's.
+    while (!(await projectNames()).contains('Plan Q2')) {}
+    final bobs = LockHolder(
+      user: 'bob',
+      machine: 'PC-2',
+      touched: DateTime.now(),
+      session: 'his',
+    );
+    File(
+      DocumentLock.lockPathFor(pathB),
+    ).writeAsStringSync(jsonEncode(bobs.toJson()));
+    await pc.settles();
+
+    expect((await opening).taken, isTrue);
+    expect(DocumentLock.holderOf(pathB)!.session, 'his');
+    expect(container.read(openDocumentProvider), same(session));
+    expect(await projectNames(), ['Before the refusal']);
+    await renameProject('After the refusal');
+    await session!.save();
+    expect(onDisk(pathA).project['projects']!.single['name'],
+        'After the refusal');
+    expect(onDisk(pathB).project['projects']!.single['name'], 'Plan Q2');
   });
 
   test('a document that fails while loading puts the open one back', () async {
