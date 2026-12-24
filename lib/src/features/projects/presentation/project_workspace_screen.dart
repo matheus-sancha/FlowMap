@@ -69,8 +69,8 @@ class ProjectWorkspaceScreen extends ConsumerStatefulWidget {
 
   /// The study to pre-select in the run's filter, from `?study=`.
   ///
-  /// This is how a study reaches its own numbers (§12.1): the banner a finished
-  /// run raises over it links here. Null means the whole run, which is what the
+  /// This is how a study reaches its own numbers (§12.1): what a finished run
+  /// says over it links here. Null means the whole run, which is what the
   /// sidebar's *Results* links to.
   final String? simulationStudyId;
 
@@ -85,16 +85,54 @@ class ProjectWorkspaceScreen extends ConsumerStatefulWidget {
 /// forward.
 class _ProjectWorkspaceScreenState
     extends ConsumerState<ProjectWorkspaceScreen> {
-  /// What the last run said, until the reader dismisses it (§12.1).
+  /// The filters are the results' own, and so is the report of what they leave.
+  final _results = GlobalKey<SimulationWorkspaceState>();
+
+  /// Runs the project and says that it has, wherever the reader is by then.
   ///
-  /// **A banner rather than a snackbar.** A snackbar anchors to the bottom of
-  /// the window, and since the Gantt took the full body height (§8.6) one that
-  /// never goes away parks permanently over the last workcenter's row and the
-  /// scrollbar gutter §2.11 added to reach it. A banner pushes content down
-  /// instead of covering it — and a run's outcome is a statement about the
-  /// project that should stay until it is read, which is not what a snackbar
-  /// is for.
-  ({String message, bool failed})? _outcome;
+  /// **A snack bar, and no figure in it** (#119). It was a banner that stood over
+  /// the view until it was closed, because the figure it carried had to be read
+  /// from it. The sidebar shows that figure now, beside the way to the rest, so
+  /// all there is left to say is that the run is over. A failure has nowhere else
+  /// to be read outside *Results*, so that one stays until it is closed.
+  Future<void> _simulate() async {
+    // What was said about the run before this one, a failure above all.
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final l10n = AppLocalizations.of(context);
+    final runner = simulationRunnerProvider(widget.projectId);
+    await ref.read(runner.notifier).run();
+    // Left for another screen while it ran. The run is stored, and the figure
+    // beside *Results* in the sidebar says how it went.
+    if (!mounted) return;
+
+    final run = ref.read(runner);
+    final failed = run.hasError || run.value == null;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          failed ? l10n.simulationRunFailed : l10n.simulationRunFinished,
+        ),
+        persist: failed,
+        showCloseIcon: failed,
+        action: failed || widget.showSimulation
+            ? null
+            : SnackBarAction(label: l10n.navResults, onPressed: _openResults),
+      ),
+    );
+  }
+
+  /// The results, filtered to the study being read if there is one.
+  void _openResults() {
+    if (!mounted) return;
+    final study = selectedStudy(
+      ref.read(studiesProvider(widget.projectId)).value ?? const <Study>[],
+      pathStudyId: widget.studyId,
+      queryStudyId: widget.simulationStudyId,
+    );
+    context.go(
+      SimulationTab.overview.location(widget.projectId, studyId: study?.id),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +155,6 @@ class _ProjectWorkspaceScreenState
         }
 
         // **Results carries its study in `?study=`, not in the path** (#18).
-        // It is what the banner's way back to the results is filtered to.
         final selected = selectedStudy(
           studies.value ?? const <Study>[],
           pathStudyId: studyId,
@@ -157,70 +194,62 @@ class _ProjectWorkspaceScreenState
                   // worse than an absent one.
                   if (study != null && widget.studyTab.hasPeriod)
                     PeriodControl(studyId: study.id),
+                  if (widget.showSimulation)
+                    Consumer(
+                      builder: (context, ref, _) => TextButton(
+                        onPressed:
+                            ref
+                                    .watch(simulationRunnerProvider(project.id))
+                                    .value ==
+                                null
+                            ? null
+                            : () => _results.currentState?.exportReport(),
+                        child: Text(l10n.simReportExport),
+                      ),
+                    ),
                   // A run spans studies and belongs to the project (§7.7), so
                   // its trigger is on every view of the project rather than
                   // inside one of them.
-                  _SimulateButton(
-                    project: project,
-                    onFinished: (outcome) =>
-                        setState(() => _outcome = outcome),
-                  ),
+                  _SimulateButton(project: project, onPressed: _simulate),
                 ],
               ),
               Expanded(
                 child: _Body(
-                  notices: [
-                    // **The readiness strip** (#7): a red band under the header
-                    // whenever any study cannot run, listing each one and its
-                    // first problem, and an amber one for a study that runs
-                    // with a warning (#55). Full width and above everything,
-                    // because it is about the project rather than about
-                    // whatever is being read.
-                    //
-                    // *Rejected: putting it on Results, above the run.* It
-                    // reads well — readiness describes a run that has not
-                    // happened — but it puts the reason a button is disabled
-                    // one click from the button, which is the exact fault §12.1
-                    // recorded when the panel sat on a tab the reader was not
-                    // looking at.
-                    //
-                    // It watches the run by itself, because an edit to a step
-                    // assembles the run again and the map is under this same
-                    // build.
-                    Consumer(
-                      builder: (context, ref, _) => ReadinessStrip(
-                        input: ref.watch(simRunInputProvider(project.id)).value,
-                      ),
+                  // **The readiness strip** (#7): a red band under the header
+                  // whenever any study cannot run, listing each one and its
+                  // first problem, and an amber one for a study that runs
+                  // with a warning (#55). Full width and above everything,
+                  // because it is about the project rather than about
+                  // whatever is being read.
+                  //
+                  // *Rejected: putting it on Results, above the run.* It
+                  // reads well — readiness describes a run that has not
+                  // happened — but it puts the reason a button is disabled
+                  // one click from the button, which is the exact fault §12.1
+                  // recorded when the panel sat on a tab the reader was not
+                  // looking at.
+                  //
+                  // It watches the run by itself, because an edit to a step
+                  // assembles the run again and the map is under this same
+                  // build.
+                  notice: Consumer(
+                    builder: (context, ref, _) => ReadinessStrip(
+                      input: ref.watch(simRunInputProvider(project.id)).value,
                     ),
-                    // Across the full width, so it pushes the view down rather
-                    // than covering any part of it.
-                    if (_outcome case final outcome?)
-                      RunBanner(
-                        outcome: outcome,
-                        // A route (§12.1): there is one place a run is read,
-                        // and this goes there, filtered to the study being read
-                        // if there is one.
-                        onViewResults: () {
-                          setState(() => _outcome = null);
-                          context.go(
-                            '/projects/${project.id}/simulation'
-                            '${selected == null ? '' : '?study=${selected.id}'}',
-                          );
-                        },
-                        onDismiss: () => setState(() => _outcome = null),
-                      ),
-                  ],
+                  ),
                   view: widget.showSettings
                       ? ProjectSettingsScreen(project: project)
                       : widget.showCompare
                       ? CompareView(project: project)
                       : widget.showSimulation
                       ? SimulationWorkspace(
+                          key: _results,
                           project: project,
                           tab: widget.simulationTab,
                           // From `?study=`, so a study's own slice is one link
                           // away (§12.1).
                           initialStudyId: widget.simulationStudyId,
+                          onSimulate: _simulate,
                         )
                       : study == null
                       ? NoStudyYet(project: project)
@@ -244,15 +273,15 @@ class _ProjectWorkspaceScreenState
 ///
 /// **The view never gets less than the smallest window leaves it with nothing
 /// above it.** Under [_viewFloor] the two scroll together, so that what the
-/// notices took is one turn of the wheel away. In any window with the room there
+/// notice took is one turn of the wheel away. In any window with the room there
 /// is nothing to scroll.
 ///
-/// Slivers whatever the height, so that a banner arriving moves the view and
+/// Slivers whatever the height, so that a notice arriving moves the view and
 /// does not build it again: what is half typed in it stays.
 class _Body extends StatelessWidget {
-  const _Body({required this.notices, required this.view});
+  const _Body({required this.notice, required this.view});
 
-  final List<Widget> notices;
+  final Widget notice;
   final Widget view;
 
   /// The smallest window at the largest scale, less a header that has wrapped.
@@ -265,7 +294,7 @@ class _Body extends StatelessWidget {
   Widget build(BuildContext context) => CustomScrollView(
     primary: false,
     slivers: [
-      for (final notice in notices) SliverToBoxAdapter(child: notice),
+      SliverToBoxAdapter(child: notice),
       SliverFillRemaining(
         hasScrollBody: false,
         // Its own height only where that is more than what remains.
@@ -275,80 +304,17 @@ class _Body extends StatelessWidget {
   );
 }
 
-/// What the last run said, until it is dismissed (DESIGN.md §12.1).
-///
-/// Carries the headline figure, one way to the rest of it, and a close button.
-/// The action dismisses as well as navigating: having arrived at the results,
-/// a bar still offering to take you there is asking a question already
-/// answered.
-///
-/// Visible for testing: the workspace itself needs a project, a study list and
-/// a database to mount, and none of that is what the two rules here are about.
-@visibleForTesting
-class RunBanner extends StatelessWidget {
-  const RunBanner({
-    super.key,
-    required this.outcome,
-    required this.onViewResults,
-    required this.onDismiss,
-  });
-
-  final ({String message, bool failed}) outcome;
-  final VoidCallback onViewResults;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-
-    return MaterialBanner(
-      backgroundColor: outcome.failed
-          ? theme.colorScheme.errorContainer
-          : theme.colorScheme.surfaceContainerHighest,
-      leading: Icon(
-        outcome.failed ? Icons.error_outline : Icons.check_circle_outline,
-        color: outcome.failed
-            ? theme.colorScheme.onErrorContainer
-            : theme.colorScheme.primary,
-      ),
-      content: Text(
-        outcome.message,
-        style: TextStyle(
-          color: outcome.failed
-              ? theme.colorScheme.onErrorContainer
-              : theme.colorScheme.onSurface,
-        ),
-      ),
-      actions: [
-        // Nowhere to go when there is no run to look at.
-        if (!outcome.failed)
-          TextButton(
-            onPressed: onViewResults,
-            child: Text(l10n.navResults),
-          ),
-        TextButton(onPressed: onDismiss, child: Text(l10n.actionClose)),
-      ],
-    );
-  }
-}
-
 /// Simulate, in the header of every view of the project (DESIGN.md §12.1).
 ///
 /// **Pressing it never moves the reader.** A run takes a second or two on a
 /// background isolate (§7.1), and being thrown out of a half-typed sequence
 /// cell to watch it is worse than not seeing the result immediately. The
-/// spinner stays on the button and a banner reports the headline with one way
-/// to the rest.
+/// spinner stays on the button until the run is over.
 class _SimulateButton extends ConsumerWidget {
-  const _SimulateButton({required this.project, required this.onFinished});
+  const _SimulateButton({required this.project, required this.onPressed});
 
   final Project project;
-
-  /// What to say once the run is over. Raised here and rendered by the
-  /// workspace, because the banner belongs above the tabs rather than beside
-  /// the button that started it.
-  final ValueChanged<({String message, bool failed})> onFinished;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -362,7 +328,7 @@ class _SimulateButton extends ConsumerWidget {
     return Tooltip(
       message: busy || ready ? '' : _blockedBecause(l10n, input),
       child: FilledButton.icon(
-        onPressed: busy || !ready ? null : () => _run(context, ref, l10n),
+        onPressed: busy || !ready ? null : onPressed,
         icon: busy
             ? const SizedBox(
                 width: 16,
@@ -373,28 +339,6 @@ class _SimulateButton extends ConsumerWidget {
         label: Text(busy ? l10n.simulationRunning : l10n.simulationRun),
       ),
     );
-  }
-
-  Future<void> _run(
-    BuildContext context,
-    WidgetRef ref,
-    AppLocalizations l10n,
-  ) async {
-    await ref.read(simulationRunnerProvider(project.id).notifier).run();
-    // Left for another view while it ran. The run is stored, and the figure
-    // beside *Results* in the sidebar says how it went.
-    if (!context.mounted) return;
-
-    final run = ref.read(simulationRunnerProvider(project.id));
-    final metrics = run.value?.metrics;
-    final failed = run.hasError || metrics == null;
-    onFinished((
-      message: failed
-          ? l10n.simulationRunFailed
-          : '${l10n.simOnTimeDelivery}: '
-                '${(metrics.onTimeDelivery * 100).round()}%',
-      failed: failed,
-    ));
   }
 
   /// The first thing standing in the way, named with the study it belongs to.

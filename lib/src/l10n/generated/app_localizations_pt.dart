@@ -62,9 +62,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get actionCancel => 'Cancelar';
 
   @override
-  String get actionClose => 'Fechar';
-
-  @override
   String get actionDuplicate => 'Duplicar';
 
   @override
@@ -2038,6 +2035,97 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get simRunCoversFiltered => 'excluído pelo filtro';
+
+  @override
+  String simRunMade(String date) {
+    return 'Execução de $date.';
+  }
+
+  @override
+  String simRunOrdersSpan(String start, String end) {
+    return 'Ordens de $start a $end.';
+  }
+
+  @override
+  String get simFilter => 'Filtrar';
+
+  @override
+  String get simFilterNothing => 'Todos os estudos, todas as peças';
+
+  @override
+  String get simFilterReset => 'Limpar';
+
+  @override
+  String get simFilterNoOrders => 'Nenhuma ordem atende a este filtro.';
+
+  @override
+  String get simOnTimeOfAll => 'das ordens entregues no prazo';
+
+  @override
+  String simOrdersLate(int late, String orders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      late,
+      locale: localeName,
+      other: '$late de $orders ordens atrasaram',
+      one: '1 de $orders ordens atrasou',
+      zero: 'Nenhuma ordem atrasou',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String simSquares(String orders, String onTime, String late) {
+    return '$orders ordens: $onTime no prazo, $late atrasadas';
+  }
+
+  @override
+  String simSquaresOnTime(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'No prazo, $count ordens',
+      one: 'No prazo, 1 ordem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String simSquaresLate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Atrasadas, $count ordens',
+      one: 'Atrasada, 1 ordem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String simSquaresScale(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Um quadrado são $count ordens.',
+      one: 'Um quadrado é uma ordem.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String simBottleneckIs(String name, String occupation) {
+    return 'O gargalo é $name, a $occupation.';
+  }
+
+  @override
+  String simOpenInGantt(String name) {
+    return 'Abrir $name no Gantt';
+  }
+
+  @override
+  String get simSeeOccupation => 'Ver a ocupação por mês';
+
+  @override
+  String get simulationRunFinished => 'A simulação terminou.';
 
   @override
   String simulationStudiesNotReady(int count) {

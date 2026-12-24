@@ -1,7 +1,6 @@
 import 'package:flowmap/src/app/app_scale.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
 import 'package:flowmap/src/features/flow/presentation/flow_tab.dart';
-import 'package:flowmap/src/features/projects/presentation/project_workspace_screen.dart';
 import 'package:flowmap/src/features/projects/presentation/readiness_strip.dart';
 import 'package:flowmap/src/features/schedules/presentation/capacity_tab.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
@@ -12,8 +11,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'shell_app.dart';
 
-/// What a run's banner and the strip of what cannot run leave of the view under
-/// them, above all in the smallest window (DESIGN.md §12.10).
+/// What a finished run's notice and the strip of what cannot run leave of the view
+/// under them, above all in the smallest window (DESIGN.md §12.10).
 void main() {
   final l10n = AppLocalizationsEn();
   late ShellApp app;
@@ -25,16 +24,17 @@ void main() {
   setUp(() async => app = await ShellApp.open());
   tearDown(() => app.close());
 
-  // **What stands above the view takes its room from it**: the banner of a
-  // finished run and the strip of what cannot run. At 150 % the smallest window
-  // has none to give. A theme moves nothing, so one language is enough for both.
+  // **What stands above the view takes its room from it**, which is the strip of
+  // what cannot run. At 150 % the smallest window has none to give. A run's notice
+  // lies over the view and takes none (#119). A theme moves nothing, so one
+  // language is enough for both.
   for (final (language, theme) in [
     ('en', ThemeMode.light),
     ('en', ThemeMode.dark),
     ('es', ThemeMode.light),
     ('pt', ThemeMode.dark),
   ]) {
-    testWidgets('no view overflows under the banner or the strip in '
+    testWidgets('no view overflows with a run made or under the strip in '
         '$language, ${theme.name}', (tester) async {
       final locale = Locale(language);
       final l10n = lookupAppLocalizations(locale);
@@ -51,18 +51,12 @@ void main() {
 
       for (final place in app.everyView) {
         await app.go(tester, at(place));
-        // It goes with the study, the results or the page it was raised on.
-        if (find.byType(RunBanner).evaluate().isEmpty) {
-          await app.simulate(tester);
-        }
-        expect(find.byType(RunBanner), findsOneWidget, reason: place);
-        expect(tester.takeException(), isNull, reason: 'banner, $place');
+        if (place == app.everyView.first) await app.simulate(tester);
+        expect(tester.takeException(), isNull, reason: 'run made, $place');
       }
 
-      await app.tap(tester, find.text(l10n.actionClose));
       await app.removeOrders(app.studies.last);
       await app.settle(tester);
-      expect(find.byType(RunBanner), findsNothing);
       for (final place in app.everyView) {
         await app.go(tester, at(place));
         expect(strip, findsOneWidget, reason: place);
@@ -90,8 +84,7 @@ void main() {
     final bare = tester.getRect(view);
     expect(page(tester).maxScrollExtent, 0);
 
-    // The most there can be: a run, and then no study that can make another.
-    await app.simulate(tester);
+    // The most there can be: no study that can run.
     for (final study in app.studies) {
       await app.removeOrders(study);
     }
@@ -115,7 +108,8 @@ void main() {
       window: WindowGeometry.minimumSizeAt(scale),
       scale: scale,
     );
-    await app.simulate(tester);
+    await app.removeOrders(app.studies.last);
+    await app.settle(tester);
     expect(page(tester).maxScrollExtent, greaterThan(0));
 
     final map = find.byType(InteractiveViewer);
@@ -135,19 +129,79 @@ void main() {
     expect(zoom(), lessThan(before));
     expect(page(tester).pixels, 0);
 
-    await wheel(tester.getCenter(find.byType(RunBanner)));
+    await wheel(tester.getCenter(find.byType(ReadinessStrip)));
     expect(page(tester).pixels, greaterThan(0));
   });
 
-  testWidgets('a banner moves the view and does not build it again', (
+  testWidgets('the strip moves the view and does not build it again', (
     tester,
   ) async {
     await app.pump(tester, location: flowOf(0));
     final view = tester.state(find.byType(FlowTab));
+    final top = tester.getRect(find.byType(FlowTab)).top;
 
-    await app.simulate(tester);
+    await app.removeOrders(app.studies.last);
+    await app.settle(tester);
+    expect(tester.getRect(find.byType(FlowTab)).top, greaterThan(top));
     // Whatever was half done in it is still there (§12.1).
     expect(tester.state(find.byType(FlowTab)), same(view));
     expect(page(tester).maxScrollExtent, 0);
+  });
+
+  group('a finished run', () {
+    testWidgets('says so over the view, for a while', (tester) async {
+      await app.pump(tester, location: flowOf(1));
+      final before = tester.getRect(find.byType(FlowTab));
+
+      await app.simulate(tester);
+      expect(find.text(l10n.simulationRunFinished), findsOneWidget);
+      expect(tester.getRect(find.byType(FlowTab)), before);
+
+      await tester.pump(const Duration(seconds: 5));
+      await app.settle(tester);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(app.location, flowOf(1));
+    });
+
+    testWidgets('opens on the study it was made from', (tester) async {
+      await app.pump(tester, location: flowOf(1));
+      await app.simulate(tester);
+
+      await app.tap(tester, find.byType(SnackBarAction));
+      expect(
+        app.location,
+        '${at('simulation/overview')}?study=${app.studies[1].id}',
+      );
+    });
+
+    testWidgets('has nowhere to send a reader of the results', (tester) async {
+      await app.pump(tester, location: at('simulation/overview'));
+      await app.simulate(tester);
+      expect(find.text(l10n.simulationRunFinished), findsOneWidget);
+      expect(find.byType(SnackBarAction), findsNothing);
+    });
+
+    testWidgets('that failed says so until it is closed', (tester) async {
+      await app.db.customStatement(
+        'CREATE TRIGGER no_run BEFORE INSERT ON simulation_runs '
+        "BEGIN SELECT RAISE(ABORT, 'no room'); END",
+      );
+      await app.pump(tester, location: flowOf(0));
+      await app.simulate(tester);
+      await tester.pump(const Duration(minutes: 1));
+      await app.settle(tester);
+      expect(find.text(l10n.simulationRunFailed), findsOneWidget);
+      // There is no run to go and look at.
+      expect(find.byType(SnackBarAction), findsNothing);
+
+      await app.tap(
+        tester,
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(find.byType(SnackBar), findsNothing);
+    });
   });
 }

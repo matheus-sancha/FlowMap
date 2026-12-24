@@ -1,7 +1,7 @@
 import '../data/stored_run.dart';
 import 'run_filter.dart';
 
-/// What each of the filter bar's pickers should offer, given what the others
+/// What each of the filter panel's pickers should offer, given what the others
 /// have already narrowed to (§7.6).
 ///
 /// Every map is `value → label`, sorted by label, ready to be a menu.
@@ -51,7 +51,7 @@ class RunFilterOptions {
 /// **A study's name is not a study's identity, and on the live plant it looks
 /// exactly like a cell's.** Study `Cell 2B` belongs to cell `Cell 2` and
 /// is scoped to line `Line 2B` — it takes the word from one and the suffix
-/// from the other and matches neither. In one filter bar the Studies menu
+/// from the other and matches neither. In one filter panel the Studies menu
 /// offers `Cell 2B` and the Cells menu offers `Cell 2`, and telling them
 /// apart requires knowing which menu you opened.
 ///
@@ -92,7 +92,7 @@ String qualifiedStudyLabel(String name, String? cell, String? line) {
 /// *all* filters leave every menu holding exactly what is already ticked.
 ///
 /// Computed in one pass over the orders rather than by calling [filterRun] once
-/// per picker: this runs on every keystroke of the filter bar, and [filterRun]
+/// per picker: this runs on every keystroke of the filter panel, and [filterRun]
 /// re-summarises the whole run.
 RunFilterOptions runFilterOptions(StoredRun? run, RunFilter filter) {
   if (run == null) return const RunFilterOptions();

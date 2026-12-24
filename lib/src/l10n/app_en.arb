@@ -27,7 +27,6 @@
   "actionRestore": "Restore",
   "actionSave": "Save",
   "actionCancel": "Cancel",
-  "actionClose": "Close",
   "actionDuplicate": "Duplicate",
   "actionRename": "Rename",
   "fieldName": "Name",
@@ -1141,6 +1140,100 @@
   "simPlanLine": "Line",
   "simRunCovers": "Studies in this run",
   "simRunCoversFiltered": "filtered out",
+  "simRunMade": "Run of {date}.",
+  "@simRunMade": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "simRunOrdersSpan": "Orders from {start} to {end}.",
+  "@simRunOrdersSpan": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "simFilter": "Filter",
+  "simFilterNothing": "All studies, all parts",
+  "simFilterReset": "Clear",
+  "simFilterNoOrders": "No order matches this filter.",
+  "simOnTimeOfAll": "of orders delivered on time",
+  "simOrdersLate": "{late, plural, =0{No order was late} =1{1 of {orders} orders was late} other{{late} of {orders} orders were late}}",
+  "@simOrdersLate": {
+    "placeholders": {
+      "late": {
+        "type": "int"
+      },
+      "orders": {
+        "type": "String"
+      }
+    }
+  },
+  "simSquares": "{orders} orders: {onTime} on time, {late} late",
+  "@simSquares": {
+    "placeholders": {
+      "orders": {
+        "type": "String"
+      },
+      "onTime": {
+        "type": "String"
+      },
+      "late": {
+        "type": "String"
+      }
+    }
+  },
+  "simSquaresOnTime": "{count, plural, =1{On time, 1 order} other{On time, {count} orders}}",
+  "@simSquaresOnTime": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "simSquaresLate": "{count, plural, =1{Late, 1 order} other{Late, {count} orders}}",
+  "@simSquaresLate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "simSquaresScale": "{count, plural, =1{One square is one order.} other{One square is {count} orders.}}",
+  "@simSquaresScale": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "simBottleneckIs": "The bottleneck is {name}, at {occupation}.",
+  "@simBottleneckIs": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "occupation": {
+        "type": "String"
+      }
+    }
+  },
+  "simOpenInGantt": "Open {name} in the Gantt",
+  "@simOpenInGantt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "simSeeOccupation": "See occupation by month",
+  "simulationRunFinished": "The run has finished.",
   "simulationStudiesNotReady": "{count, plural, =1{1 study is not ready to run} other{{count} studies are not ready to run}}",
   "@simulationStudiesNotReady": {
     "placeholders": {

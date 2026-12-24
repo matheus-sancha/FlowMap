@@ -83,7 +83,7 @@
 ///
 /// _Rejected: colouring the bar by production line instead._ Every stored run
 /// has exactly three studies, so it is trivially separable and matches the axis
-/// the filter bar narrows by — but it takes part colour off the Gantt entirely,
+/// the filter panel narrows by — but it takes part colour off the Gantt entirely,
 /// which is a bigger change than the complaint asked for.
 library;
 

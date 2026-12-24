@@ -1,16 +1,42 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/date_style_scope.dart';
 import '../../../common/unit_labels.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../application/run_metrics.dart';
 import '../application/simulation_providers.dart';
 import '../application/sim_result.dart';
-import 'run_figures.dart';
 
-/// When the run was made, what it ran under, and where it sat in time.
-class RunHeader extends StatelessWidget {
-  const RunHeader({super.key, required this.run});
+/// When the run was made, what it dispatched by, and where it sat in time.
+class RunLine extends StatelessWidget {
+  const RunLine({super.key, required this.run});
+
+  final StoredRun run;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final dates = DateStyleScope.of(context);
+    final queues = runQueueLabel(l10n, run.queues);
+
+    return Text(
+      [
+        l10n.simRunMade(dates.format(run.createdAt)),
+        if (queues != null) '$queues.',
+        l10n.simRunOrdersSpan(
+          dates.format(run.result.start),
+          dates.format(run.result.end),
+        ),
+      ].join(' '),
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    );
+  }
+}
+
+/// What qualifies every figure of [run], whichever view of it is read, or
+/// nothing where nothing does (DESIGN.md §12.1).
+class RunCaveats extends StatelessWidget {
+  const RunCaveats({super.key, required this.run});
 
   final StoredRun run;
 
@@ -19,9 +45,80 @@ class RunHeader extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final dateStyle = DateStyleScope.of(context);
+    final result = run.result;
 
-    final date = dateStyle.format(run.createdAt);
-    final queues = runQueueLabel(l10n, run.queues);
+    // Only where the change actually falls inside what this run covered. The
+    // column records the schedule's next change after the study's start (§7.7.3),
+    // and a change three years after the last order is not this run's caveat.
+    final taktChange = run.studies
+        .map((s) => s.nextTaktChange)
+        .nonNulls
+        .where((at) => at.isBefore(result.end))
+        .fold<DateTime?>(
+          null,
+          (earliest, at) =>
+              earliest == null || at.isBefore(earliest) ? at : earliest,
+        );
+
+    // A line rather than an icon, deliberately: the same caveat lived behind a
+    // hover on the map and cost an evening.
+    Widget line(String text) => Text(
+      text,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.tertiary,
+      ),
+    );
+
+    final caveats = [
+      if (taktChange != null)
+        line(l10n.simRunTaktChanges(dateStyle.format(taktChange))),
+      // **A study that stopped opening orders for want of a takt** (§7.9.2).
+      // §11.1's horizon warning cannot stand in for this: it compares the run's
+      // *end* against the horizon, and a run that stops releasing early may well
+      // end before it with the warning silent. Named rather than counted: a
+      // missing schedule row and a jammed plant produce the same unreleased
+      // orders and want opposite responses.
+      for (final study in run.studies)
+        if (study.cadenceEndedAt case final at?)
+          line(
+            l10n.simRunCadenceEnded(
+              study.name,
+              dateStyle.format(at),
+              result.orders
+                  .where(
+                    (o) => o.studyId == study.studyId && o.released == null,
+                  )
+                  .length,
+            ),
+          ),
+      if (!result.completed) IncompleteRunBanner(result: result),
+      if (result.ordersPastHorizon.isNotEmpty)
+        ScheduleTailBanner(result: result),
+    ];
+    if (caveats.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.xl, Space.md, Space.xl, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.sm,
+        children: caveats,
+      ),
+    );
+  }
+}
+
+/// What the run ran at, where that does not fit its one line: the takt, and
+/// which workcenter dispatched by what.
+class RunParameters extends StatelessWidget {
+  const RunParameters({super.key, required this.run});
+
+  final StoredRun run;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
 
     // **What it ran at, read off the orders rather than the study rows**
     // (§7.9). A study row carries the takt of its *first* release, which was
@@ -44,107 +141,29 @@ class RunHeader extends StatelessWidget {
         ? runTaktLabel(l10n, run.studies)
         : taktLabelForValues(l10n, sequences);
 
-    // Studies whose cadence ran out before their sequence did (§7.9.2). Named
-    // rather than counted: a missing schedule row and a jammed plant produce
-    // the same unreleased orders and want opposite responses.
-    final stalled = [
-      for (final study in run.studies)
-        if (study.cadenceEndedAt case final at?)
-          (
-            name: study.name,
-            at: at,
-            unopened: run.result.orders
-                .where((o) => o.studyId == study.studyId && o.released == null)
-                .length,
-          ),
+    final lines = [
+      if (takt != null) l10n.simRunTakt(takt),
+      // Which workcenter dispatched by what, and only when they disagree. A run
+      // line saying `mixed` without saying what the mixture was tells the reader
+      // the run is not one thing without telling them what it is; repeating one
+      // shared rule per workcenter would be the same word ten times (§7.3).
+      if (run.queues.isMixed)
+        [
+          for (final workcenter in run.queues.workcenters)
+            l10n.simRunQueueRow(
+              workcenter.name,
+              dispatchRuleLabel(l10n, workcenter.rule),
+            ),
+        ].join('  ·  '),
     ];
-    // Only where the change actually falls inside what this run covered. The
-    // column records the schedule's next change after the study's start (§7.7.3),
-    // and a change three years after the last order is not this run's caveat.
-    final taktChange = run.studies
-        .map((s) => s.nextTaktChange)
-        .nonNulls
-        .where((at) => at.isBefore(run.result.end))
-        .fold<DateTime?>(
-          null,
-          (earliest, at) =>
-              earliest == null || at.isBefore(earliest) ? at : earliest,
-        );
-
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '${queues == null ? date : l10n.simRunLabel(date, queues)}'
-          '  ·  '
-          '${l10n.simRunSpan(dateStyle.format(run.result.start), dateStyle.format(run.result.end))}',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
-          ),
-        ),
-        // **What this run ran at, and when that stops being true** (§7.7.2,
-        // §7.7.3). A run keeps one cadence throughout (§18.3), so the takt is
-        // the parameter the whole experiment turns on — and until v20 a stored
-        // run could not say it, which is why a Gantt drawn at one takt could not
-        // be told from a Gantt drawn at another.
-        //
-        // A line rather than an icon, deliberately: the same caveat lived behind
-        // a hover on the map and cost an evening.
-        if (takt != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              [
-                l10n.simRunTakt(takt),
-                if (taktChange != null)
-                  l10n.simRunTaktChanges(dateStyle.format(taktChange)),
-              ].join('  ·  '),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: taktChange == null
-                    ? theme.colorScheme.outline
-                    : theme.colorScheme.tertiary,
-              ),
-            ),
-          ),
-        // **A study that stopped opening orders for want of a takt** (§7.9.2).
-        // §11.1's horizon warning cannot stand in for this: it compares the
-        // run's *end* against the horizon, and a run that stops releasing early
-        // may well end before it with the warning silent. In the tertiary
-        // colour, like the takt caveat, because it qualifies every figure
-        // beneath it.
-        for (final study in stalled)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              l10n.simRunCadenceEnded(
-                study.name,
-                dateStyle.format(study.at),
-                study.unopened,
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.tertiary,
-              ),
-            ),
-          ),
-        // Which workcenter dispatched by what, and only when they disagree. A
-        // header saying `mixed` without saying what the mixture was tells the
-        // reader the run is not one thing without telling them what it is;
-        // repeating one shared rule per workcenter would be the same word ten
-        // times (§7.3).
-        if (run.queues.isMixed)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              [
-                for (final workcenter in run.queues.workcenters)
-                  l10n.simRunQueueRow(
-                    workcenter.name,
-                    dispatchRuleLabel(l10n, workcenter.rule),
-                  ),
-              ].join('  ·  '),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
-              ),
+        for (final line in lines)
+          Text(
+            line,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.outline,
             ),
           ),
       ],
@@ -214,39 +233,6 @@ class ScheduleTailBanner extends StatelessWidget {
           ),
         ),
         subtitle: Text(l10n.simScheduleTailHelp),
-      ),
-    );
-  }
-}
-
-/// The one figure a reader takes away.
-class RunHeadline extends StatelessWidget {
-  const RunHeadline({super.key, required this.metrics});
-
-  final RunMetrics metrics;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final bottleneck = metrics.bottleneck;
-    final perfect = metrics.onTime == metrics.orders && metrics.orders > 0;
-
-    return Card(
-      color: perfect ? null : theme.colorScheme.errorContainer,
-      child: ListTile(
-        leading: Icon(
-          perfect ? Icons.check_circle_outline : Icons.warning_amber,
-          color: perfect ? null : theme.colorScheme.error,
-        ),
-        title: Text(
-          '${l10n.simOnTimeDelivery}: ${runPercent(metrics.onTimeDelivery)}',
-          style: theme.textTheme.titleMedium,
-        ),
-        subtitle: Text(
-          '${l10n.simOnTimeOfOrders('${metrics.onTime}', '${metrics.orders}')}'
-          '${bottleneck == null ? '' : '  ·  ${l10n.summaryBottleneck(bottleneck.name, runPercent(bottleneck.utilization))}'}',
-        ),
       ),
     );
   }

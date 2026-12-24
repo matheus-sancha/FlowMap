@@ -16,7 +16,6 @@ import 'package:flowmap/src/features/documents/application/documents_providers.d
 import 'package:flowmap/src/features/documents/application/templates_providers.dart';
 import 'package:flowmap/src/features/documents/data/document_store.dart';
 import 'package:flowmap/src/features/documents/data/flowmap_document.dart';
-import 'package:flowmap/src/features/projects/presentation/project_workspace_screen.dart';
 import 'package:flowmap/src/features/projects/presentation/workspace_tabs.dart';
 import 'package:flowmap/src/features/simulation/application/engine.dart';
 import 'package:flowmap/src/features/simulation/application/simulation_providers.dart';
@@ -124,13 +123,13 @@ class ShellApp {
     )..where((o) => o.studyId.equals(study.id))).go();
   }
 
-  /// Presses *Simulate* and waits for what it says.
-  Future<void> simulate(WidgetTester tester) async {
-    await tester.tap(find.byIcon(Icons.play_arrow));
+  /// Presses *Simulate*, the header's or [press], and waits for what it says.
+  Future<void> simulate(WidgetTester tester, {Finder? press}) async {
+    await tester.tap(press ?? find.byIcon(Icons.play_arrow));
     // The engine is on an isolate of its own, which takes real time.
     for (
       var i = 0;
-      i < 2000 && find.byType(RunBanner).evaluate().isEmpty;
+      i < 2000 && find.byType(SnackBar).evaluate().isEmpty;
       i++
     ) {
       await tester.runAsync(
