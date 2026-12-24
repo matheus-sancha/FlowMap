@@ -2070,9 +2070,9 @@ precisely so that a part number would mean one part; merging here would undo tha
 ### 8.1.3 The answer first
 
 **The Overview opens on the share of orders delivered on time, once, and at 1440x900 everything a
-reader comes for is above the fold** (#119). The figure used to be on the page three times, in the
-banner of the finished run, in a card above every tab and in the list of metrics, and the list itself
-was below the first screen. Now, top to bottom: the figure and how many orders were late, a square for
+reader comes for is above the fold** (#119). The figure used to be on the page twice, in the banner of
+the finished run and in a card above every tab, in the size of a section title and under a row of
+filters, and it said nothing about how many orders that was. Now, top to bottom: the figure and how many orders were late, a square for
 every order, the bottleneck in a sentence, and six key figures in a row. The tables follow as they were.
 No figure changed: all of them are read off the same `RunMetrics`.
 
@@ -3426,8 +3426,8 @@ sending someone a link to, and because the window should reopen where it was lef
 
 **All the filters are behind one *Filter* button** (#119): studies, cells, lines, workcenter types,
 workcenters, projects, part numbers, order numbers and the period. They were a bar of nine controls
-above every tab, two rows of it in a common window and mostly set to *all*. What they do has not
-changed, only where they are.
+above every tab, mostly set to *all*, and at 1440 px wide the last two were past its right edge. What
+they do has not changed, only where they are.
 
 - **The words beside the button say what is filtered**, so a narrowed view never looks like the whole
   run: the name where one thing is chosen, the count where several are, *All studies, all parts* where
