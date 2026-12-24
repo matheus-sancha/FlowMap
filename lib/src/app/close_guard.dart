@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../features/diagnostics/application/diagnostics.dart';
 import '../features/documents/application/documents_providers.dart';
+import 'window_geometry.dart';
 
 /// Closes the open document before the window goes (drive, 2026-09-13).
 ///
@@ -25,6 +26,11 @@ import '../features/documents/application/documents_providers.dart';
 /// with it, and a close button that never closes is worse than the lock it was
 /// protecting. After [flushFor] the window goes regardless; the work is still
 /// in the working database, and the lock goes stale on its own.
+///
+/// **The window's own file is waited for as well**, for up to two seconds: its
+/// place, its scale and the studies pane are written as they change, by callers
+/// that do not wait, and an exit in the middle of a write leaves the file cut
+/// short and all three forgotten.
 class CloseGuard extends ConsumerStatefulWidget {
   const CloseGuard({super.key, required this.child});
 
@@ -72,6 +78,11 @@ class _CloseGuardState extends ConsumerState<CloseGuard> with WindowListener {
           .timeout(CloseGuard.flushFor);
     } catch (error, stack) {
       Diag.error('app.close', error, stack);
+    }
+    try {
+      await WindowGeometry.written.timeout(const Duration(seconds: 2));
+    } catch (error, stack) {
+      Diag.error('window.close', error, stack);
     }
     Diag.event('app.closed');
     // The log appends through a chained future; destroying first would end the

@@ -3,7 +3,9 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flowmap/src/app/app_scale.dart';
+import 'package:flowmap/src/app/studies_pane.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:screen_retriever/screen_retriever.dart';
@@ -97,6 +99,79 @@ void main() {
     // And writing over it recovers, rather than failing forever.
     await WindowChrome.setStudiesPaneCollapsed(true);
     expect(await WindowChrome.studiesPaneCollapsed(), isTrue);
+  });
+
+  /// None of the callers waits for its change, so two can be asked for at once
+  /// (#78). Each reads the whole file and writes it back.
+  group('changes asked for at the same time', () {
+    test('all reach the file', () async {
+      WindowChrome.launchDisplayId = 'panel';
+      final asked = [
+        geometry.save(),
+        WindowChrome.setScale(0.9),
+        WindowChrome.setStudiesPaneCollapsed(true),
+      ];
+      await WindowGeometry.written;
+
+      final json = onDisk();
+      expect(json['width'], geometry.bounds.width);
+      expect(json['scales'], {'panel': 0.9});
+      expect(json['studiesPaneCollapsed'], isTrue);
+      await Future.wait(asked);
+    });
+
+    test('and so does one asked for while the last is still waiting', () async {
+      WindowChrome.launchDisplayId = 'panel';
+      final first = WindowChrome.setScale(0.9);
+      final waiting = geometry.save();
+      await first;
+      await WindowChrome.setStudiesPaneCollapsed(true);
+      await waiting;
+
+      final json = onDisk();
+      expect(json['studiesPaneCollapsed'], isTrue);
+      expect(json['scales'], {'panel': 0.9});
+      expect(json['width'], geometry.bounds.width);
+    });
+
+    test('are read back by whoever asks after them', () async {
+      final asked = WindowChrome.setStudiesPaneCollapsed(true);
+      expect(await WindowChrome.studiesPaneCollapsed(), isTrue);
+      await asked;
+    });
+
+    test('are not held up by one that fails', () async {
+      final failing = WindowGeometry.saveMeasured(
+        () async => throw StateError('no window'),
+      );
+      await WindowChrome.setStudiesPaneCollapsed(true);
+
+      expect(onDisk()['studiesPaneCollapsed'], isTrue);
+      await failing;
+    });
+
+    test('a pane toggled before the file was read stays put', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(studiesPaneCollapsedProvider), isFalse);
+      container.read(studiesPaneCollapsedProvider.notifier).toggle();
+      await WindowGeometry.written;
+      await pumpEventQueue();
+
+      expect(container.read(studiesPaneCollapsedProvider), isTrue);
+      expect(onDisk()['studiesPaneCollapsed'], isTrue);
+    });
+
+    test('a pane left alone takes the file\'s answer', () async {
+      file().writeAsStringSync('{"studiesPaneCollapsed": true}');
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(studiesPaneCollapsedProvider), isFalse);
+      await WindowGeometry.written;
+      await pumpEventQueue();
+
+      expect(container.read(studiesPaneCollapsedProvider), isTrue);
+    });
   });
 
   /// The scale moved in beside the pane (#48), and the file now has a third

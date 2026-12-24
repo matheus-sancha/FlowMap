@@ -49,7 +49,7 @@ class AppScaleSetting extends _$AppScaleSetting {
     final next = AppScale.clamp(scale);
     if (next == state) return;
     state = next;
-    WindowChrome.setScale(next);
+    unawaited(WindowChrome.setScale(next));
     // The floor moves with the scale (#50), so the window's minimum has to be
     // re-applied here rather than only at launch. Not awaited and failures
     // swallowed, as in `CloseGuard`: under `flutter test` there is no window

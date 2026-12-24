@@ -2,12 +2,18 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flowmap/src/app/close_guard.dart';
+import 'package:flowmap/src/app/window_geometry.dart';
+import 'package:flowmap/src/app/window_geometry_observer.dart';
 import 'package:flowmap/src/features/documents/application/document_session.dart';
 import 'package:flowmap/src/features/documents/application/documents_providers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:window_manager/window_manager.dart';
 
 /// The window waits for the document, and only for so long.
 ///
@@ -18,15 +24,16 @@ void main() {
   /// returns what the window has been asked to do, as it goes on.
   Future<List<String>> pressClose(
     WidgetTester tester,
-    _ClosingDocument document,
-  ) async {
+    _ClosingDocument document, {
+    Object? Function(String method)? answer,
+  }) async {
     const channel = MethodChannel('window_manager');
     final asked = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
       call,
     ) async {
       asked.add(call.method);
-      return null;
+      return answer?.call(call.method);
     });
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -74,6 +81,76 @@ void main() {
 
     expect(asked, contains('destroy'));
   });
+
+  /// Closing right after moving the window, or picking a scale (#78): the write
+  /// was started by a listener nobody waits for.
+  testWidgets('the window goes once its own place is on disk', (tester) async {
+    final temp = Directory.systemTemp.createTempSync('flowmap-close');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    PathProviderPlatform.instance = _FakePathProvider(temp.path);
+    final observer = WindowGeometryObserver();
+    windowManager.addListener(observer);
+    addTearDown(() => windowManager.removeListener(observer));
+
+    String? onDiskWhenItWent;
+    await tester.runAsync(() async {
+      await pressClose(
+        tester,
+        _ClosingDocument()..closed.complete(),
+        answer: (method) {
+          switch (method) {
+            case 'isMinimized' || 'isMaximized':
+              return false;
+            case 'getBounds':
+              return {'x': 120.0, 'y': 80.0, 'width': 1300.0, 'height': 800.0};
+            case 'destroy':
+              final file = File(p.join(temp.path, WindowGeometry.fileName));
+              onDiskWhenItWent = file.existsSync()
+                  ? file.readAsStringSync()
+                  : 'no file';
+          }
+          return null;
+        },
+      );
+      while (onDiskWhenItWent == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
+
+    expect(onDiskWhenItWent, contains('"width":1300.0'));
+  });
+
+  testWidgets('a write that never ends does not keep the window', (
+    tester,
+  ) async {
+    final never = Completer<WindowGeometry?>();
+    unawaited(WindowGeometry.saveMeasured(() => never.future));
+    final asked = await pressClose(
+      tester,
+      _ClosingDocument()..closed.complete(),
+    );
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(asked, isNot(contains('destroy')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(asked, contains('destroy'));
+
+    never.complete(null);
+    await tester.pump();
+  });
+}
+
+class _FakePathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  _FakePathProvider(this.path);
+
+  final String path;
+
+  @override
+  Future<String?> getApplicationSupportPath() async => path;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
 }
 
 /// An open document whose close ends when the test says so.

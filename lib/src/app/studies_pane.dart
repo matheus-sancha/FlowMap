@@ -19,6 +19,8 @@
 /// on a file would be a 280 px animation gated on I/O.
 library;
 
+import 'dart:async';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'window_geometry.dart';
@@ -36,14 +38,20 @@ class StudiesPaneCollapsed extends _$StudiesPaneCollapsed {
   /// a workspace that flashes without its study list.
   @override
   bool build() {
-    WindowChrome.studiesPaneCollapsed().then((collapsed) {
-      if (collapsed != state) state = collapsed;
-    });
+    unawaited(
+      WindowChrome.studiesPaneCollapsed().then((collapsed) {
+        // A pane toggled before the answer came stays where it was put.
+        if (!_toggled && collapsed != state) state = collapsed;
+      }),
+    );
     return false;
   }
 
+  bool _toggled = false;
+
   void toggle() {
+    _toggled = true;
     state = !state;
-    WindowChrome.setStudiesPaneCollapsed(state);
+    unawaited(WindowChrome.setStudiesPaneCollapsed(state));
   }
 }
