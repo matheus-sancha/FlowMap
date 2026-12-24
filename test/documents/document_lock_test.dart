@@ -493,6 +493,17 @@ void main() {
       expect(lock.file.existsSync(), isFalse);
     });
 
+    test('is over even when the drive has gone, and leaves the lock to go stale',
+        () async {
+      final held = pc.hold('delete');
+      final released = pc.run(lock.release);
+      await held.reached;
+      held.go.completeError(const FileSystemException('the drive has gone'));
+      await expectLater(released, completes);
+      expect(pc.beats.single.isActive, isFalse);
+      expect(DocumentLock.holderOf(doc), isNotNull);
+    });
+
     test('happens once, so it cannot take what somebody took since', () async {
       final held = pc.hold('delete');
       final first = pc.run(lock.release);
