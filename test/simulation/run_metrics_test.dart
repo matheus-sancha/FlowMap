@@ -197,6 +197,42 @@ void main() {
   });
 
   group('lead time', () {
+    test('an order cut off half way has no standard to be held to', () {
+      final setup = scenario(
+        nodes: [step(0, 'W')],
+        parts: {
+          'p1': SimPart(
+            id: 'p1',
+            partNumber: 'PN1',
+            processTimes: const {'W': Duration(hours: 1)},
+          ),
+        },
+        orders: [
+          for (var i = 0; i < 2; i++)
+            SimOrder(
+              id: 'o$i',
+              sequence: i,
+              partId: 'p1',
+              needDate: aug1.add(const Duration(days: 2)),
+            ),
+        ],
+        workcenters: {'W': workcenter('W')},
+      );
+
+      final result = runSimulation(
+        studies: setup.studies,
+        workcenters: setup.workcenters,
+        start: aug1,
+        // The second is released at ten and would be out at eleven.
+        guard: aug1.add(const Duration(hours: 10, minutes: 30)),
+      );
+
+      final late = result.orders.singleWhere((o) => o.orderId == 'o1');
+      expect(late.released, isNotNull);
+      expect(late.leadTime, isNull);
+      expect(result.theoreticalByOrder, {'o0': const Duration(hours: 1)});
+    });
+
     test('efficiency is 1.0 when nothing queues', () {
       final setup = scenario(
         nodes: [step(0, 'W'), step(1, 'X')],

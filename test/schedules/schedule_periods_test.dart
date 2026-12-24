@@ -63,6 +63,11 @@ void main() {
         [1, 1, 0],
         reason: 'an overloaded plant must stay simulatable past its schedule',
       );
+      expect(
+        schedule.lookup(DateTime(2027)).match,
+        PeriodMatch.carriedForward,
+        reason: 'from the first instant past it',
+      );
     });
 
     test('before the first period is missing, not carried backward', () {
