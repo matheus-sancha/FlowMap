@@ -110,6 +110,19 @@ void main() {
       expect(result!.workingTime, const Duration(hours: 10));
     });
 
+    test('and moves the start back by as much', () {
+      // Ten hours is the whole of Wednesday, due when it closes.
+      final start = coldStartDate(
+        nodes: [step(0, 'TRN-06')],
+        workcenters: {'TRN-06': workcenter('TRN-06')},
+        part: part({'TRN-06': const Duration(hours: 1)}),
+        batchSize: 10,
+        needDate: DateTime(2026, 8, 5, 16),
+      );
+
+      expect(start, wednesday);
+    });
+
     test('availability and rework inflate the occupancy exactly once', () {
       final result = theoreticalLeadTime(
         nodes: [step(0, 'CLAD04')],
@@ -511,9 +524,9 @@ void main() {
           queue: const SimQueue(targetId: 'B'),
           setupValue: 2,
           setupUnit: TaktUnit.hours,
-          balancedProcessTimes: {
-            five: const {'p1': Duration.zero},
-            four: const {'p1': Duration(hours: 3)},
+          balancedWork: {
+            five: const {(partId: 'p1', batchSize: 1): Duration.zero},
+            four: const {(partId: 'p1', batchSize: 1): Duration(hours: 3)},
           },
         ),
       ];

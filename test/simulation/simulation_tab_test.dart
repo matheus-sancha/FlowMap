@@ -1,4 +1,6 @@
+import 'package:flowmap/src/app/tokens.dart';
 import 'package:flowmap/src/common/part_palette.dart';
+import 'package:flowmap/src/common/result_table.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/features/simulation/application/run_metrics.dart';
 import 'package:flowmap/src/features/simulation/application/sim_assembly.dart';
@@ -338,6 +340,100 @@ void main() {
     );
   });
 
+  group('a study that runs with a warning (§11)', () {
+    const sentence =
+        'The chosen pacemaker is no longer in this flow, so the study is paced '
+        'automatically.';
+
+    Future<void> strip(
+      WidgetTester tester, {
+      required bool ready,
+      required List<StudyReadiness> readiness,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ReadinessStrip(input: input(ready: ready, readiness: readiness)),
+        ),
+      ),
+    );
+
+    const warned = StudyReadiness(
+      studyId: 'study-1',
+      name: 'Current state',
+      problems: [],
+      warnings: [SimAssemblyWarning.paceSetterLost],
+    );
+
+    testWidgets('says what it is, and is not called unready', (tester) async {
+      await strip(tester, ready: true, readiness: const [warned]);
+
+      expect(warned.isReady, isTrue);
+      expect(find.text('Current state: $sentence'), findsOne);
+      expect(find.textContaining('not ready'), findsNothing);
+      final context = tester.element(find.byType(ReadinessStrip));
+      expect(
+        tester
+            .widget<Material>(
+              find.descendant(
+                of: find.byType(ReadinessStrip),
+                matching: find.byType(Material),
+              ),
+            )
+            .color,
+        FlowStatus.of(context).warning.fill,
+        reason: 'red is for what stops the run',
+      );
+    });
+
+    testWidgets('is told beside one that cannot run', (tester) async {
+      // The blocked study also lost its pacemaker, and gets one line: why it
+      // cannot run.
+      await strip(
+        tester,
+        ready: false,
+        readiness: const [
+          warned,
+          StudyReadiness(
+            studyId: 'study-2',
+            name: 'Future state',
+            problems: [SimAssemblyProblem.unboundStep],
+            warnings: [SimAssemblyWarning.paceSetterLost],
+          ),
+        ],
+      );
+
+      expect(find.text('1 study is not ready to run'), findsOne);
+      expect(
+        find.text(
+          'Future state: A step targets no workcenter, or its pool is empty.',
+        ),
+        findsOne,
+      );
+      expect(find.text('Current state: $sentence'), findsOne);
+      expect(find.textContaining(sentence), findsOne);
+    });
+
+    testWidgets('and a study with neither says nothing', (tester) async {
+      await strip(
+        tester,
+        ready: true,
+        readiness: const [
+          StudyReadiness(studyId: 'study-1', name: 'Fine one', problems: []),
+        ],
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ReadinessStrip),
+          matching: find.byType(Text),
+        ),
+        findsNothing,
+      );
+      expect(tester.getSize(find.byType(ReadinessStrip)).height, 0);
+    });
+  });
+
   testWidgets('a ready study is not listed as a problem', (tester) async {
     // The other half, and the one that would fail silently: a panel that lists
     // every study rather than every unready one turns "one line is broken" into
@@ -568,6 +664,179 @@ void main() {
     // the same study.
     expect(find.text('Célula 11B'), findsExactly(2));
     expect(find.text('Célula 12A'), findsExactly(2));
+  });
+
+  group('the parts table sorts by a column, not by a position (#98)', () {
+    /// Two studies, and in Cell 2B four parts that **no two columns put in the
+    /// same order, either way up, and none in the default one**. A sort that
+    /// moved to another column, or fell back to the default, shows.
+    StoredRun rankedRun() {
+      const parts = [
+        // Days in the flow and days early, a pair per delivered order. A null is
+        // an order the run never delivered.
+        (study: 'study-1', number: 'PN-1001-1', orders: [(10, 1), (10, 1)]),
+        (study: 'study-2', number: 'PN-1008-1', orders: [(6, 4)]),
+        (
+          study: 'study-1',
+          number: 'PN-1015',
+          orders: [(4, 5), null, null, null, null],
+        ),
+        (
+          study: 'study-1',
+          number: 'PN-1029',
+          orders: [(7, -1), (7, -1), (7, -1)],
+        ),
+        (
+          study: 'study-1',
+          number: 'PN-1064',
+          orders: [(12, 3), (12, 3), (12, 3), (12, -1)],
+        ),
+      ];
+      final released = DateTime(2026, 8, 3);
+      final result = SimRunResult(
+        start: released,
+        end: DateTime(2026, 8, 28),
+        guard: DateTime(2027),
+        steps: const [],
+        orders: [
+          for (final part in parts)
+            for (final (i, order) in part.orders.indexed)
+              SimOrderOutcome(
+                studyId: part.study,
+                orderId: '${part.number}-$i',
+                sequence: i,
+                partId: part.number,
+                needDate: order == null
+                    ? DateTime(2026, 8, 20)
+                    : released.add(Duration(days: order.$1 + order.$2)),
+                released: released,
+                delivered: order == null
+                    ? null
+                    : released.add(Duration(days: order.$1)),
+              ),
+        ],
+        emptySlots: const [],
+        busyByWorkcenter: const {},
+        openByWorkcenter: const {},
+      );
+      return StoredRun(
+        id: 'run-1',
+        projectId: project.id,
+        createdAt: now,
+        queues: const RunQueues([]),
+        studies: [study('study-1', 'Cell 2B'), study('study-2', 'Cell 2C')],
+        result: result,
+        plan: const [],
+        metrics: summariseRun(
+          result: result,
+          partNumbers: {for (final part in parts) part.number: part.number},
+          workcenterNames: const {},
+          theoreticalByOrder: const {},
+        ),
+      );
+    }
+
+    final table = find.byWidgetPredicate(
+      (w) => w is SortableResultTable<(int, PartMetrics)>,
+    );
+    Finder inTable(Finder finder) =>
+        find.descendant(of: table, matching: finder);
+
+    Future<void> mount(WidgetTester tester) async {
+      // Tall enough that the parts table, last on the page, is on screen.
+      tester.view.physicalSize = const Size(1400, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, assembled: input(readiness: const []), run: rankedRun());
+      expect(inTable(find.text('Study')), findsOne);
+    }
+
+    Future<void> press(WidgetTester tester, String heading) async {
+      await tester.tap(inTable(find.text(heading)));
+      await tester.pumpAndSettle();
+    }
+
+    /// Checks Cell 2B in the Studies picker, or unchecks it.
+    Future<void> toggleStudy(WidgetTester tester) async {
+      final study = find.widgetWithText(CheckboxMenuButton, 'Cell 2B');
+      if (study.evaluate().isEmpty) await openPicker(tester, 'Studies · ');
+      await tester.tap(study);
+      await tester.pumpAndSettle();
+    }
+
+    /// The part numbers, top to bottom.
+    List<String> order(WidgetTester tester) => [
+      for (final text in tester.widgetList<Text>(
+        inTable(find.textContaining('PN-')),
+      ))
+        text.data!,
+    ];
+
+    /// The heading the arrow is on and which way it points, or null where no
+    /// column claims the sort.
+    (String, IconData)? sortedBy(WidgetTester tester) {
+      final arrow = inTable(find.byType(Icon));
+      if (arrow.evaluate().isEmpty) return null;
+      final heading = find.ancestor(of: arrow, matching: find.byType(InkWell));
+      final label = find.descendant(
+        of: heading.first,
+        matching: find.byType(Text),
+      );
+      return (
+        tester.widget<Text>(label).data!,
+        tester.widget<Icon>(arrow).icon!,
+      );
+    }
+
+    // Every column after Study, greatest first: the direction has to stay with
+    // the column too, and ascending is what a table falls back to.
+    for (final (heading, sorted) in const [
+      ('Orders', ['PN-1015', 'PN-1064', 'PN-1029', 'PN-1001-1']),
+      ('Delivered', ['PN-1064', 'PN-1029', 'PN-1001-1', 'PN-1015']),
+      ('On time', ['PN-1064', 'PN-1001-1', 'PN-1015', 'PN-1029']),
+      ('Average lead time', ['PN-1064', 'PN-1001-1', 'PN-1029', 'PN-1015']),
+      ('Average float', ['PN-1015', 'PN-1064', 'PN-1001-1', 'PN-1029']),
+    ]) {
+      testWidgets('sorted by $heading, it stays there when Study goes', (
+        tester,
+      ) async {
+        await mount(tester);
+        await press(tester, heading);
+        await press(tester, heading);
+        expect(sortedBy(tester), (heading, Icons.arrow_downward));
+
+        await toggleStudy(tester);
+        expect(inTable(find.text('Study')), findsNothing);
+        expect(sortedBy(tester), (heading, Icons.arrow_downward));
+        expect(order(tester), sorted);
+      });
+    }
+
+    testWidgets('sorted by Study, it is in its default order while Study is '
+        'gone', (tester) async {
+      const byStudy = [
+        'PN-1008-1',
+        'PN-1001-1',
+        'PN-1015',
+        'PN-1029',
+        'PN-1064',
+      ];
+      await mount(tester);
+      await press(tester, 'Study');
+      await press(tester, 'Study');
+      expect(sortedBy(tester), ('Study', Icons.arrow_downward));
+      expect(order(tester), byStudy);
+
+      await toggleStudy(tester);
+      expect(inTable(find.text('Study')), findsNothing);
+      expect(sortedBy(tester), isNull);
+      expect(order(tester), ['PN-1001-1', 'PN-1015', 'PN-1029', 'PN-1064']);
+
+      // The column is back, and so is the sort the reader asked for.
+      await toggleStudy(tester);
+      expect(sortedBy(tester), ('Study', Icons.arrow_downward));
+      expect(order(tester), byStudy);
+    });
   });
 
   testWidgets('the production plan lists every order the run placed', (

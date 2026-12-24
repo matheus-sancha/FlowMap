@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart'
-    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
+import 'package:drift/drift.dart' show ApplyInterceptor, Value;
 import 'package:drift/native.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/features/documents/application/document_session.dart';
@@ -11,6 +10,8 @@ import 'package:flowmap/src/features/documents/data/document_store.dart';
 import 'package:flowmap/src/features/documents/data/flowmap_document.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+import 'held_writes.dart';
 
 /// There is no Save button, so every claim here is about the file keeping up
 /// with the database on its own — and about the two ways that could go wrong:
@@ -24,11 +25,11 @@ void main() {
   // hand, so how fast the machine is decides nothing here.
   const debounce = DocumentSession.defaultDebounce;
   late _HandClock clock;
-  late _Writes writes;
+  late HeldWrites writes;
 
   setUp(() async {
     clock = _HandClock();
-    writes = _Writes();
+    writes = HeldWrites();
     db = AppDatabase(NativeDatabase.memory().interceptWith(writes));
     dir = Directory.systemTemp.createTempSync('flowmap_session');
     path = p.join(dir.path, 'Celula-11.flowmap');
@@ -616,44 +617,335 @@ void main() {
     // the tables may hold another document by the time it ran.
     expect(writes.begun, 2);
   });
-}
 
-/// Counts the writes a session begins, and holds one half way when asked, as a
-/// slow disk does.
-///
-/// Every write starts by reading the whole document, the project's row
-/// included, so that read stands for the write. It is held once it has its
-/// answer: an edit made meanwhile is not in what that write goes on to save.
-class _Writes extends QueryInterceptor {
-  int begun = 0;
-  Completer<void>? _reached;
-  Completer<void>? _release;
+  // --- leaving while the last write is slow (#99) -------------------------
 
-  /// Holds the next write until `release` completes; `reached` says it is held.
-  ({Future<void> reached, Completer<void> release}) holdNext() {
-    final reached = _reached = Completer<void>();
-    final release = _release = Completer<void>();
-    return (reached: reached.future, release: release);
-  }
-
-  @override
-  Future<List<Map<String, Object?>>> runSelect(
-    QueryExecutor executor,
-    String statement,
-    List<Object?> args,
+  /// Edits, detaches as opening another document does, and returns with the
+  /// last write held half way: it has read `First` and not touched the file.
+  Future<({Future<bool> detached, Completer<void> release})> beginSlowDetach(
+    DocumentSession session,
   ) async {
-    final rows = await super.runSelect(executor, statement, args);
-    if (!statement.startsWith('SELECT * FROM "projects"')) return rows;
-    begun++;
-    final reached = _reached;
-    final release = _release;
-    _reached = _release = null;
-    if (reached != null) {
-      reached.complete();
-      await release!.future;
-    }
-    return rows;
+    final (:reached, :release) = writes.holdNext();
+    await rename('First');
+    await heard();
+    final detached = session.detach();
+    await reached;
+    return (detached: detached, release: release);
   }
+
+  /// Opens the document with its lock file watched: `releases` gets what the
+  /// document held each time the lock was let go.
+  Future<(DocumentSession, List<String> releases)> openWatched() async {
+    final releases = <String>[];
+    final session = await watchingLocks(
+      open,
+      onRelease: () => releases.add(nameOnDisk()),
+    );
+    return (session, releases);
+  }
+
+  /// [DocumentSession.resume], keeping the time of [clock] as [open] does.
+  Future<void> resume(DocumentSession session, {bool reload = false}) =>
+      clock.run(() => session.resume(reload: reload));
+
+  test('closing during a detach waits for its write, then lets go once',
+      () async {
+    final (session, releases) = await openWatched();
+
+    final (:detached, :release) = await beginSlowDetach(session);
+    var closes = 0;
+    final closed = Future.wait([
+      // Twice, as a click on Close and then on the window's own button does.
+      session.close().then((_) => closes++),
+      session.close().then((_) => closes++),
+    ]);
+    await pumpEventQueue();
+    expect(closes, 0, reason: 'closed in the middle of the write');
+    expect(DocumentLock.holderOf(path), isNotNull, reason: 'let go too soon');
+    expect(nameOnDisk(), 'Plan Q1');
+
+    release.complete();
+    await closed;
+
+    expect(await detached, isTrue);
+    expect(nameOnDisk(), 'First');
+    expect(DocumentLock.holderOf(path), isNull);
+    expect(releases, ['First'], reason: 'once, and after the write');
+    expect(writes.begun, 1);
+  });
+
+  test('closing again leaves a lock somebody else has taken since', () async {
+    final session = await open();
+    await session.close();
+    final other = await DocumentLock.acquire(
+      path,
+      user: 'ana',
+      machine: 'ENG-09',
+    );
+    addTearDown(other!.release);
+
+    await session.close();
+
+    expect(DocumentLock.holderOf(path)?.user, 'ana');
+  });
+
+  test('an edit made during the last write is in the file', () async {
+    final session = await open();
+    closeAtEnd(session);
+    final seen = statesOf(session);
+
+    final (:detached, :release) = await beginSlowDetach(session);
+    await rename('Second');
+    // And one more, while the write for that one is slow as well.
+    final again = writes.holdNext();
+    release.complete();
+    await again.reached;
+    await rename('Third');
+    again.release.complete();
+
+    expect(await detached, isTrue);
+    expect(nameOnDisk(), 'Third');
+    expect(writes.begun, 3);
+    // Not `saved` in between, when the file was behind.
+    expect(seen, [SaveState.saving, SaveState.saved]);
+    await expectQuiet(session);
+  });
+
+  test('an edit made while closing writes its last is in the file', () async {
+    final session = await open();
+
+    final (:reached, :release) = writes.holdNext();
+    final closed = session.close();
+    await reached;
+    await rename('Typed while closing');
+    release.complete();
+    await closed;
+
+    expect(nameOnDisk(), 'Typed while closing');
+    expect(DocumentLock.holderOf(path), isNull);
+    await expectQuiet(session);
+  });
+
+  /// Detaches [session], calling [act] once its write has read everything and
+  /// is about to touch the disk.
+  Future<bool> detachAndDuringWrite(
+    DocumentSession session,
+    void Function() act,
+  ) {
+    var acted = false;
+    return IOOverrides.runZoned(
+      session.detach,
+      createFile: (path) {
+        if (path.endsWith('.saving') && !acted) {
+          acted = true;
+          act();
+        }
+        return Zone.root.run(() => File(path));
+      },
+    );
+  }
+
+  for (final (where, inBackground) in [
+    ('in this isolate', false),
+    ('in the background, as the app has it', true),
+  ]) {
+    test('an edit begun during the last write and committed after it is in the '
+        'file, with the database $where', () async {
+      if (inBackground) {
+        await db.close();
+        db = AppDatabase(
+          NativeDatabase.createInBackground(File(p.join(dir.path, 'w.sqlite'))),
+        );
+      }
+      final session = await open();
+      closeAtEnd(session);
+      await rename('First');
+      final commit = Completer<void>();
+      late final Future<void> edit;
+
+      final detached = detachAndDuringWrite(session, () {
+        edit = db.transaction(() async {
+          await rename('Second');
+          await commit.future;
+        });
+      });
+      while (nameOnDisk() != 'First') {
+        await pumpEventQueue();
+      }
+      // Long enough for a detach that does not wait for the edit to be over.
+      await pumpEventQueue();
+      commit.complete();
+      await edit;
+
+      expect(await detached, isTrue);
+      expect(nameOnDisk(), 'Second');
+    });
+  }
+
+  test('a database that stops answering after the last write still closes',
+      () async {
+    final session = await open();
+    await rename('First');
+
+    final detached = detachAndDuringWrite(
+      session,
+      () => writes.failing = true,
+    );
+    final closed = session.close();
+
+    expect(await detached, isTrue, reason: 'the work is in the file');
+    await closed;
+    expect(nameOnDisk(), 'First');
+    expect(DocumentLock.holderOf(path), isNull);
+  });
+
+  test('a last write that fails still closes, and saves nothing after',
+      () async {
+    final session = await open();
+    addTearDown(() => dir.createSync(recursive: true));
+
+    final (:detached, :release) = await beginSlowDetach(session);
+    // What opening another document does when this one could not be saved.
+    final opening = detached.then((ok) async {
+      if (!ok) await resume(session);
+    });
+    final closed = session.close();
+    dir.deleteSync(recursive: true);
+    release.complete();
+    await closed;
+    await opening;
+
+    expect(await detached, isFalse);
+    expect(session.state, SaveState.failed);
+    final row = await db.customSelect('SELECT name FROM projects').getSingle();
+    expect(row.data['name'], 'First', reason: 'the database has the work');
+    // The lock is gone, so the session must not come back to life and save.
+    dir.createSync(recursive: true);
+    await rename('Later');
+    await expectQuiet(session);
+    await session.save();
+    expect(File(path).existsSync(), isFalse);
+    expect(writes.begun, 1);
+  });
+
+  test('a last write that fails is tried again for an edit made meanwhile',
+      () async {
+    final session = await open();
+    closeAtEnd(session);
+
+    final (:detached, :release) = await beginSlowDetach(session);
+    await rename('Second');
+    final again = writes.holdNext();
+    dir.deleteSync(recursive: true);
+    release.complete();
+    await again.reached;
+    dir.createSync(recursive: true);
+    again.release.complete();
+
+    expect(await detached, isTrue);
+    expect(nameOnDisk(), 'Second');
+  });
+
+  test('a last write that meets a replaced file still closes, with one copy',
+      () async {
+    final session = await open();
+
+    final (:detached, :release) = await beginSlowDetach(session);
+    final closed = session.close();
+    await replaceOnDisk('Restored from elsewhere');
+    // Made while the copy is being written, so the copy is written again.
+    await rename('Second');
+    release.complete();
+    await closed;
+
+    expect(await detached, isTrue);
+    expect(nameOnDisk(), 'Restored from elsewhere');
+    expect(conflictCopies(), hasLength(1));
+    expect(session.conflictCopy?.path, conflictCopies().single.path);
+    final copy = FlowmapDocument.read(session.conflictCopy!.readAsBytesSync());
+    expect(copy.project['projects']!.single['name'], 'Second');
+    expect(DocumentLock.holderOf(path), isNull);
+    expect(writes.begun, 2);
+  });
+
+  test('leaving again keeps the copy an earlier leaving made', () async {
+    final session = await open();
+    await replaceOnDisk('Restored from elsewhere');
+    await rename('First');
+    expect(await session.detach(), isTrue);
+    final earlier = session.conflictCopy!;
+    final held = earlier.readAsBytesSync();
+    // The other document could not be opened, so this one goes on.
+    await resume(session, reload: true);
+    await rename('Second');
+
+    await session.close();
+
+    expect(conflictCopies(), hasLength(2));
+    expect(earlier.readAsBytesSync(), held);
+    expect(session.conflictCopy!.path, isNot(earlier.path));
+  });
+
+  test('a second detach during the first is told no, and disturbs nothing',
+      () async {
+    final session = await open();
+    closeAtEnd(session);
+    // Once round already, so that a yes from last time would show.
+    expect(await session.detach(), isTrue);
+    await resume(session);
+    writes.begun = 0;
+
+    final (:detached, :release) = await beginSlowDetach(session);
+    expect(await session.detach(), isFalse, reason: 'it is not in a file yet');
+    await resume(session);
+    await rename('Second');
+    await heard();
+    expect(clock.isRunning, isFalse, reason: 'it follows again too soon');
+    release.complete();
+
+    expect(await detached, isTrue);
+    expect(nameOnDisk(), 'Second');
+    expect(writes.begun, 2);
+    // And once it is over, it can be followed again.
+    await resume(session);
+    await rename('Third');
+    await debounceRunsOut(session);
+    expect(nameOnDisk(), 'Third');
+  });
+
+  test('closing while the document is being put back does not follow it',
+      () async {
+    // Another document could not be opened, and the window goes before this
+    // one's tables are refilled.
+    final session = await open();
+    expect(await session.detach(), isTrue);
+    writes.begun = 0;
+    final back = resume(session, reload: true);
+    await session.close();
+    await back;
+
+    await rename('Later');
+    await expectQuiet(session);
+    expect(writes.begun, 0);
+    expect(DocumentLock.holderOf(path), isNull);
+  });
+
+  test('a last write that never ends keeps the lock, and closing waits',
+      () async {
+    // `CloseGuard` is what bounds the wait; see close_guard_test.dart.
+    final session = await open();
+    final (detached: _, :release) = await beginSlowDetach(session);
+    addTearDown(() async {
+      release.complete();
+      await session.close();
+    });
+
+    await expectLater(
+      session.close().timeout(const Duration(milliseconds: 50)),
+      throwsA(isA<TimeoutException>()),
+    );
+    expect(DocumentLock.holderOf(path), isNotNull);
+  });
 }
 
 /// A clock for the session's timers that moves only when a test winds it.
@@ -671,13 +963,17 @@ class _HandClock {
 
   /// Runs [body] so that it, and everything it subscribes to, keeps time by
   /// this clock. Zero-length timers are only turns of the event loop, and
-  /// periodic ones are the lock's heartbeat, so both stay real.
+  /// periodic ones are the lock's heartbeat, so both stay real. The wait for the
+  /// lock to settle is skipped: nobody here is after the same document.
   T run<T>(T Function() body) => runZoned(
     body,
     zoneSpecification: ZoneSpecification(
       createTimer: (self, parent, zone, duration, callback) {
         if (duration == Duration.zero) {
           return parent.createTimer(zone, duration, callback);
+        }
+        if (duration == DocumentLock.settle) {
+          return parent.createTimer(zone, Duration.zero, callback);
         }
         final timer = _HandTimer(_now + duration, callback);
         _timers.add(timer);

@@ -1437,6 +1437,30 @@ abstract class AppLocalizations {
   /// **'That file could not be read: {error}'**
   String importUnreadable(String error);
 
+  /// No description provided for @importUnreadableType.
+  ///
+  /// In en, this message translates to:
+  /// **'only .xlsx, .csv and .txt files can be imported.'**
+  String get importUnreadableType;
+
+  /// No description provided for @importUnreadableNotWorkbook.
+  ///
+  /// In en, this message translates to:
+  /// **'it is not an .xlsx workbook. If it is an older .xls file or has a password, save it as an .xlsx without one first.'**
+  String get importUnreadableNotWorkbook;
+
+  /// No description provided for @importUnreadableDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'the workbook is damaged or incomplete. Open it in your spreadsheet program and save it again.'**
+  String get importUnreadableDamaged;
+
+  /// No description provided for @importUnreadableTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'the workbook is too large. Save a copy with only the sheet to import.'**
+  String get importUnreadableTooLarge;
+
   /// No description provided for @importEmpty.
   ///
   /// In en, this message translates to:
@@ -1866,7 +1890,7 @@ abstract class AppLocalizations {
   /// No description provided for @footerTaktHelp.
   ///
   /// In en, this message translates to:
-  /// **'The rhythm of the production line in this period — one unit leaves the line every takt.'**
+  /// **'The rhythm of the production line in this period — one order leaves the line every takt.'**
   String get footerTaktHelp;
 
   /// No description provided for @footerProcessTimeHelp.
@@ -2097,6 +2121,18 @@ abstract class AppLocalizations {
   /// **'Automatic — the busiest step'**
   String get studyPaceSetterAutomatic;
 
+  /// No description provided for @studyPaceSetterLost.
+  ///
+  /// In en, this message translates to:
+  /// **'{target} — no longer in this flow'**
+  String studyPaceSetterLost(String target);
+
+  /// No description provided for @studyPaceSetterDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted workcenter or pool'**
+  String get studyPaceSetterDeleted;
+
   /// No description provided for @simBlocked.
   ///
   /// In en, this message translates to:
@@ -2136,7 +2172,7 @@ abstract class AppLocalizations {
   /// No description provided for @stepEquivalentHelp.
   ///
   /// In en, this message translates to:
-  /// **'This step\'s own takt, used by the flow equivalent instead of the line\'s. Leave blank to follow the line\'s takt. Set it where a full takt would skew the balance — an inspection worth a fraction of one. Days are this workcenter\'s productive days, so 1 day equals one takt-day.'**
+  /// **'This step\'s own takt, used by the flow equivalent instead of the line\'s. Where workcenters of the same type next to each other share their work, this one also fills to it, on the map, in the Summary and in a run, unless it is the last of them, which takes the remainder. Leave blank to follow the line\'s takt. Set it where a full takt would skew the balance — an inspection worth a fraction of one. Days are this workcenter\'s productive days, so 1 day equals one takt-day.'**
   String get stepEquivalentHelp;
 
   /// No description provided for @stepProblemUnbound.
@@ -2190,7 +2226,7 @@ abstract class AppLocalizations {
   /// No description provided for @inventoryPiecesHelp.
   ///
   /// In en, this message translates to:
-  /// **'Counted as days of stock: pieces × takt of the period being viewed.'**
+  /// **'Counted as days of stock: pieces ÷ the average batch size of this study\'s orders × takt of the period being viewed. One takt covers a whole order.'**
   String get inventoryPiecesHelp;
 
   /// No description provided for @inventoryWait.
@@ -2420,6 +2456,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No step can pace the releases: every one of them is unbound.'**
   String get simProblemNoPaceSetter;
+
+  /// No description provided for @simWarningPaceSetterLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The chosen pacemaker is no longer in this flow, so the study is paced automatically.'**
+  String get simWarningPaceSetterLost;
 
   /// No description provided for @simulationNeverRun.
   ///

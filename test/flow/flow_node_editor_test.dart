@@ -173,6 +173,7 @@ void main() {
       required Duration processTime,
       required Duration equivalent,
       double rework = 0.037,
+      FlowDataSource dataSource = FlowDataSource.singlePart,
     }) => FlowStepView(
       FlowNode(
         id: 'node-1',
@@ -188,7 +189,7 @@ void main() {
       title: 'CEU32',
       typeName: 'Machining - HBM',
       poolMemberCount: null,
-      dataSource: FlowDataSource.singlePart,
+      dataSource: dataSource,
       processTime: processTime,
       // Different from the derived share, which is what makes it balanced.
       measuredProcessTime: const Duration(hours: 1),
@@ -258,12 +259,14 @@ void main() {
       ) async {
         // The other half of §7.4's "under or over": a group with slack leaves its
         // last workcenter short of a takt, and that is not a warning about anything.
-        // 57.1 h charged at 3.7 % is 59.2 h, inside 76.2 h.
+        //
+        // 75 h is what the box shows, its 3.7 % rework in it (#69). Charging the
+        // rework again would make it 77.8 h and call it over a takt of 76.2 h.
         await openStep(
           tester,
           step: balancedStep(
             standing: BalanceStanding.balancedRemainder,
-            processTime: const Duration(hours: 57, minutes: 6),
+            processTime: const Duration(hours: 75),
             equivalent: const Duration(hours: 76, minutes: 12),
           ),
         );
@@ -271,7 +274,7 @@ void main() {
         final l10n = await AppLocalizations.delegate.load(const Locale('en'));
         expect(
           find.text(
-            l10n.stepRebalanceRemainder('Machining - HBM', '57.1 h', '76.2 h'),
+            l10n.stepRebalanceRemainder('Machining - HBM', '75.0 h', '76.2 h'),
           ),
           findsOneWidget,
         );
@@ -282,11 +285,12 @@ void main() {
       ) async {
         // The sentence §9.8 added is unchanged for the workcenters it was written
         // for — this round parts the two, it does not replace one with the other.
+        // The box shows the whole takt, 76.2 h; 76.2 ÷ 1.037 of it is the work.
         await openStep(
           tester,
           step: balancedStep(
             standing: BalanceStanding.balanced,
-            processTime: const Duration(hours: 73, minutes: 30),
+            processTime: const Duration(hours: 76, minutes: 12),
             equivalent: const Duration(hours: 76, minutes: 12),
           ),
         );
@@ -301,6 +305,28 @@ void main() {
               '3.7',
             ),
           ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('under the flow equivalent no rework is taken out', (
+        tester,
+      ) async {
+        // Its dummy part pays none (§6.1), so there is nothing to explain between
+        // the takt on the box and the takt it fills to.
+        await openStep(
+          tester,
+          step: balancedStep(
+            dataSource: FlowDataSource.flowEquivalent,
+            standing: BalanceStanding.balanced,
+            processTime: const Duration(hours: 76, minutes: 12),
+            equivalent: const Duration(hours: 76, minutes: 12),
+          ),
+        );
+
+        final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+        expect(
+          find.text(l10n.stepRebalanceOn('Machining - HBM')),
           findsOneWidget,
         );
       });

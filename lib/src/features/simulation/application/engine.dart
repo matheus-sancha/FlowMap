@@ -430,9 +430,9 @@ class _Waiting {
     required this.nodeIndex,
     required this.step,
     required this.since,
-    required this.perPiece,
+    required this.work,
     required this.lane,
-  }) : work = perPiece * order.batchSize;
+  });
 
   final SimStudy study;
   final SimOrder order;
@@ -440,13 +440,11 @@ class _Waiting {
   final SimStep step;
   final DateTime since;
 
-  final Duration perPiece;
-
   /// The queue it is standing in — the one belonging to the step's target, and
   /// shared with every other step that names it (§5.5).
   final _Lane lane;
 
-  /// What the whole batch costs at this step, kept for the SPT rule.
+  /// What the whole batch costs at this step, before any rework.
   final Duration work;
 
   /// When it entered its lane, counted over every lane in the run, so whatever
@@ -929,12 +927,10 @@ class _Engine {
   /// CEU30 on a chart of a line that runs CEU30 first.
   ///
   /// **Judged under [takt], because zero-ness is not a property of the step.**
-  /// `processTimeFor` prefers `balancedProcessTimes[takt]` over the part's own
-  /// figure, and §7.4's rebalance is free to empty a workcenter out of a routing
-  /// at one takt and fill it at another — §7.9 measured exactly that, CEU32 at
-  /// 0.0 h under a five-day takt and busy under four. So the takt an order
-  /// opened under decides which steps it has, and it is fixed for that order's
-  /// whole journey (§7.9).
+  /// `orderWork` prefers `balancedWork[takt]` over the part's own figure, and
+  /// §7.4's rebalance is free to empty a workcenter out of a routing at one takt
+  /// and fill it at another (§7.9). So the takt an order opened under decides
+  /// which steps it has, and it is fixed for that order's whole journey (§7.9).
   ///
   /// **A blank is a zero, since §9.7.** It used to be returned rather than
   /// skipped: null meant "the part is missing a figure it needs", [_admit]
@@ -955,12 +951,13 @@ class _Engine {
   int? _nextStep(SimStudy study, SimOrder order, SimTakt? takt, int from) {
     final part = study.parts[order.partId];
     for (var index = from; index < study.nodes.length; index++) {
-      final perPiece = study.nodes[index].processTimeFor(
+      final work = study.nodes[index].orderWork(
         order.partId,
         part,
+        batchSize: order.batchSize,
         takt: takt,
       );
-      if (perPiece != null && perPiece > Duration.zero) return index;
+      if (work != null && work > Duration.zero) return index;
     }
     return null;
   }
@@ -981,12 +978,13 @@ class _Engine {
   /// The caller has already established there is room; this is the write.
   void _admit(SimStudy study, SimOrder order, int index) {
     final step = study.nodes[index];
-    final perPiece = step.processTimeFor(
+    final work = step.orderWork(
       order.partId,
       study.parts[order.partId],
+      batchSize: order.batchSize,
       takt: _takt[order.id],
     );
-    if (perPiece == null) {
+    if (work == null) {
       // **Unreachable through [_nextStep], which skips a blank as a zero
       // (§9.7).** Kept as the guard it always was rather than removed: nothing
       // else may call this with a step the part has no figure for, and a
@@ -1001,7 +999,7 @@ class _Engine {
         nodeIndex: index,
         step: step,
         since: _now,
-        perPiece: perPiece,
+        work: work,
         lane: _laneOf(step),
       ),
     );
@@ -1182,8 +1180,7 @@ class _Engine {
     // state it: the step rows bracket the work on the calendar, so a bigger
     // share and a longer weekend look identical (§7.10, v21).
     final work = effectiveProcessTime(
-      processTimePerPiece: waiting.perPiece,
-      batchSize: waiting.order.batchSize,
+      work: waiting.work,
       availability: availability,
       rework: schedule.reworkOn(_now),
       operators: operators,
@@ -1201,8 +1198,7 @@ class _Engine {
     // `processStart → processEnd`, which is what the Gantt draws and what
     // `busyByWorkcenter` sums, so nothing that measures occupancy reads this.
     final labour = effectiveProcessTime(
-      processTimePerPiece: waiting.perPiece,
-      batchSize: waiting.order.batchSize,
+      work: waiting.work,
       availability: availability,
       rework: schedule.reworkOn(_now),
     );
@@ -1210,8 +1206,7 @@ class _Engine {
     // back out of `work`: the two differ by a rounding otherwise, and a stacked
     // bar whose segments do not sum to the whole is the §7.6 failure again.
     final labourBeforeRework = effectiveProcessTime(
-      processTimePerPiece: waiting.perPiece,
-      batchSize: waiting.order.batchSize,
+      work: waiting.work,
       availability: availability,
     );
     final occupancy = work + changeover;

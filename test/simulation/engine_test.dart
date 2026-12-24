@@ -348,9 +348,9 @@ void main() {
                 title: 'W',
                 candidates: const ['W'],
                 demandKey: 'W',
-                balancedProcessTimes: {
-                  early: const {'p1': Duration(hours: 6)},
-                  late: const {'p1': Duration.zero},
+                balancedWork: {
+                  early: const {(partId: 'p1', batchSize: 1): Duration(hours: 6)},
+                  late: const {(partId: 'p1', batchSize: 1): Duration.zero},
                 },
               ),
               step(1, ['X']),
@@ -426,9 +426,9 @@ void main() {
       title: 'W',
       candidates: const ['W'],
       demandKey: 'W',
-      balancedProcessTimes: {
-        early: const {'p1': Duration(hours: 6)},
-        late: const {'p1': Duration(hours: 3)},
+      balancedWork: {
+        early: const {(partId: 'p1', batchSize: 1): Duration(hours: 6)},
+        late: const {(partId: 'p1', batchSize: 1): Duration(hours: 3)},
       },
     );
 
@@ -640,6 +640,48 @@ void main() {
 
       // 1 h × 4 × 1.25 ÷ 0.5 = 10 h, and the workcenter is open round the clock.
       expect(result.steps.single.occupied, const Duration(hours: 10));
+    });
+
+    test('an order of no pieces stops the run instead of being delivered', () {
+      // No screen stores one, but a project file changed outside the app can.
+      // No pieces are no work, and an order with no work anywhere passes every
+      // step and is delivered the moment it opens: a plausible wrong answer.
+      for (final batch in [0, -1]) {
+        final lot = (partId: 'p1', batchSize: batch);
+        final measured = step(0, ['W']);
+        // Where like machines share the work, the share is found and is zero.
+        final shared = measured.withBalance({
+          (value: 3, unit: TaktUnit.hours): {lot: Duration.zero},
+        });
+        for (final node in [measured, shared]) {
+          expect(
+            () => runSimulation(
+              studies: [
+                study(
+                  nodes: [node],
+                  parts: {
+                    'p1': part('p1', {'W': const Duration(hours: 1)}),
+                  },
+                  orders: [order(0, 'p1', batch: batch)],
+                  taktPeriods: [
+                    taktPeriod(
+                      aug1,
+                      DateTime(2027),
+                      3,
+                      const Duration(hours: 3),
+                    ),
+                  ],
+                ),
+              ],
+              workcenters: {'W': workcenter('W')},
+              start: aug1,
+            ),
+            throwsA(
+              isA<ArgumentError>().having((e) => e.name, 'name', 'batchSize'),
+            ),
+          );
+        }
+      }
     });
 
     test('busy time over open time is utilization (§8.3)', () {

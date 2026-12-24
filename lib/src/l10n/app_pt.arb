@@ -394,6 +394,10 @@
       }
     }
   },
+  "importUnreadableType": "só é possível importar arquivos .xlsx, .csv e .txt.",
+  "importUnreadableNotWorkbook": "não é uma pasta de trabalho .xlsx. Se for um arquivo .xls antigo ou tiver senha, salve-o antes como .xlsx sem senha.",
+  "importUnreadableDamaged": "a pasta de trabalho está danificada ou incompleta. Abra-a no seu programa de planilhas e salve-a de novo.",
+  "importUnreadableTooLarge": "a pasta de trabalho é grande demais. Salve uma cópia só com a planilha a importar.",
   "importEmpty": "Esse arquivo não tem linhas abaixo de uma linha de cabeçalho.",
   "importIssueMissingPart": "Sem número de peça",
   "importIssueDuplicatePart": "Esta peça aparece duas vezes no arquivo",
@@ -465,7 +469,7 @@
   "periodQuarter": "T{quarter} {year}",
   "periodSemester": "S{half} {year}",
   "periodVariesHelp": "O takt ou o dimensionamento mudam dentro deste período. O mapa mostra a situação do primeiro dia.",
-  "footerTaktHelp": "O ritmo da linha de produção neste período — uma unidade sai da linha a cada takt.",
+  "footerTaktHelp": "O ritmo da linha de produção neste período — um pedido sai da linha a cada takt.",
   "footerProcessTimeHelp": "A soma do tempo de processo de todas as etapas. Somente tempo que agrega valor; a espera não entra.",
   "footerLeadTimeHelp": "Tempo de processo mais todas as esperas entre etapas — quanto uma ordem leva para atravessar o fluxo.",
   "footerPceHelp": "Eficiência do ciclo de processo: tempo de processo ÷ lead time. A parcela do tempo decorrido que agrega valor.",
@@ -504,13 +508,22 @@
   "studyPaceSetter": "Marca-passo",
   "studyPaceSetterHelp": "O centro de trabalho cujo relógio define a cadência de liberação, e cuja pista decide quando outra ordem pode entrar. Deixe em automático para usar a etapa mais carregada.",
   "studyPaceSetterAutomatic": "Automático — a etapa mais carregada",
+  "studyPaceSetterLost": "{target} — não está mais neste fluxo",
+  "@studyPaceSetterLost": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "studyPaceSetterDeleted": "Centro de trabalho ou pool excluído",
   "simBlocked": "Bloqueado",
   "simBlockedHelp": "Tempo que o centro de trabalho passou segurando uma ordem terminada porque a pista seguinte estava cheia. Não conta como ocupado: um centro de trabalho travado está ocupado e não produz nada.",
   "simEmptySlotLaneFull": "Pista cheia",
   "stepOperators": "Operadores",
   "stepEquivalentTime": "Takt time específico do processo",
   "stepEquivalentFollowsTakt": "Segue o takt",
-  "stepEquivalentHelp": "O takt próprio desta etapa, usado pelo equivalente do fluxo no lugar do takt da linha. Deixe em branco para seguir o takt da linha. Preencha quando um takt inteiro distorceria o balanceamento — uma inspeção que vale só uma fração dele. Dias são dias produtivos deste centro de trabalho, então 1 dia equivale a um dia de takt.",
+  "stepEquivalentHelp": "O takt próprio desta etapa, usado pelo equivalente do fluxo no lugar do takt da linha. Onde centros de trabalho vizinhos do mesmo tipo dividem o seu trabalho, este também é preenchido até ele, no mapa, no Resumo e em uma corrida, a menos que seja o último deles, que fica com o resto. Deixe em branco para seguir o takt da linha. Preencha quando um takt inteiro distorceria o balanceamento — uma inspeção que vale só uma fração dele. Dias são dias produtivos deste centro de trabalho, então 1 dia equivale a um dia de takt.",
   "stepProblemUnbound": "Nenhum centro de trabalho ou pool selecionado.",
   "stepProblemArchived": "O centro de trabalho foi arquivado ou excluído.",
   "stepProblemNoSchedule": "Nenhum período de programação cobre este mês.",
@@ -519,7 +532,7 @@
   "inventoryModeQuantity": "Peças",
   "inventoryModeDuration": "Espera Fixa",
   "inventoryPieces": "Peças em espera",
-  "inventoryPiecesHelp": "Contadas como dias de estoque: peças × takt do período exibido.",
+  "inventoryPiecesHelp": "Contadas como dias de estoque: peças ÷ o tamanho de lote médio dos pedidos deste estudo × takt do período exibido. Um takt cobre um pedido inteiro.",
   "inventoryWait": "Espera",
   "inventoryWaitHelp": "Aqui um dia são 24 horas. Se essas horas passam no relógio ou apenas enquanto a planta opera é o botão abaixo.",
   "footerProcessTime": "Tempo de processo",
@@ -565,6 +578,7 @@
   "simProblemNoOrders": "A sequência de demanda está vazia — não há o que liberar.",
   "simProblemUnboundStep": "Uma etapa não aponta para nenhum centro de trabalho, ou seu grupo está vazio.",
   "simProblemNoPaceSetter": "Nenhuma etapa pode ditar o ritmo das liberações: todas estão sem vínculo.",
+  "simWarningPaceSetterLost": "O marca-passo escolhido não está mais neste fluxo, então o ritmo do estudo é definido automaticamente.",
   "simulationNeverRun": "Ainda não há nenhuma execução",
   "simulationNeverRunHelp": "Simular executa todos os estudos selecionados contra um único modelo da planta, de modo que as ordens de uma linha realmente atrasam as de outra.",
   "simulationAbortHorizon": "A demanda excede a capacidade. {count} ordens nunca foram concluídas, e a execução foi abandonada em vez de seguir indefinidamente.",

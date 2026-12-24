@@ -1119,7 +1119,7 @@ void main() {
       expect(
         [
           for (final step in study.steps)
-            step.processTimeFor(part.id, part, takt: takt),
+            step.orderWork(part.id, part, batchSize: 1, takt: takt),
         ],
         const [Duration(hours: 4), Duration(hours: 6)],
       );
@@ -1167,10 +1167,135 @@ void main() {
       expect(
         [
           for (final step in study.steps)
-            step.processTimeFor(part.id, part, takt: takt),
+            step.orderWork(part.id, part, batchSize: 1, takt: takt),
         ],
         const [Duration(hours: 4), Duration(hours: 6)],
       );
+    });
+  });
+
+  group('a pacemaker no step reaches any more (§7.2)', () {
+    // One shift where the flow's own two machines have three, so a 3-day takt
+    // measured on its clock is 26 h 24 min and on theirs 68 h: which of them
+    // paces the run is in every release.
+    late String lathe;
+    late String studyId;
+
+    setUp(() async {
+      lathe = await resources.createWorkcenter(
+        plantId: plantId,
+        name: 'TRN-06',
+        lineIds: {lineId},
+      );
+      await staff(
+        lathe,
+        crew: const [1, 0, 0],
+        from: DateTime(2026),
+        until: DateTime(2026, 12, 31),
+      );
+      await taktFor(lineId, days: 3);
+      studyId = await seedStudy(name: 'Current state', line: lineId);
+    });
+
+    Future<void> pace(String? targetId) => studies.updateStudy(
+      studyId,
+      name: 'Current state',
+      paceSetterTargetId: targetId,
+      paceSetterGiven: true,
+    );
+
+    Future<String> insertLathe() => studies.insertStep(
+      studyId: studyId,
+      atPosition: 2,
+      workcenterId: lathe,
+    );
+
+    /// When each order was released and delivered, by the calendar.
+    Future<List<(DateTime?, DateTime?)>> figures() async {
+      final input = await simulation.assembleRun(projectId);
+      final result = runSimulation(
+        studies: input.studies,
+        workcenters: input.workcenters,
+      );
+      return [
+        for (final order in result.orders) (order.released, order.delivered),
+      ];
+    }
+
+    test('is warned of, and the run goes ahead at the same figures', () async {
+      final automatic = await figures();
+      expect(
+        (await simulation.assembleRun(projectId)).readiness.single.warnings,
+        isEmpty,
+        reason: 'a study left on automatic has lost nothing',
+      );
+
+      await pace(lathe);
+      final input = await simulation.assembleRun(projectId);
+
+      expect(input.canRun, isTrue);
+      final readiness = input.readiness.single;
+      expect(readiness.studyId, studyId);
+      expect(readiness.problems, isEmpty);
+      expect(readiness.warnings, [SimAssemblyWarning.paceSetterLost]);
+
+      expect(input.studies.single.releaseInterval, const Duration(hours: 68));
+      final lost = await figures();
+      expect(lost, hasLength(2));
+      expect(lost, automatic);
+    });
+
+    test('and so is one whose workcenter was deleted', () async {
+      final automatic = await figures();
+      await pace(lathe);
+      await resources.deleteWorkcenter(lathe);
+
+      final input = await simulation.assembleRun(projectId);
+      expect(input.canRun, isTrue);
+      expect(input.readiness.single.warnings, [
+        SimAssemblyWarning.paceSetterLost,
+      ]);
+      expect(await figures(), automatic);
+    });
+
+    test('and counts again once the step is put back', () async {
+      const chosen = Duration(hours: 26, minutes: 24);
+      await pace(lathe);
+      final step = await insertLathe();
+
+      Future<void> expectPacedAt(
+        Duration interval,
+        List<SimAssemblyWarning> warnings,
+      ) async {
+        final input = await simulation.assembleRun(projectId);
+        expect(input.studies.single.releaseInterval, interval);
+        expect(input.readiness.single.warnings, warnings);
+      }
+
+      await expectPacedAt(chosen, const []);
+
+      await studies.deleteNode(studyId, step);
+      await expectPacedAt(const Duration(hours: 68), const [
+        SimAssemblyWarning.paceSetterLost,
+      ]);
+      expect((await studies.loadStudy(studyId))!.paceSetterTargetId, lathe);
+
+      await insertLathe();
+      await expectPacedAt(chosen, const []);
+    });
+
+    test('is still known of a study that cannot run', () async {
+      // A sequence that starts past the last takt period is refused after the
+      // study has been assembled, and that must not lose what was found.
+      await pace(lathe);
+      await db.delete(db.taktPeriods).go();
+      await taktFor(lineId, days: 3, until: DateTime(2026, 6, 30));
+
+      final readiness = (await simulation.assembleRun(
+        projectId,
+      )).readiness.single;
+      expect(readiness.problems, [SimAssemblyProblem.noTakt]);
+      expect(readiness.warnings, [SimAssemblyWarning.paceSetterLost]);
     });
   });
 
@@ -1211,7 +1336,7 @@ void main() {
     expect(
       [
         for (final step in study.steps)
-          step.processTimeFor(part.id, part, takt: takt),
+          step.orderWork(part.id, part, batchSize: 1, takt: takt),
       ],
       const [Duration.zero, Duration(hours: 10)],
     );

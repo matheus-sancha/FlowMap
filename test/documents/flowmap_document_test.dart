@@ -207,7 +207,7 @@ void main() {
     }
 
     final manifest = FlowmapDocument.readManifest(
-      Uint8List.fromList(ZipEncoder().encode(rebuilt)!),
+      Uint8List.fromList(ZipEncoder().encode(rebuilt)),
     );
     expect(manifest.isFromNewerFormat, isTrue);
   });
@@ -220,7 +220,7 @@ void main() {
       throwsA(anything),
     );
 
-    final empty = Uint8List.fromList(ZipEncoder().encode(Archive())!);
+    final empty = Uint8List.fromList(ZipEncoder().encode(Archive()));
     expect(
       () => FlowmapDocument.readManifest(empty),
       throwsA(
@@ -245,7 +245,7 @@ void main() {
 
     expect(
       () => FlowmapDocument.read(
-        Uint8List.fromList(ZipEncoder().encode(rebuilt)!),
+        Uint8List.fromList(ZipEncoder().encode(rebuilt)),
       ),
       throwsA(
         isA<DocumentFormatException>().having(

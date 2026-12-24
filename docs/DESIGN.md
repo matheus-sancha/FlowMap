@@ -18,7 +18,8 @@ ship in the first drop. Consequence: every model decision below had to be settle
 
 ### 1.1 Stack
 
-Flutter · Riverpod · Drift/SQLite · go_router · `pdf` · `excel` · `window_manager`.
+Flutter · Riverpod · Drift/SQLite · go_router · `pdf` · `archive` + `xml` (documents and `.xlsx`) ·
+`window_manager`.
 Feature slices `data → application → presentation`; repositories are the only code touching Drift;
 all arithmetic lives in `application/` as pure functions.
 
@@ -59,6 +60,29 @@ Before this (drive, 2026-09-13) nothing between the button and the exit ran `Doc
 so every close lost whatever was still inside the two-second debounce *and* left the lock standing
 for five minutes, telling the same person on their next launch that somebody else had the file.
 
+**Closing also waits for a document that is already being put away.** Opening or creating another
+writes the open one a last time first, and *Close* in the menu does the same; on a slow folder the
+window can be closed in the middle of either. There is one last write and one release of the lock,
+in that order, and everyone who asks waits for them. Before this (#99) the second to ask got its
+answer at once, so the lock went and the app could end with the last edit still on its way. What was
+to be opened next is then not opened, because its lock would outlive the window; and opening waits
+for a close in the same way, because that close still reads its last write out of the tables. A last
+write that fails or never ends changes nothing about the eight seconds.
+
+**And for one that is still loading** (#76). A document has its lock from before it is loaded, so a
+window that went meanwhile left it locked for five minutes. Closing waits for the load, then closes
+what it loaded, within the same eight seconds. A window closed just before or just after the load
+can still leave that lock: before it, while *New project* or *Save a copy* is writing the file it is
+about to open, and after it, while the document that was open lets go of its own lock.
+
+**An edit made during the last write is written too.** The document is listened to until that write
+is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
+when that is where the work is going. An edit is heard only once it has committed, so after each
+write the database is asked one thing more: it answers in order, and by then every edit already sent
+to it has been heard. What is sent after that question is not waited for: an edit begun once the
+last write has ended, or the write of one that reads first, outside a transaction, and is still
+reading. It used to stop listening before it wrote, and an edit made in between reached no file.
+
 **A second of that wait is redundant, and is being kept anyway — decided 2026-09-14.** Reported from
 the field as *"the app is taking a little bit of time to close"*, and the reading is that `detach`
 writes **unconditionally**: it captures the database, serialises the zip, reads the whole file back
@@ -81,6 +105,44 @@ who has it and offered a read-only copy; once the stamp stops being refreshed th
 opens it. Nobody has to understand locks or decide to break one, so a crash or a dropped VPN heals
 itself in minutes. Concurrent editing is out of scope (§16.x, #37) — that is a server and a merge
 rule, not a storage choice.
+
+**A lock is believed only once it has been read back** (#76). Whoever finds none creates the file,
+and only one can where the share honours that; some let two machines create the same file, and taking
+over a stale lock is not a single step anywhere. So whoever takes it writes their name, waits 300 ms
+and reads: of two who tried at once, the last to write has it and the other is told so. The document
+loads during that wait, so it adds nothing to an opening that takes longer than that, and a refusal
+that comes after the load puts the document that was open back, as any refusal does. A lock file
+that is empty or half written is probably being written that moment, so it is read again after the
+same wait; if it still names nobody, it stands in nobody's way. The wait has to outlast the few round
+trips between a rival's look and the rival's write. It cannot outlast a sync client that carries the
+lock to another machine in its own time: there two people can both be let in, and the replacement
+check above is what keeps both their work.
+
+**Every lock is one length, filled up with spaces to 1024 bytes** (#76). Writing a file empties it
+and then fills it, so two machines taking over one lock can both empty it before either fills it.
+The second name then lands on top of the first, and the end of a longer first one stayed behind it:
+nobody could read that, so both were refused. At one length the last to write covers the other
+whole. Any reader passes over the spaces, 2.2.0's too, which is why this and not a reader that puts
+up with a tail: 2.2.0 would still have taken such a lock for none. Writing a second file and
+renaming it over the lock would do it too, but Windows can refuse that while anybody is reading the
+lock, and a sync client carries it as a delete and a new file. Trying again after a random wait
+makes the collision rarer and the opening longer.
+
+**A lock is refreshed and deleted only by the session that took it.** Each opening writes an id of
+its own into the lock, and reads it before touching it. A laptop that wakes after somebody took over
+its stale lock leaves theirs alone and stops refreshing; its own window stays open, and the
+replacement check decides where its next save goes. Letting go waits for a refresh already under
+way, which could otherwise write the lock back after it was deleted. A lock of its own that has gone
+stale is left lying there: somebody may be taking it over that moment, the delete would land on
+theirs, and a stale one stands in nobody's way. Before this, two people opening
+at once both got the document, and an old holder's heartbeat overwrote the new holder's lock and its
+close deleted it.
+
+**The stamp is in UTC.** It was local time with no offset, so on a machine in another time zone a
+live lock could read as stale, or a dead one as held for hours. A lock written by 2.2.0 or earlier
+still says it that way and is read as this machine's local time, as before; those versions read the
+new stamp correctly and pass over the id. They still take a lock without reading it back, and refresh
+and delete it without looking, so beside one of them the two rules above hold only for this version.
 
 **A document carries its plant and never its runs.** Resources are ~135 rows against ~630 of project
 data, so the plant travels and a document opened anywhere produces the same numbers — which is the
@@ -496,9 +558,31 @@ nothing standing in it, and is what gives the connector something to click befor
 
 Two modes:
 
-- **QUANTITY** — N pieces, displayed as days = `N × takt of the current period` (classic VSM "days
-  of stock"; re-reads correctly when takt changes).
+- **QUANTITY** — N pieces, displayed as days = `N ÷ batch × takt of the current period` (classic VSM
+  "days of stock"; re-reads correctly when takt changes).
 - **DURATION** — a fixed wait (24 h cooling, 2 days transport) in working or calendar time.
+
+**A pile is counted in orders, because a takt is one order's** (#69). One slot releases one order
+(§7.2) and one takt covers all of it (§6.2.1), so twenty pieces made in tens are two takts of stock.
+They used to be twenty. Half an order is half a takt: the pile is a measure of time, not a list of
+orders, so nothing is rounded up.
+
+**The batch is the average of the study's orders**, pieces ÷ orders over its whole sequence. The pile is
+not the selected part's, which the figure must not follow when another is picked; it is not the toolbar's
+either, which asks what a lot *would* cost; and the run has neither, while its §7.9 walk counts the same
+pile. So the map and the run read one figure off the study's sequence. Where every order is one size it
+is that size, and a study with no orders reads one piece, which is what every study read before.
+
+_Rejected: the most common batch_, which is what a box is costed for (§5.4). A pile drains through large
+orders and small ones, one a takt, so what it lasts is how many orders it is and the average is the only
+batch that says so for the study's own mix. The most common one also jumps: eleven orders of one and ten
+of ten are 111 pieces, which it reads as 111 takts, and with one order more of ten it reads 120 pieces as
+12. The average says 21 both times. _The cost:_ it takes a pile to hold the study's own mix, and nobody
+has said what is really in it.
+
+_The team's reading, not the field's answer._ Matheus settled that one takt covers a whole order; that a
+pile therefore drains an order at a time follows from it, and nobody has put it to him by itself. Undoing
+it is `stockDuration` in `takt_balance.dart`, which every surface asks.
 
 **In simulation a buffer costs nothing to pass through.** The figure on it is an *observation of a
 current state* — what is standing between two workcenters today — and how long an order really waits is
@@ -525,7 +609,7 @@ and is unchanged.
 what a step targets; the ends have no step to stand in front of, so they belong to the *study* —
 `studies.inbound_stock` and `outbound_stock`, in pieces, added by the v19 migration ahead of this
 surface (§16.20). They draw as triangles under the supplier and customer symbols and they convert to
-days exactly as a quantity queue does, `pieces × takt of the period on screen`.
+days exactly as a quantity queue does, `pieces ÷ batch × takt of the period on screen` (§5.5).
 
 **Nothing dispatches out of them.** §7.2 releases orders on a takt rather than pulling from a rack,
 so an inbound pile that gated releases would be a mechanism the engine does not have — and inventing
@@ -830,10 +914,39 @@ measured   30   30   30      takt = 40
 derived    40   40   10      fill each to its own takt, remainder on the last
 ```
 
+**One takt covers the whole order, however many pieces it holds** (#69). Asked *"For an order of 10
+pieces, does one takt cover the whole order?"*, Matheus answered **"Yes, the whole order"** (decision
+card, 2026-12-23). It is what §7.2 already did, one slot releasing one order, so what a group shares is
+the *order's* work: the times of its pieces, added up. Ten pieces at 30 h a machine, with a takt of 40 h:
+
+```
+one piece     90 h of work      40   40    10
+ten pieces   900 h of work      40   40   820      never 400  400  100
+```
+
+The run used to compare one piece with the takt and multiply the split by ten, so the first machine was
+given ten takts of every order. The map split the ten together all along. The last machine now shows what
+a lot of ten really asks of the group, which is the thing worth seeing.
+
+**Rework is charged after the split, once, at each member's own rate.** A member fills to the work that
+fits in its takt with rework on top, `takt ÷ (1 + rework)`, and is then charged `× (1 + rework)`, so the
+first of the group reads exactly one takt. At 3.7 % the three above hold 38.57, 38.57 and 12.85 h of work
+and read 40, 40 and 13.33 h. The map used to charge it into the measured time *and* take it out of the
+cap, so its first machine read 38.57 h and the rework of the whole group sat on the last, while the run
+gave it 40.
+
+**The map, the Summary and the run ask one function.** `balancedOrderWork` in `takt_balance.dart` is given
+what one piece measures, what one takt of capacity is worth, the rework and the batch, and does every
+scaling itself. Its callers each scaled first, in their own way, and that is how one rule gave three
+answers; the Summary did not split at all and read the measured times (§8.4). A parity test holds the
+three together, on the cases above and on random flows.
+
 **Each workcenter fills to its *own* takt**, which is one takt of its own capacity (§6.1) and therefore
-worth more clock at a three-shift workcenter than at a one-shift one. The last is the workcenter allowed to
-be under or over: under when the group has slack, over when it is the bottleneck — and either way the
-overflow is visible at the end of the run rather than smeared across it where nobody would see it.
+worth more clock at a three-shift workcenter than at a one-shift one. A step with a Process Specific
+Takt Time fills to that (§6.1.1), on the map and in the run: the run read the line's takt there until
+#69. The last is the workcenter allowed to be under or over: under when the group has slack, over when
+it is the bottleneck — and either way the overflow is visible at the end of the run rather than smeared
+across it where nobody would see it.
 
 **So the last member reports a standing of its own, and reads a sentence of its own.** It holds a
 remainder rather than a fill, and the caption written for a fill says the content shown *"uses one
@@ -841,8 +954,8 @@ whole takt"* — true of every workcenter that filled, false of the one that did
 on CEU32 at `Filled to 165.2 h of 90.7 h`, which is two takts and a bit. The split is untouched;
 what changed is that `balanceStandings` now says which of the two a workcenter earned, and the over case
 says the thing worth telling a planner: **the group needs more than its workcenters have.** Over is
-judged on the *charged* content — `filled × (1 + rework)` against one takt — because rework is what the
-workcenter pays on top, and comparing the raw figures would call a workcenter over that is not.
+judged on the *charged* content against one takt, because rework is what the workcenter pays on top. The
+box holds it already, so the caption compares the box and charges nothing again (#69).
 
 **Levelling the group instead was put to the field on 2026-08-29 and declined.** Filling the first
 member pins it at 100 % occupation by construction, which on célula 11D left CLAD06 at 100 % across
@@ -861,9 +974,9 @@ silently, which is the unbalanced line this exists to prevent.
 assumed one. The per-workcenter cells the demand table already holds *are* the measurement, and their
 sum *is* the group's work content. Nothing new is stored.
 
-**The map and the engine balance against different takts, and that is correct.** The map uses the
-**viewed period's** and the engine uses **the one each order opened under** (§7.9). They call the
-same function — `takt_balance.dart`, pure and shared — so they can differ by their takt and never by
+**The map and the engine balance against different takts, and that is correct.** The map and the
+Summary use the **viewed period's** and the engine uses **the one each order opened under** (§7.9).
+They call the same function — `takt_balance.dart`, pure and shared — so they can differ by their takt and never by
 their arithmetic. That file exists precisely because §7.6 is the record of what two copies of one
 rule cost.
 
@@ -872,18 +985,19 @@ the defect rather than the design._ A run has as many takts as its releases reac
 period at a time. The two agree exactly when the period being viewed is the one an order opened in,
 which is worth knowing before the map and a bar are read against each other.
 
-**The split is therefore resolved per takt, not per run.** `SimStep.balancedProcessTimes` is keyed
-`takt → part → duration`, filled at assembly for every figure the line's schedule states, and the
-engine looks up the takt the order carries. **Keyed by the figure**, so two adjacent periods both
-stating `4 days` are one key and not a change — the rule `TaktScheduleSpec.changeAfter` already
+**The split is therefore resolved per takt, not per run.** `SimStep.balancedWork` is keyed
+`takt → part and batch → duration`, filled at assembly for every figure the line's schedule states and
+every lot the study orders, and the engine looks up the takt the order carries. **Keyed by the
+figure**, so two adjacent periods both stating `4 days` are one key and not a change — the rule `TaktScheduleSpec.changeAfter` already
 applies to the map's own caption.
 
 **Where the two figures live.** `FlowStepView.processTime` is the *derived* share and
 `measuredProcessTime` is the observation. The derived figure lands in the field every consumer
 already reads — the box, the ladder, the footer, PCE, the printed map — because a rule that put it
 anywhere else would need each of those to remember to ask, and one that forgot would be §7.6's drift
-again. In the engine the share rides on `SimStep.balancedProcessTimes`, keyed by **part**: two parts
-of one flow legitimately balance differently, and keying by target instead would collide on a flow
+again. In the engine the share rides on `SimStep.balancedWork`, keyed by **part and batch**: two parts
+of one flow legitimately balance differently, and so do one piece and ten of the same part, so it is an
+order's work and never a figure per piece. Keying by target instead would collide on a flow
 that visits one machine twice in a row.
 
 **A rebalanced box is marked**, on screen and on paper. What it shows is the group's work split
@@ -960,9 +1074,12 @@ workcenter takes all of it and the rest derive zero — on 11D, `PN-1106-2` has 
 and the map shows 0 h there. That is "top the first workcenter at the takt" working as specified,
 and it means a derived zero and a stored zero look alike on the map while meaning different things.
 
-**A group whose takt cannot be resolved is not balanced at all.** One member with no schedule and
-there is no cap to fill to, so the split would be an invention; the measured figures stand and the
-step's own readiness problem says why.
+**A step the map cannot cost takes no share.** With no schedule in the period its box is a dash
+(§11), so there is nothing to put a share in; its neighbours share without it, and its own readiness
+problem says why. (The run meets it differently: a like machine nobody has staffed at the study's first
+slot has no takt of capacity, so it keeps none of the work and its neighbours do it.) Where the *takt*
+cannot be resolved there is no cap to fill to at any of them, so the
+split would be an invention and the group is not balanced at all.
 
 _The cost, stated plainly:_ a workcenter's process time inside a group stops being what the map shows
 for it. The formula owns that, and a planner who wants CLAD07 at forty minutes because that is what
@@ -972,7 +1089,9 @@ rejected for the map, and would be right there for a different reason.
 
 _Worth knowing:_ **the flow equivalent is a fixed point of the balance.** Under it every step costs
 one takt of its own capacity by construction (§6.1), so measured and cap are the same figure at every
-member and the split returns what it was given. A map that is not showing a real part therefore reads
+member and the split returns what it was given. Its dummy part is one piece and pays no rework, so none
+is taken out of the cap either; until #69 it was, and the first boxes of a group read less than their
+takt and the last one more. A map that is not showing a real part therefore reads
 exactly as it did before this rule existed — not by a special case, but because there is nothing to
 move.
 
@@ -1064,6 +1183,21 @@ rather than a derivation when it gained the second job above: a gate that moves 
 because someone edited a batch size, and tells nobody, is a gate nobody can reason about (§18.8). A
 named pacemaker that is no longer in the flow falls back to the derivation rather than failing the
 study — a deleted node should not read as a broken study.
+
+**The fallback is told, and the choice is kept** (#55). It used to be silent: the study held one
+pacemaker, the run used another, and nothing on screen said so.
+
+- **Readiness warns of it** (§11), naming the study. The run is still allowed, at the figures
+  *Automatic* gives.
+- **Study Settings shows the stored choice by name, marked as no longer in this flow**, and never as
+  *Automatic*. Where the workcenter or pool itself was deleted there is no name left, so it says that
+  instead. An archived one still has its name, and one a step still points at still paces the run.
+- **Nothing clears it but the reader choosing another, or *Automatic*.** Putting the step back makes
+  the choice count again and ends the warning. _Rejected: clearing it on the edit that removes the
+  step_, which would lose a setting to a step taken out and put back.
+
+The field offers only what the flow's steps reach, because any other target would be a pacemaker the
+run ignores.
 
 The workcenter is the **busiest step by work content across the whole demand** — `Σ (part_pt × batch)`
 at each step, over every order in the sequence. Deliberately not §8.2's occupation-based bottleneck,
@@ -1320,7 +1454,9 @@ occupancy  = changeover + (part_pt × batch_size × (1 + rework) ÷ availability
 ```
 
 **Process times in the demand table are per piece.** An order of batch 10 occupies the workcenter
-for ten times the tabulated time, so Batch Size is a real lever for testing lot sizing.
+for ten times the tabulated time, so Batch Size is a real lever for testing lot sizing. Like machines
+side by side are the exception: they share the order's work, so each of the first ones takes at most one
+takt of it whatever the batch, and the last takes the rest (§6.2.1).
 
 _Rejected: process time per order with batch size as metadata._ Correct only for one-piece-flow
 heavy fabrication, and it makes the Batch Size column inert in every calculation.
@@ -1801,7 +1937,7 @@ in an in-app glossary and translated consistently across en/es/pt.
 ### 8.4 The Summary, as built
 
 ```
-required   = Σ (part_pt × batch × (1 + rework))
+required   = Σ (order's work at the step × (1 + rework))      its balanced share where it has one
            + changeovers × changeover
            + repeats × changeover × same_part%
 available  = open time across the span × availability
@@ -1810,6 +1946,11 @@ occupation = required ÷ available
 
 - **Availability appears once, in the denominator.** The part's own time is left alone. Applying it
   to both sides is §4.4's oldest trap and would square the loss.
+- **A run of like machines is loaded with its balanced shares** (§6.2.1, #69), order by order: each
+  order's own part and batch, at the viewed period's takt. The Summary used to add up the measured times,
+  so it ranked machines by a split neither the map nor the run makes, and could name the wrong one of a
+  group as the bottleneck. A step the balance empties for a part is not a visit, so it pays no changeover
+  there, as in a run.
 - **In operator-hours where the operators set the pace** (§7.5, #68). There `available` weights each
   open hour by the crew on it, and a changeover counts once per person, exactly as the run's grid
   counts both, so the two give one occupation for one load. (What still parts them, there as at a
@@ -2714,6 +2855,17 @@ judgeable against what it produces, and a preview with no way back to the mappin
   day); a duration cell arrives as `HH:MM:SS`; a CSV's delimiter is sniffed from the header line,
   because a European Excel writes `;`; a UTF-8 BOM is stripped and cp1252 is decoded rather than
   thrown on, since a `Gehäuse` that raises an exception is a row nobody can fix.
+- **A workbook is read as the program that wrote it shows it** (#63, `xlsx_reader.dart`). Excel,
+  LibreOffice and Google Sheets write the same sheet in different ways, so this covers shared, inline
+  and rich text, the 1904 date system, a cell that does not say where it is, and a sheet pointed at by
+  any path inside the file, `./` and `../` included. A formula gives the value it last came to; one
+  that was never calculated gives its text, which the preview flags where it wants a number or a
+  date, since a blank would pass for a skipped step. `[h]:mm:ss` gives hours past 24, so a process
+  time of `55:00:00` arrives as one and not as a day in 1900. An error value arrives as its text
+  (`#N/A`).
+- **A file that cannot be read says which way**: the wrong type, not a workbook (an old `.xls` and a
+  password look the same from here), damaged, or too large. The limits are 100 MB unpacked, checked
+  before unpacking, and five million cells: past those a small file could take all the memory.
 
 ---
 
@@ -2748,7 +2900,7 @@ Every study shows a **live readiness panel** splitting issues into:
   overlapping schedule periods; a part with no process time at a step it must visit; a demand row
   referencing an unknown part.
 - **Warnings** — occupation > 100 %, need date before material delivery date, unusually large
-  changeover.
+  changeover, a chosen pacemaker that is no longer in the flow (§7.2).
 
 Simulate is disabled while any error stands; each error deep-links to the offending field.
 
@@ -2891,6 +3043,10 @@ button it explained. *Rejected: putting it in Simulation mode above the run*, wh
 puts the reason a button is disabled one click from the button, the exact fault this section
 recorded when the panel sat on a tab the reader was not looking at. The button's tooltip still names
 the first thing in the way: a tooltip is a sentence, the strip is the list.
+
+**A study that runs with a warning gets its own amber band there** (#55), under the red one when both
+show, because Simulate is still enabled and a line under the red heading would read as a reason it is
+not. The one warning so far is a lost pacemaker (§7.2). A study that cannot run says only why.
 
 **The period control is hidden rather than greyed** on the three tabs it does not govern. *This
 reverses this section's own "dimmed rather than hidden, so the strip does not jump"* — the strip no
@@ -3264,7 +3420,7 @@ Start Date ascending is its honest default. #7 and #10 do not disagree; the tab 
 
 **Sorting lives in one widget**, `SortableResultTable` in `result_table.dart`, rather than in each
 of the five call sites — which would otherwise be five copies of the same toggle and five chances to
-get it subtly different. Three of its rules are worth stating because all fail quietly:
+get it subtly different. Four of its rules are worth stating because all fail quietly:
 
 - **A new column starts ascending** rather than inheriting the previous column's direction, or the
   first press sorts it the way nobody asked and the second press is the one that looks like it
@@ -3273,6 +3429,12 @@ get it subtly different. Three of its rules are worth stating because all fail q
   nothing is worse than one that cannot be pressed.
 - **Rows that tie keep the order they arrived in**, in both directions. The rankings settle their own
   ties (§8.1.1), and Dart's `List.sort` undoes that past thirty-two rows.
+- **A sort is by a column, not by a position** ([#98](https://github.com/matheus-sancha/FlowMap/issues/98)).
+  The parts table drops its Study column when a filter leaves one study (§8.1.2), so each of its
+  columns carries an id and the sort is kept on that. It used to be the column's number, and the
+  filter moved the sort one column along without saying so. While the sorted column is not shown, no
+  heading carries the arrow and the rows are in their default order; the sort comes back with the
+  column, as the Occupation grid's does with its month (§8.4.1).
 
 **And one hazard the parts table has that the others do not.** Its swatch is the Gantt's legend
 (§8.6), keyed on a part's position in `metrics.parts` — so handing `_PartSwatch` the *displayed* row
@@ -3927,18 +4089,20 @@ planner merges it into their own system, which no PDF allows.
   the date the way the app that produced it does; the two Order columns append `hh:mm`, 24-hour.
   A blank cell is left unformatted, since giving it a date format would claim it holds a date.
 - **A duration is a number of days, not a clock reading.** Excel's own duration is a fraction of a
-  day, and `excel`'s `TimeCellValue.fromDuration` maps onto it by taking the hour, minute and second
-  of `DateTime.utc(0) + duration` — so a thirty-hour lead time would land in the file as `06:00:00`,
-  silently a day short, in a column meant to be averaged. Every figure in these three columns runs
-  to days. A day is 24 hours, which is what §17.4 calls a day for a headline figure, and the unit is
-  in the heading because a column has one where `formatAdaptiveDuration` picks one per value. Not
-  rounded: the value is the stored seconds ÷ 86 400, and how many decimals to show is the
-  spreadsheet's business.
+  day shown as a clock reading, and a clock starts again at 24 — so a thirty-hour lead time would
+  read `06:00:00`, silently a day short, in a column meant to be averaged. Every figure in these
+  three columns runs to days. A day is 24 hours, which is what §17.4 calls a day for a headline
+  figure, and the unit is in the heading because a column has one where `formatAdaptiveDuration`
+  picks one per value. Not rounded: the value is the stored seconds ÷ 86 400, shown in the format
+  `0.00`. Order numbers and batch sizes are shown in `0`.
 - **A value the run did not record is a blank cell, not the dash the table shows.** A dash says
   "this run predates the column" (§16.13) to someone reading; in a column about to be pivoted it is
   text, and text in a number column is what turns the pivot into a mess. Blank is the same statement
   in the file's own language. An empty string goes the same way, so the two ways of saying nothing
   do not both appear in one column.
+- **Written by the app itself** (#63, `xlsx.dart`), as the only kind of sheet it has to write. The
+  package that did it, `excel`, was last released in 2024 and held `pdf`, `archive` and `xml` at old
+  versions. Column widths are left at the spreadsheet's default, as they always were.
 - **The stamp is its own sheet**, carrying the build label, the generation timestamp, the project
   name, the run label and any dispatch overrides (§7.4). Above the header it would put the header in
   row 2 and break exactly the pivot the export exists for. It also maps each study to the sheet it
@@ -4291,8 +4455,8 @@ no UI.
   hold no database connection.
 - **The resource model is one workcenter per workcenter**, however many studies point at it (§7.7).
   That is the whole reason a run is a plant-level object rather than a study-level one.
-- **A buffer's wait is resolved before the run.** A quantity buffer is `pieces × takt` and which
-  takt depends on the period — a question the map already answers. The engine is handed a duration
+- **A buffer's wait is resolved before the run.** A quantity buffer is `pieces ÷ batch × takt` (§5.5) and
+  which takt depends on the period — a question the map already answers. The engine is handed a duration
   and does not ask where it came from.
 - **`WorkingCalendar.retreat` is the mirror of `advance`.** A run began at the first order's need
   date minus its theoretical lead time (§7.8), and "minus" there is a walk, not a subtraction. The

@@ -770,6 +770,22 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get importUnreadableType =>
+      'solo se pueden importar archivos .xlsx, .csv y .txt.';
+
+  @override
+  String get importUnreadableNotWorkbook =>
+      'no es un libro .xlsx. Si es un archivo .xls antiguo o tiene contraseña, guárdelo primero como .xlsx sin contraseña.';
+
+  @override
+  String get importUnreadableDamaged =>
+      'el libro está dañado o incompleto. Ábralo en su programa de hojas de cálculo y guárdelo de nuevo.';
+
+  @override
+  String get importUnreadableTooLarge =>
+      'el libro es demasiado grande. Guarde una copia que tenga solo la hoja que quiere importar.';
+
+  @override
   String get importEmpty =>
       'Ese archivo no tiene filas debajo de una fila de encabezado.';
 
@@ -1014,7 +1030,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get footerTaktHelp =>
-      'El ritmo de la línea de producción en este periodo — una unidad sale de la línea cada takt.';
+      'El ritmo de la línea de producción en este periodo — un pedido sale de la línea cada takt.';
 
   @override
   String get footerProcessTimeHelp =>
@@ -1142,6 +1158,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get studyPaceSetterAutomatic => 'Automático — el paso más cargado';
 
   @override
+  String studyPaceSetterLost(String target) {
+    return '$target — ya no está en este flujo';
+  }
+
+  @override
+  String get studyPaceSetterDeleted => 'Centro de trabajo o pool eliminado';
+
+  @override
   String get simBlocked => 'Bloqueado';
 
   @override
@@ -1162,7 +1186,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get stepEquivalentHelp =>
-      'El takt propio de este paso, usado por el equivalente del flujo en lugar del de la línea. Déjalo vacío para seguir el takt de la línea. Rellénalo cuando un takt completo desequilibraría la comparación — una inspección que vale solo una fracción. Los días son días productivos de este centro de trabajo, así que 1 día equivale a un día de takt.';
+      'El takt propio de este paso, usado por el equivalente del flujo en lugar del de la línea. Donde centros de trabajo contiguos del mismo tipo reparten su trabajo, este también se llena hasta él, en el mapa, en el Resumen y en una corrida, salvo que sea el último de ellos, que se queda con el resto. Déjalo vacío para seguir el takt de la línea. Rellénalo cuando un takt completo desequilibraría la comparación — una inspección que vale solo una fracción. Los días son días productivos de este centro de trabajo, así que 1 día equivale a un día de takt.';
 
   @override
   String get stepProblemUnbound =>
@@ -1195,7 +1219,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get inventoryPiecesHelp =>
-      'Contadas como días de stock: piezas × takt del periodo mostrado.';
+      'Contadas como días de stock: piezas ÷ el tamaño de lote promedio de los pedidos de este estudio × takt del periodo mostrado. Un takt cubre un pedido completo.';
 
   @override
   String get inventoryWait => 'Espera';
@@ -1326,6 +1350,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get simProblemNoPaceSetter =>
       'Ningún paso puede marcar el ritmo de los lanzamientos: todos están sin asignar.';
+
+  @override
+  String get simWarningPaceSetterLost =>
+      'El marcapasos elegido ya no está en este flujo, así que el ritmo del estudio se marca automáticamente.';
 
   @override
   String get simulationNeverRun => 'Aún no hay ninguna ejecución';

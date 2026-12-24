@@ -71,6 +71,7 @@ void main() {
     int units = 1,
     bool labourPaced = false,
     ShiftPatternSpec? pattern,
+    String? typeName,
   }) {
     final schedule = WorkcenterScheduleSpec([
       WorkcenterSchedulePeriodSpec(
@@ -96,6 +97,7 @@ void main() {
       ),
       schedule: schedule,
       labourPaced: labourPaced,
+      typeName: typeName,
     );
   }
 
@@ -394,6 +396,48 @@ void main() {
 
       expect(summary.targets.single.partsWithoutTimes, 1);
     });
+  });
+
+  test('like machines side by side carry each order\'s balanced share (#69)', () {
+    // A takt here is one day of ten hours, and the first machine takes that much of
+    // each order, however large: 12 h of work splits 10 + 2, ten pieces of it
+    // 10 + 110, and the 7 h of the other part all fit on the first.
+    final summary = buildSummary(
+      flow: flowOf(
+        nodes: [
+          step(0, 'HBM-04', changeover: 3600),
+          step(1, 'HBM-14', changeover: 3600),
+        ],
+        contexts: {
+          'HBM-04': context('HBM-04', typeName: 'HBM'),
+          'HBM-14': context('HBM-14', typeName: 'HBM'),
+        },
+      ),
+      demand: DemandTable(
+        parts: [part('p1', 'PN-1015'), part('p2', 'PN-1016')],
+        columns: const [
+          DemandColumn(nodeId: 'node-0', targetId: 'HBM-04', title: 'HBM-04'),
+          DemandColumn(nodeId: 'node-1', targetId: 'HBM-14', title: 'HBM-14'),
+        ],
+        times: const {
+          'p1': {'node-0': Duration(hours: 6), 'node-1': Duration(hours: 6)},
+          'p2': {'node-0': Duration(hours: 3), 'node-1': Duration(hours: 4)},
+        },
+      ),
+      orders: [
+        order('o1', 0, 'p1'),
+        order('o2', 1, 'p1', batch: 10),
+        order('o3', 2, 'p2'),
+      ],
+    );
+    TargetOccupation at(String id) =>
+        summary.targets.firstWhere((t) => t.targetId == id);
+
+    expect(at('HBM-04').work, const Duration(hours: 10 + 10 + 7));
+    expect(at('HBM-14').work, const Duration(hours: 2 + 110));
+    // The last order never reaches the second machine, so it is not set up for it.
+    expect(at('HBM-04').changeoverTime, const Duration(hours: 2));
+    expect(at('HBM-14').changeoverTime, const Duration(hours: 1));
   });
 
   group('changeover', () {
