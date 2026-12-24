@@ -1145,6 +1145,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyPaceSetterAutomatic => 'Automatic — the busiest step';
 
   @override
+  String studyPaceSetterLost(String target) {
+    return '$target — no longer in this flow';
+  }
+
+  @override
+  String get studyPaceSetterDeleted => 'Deleted workcenter or pool';
+
+  @override
   String get simBlocked => 'Blocked';
 
   @override
@@ -1326,6 +1334,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get simProblemNoPaceSetter =>
       'No step can pace the releases: every one of them is unbound.';
+
+  @override
+  String get simWarningPaceSetterLost =>
+      'The chosen pacemaker is no longer in this flow, so the study is paced automatically.';
 
   @override
   String get simulationNeverRun => 'No run yet';

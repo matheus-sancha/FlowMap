@@ -1158,6 +1158,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get studyPaceSetterAutomatic => 'Automático — el paso más cargado';
 
   @override
+  String studyPaceSetterLost(String target) {
+    return '$target — ya no está en este flujo';
+  }
+
+  @override
+  String get studyPaceSetterDeleted => 'Centro de trabajo o pool eliminado';
+
+  @override
   String get simBlocked => 'Bloqueado';
 
   @override
@@ -1342,6 +1350,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get simProblemNoPaceSetter =>
       'Ningún paso puede marcar el ritmo de los lanzamientos: todos están sin asignar.';
+
+  @override
+  String get simWarningPaceSetterLost =>
+      'El marcapasos elegido ya no está en este flujo, así que el ritmo del estudio se marca automáticamente.';
 
   @override
   String get simulationNeverRun => 'Aún no hay ninguna ejecución';
