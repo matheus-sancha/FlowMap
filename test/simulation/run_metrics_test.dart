@@ -101,12 +101,7 @@ void main() {
         },
         orders: [
           for (var i = 0; i < releases.length; i++)
-            SimOrder(
-              id: 'o$i',
-              sequence: i,
-              partId: 'p1',
-              needDate: needDate,
-            ),
+            SimOrder(id: 'o$i', sequence: i, partId: 'p1', needDate: needDate),
         ],
         workcenters: {'W': workcenter('W')},
         // One interval is all a study has, so the first order names the start

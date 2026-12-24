@@ -1552,10 +1552,7 @@ void main() {
 
     test('it costs the availability of the day it starts', () {
       final schedule = WorkcenterScheduleSpec([
-        for (final (from, to, availability) in [
-          (1, 9, 1.0),
-          (10, 31, 0.5),
-        ])
+        for (final (from, to, availability) in [(1, 9, 1.0), (10, 31, 0.5)])
           WorkcenterSchedulePeriodSpec(
             startDate: DateTime(2026, 8, from),
             endDate: DateTime(2026, 8, to),
@@ -1604,27 +1601,27 @@ void main() {
     test('it holds the whole crew where the operators set the pace (§7.5)', () {
       SimOrderStep at({required bool labourPaced, double availability = 1}) =>
           runSimulation(
-        studies: [
-          study(
-            nodes: [
-              step(0, ['W'], changeover: const Duration(hours: 1)),
+            studies: [
+              study(
+                nodes: [
+                  step(0, ['W'], changeover: const Duration(hours: 1)),
+                ],
+                parts: {
+                  'p1': part('p1', {'W': const Duration(hours: 6)}),
+                },
+                orders: [order(0, 'p1')],
+              ),
             ],
-            parts: {
-              'p1': part('p1', {'W': const Duration(hours: 6)}),
+            workcenters: {
+              'W': workcenter(
+                'W',
+                crew: 3,
+                labourPaced: labourPaced,
+                availability: availability,
+              ),
             },
-            orders: [order(0, 'p1')],
-          ),
-        ],
-        workcenters: {
-          'W': workcenter(
-            'W',
-            crew: 3,
-            labourPaced: labourPaced,
-            availability: availability,
-          ),
-        },
-        start: aug1,
-      ).steps.single;
+            start: aug1,
+          ).steps.single;
 
       // On the clock the setup is the hour that was typed, whoever is there: one
       // hour of it, then six hours of work between three people.

@@ -674,7 +674,7 @@ void main() {
         },
       );
       final demand = DemandTable(
-        parts: [part('p1', 'PN1'), part('p2', 'PN2')],
+        parts: [part('p1', 'PN-1001'), part('p2', 'PN-1008')],
         columns: const [
           DemandColumn(nodeId: 'node-0', targetId: 'HBM-04', title: 'HBM-04'),
           DemandColumn(nodeId: 'node-1', targetId: 'HTR-01', title: 'HTR-01'),
@@ -695,9 +695,9 @@ void main() {
         orders: orders,
       ).demandTakt!;
 
-      // One takt is ten hours at each of the two. PN1 is 20 h with a quarter
-      // again and 5 h, 30 of 20, three times; PN2 is 8 h with a quarter, 10 of
-      // 20. Without the rework they were 1.25 and 0.4.
+      // One takt is ten hours at each of the two. PN-1001 is 20 h with a
+      // quarter again and 5 h, 30 of 20, three times; PN-1008 is 8 h with a
+      // quarter, 10 of 20. Without the rework they were 1.25 and 0.4.
       expect(takt.equivalents, closeTo(3 * 1.5 + 0.5, 1e-9));
       // And the sequence chart's own figure for the same two orders.
       final mm3 = computeMm3(
@@ -715,12 +715,14 @@ void main() {
     test('a part with no time anywhere is worth no takts', () {
       final takt = buildSummary(
         flow: flowOf(
-          nodes: [step(0, 'CLAD04')],
-          contexts: {'CLAD04': context('CLAD04')},
+          nodes: [step(0, 'HTR-01')],
+          contexts: {'HTR-01': context('HTR-01')},
         ),
         demand: DemandTable(
-          parts: [part('p1', 'PN1'), part('p2', 'PN2')],
-          columns: oneColumn,
+          parts: [part('p1', 'PN-1001'), part('p2', 'PN-1008')],
+          columns: const [
+            DemandColumn(nodeId: 'node-0', targetId: 'HTR-01', title: 'HTR-01'),
+          ],
           times: {
             'p1': {'node-0': const Duration(hours: 10)},
           },
@@ -758,7 +760,7 @@ void main() {
           'pool-1': WorkcenterPool(
             id: 'pool-1',
             plantId: 'plant-1',
-            name: 'CNC Lathes',
+            name: 'Lathes',
             createdAt: now,
             updatedAt: now,
           ),
@@ -766,13 +768,9 @@ void main() {
         poolMembers: {'pool-1': members.keys.toList()},
       ),
       demand: DemandTable(
-        parts: [part('p1', 'PN1')],
+        parts: [part('p1', 'PN-1001')],
         columns: const [
-          DemandColumn(
-            nodeId: 'node-0',
-            targetId: 'pool-1',
-            title: 'CNC Lathes',
-          ),
+          DemandColumn(nodeId: 'node-0', targetId: 'pool-1', title: 'Lathes'),
         ],
         times: {
           'p1': {
@@ -785,9 +783,9 @@ void main() {
     );
 
     test('a pool of three is measured on one machine\'s time (#70)', () {
-      final one = pooled({'LAT01': context('LAT01', availability: 0.8)});
+      final one = pooled({'TRN-01': context('TRN-01', availability: 0.8)});
       final three = pooled({
-        for (final id in ['LAT01', 'LAT02', 'LAT03'])
+        for (final id in ['TRN-01', 'TRN-02', 'TRN-03'])
           id: context(id, availability: 0.8),
       });
 
@@ -815,7 +813,7 @@ void main() {
           contexts: {'HTR-01': context('HTR-01', units: 2)},
         ),
         demand: DemandTable(
-          parts: [part('p1', 'PN1')],
+          parts: [part('p1', 'PN-1001')],
           columns: const [
             DemandColumn(nodeId: 'node-0', targetId: 'HTR-01', title: 'HTR-01'),
           ],
@@ -835,14 +833,17 @@ void main() {
     });
 
     test('a first member with no hours leaves no takt, rather than zero', () {
-      final summary = pooled({
-        'LAT01': context('LAT01', operators: const [0]),
-        'LAT02': context('LAT02'),
-      }, then: {'HBM-04': context('HBM-04')});
+      final summary = pooled(
+        {
+          'TRN-01': context('TRN-01', operators: const [0]),
+          'TRN-02': context('TRN-02'),
+        },
+        then: {'HBM-04': context('HBM-04')},
+      );
 
       // The pool is the busiest on its second machine's hours alone, and the
       // orders are still worth something at the machine after it.
-      expect(summary.bottleneck!.title, 'CNC Lathes');
+      expect(summary.bottleneck!.title, 'Lathes');
       expect(summary.bottleneck!.occupation, closeTo(1, 1e-9));
       expect(summary.demandTakt!.equivalents, greaterThan(0));
       expect(summary.demandTakt!.raw, isNull);

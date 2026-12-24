@@ -180,9 +180,11 @@ class SimOrderOutcome {
   int? get daysEarly => switch (delivered) {
     null => null,
     // In UTC, where every day has 24 hours.
-    final day => DateTime.utc(needDate.year, needDate.month, needDate.day)
-        .difference(DateTime.utc(day.year, day.month, day.day))
-        .inDays,
+    final day => DateTime.utc(
+      needDate.year,
+      needDate.month,
+      needDate.day,
+    ).difference(DateTime.utc(day.year, day.month, day.day)).inDays,
   };
 
   bool get isOnTime => delivered != null && delivered!.isBefore(dueBy);
