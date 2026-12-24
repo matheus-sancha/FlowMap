@@ -683,6 +683,7 @@ class _StepDialogState extends State<_StepDialog> {
                 controller: _setup,
                 unit: _setupUnit,
                 label: l10n.stepSetup,
+                help: l10n.stepSetupHelp,
                 invalid: _invalid(_setup),
                 onChanged: () => setState(() {}),
                 onUnitChanged: (unit) => setState(() => _setupUnit = unit),

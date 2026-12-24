@@ -429,14 +429,34 @@ most common capacity lever there is. Rotating 24/7 patterns need no exceptions a
 
 ```
 effective_process_time = process_time × (1 + rework) ÷ availability
+effective_changeover   = changeover ÷ availability
 ```
 
 A 10 h job on a 74 % / 3.7 % workcenter occupies it for 14.0 h of open working time.
 
-**It derates the part's work only, not the changeover** (§7.6). Setup and teardown are typed in a
-workcenter's productive day, which already has availability taken out of it, so derating the result as
-well would apply the loss twice — the trap this section's own rule exists to prevent, seen from the
-capacity side in §6.1.
+**Availability takes hours out of the day, and setups and work share what is left** (#70). Asked how a
+run should count a machine that is down 20 % of the time, Matheus chose _"Fewer usable hours per day"_:
+at 80 % a day of ten open hours has eight that can be used, on whatever comes. So a process time, a
+setup and a teardown are all **usable hours**, and each holds the workcenter for that ÷ availability on
+the clock. A 1 h setup and 8 h of work starting Monday 08:00 are nine usable hours: the first eight fill
+Monday, the ninth takes 1 h 15 min, and the order ends **Tuesday 09:15**. Until #70 a run derated the
+work alone and gave 09:00, while the Summary took the loss out of the whole day (§8.4), so the two
+disagreed about the same machine wherever a setup was typed.
+
+**The loss is spread evenly over the day, not placed.** No stop is put on the calendar, so nothing says
+at which hour of Monday the two are lost.
+
+**It is counted once in every unit a setup can be typed in.** `days` is the workcenter's productive day,
+open hours × availability (§6.1), so `1 day` of setup at 80 % is eight usable hours, which take the ten
+open ones: one whole day of the calendar, whatever is lost. Dividing here is not a second charge, because
+the multiplication only said how many usable hours were typed. At 100 % nothing is divided and nothing
+moved.
+
+_Rejected, and it stood from v17 to #70: a setup is literal, an hour however bad the uptime (§7.6)._
+Then a machine down 20 % of the time loses none of it while it is being set up, and the Summary, which
+takes the loss out of every open hour, could never agree with a run.
+_Rejected: the engine's rule on the Summary too, with only the work derated on both._ It makes them
+agree as well, but it leaves availability meaning one thing for work and another for setups.
 
 **The simulation is deterministic**: same inputs always produce the same output, so two scenarios
 differ only by what was changed, and a run is one pass rather than N replications.
@@ -1478,11 +1498,11 @@ on both sides. Occupation asks whether there is enough resource, and gets the re
 
 Every type defaults to Machine Pace, so nothing moved when this shipped.
 
-**A changeover holds the whole crew, for the time that was typed** (#68). Setup and teardown are not
-divided by the crew: `1 h` holds the workcenter for an hour whoever is there, as it does at every
-other workcenter (§7.6), and what somebody typed keeps its meaning. While it lasts nobody on the crew
-can start the next order, because the workcenter is a single server, so it spends that hour once per
-person: a crew of three gives three operator-hours. That is what a run stores and what the Occupation
+**A changeover holds the whole crew, whatever its size** (#68). Setup and teardown are not divided by
+the crew: `1 h` is an hour of the workcenter whoever is there, as it is at every other workcenter, and
+1 h 15 min on the clock where 80 % of it can be used (§4.4). While it lasts nobody on the crew can start
+the next order, because the workcenter is a single server, so it spends that time once per person: an
+hour and a crew of three give three operator-hours. That is what a run stores and what the Occupation
 grid and the Summary weigh against a capacity in operator-hours. It was stored in workcenter-hours and
 added to operator-hours, which understated it by the crew: a bench of three doing nothing but
 changeovers all month read 33 % occupied and could not have taken another order.
@@ -1513,7 +1533,7 @@ own assignment policy; nothing in the spec asks for it.
 
 ```
 changeover = teardown_owed + setup            … × same_part% when the part repeated
-occupancy  = changeover + (part_pt × batch_size × (1 + rework) ÷ availability)
+occupancy  = (changeover + part_pt × batch_size × (1 + rework)) ÷ availability
 ```
 
 **Process times in the demand table are per piece.** An order of batch 10 occupies the workcenter
@@ -1573,15 +1593,26 @@ reduced to seconds at assembly, because a step may target a **pool** and a pool'
 share a working day: `1 day` of setup is ten hours at one machine and twenty-four at another, and
 picking a representative member would be inventing a workcenter.
 
-**Availability does not derate the changeover**, and this changed with the units. §6.1 requires the
-loss be applied exactly once, and a setup typed in productive days has already had it taken out of
-the day it is measured in — so the old `changeover ÷ availability` would have counted it twice. A
-literal setup is now literal: an hour is an hour however bad the workcenter's uptime. The part's own
-work is still derated, which is the half §4.4 owns.
+**Availability derates the changeover as it does the work** (§4.4, #70). Both are usable hours, and the
+workcenter is held for longer than either by the share of its day it loses: a 90-minute setup at 74 %
+holds it for 121.6 minutes. Rework is not charged on it, because it is a loss on the work a *part*
+requires (§6.1).
 
-**Every stored run made before this is invalidated by it** — a 90-minute setup at a 74 % workcenter
-occupied 121.6 minutes and now occupies 90. The third such break, after §5.5's buffers and §7.4's
-lanes.
+_This was so before v17, was turned round there and is turned back here._ v17 let a setup be typed in
+productive days, argued that dividing by availability would then count the loss twice, and made every
+setup literal: the 90 minutes took 90. That is right if a day of setup is meant to be over in eight hours
+of the clock at 80 %. It is not: a day of setup is a day, eight usable hours held for the ten that are
+open.
+
+**What a setup's hours mean, everywhere they are shown.** On a step, on the map and in the Summary they
+are **usable hours**, as typed. A run stores and draws the time the workcenter was **held**, in open
+hours, for the setup and for the work alike (§7.10), so the two add up to the length of the bar less the
+hours it was shut (times the crew, where the operators set the pace, §7.5). The grid's `asked ÷ open`
+and the Summary's `required ÷ available` are then one fraction for the same setups, the first with
+both sides ÷ availability (§8.4).
+
+**Every run made under v17's rule with a setup below 100 % availability would come out different today**,
+and longer at the workcenters that have one. They keep what they have (§7.10).
 
 Running like-with-like is therefore genuinely cheaper and the sequence has a real cost, which is
 what makes §6.3 worth optimising. The whole batch moves to the next step together.
@@ -1613,6 +1644,11 @@ the walk is the standard the plan reports and has to stay comparable with what t
 later one releases on a takt slot from there, so a 10-day buffer moves every release 10 days earlier
 and gives the whole sequence the same margin. Worth saying because the formula reads as if it were
 per order.
+
+**It still aims at the need date's first instant**, though an order delivered at any hour of that day is
+on time (§8.5.1, #70). That is the figure a planner can add up, start + theoretical lead time = need
+date, and the hours after it are a day in hand rather than a day to plan away. Aiming at the end of the
+day would start every study a day later and move every date in it, for a rule about how a date is judged.
 
 **One cold start per study, not one per run.** A run may carry several studies and each is a line
 with its own flow, its own first order and its own need date, so each is walked back to its own
@@ -1887,8 +1923,8 @@ record that", which is true.
 
 ## 8. Metrics
 
-Per the spec: delivery float (need date − actual), average float per order, OTD (on-time ÷ total),
-average lead time per part number, lead-time efficiency (**theoretical ÷ actual**, §7.9, §8.7),
+Per the spec: delivery float (end of the need date − actual, §8.5.1), average float per order, OTD
+(on-time ÷ total), average lead time per part number, lead-time efficiency (**theoretical ÷ actual**, §7.9, §8.7),
 sequence evaluation (§6.3), operators allocated vs needed (§7.5), empty-slot count (§7.2).
 
 ### 8.1 Bottleneck
@@ -1929,8 +1965,8 @@ machines together and it has no ranking to lose (§8.6).
   meaning the exact opposite. Float has meant time in hand since long before this app, and §8.5's
   production plan puts the figure in front of exactly the reader who reads it that way. Defined once
   on `SimOrderOutcome.float`, which every other figure sums, so the plan's column and the
-  Simulation tab's headline cannot point opposite ways. `isOnTime` is unaffected — it compares two
-  instants and never had a sign.
+  Simulation tab's headline cannot point opposite ways. What it is measured to, and what counts as on
+  time, is §8.5.1's.
 - **Lead-time efficiency is `theoretical ÷ actual`, shown as a percentage** — above 100 % means the
   flow beat the standard, below means it queued more than the standard allows (§8.7). This bullet
   said `actual ÷ theoretical` and the code matched it, which is how a metric shipped reading upside
@@ -1967,7 +2003,7 @@ precisely so that a part number would mean one part; merging here would undo tha
 Two rows on the Summary, per takt-schedule period, with a month/quarter view toggle:
 
 - **Raw** = available working time ÷ orders with a need date in the period.
-- **Equivalent-adjusted** = available time ÷ Σ part-equivalents due in the period.
+- **Equivalent-adjusted** = available time ÷ Σ part-equivalents due in the period, each × its batch.
 
 Both compared against the line's configured takt. The raw figure is what a visitor expects; the
 adjusted one is what actually matters under a mixed part mix.
@@ -1976,10 +2012,24 @@ adjusted one is what actually matters under a mixed part mix.
 its row in the table is in operator-hours (§7.5). A takt is the time between two orders, and the
 configured one is resolved against that workcenter's working day, so operator-hours over orders would
 show a crew of three a takt three times too long. The sentence under the demand takt says so, because
-the row below it shows the other figure. Units do not count in it there, as they do not in the row
-(§3.1): at a machine-paced pace setter two units still give twice the open time, and at an
-operator-paced one they give it once. Whether several units, or a pool, should count in a takt at all
-is #70.
+the row below it shows the other figure.
+
+**And it is one machine's** (#70), also where the busiest target is a pool or a workcenter of several
+units, whose row adds all of them up. The configured takt it is read against is one machine's: it is
+resolved at the pool's first member, and so are the box and the flow equivalent (§6.1). A pool of three
+used to give three machines' hours over the orders, so the demand looked three times as easy to meet as
+it was. The machine is that same first member, so the two figures always describe one and the same; if
+it has no hours in the period there is no demand takt, rather than one of zero. The sentence under the
+figure says it is one of several.
+
+> **To confirm: Matheus has not answered this one.** Built as recommended on #70. The other reading, the
+> whole pool's time, is right if the configured takt is meant as the rate of the pool: three machines
+> each on a 3-day takt send out an order a day. It is one line, `_machineTime` in `summary_view.dart`,
+> and turning it round leaves the configured takt beside it to be divided by the machines as well.
+
+**An equivalent includes the rework**, and it is §6.2's, by the same function MM3 calls (§6.3, #70). The
+Summary had a sum of its own that left the rework out, so it said the demand was worth fewer takts than
+the sequence chart did for the same orders, and the adjusted takt read too long.
 
 ### 8.3 Capacity glossary — three distinct terms
 
@@ -2007,8 +2057,16 @@ available  = open time across the span × availability
 occupation = required ÷ available
 ```
 
-- **Availability appears once, in the denominator.** The part's own time is left alone. Applying it
-  to both sides is §4.4's oldest trap and would square the loss.
+- **Availability appears once, in the denominator**, for the work and for the changeovers (§4.4, #70).
+  Both are left in the usable hours they were typed in and compared with the usable hours there are.
+  Applying it to both sides is §4.4's oldest trap and would square the loss.
+- **The grid says the same with both sides on the clock** (§8.4.1): a run stores how long a setup and the
+  work held the workcenter, each ÷ availability, against the hours it was open. So the hours differ, 20 of
+  setup here being 25 there at 80 %, and the percentage does not. They used to part wherever a setup was
+  typed below 100 %, because a run did not charge the loss on it. **That holds where orders reach the
+  workcenter in their sequence.** The Summary counts changeovers down the sequence and a run in the order
+  the work arrived, so where one order has overtaken another, as after a pool or a workcenter of several
+  units, they may charge different setups, and then the percentages differ too.
 - **A run of like machines is loaded with its balanced shares** (§6.2.1, #69), order by order: each
   order's own part and batch, at the viewed period's takt. The Summary used to add up the measured times,
   so it ranked machines by a split neither the map nor the run makes, and could name the wrong one of a
@@ -2016,8 +2074,7 @@ occupation = required ÷ available
   there, as in a run.
 - **In operator-hours where the operators set the pace** (§7.5, #68). There `available` weights each
   open hour by the crew on it, and a changeover counts once per person, exactly as the run's grid
-  counts both, so the two give one occupation for one load. (What still parts them, there as at a
-  machine, is availability: the formula above derates a changeover by it and a run does not, #70.)
+  counts both, so the two give one occupation for one load.
   The Summary used to divide one operator's
   hours of work by the workcenter's open time, so a bench with a crew of three read three times too
   busy, could be named the bottleneck for it, and then set the pace the demand takt is measured at.
@@ -2333,6 +2390,26 @@ meaning with the length of the run.
   that measure is called everywhere. Only the column moved, because only the column was naming an
   instant rather than a promise. `SimOrderOutcome.delivered` and the stored column keep their names
   too — renaming them would be a migration for a word.
+- **An order is on time if it ends on its need date, at any hour of it** (#70). Asked whether an order
+  delivered at any hour of its need date counts, Matheus chose _"Yes, any time that day"_. A need date is
+  a day, and is stored as that day's first instant; comparing with the instant called an order due on
+  the 10th and ended at ten that morning late. It is late from 00:00 on the 11th, in the local time the
+  dates are typed and shown in.
+- **Float is measured to the same midnight**, so it changes sign where an order becomes late: ended at
+  10:00 on the need date is 14 h in hand, and 00:00 the day after is zero and late. Every float is one
+  day more than it was. _Rejected: leaving float at the day's first instant._ An order on time would show
+  a negative float, in the red the plan keeps for late ones.
+- **One rule for every place that judges a delivery**: the on-time share and the late count, per run, per
+  part and in Compare, the report's late orders, the plan's red, the workbook's float. Where whole
+  days are shown, on the Delivery Float matrix, a cell counts **dates**: 0 is delivered on the need date,
+  1 the day before, −1 as soon as it is late. Float cut to whole days would read 0 for an hour late as for
+  an hour early. The averages under the cells count the same way: 0 is a mean anywhere in the need date,
+  and the midnight that ends it is −1. A late order's cell reads what it did; one that was early by part
+  of a day reads that day too. The colours of the cells stay the project's own
+  thresholds: red at 0 or below by default, which is an order with nothing left and not a late one, so a
+  plant that wants red to mean late sets −1.
+- **What does not judge a delivery still works from the date itself**: the cold start (§7.8), and the
+  earliest-need-date rule, which only compares one date with another (§7.4).
 - **One section per study, rows in sequence order.** A study is one production line and a plan is a
   line's plan. §7.2 releases strictly from the head with no reordering, so within a study release
   order *is* sequence order — "over time" needs no sort that could disagree with the Order column,
@@ -3633,8 +3710,8 @@ carried a permanent `helperText` two or three lines deep, so a dialog of six fie
   labelled *Label*, and `Free text, on this node` under one labelled *Notes*, are the shape of it.
 - **Help that carries a definition a wrong answer depends on keeps an affordance** — a tappable `ⓘ`
   in the field's `suffixIcon`, from `common/help_icon.dart`. What `days` means on a step (§6.1.1),
-  that a project's plant cannot be changed later, that availability is applied once and to process
-  time only (§4.4), that a pool exception is saved per member.
+  that a project's plant cannot be changed later, that a setup is typed in the same usable hours as a
+  process time (§4.4), that a pool exception is saved per member.
 
 Fourteen fields kept one, four lost theirs, and **no `helperText` remains in the tree** — the point
 is a consistent amount of noise, so it was swept in one commit rather than a dialog at a time. A
@@ -4533,8 +4610,9 @@ no UI.
   feature since M1 for this one caller (§17.5).
 - **The engine's occupancy and the Summary's occupation are the same arithmetic from two ends.**
   Inflating a step's time by `(1 + rework) ÷ availability` and spending open time gives exactly
-  `required ÷ (open × availability)`. §7.6 reads as though rework should inflate changeover too;
-  it does not, here or in §8.4, because rework is a loss on the work a *part* requires (§6.1).
+  `required ÷ (open × availability)`, for a changeover too since #70 (§4.4). §7.6 reads as though rework
+  should inflate changeover too; it does not, here or in §8.4, because rework is a loss on the work a
+  *part* requires (§6.1).
 
 ### 16.9 The event loop, and what it cost to make it fast
 
@@ -4561,8 +4639,8 @@ pass that starts whatever can start.
   special case, and removing it is what let §7.6 become one sentence.
 - **The engine's occupancy and the Summary's occupation are the same arithmetic.** Inflating a
   step's time by `(1 + rework) ÷ availability` and spending open time equals `required ÷ (open ×
-  availability)`. Neither availability nor rework touches the setup since v17, matching §8.4 and
-  §6.1 — a setup typed in productive days has the loss in it already.
+  availability)`. _From v17 to #70 availability did not touch the setup, and this said that matched §8.4.
+  It did not:_ §8.4 divided the changeovers by the derated hours all along. Now both charge it (§4.4).
 
 **Performance.** The first working version took **6.2 s** for §14's target of 2000 orders through 10
 steps — against a stated "well under a second". Measured rather than guessed at, and the cause was
@@ -4893,7 +4971,8 @@ the only place a pre-v17 setup can be recovered by hand.
 **What the migration preserves is the figure, not the charge.** §7.6 stops derating setup by
 availability in the same round, so a 90-minute setup at a 74 % workcenter occupies 90 minutes rather
 than 121.6. That is the point of the change rather than a side effect of it, and it is why every
-stored run is invalidated by v17 — the third time, after §5.5's buffers and §7.4's lanes.
+stored run is invalidated by v17 — the third time, after §5.5's buffers and §7.4's lanes. _#70 put the
+121.6 back (§4.4); the typed figure is untouched by either._
 
 **A null percentage is 0 %**, which is exactly the rule v16 followed: a repeat of the same part paid
 nothing. So an upgraded database behaves identically until a number is typed into it.

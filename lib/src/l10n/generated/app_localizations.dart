@@ -1305,6 +1305,12 @@ abstract class AppLocalizations {
   /// **'That is time on the clock, not the operator-hours in its row below, because a takt is the time between two orders.'**
   String get summaryPaceSetterClock;
 
+  /// No description provided for @summaryPaceSetterOneMachine.
+  ///
+  /// In en, this message translates to:
+  /// **'This is one machine\'s time: its row below adds up several, and the configured takt is one machine\'s too.'**
+  String get summaryPaceSetterOneMachine;
+
   /// No description provided for @summaryTaktConfigured.
   ///
   /// In en, this message translates to:
@@ -2043,6 +2049,12 @@ abstract class AppLocalizations {
   /// **'Teardown'**
   String get stepTeardown;
 
+  /// No description provided for @stepSetupHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Rigging the workcenter for an order, in hours it can be used, as process times are. At 80% availability 1 hour takes 1 hour 15 minutes on the clock.'**
+  String get stepSetupHelp;
+
   /// No description provided for @stepTeardownHelp.
   ///
   /// In en, this message translates to:
@@ -2508,7 +2520,7 @@ abstract class AppLocalizations {
   /// No description provided for @simOnTimeHelp.
   ///
   /// In en, this message translates to:
-  /// **'Counted over every order, not only the delivered ones: an order that never came out is not on time, whatever its need date says.'**
+  /// **'An order is on time when it ends on or before its need date, at any hour of it. Counted over every order, not only the delivered ones: an order that never came out is not on time, whatever its need date says.'**
   String get simOnTimeHelp;
 
   /// No description provided for @simDelivered.
@@ -2532,7 +2544,7 @@ abstract class AppLocalizations {
   /// No description provided for @simAverageFloatHelp.
   ///
   /// In en, this message translates to:
-  /// **'Need date minus order end, averaged over the orders that finished. Positive is early, with that much time in hand; negative is late by that much. An order that never ended has no float and is left out here — it still counts as late above.'**
+  /// **'From order end to the end of the need date, averaged over the orders that finished. Positive is early, with that much time in hand; negative is late by that much. An order that never ended has no float and is left out here — it still counts as late above.'**
   String get simAverageFloatHelp;
 
   /// No description provided for @simAverageLeadTime.
@@ -3423,7 +3435,7 @@ abstract class AppLocalizations {
   /// No description provided for @projectFloatRedHelp.
   ///
   /// In en, this message translates to:
-  /// **'An order with this much slack or less is drawn red. Zero means an order delivered exactly on its need date has none left.'**
+  /// **'An order with this much slack or less is drawn red. 0 is an order delivered on its need date, which is on time with none left; below 0 is late.'**
   String get projectFloatRedHelp;
 
   /// No description provided for @projectFloatGreenHelp.
@@ -3441,7 +3453,7 @@ abstract class AppLocalizations {
   /// No description provided for @floatMatrixHelp.
   ///
   /// In en, this message translates to:
-  /// **'Columns are the month of the order\'s need date, rows its rank in that month by need date. Cells are slack in days — positive is early.'**
+  /// **'Columns are the month of the order\'s need date, rows its rank in that month by need date. Cells are slack in days: 0 is delivered on the need date, positive is early, negative is late.'**
   String get floatMatrixHelp;
 
   /// No description provided for @floatMatrixUndelivered.

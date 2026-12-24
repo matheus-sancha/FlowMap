@@ -678,6 +678,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'É tempo de relógio, não as horas-operador da sua linha abaixo, porque um takt é o tempo entre dois pedidos.';
 
   @override
+  String get summaryPaceSetterOneMachine =>
+      'É o tempo de uma só máquina: a sua linha abaixo soma várias, e o takt configurado também é o de uma.';
+
+  @override
   String get summaryTaktConfigured => 'Takt configurado';
 
   @override
@@ -1114,6 +1118,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get stepTeardown => 'Desmontagem';
 
   @override
+  String get stepSetupHelp =>
+      'Preparar o centro de trabalho para uma ordem, em horas em que ele pode ser usado, como os tempos de processo. Com 80% de disponibilidade, 1 hora ocupa 1 hora e 15 minutos de relógio.';
+
+  @override
   String get stepTeardownHelp =>
       'Desmontar o centro de trabalho depois de uma ordem. Cobrada junto com a preparação da ordem seguinte, porque se é necessária depende do que vem a seguir.';
 
@@ -1393,7 +1401,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get simOnTimeHelp =>
-      'Contado sobre todas as ordens, não apenas as entregues: uma ordem que nunca saiu não está no prazo, diga o que disser a data de necessidade.';
+      'Uma ordem está no prazo quando termina na data de necessidade ou antes, a qualquer hora desse dia. Contado sobre todas as ordens, não apenas as entregues: uma ordem que nunca saiu não está no prazo, diga o que disser a data de necessidade.';
 
   @override
   String get simDelivered => 'Entregues';
@@ -1408,7 +1416,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get simAverageFloatHelp =>
-      'Data de necessidade menos fim da ordem, na média das ordens que terminaram. Positivo é adiantado, com essa margem a favor; negativo é esse atraso. Uma ordem que nunca terminou não tem folga e fica de fora daqui; acima ela continua contando como atrasada.';
+      'Do fim da ordem ao final da data de necessidade, na média das ordens que terminaram. Positivo é adiantado, com essa margem a favor; negativo é esse atraso. Uma ordem que nunca terminou não tem folga e fica de fora daqui; acima ela continua contando como atrasada.';
 
   @override
   String get simAverageLeadTime => 'Lead time médio';
@@ -1950,7 +1958,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get projectFloatRedHelp =>
-      'Uma encomenda com esta folga ou menos é desenhada a vermelho. Zero significa que uma encomenda entregue na própria data não tem nenhuma.';
+      'Uma encomenda com esta folga ou menos é desenhada a vermelho. 0 é uma encomenda entregue na própria data, no prazo e sem nenhuma; abaixo de 0 é atraso.';
 
   @override
   String get projectFloatGreenHelp =>
@@ -1961,7 +1969,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get floatMatrixHelp =>
-      'As colunas são o mês da data de necessidade da encomenda; as linhas, a sua ordem nesse mês por data. As células são folga em dias — positivo é adiantado.';
+      'As colunas são o mês da data de necessidade da encomenda; as linhas, a sua ordem nesse mês por data. As células são folga em dias: 0 é entregue na data, positivo é adiantado e negativo é atrasado.';
 
   @override
   String get floatMatrixUndelivered => 'Nunca entregue';

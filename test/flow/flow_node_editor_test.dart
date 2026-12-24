@@ -784,6 +784,13 @@ void main() {
       // scrolls at the app's minimum window height.
       await open(tester, stepView());
       expect(find.text(l10n.stepSamePart), findsNothing);
+      // And the field says which hours it is asking for (§4.4).
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Tooltip && w.message == l10n.stepSetupHelp,
+        ),
+        findsOneWidget,
+      );
 
       // Typing a setup reveals it, because now there is something for it to
       // modify.
