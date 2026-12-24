@@ -1466,8 +1466,8 @@ open.
 are **usable hours**, as typed. A run stores and draws the time the workcenter was **held**, in open
 hours, for the setup and for the work alike (§7.10), so the two add up to the length of the bar less the
 hours it was shut (times the crew, where the operators set the pace, §7.5). The grid's `asked ÷ open`
-and the Summary's `required ÷ available` are then one fraction, the first with both sides ÷ availability
-(§8.4).
+and the Summary's `required ÷ available` are then one fraction for the same setups, the first with
+both sides ÷ availability (§8.4).
 
 **Every run made under v17's rule with a setup below 100 % availability would come out different today**,
 and longer at the workcenters that have one. They keep what they have (§7.10).
@@ -1910,7 +1910,10 @@ occupation = required ÷ available
 - **The grid says the same with both sides on the clock** (§8.4.1): a run stores how long a setup and the
   work held the workcenter, each ÷ availability, against the hours it was open. So the hours differ, 20 of
   setup here being 25 there at 80 %, and the percentage does not. They used to part wherever a setup was
-  typed below 100 %, because a run did not charge the loss on it.
+  typed below 100 %, because a run did not charge the loss on it. **That holds where orders reach the
+  workcenter in their sequence.** The Summary counts changeovers down the sequence and a run in the order
+  the work arrived, so where one order has overtaken another, as after a pool or a workcenter of several
+  units, they may charge different setups, and then the percentages differ too.
 - **A run of like machines is loaded with its balanced shares** (§6.2.1, #69), order by order: each
   order's own part and batch, at the viewed period's takt. The Summary used to add up the measured times,
   so it ranked machines by a split neither the map nor the run makes, and could name the wrong one of a
@@ -2247,10 +2250,11 @@ meaning with the length of the run.
   part and in Compare, the report's late orders, the plan's red, the workbook's float. Where whole
   days are shown, on the Delivery Float matrix, a cell counts **dates**: 0 is delivered on the need date,
   1 the day before, −1 as soon as it is late. Float cut to whole days would read 0 for an hour late as for
-  an hour early, and the averages under the cells round down for the same reason. A late order's cell
-  reads what it did; one that was early by part of a day reads that day too. The colours stay the
-  project's own thresholds: red at 0 or below by default, which is an order with nothing left and not a
-  late one, so a plant that wants red to mean late sets −1.
+  an hour early. The averages under the cells count the same way: 0 is a mean anywhere in the need date,
+  and the midnight that ends it is −1. A late order's cell reads what it did; one that was early by part
+  of a day reads that day too. The colours of the cells stay the project's own
+  thresholds: red at 0 or below by default, which is an order with nothing left and not a late one, so a
+  plant that wants red to mean late sets −1.
 - **What does not judge a delivery still works from the date itself**: the cold start (§7.8), and the
   earliest-need-date rule, which only compares one date with another (§7.4).
 - **One section per study, rows in sequence order.** A study is one production line and a plan is a
