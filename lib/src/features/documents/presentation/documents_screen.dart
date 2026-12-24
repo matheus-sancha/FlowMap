@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../../../common/dialogs.dart';
 import '../../../app/drop_files.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../application/document_session.dart';
 import '../application/documents_providers.dart';
 import '../data/document_lock.dart';
 import '../data/documents_directory.dart';
@@ -169,6 +170,7 @@ class DocumentsScreen extends ConsumerWidget {
     );
     if (plantName == null || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
+    final before = ref.read(openDocumentProvider);
 
     try {
       // A new document starts with the seeded reference data and nothing else.
@@ -198,11 +200,13 @@ class DocumentsScreen extends ConsumerWidget {
         messenger.showSnackBar(
           SnackBar(content: Text(l10n.documentsTakenHelp)),
         );
+        reportClosedToo(ref, messenger, l10n, before);
         return;
       }
       if (context.mounted) _goToOpenProject(context, ref);
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.documentsOpenFailed)));
+      reportClosedToo(ref, messenger, l10n, before);
     }
   }
 }
@@ -218,6 +222,7 @@ Future<void> openDocumentAt(
 ) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
+  final before = ref.read(openDocumentProvider);
 
   try {
     final outcome = await whileOpening(
@@ -259,6 +264,7 @@ Future<void> openDocumentAt(
           ),
         ),
       );
+      reportClosedToo(ref, messenger, l10n, before);
       return;
     }
     if (outcome.somethingMissing) {
@@ -284,9 +290,38 @@ Future<void> openDocumentAt(
     messenger.showSnackBar(
       SnackBar(content: Text('${l10n.documentsOpenFailed}\n${error.message}')),
     );
+    reportClosedToo(ref, messenger, l10n, before);
   } catch (_) {
     messenger.showSnackBar(SnackBar(content: Text(l10n.documentsOpenFailed)));
+    reportClosedToo(ref, messenger, l10n, before);
   }
+}
+
+/// Says that [before] is not open any more, when what was asked for could not
+/// be opened and nor could this be put back, and where its work is. Returns
+/// whether that is so.
+bool reportClosedToo(
+  WidgetRef ref,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+  DocumentSession? before,
+) {
+  if (before == null ||
+      !ref.context.mounted ||
+      ref.read(openDocumentProvider) != null) {
+    return false;
+  }
+  if (before.conflictCopy case final copy?) {
+    reportConflictCopy(messenger, l10n, copy);
+  } else {
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 10),
+        content: Text(l10n.documentsClosedToo(before.projectName)),
+      ),
+    );
+  }
+  return true;
 }
 
 /// Says where work went when its file had been replaced on disk, if it did.

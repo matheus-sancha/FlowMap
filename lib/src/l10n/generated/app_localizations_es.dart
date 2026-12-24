@@ -2213,6 +2213,11 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo guardar el proyecto abierto, así que sigue abierto y no se abrió nada más. Comprueba que su carpeta esté accesible e inténtalo de nuevo.';
 
   @override
+  String documentsClosedToo(String name) {
+    return 'También hubo que cerrar $name. Tu trabajo en él está guardado: ábrelo de nuevo para continuar.';
+  }
+
+  @override
   String get resourcesNeedDocument => 'Abre un proyecto para ver su planta';
 
   @override

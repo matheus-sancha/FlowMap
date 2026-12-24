@@ -3852,6 +3852,12 @@ abstract class AppLocalizations {
   /// **'The project that is open could not be saved, so it was kept open and nothing else was opened. Check that its folder is reachable, then try again.'**
   String get documentsCurrentUnsaved;
 
+  /// Said after another project could not be opened, when the one that was open could not be shown again either
+  ///
+  /// In en, this message translates to:
+  /// **'{name} had to be closed as well. Your work in it is saved: open it again to go on.'**
+  String documentsClosedToo(String name);
+
   /// No description provided for @resourcesNeedDocument.
   ///
   /// In en, this message translates to:

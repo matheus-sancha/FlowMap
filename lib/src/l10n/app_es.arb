@@ -1028,6 +1028,7 @@
   "documentsOpening": "Abriendo {name}…",
   "workingOnFile": "Trabajando en el archivo…",
   "documentsCurrentUnsaved": "No se pudo guardar el proyecto abierto, así que sigue abierto y no se abrió nada más. Comprueba que su carpeta esté accesible e inténtalo de nuevo.",
+  "documentsClosedToo": "También hubo que cerrar {name}. Tu trabajo en él está guardado: ábrelo de nuevo para continuar.",
   "resourcesNeedDocument": "Abre un proyecto para ver su planta",
   "resourcesNeedDocumentHelp": "Los centros de trabajo, células, líneas y patrones de turno pertenecen a un proyecto y viajan dentro de su archivo.",
   "resourcesNoWorkcenters": "Añade tu primer centro de trabajo",
