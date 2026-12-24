@@ -267,7 +267,7 @@ void main() {
         write([
           [
             XlsxDate(
-              DateTime(2026, 3, 29, 2, 30, 15, 500),
+              DateTime.utc(2026, 3, 29, 2, 30, 15, 500),
               format: 'yyyy-mm-dd',
             ),
             const XlsxDuration(Duration(hours: 55), format: '[h]:mm:ss'),
