@@ -496,9 +496,24 @@ nothing standing in it, and is what gives the connector something to click befor
 
 Two modes:
 
-- **QUANTITY** — N pieces, displayed as days = `N × takt of the current period` (classic VSM "days
-  of stock"; re-reads correctly when takt changes).
+- **QUANTITY** — N pieces, displayed as days = `N ÷ batch × takt of the current period` (classic VSM
+  "days of stock"; re-reads correctly when takt changes).
 - **DURATION** — a fixed wait (24 h cooling, 2 days transport) in working or calendar time.
+
+**A pile is counted in orders, because a takt is one order's** (#69). One slot releases one order
+(§7.2) and one takt covers all of it (§6.2.1), so twenty pieces made in tens are two takts of stock.
+They used to be twenty. Half an order is half a takt: the pile is a measure of time, not a list of
+orders, so nothing is rounded up.
+
+**The batch is the one most of the study's orders use**, a tie going to the larger. The pile is not
+the selected part's, which the figure must not follow when another is picked; it is not the toolbar's
+either, which asks what a lot *would* cost; and the run has neither, while its §7.9 walk counts the same
+pile. So the map and the run read one figure off the study's sequence. A study with no orders reads
+one piece, which is what every study read before.
+
+_The team's reading, not the field's answer._ Matheus settled that one takt covers a whole order; that a
+pile therefore drains an order at a time follows from it, and nobody has put it to him by itself. Undoing
+it is `stockDuration` in `takt_balance.dart`, which every surface asks.
 
 **In simulation a buffer costs nothing to pass through.** The figure on it is an *observation of a
 current state* — what is standing between two workcenters today — and how long an order really waits is
@@ -525,7 +540,7 @@ and is unchanged.
 what a step targets; the ends have no step to stand in front of, so they belong to the *study* —
 `studies.inbound_stock` and `outbound_stock`, in pieces, added by the v19 migration ahead of this
 surface (§16.20). They draw as triangles under the supplier and customer symbols and they convert to
-days exactly as a quantity queue does, `pieces × takt of the period on screen`.
+days exactly as a quantity queue does, `pieces ÷ batch × takt of the period on screen` (§5.5).
 
 **Nothing dispatches out of them.** §7.2 releases orders on a takt rather than pulling from a rack,
 so an inbound pile that gated releases would be a mechanism the engine does not have — and inventing
@@ -830,10 +845,39 @@ measured   30   30   30      takt = 40
 derived    40   40   10      fill each to its own takt, remainder on the last
 ```
 
+**One takt covers the whole order, however many pieces it holds** (#69). Asked *"For an order of 10
+pieces, does one takt cover the whole order?"*, Matheus answered **"Yes, the whole order"** (decision
+card, 2026-12-23). It is what §7.2 already did, one slot releasing one order, so what a group shares is
+the *order's* work: the times of its pieces, added up. Ten pieces at 30 h a machine, with a takt of 40 h:
+
+```
+one piece     90 h of work      40   40    10
+ten pieces   900 h of work      40   40   820      never 400  400  100
+```
+
+The run used to compare one piece with the takt and multiply the split by ten, so the first machine was
+given ten takts of every order. The map split the ten together all along. The last machine now shows what
+a lot of ten really asks of the group, which is the thing worth seeing.
+
+**Rework is charged after the split, once, at each member's own rate.** A member fills to the work that
+fits in its takt with rework on top, `takt ÷ (1 + rework)`, and is then charged `× (1 + rework)`, so the
+first of the group reads exactly one takt. At 3.7 % the three above hold 38.57, 38.57 and 12.85 h of work
+and read 40, 40 and 13.33 h. The map used to charge it into the measured time *and* take it out of the
+cap, so its first machine read 38.57 h and the rework of the whole group sat on the last, while the run
+gave it 40.
+
+**The map, the Summary and the run ask one function.** `balancedOrderWork` in `takt_balance.dart` is given
+what one piece measures, what one takt of capacity is worth, the rework and the batch, and does every
+scaling itself. Its callers each scaled first, in their own way, and that is how one rule gave three
+answers; the Summary did not split at all and read the measured times (§8.4). A parity test holds the
+three together, on the cases above and on random flows.
+
 **Each workcenter fills to its *own* takt**, which is one takt of its own capacity (§6.1) and therefore
-worth more clock at a three-shift workcenter than at a one-shift one. The last is the workcenter allowed to
-be under or over: under when the group has slack, over when it is the bottleneck — and either way the
-overflow is visible at the end of the run rather than smeared across it where nobody would see it.
+worth more clock at a three-shift workcenter than at a one-shift one. A step with a Process Specific
+Takt Time fills to that (§6.1.1), on the map and in the run: the run read the line's takt there until
+#69. The last is the workcenter allowed to be under or over: under when the group has slack, over when
+it is the bottleneck — and either way the overflow is visible at the end of the run rather than smeared
+across it where nobody would see it.
 
 **So the last member reports a standing of its own, and reads a sentence of its own.** It holds a
 remainder rather than a fill, and the caption written for a fill says the content shown *"uses one
@@ -841,8 +885,8 @@ whole takt"* — true of every workcenter that filled, false of the one that did
 on CEU32 at `Filled to 165.2 h of 90.7 h`, which is two takts and a bit. The split is untouched;
 what changed is that `balanceStandings` now says which of the two a workcenter earned, and the over case
 says the thing worth telling a planner: **the group needs more than its workcenters have.** Over is
-judged on the *charged* content — `filled × (1 + rework)` against one takt — because rework is what the
-workcenter pays on top, and comparing the raw figures would call a workcenter over that is not.
+judged on the *charged* content against one takt, because rework is what the workcenter pays on top. The
+box holds it already, so the caption compares the box and charges nothing again (#69).
 
 **Levelling the group instead was put to the field on 2026-08-29 and declined.** Filling the first
 member pins it at 100 % occupation by construction, which on célula 11D left CLAD06 at 100 % across
@@ -861,9 +905,9 @@ silently, which is the unbalanced line this exists to prevent.
 assumed one. The per-workcenter cells the demand table already holds *are* the measurement, and their
 sum *is* the group's work content. Nothing new is stored.
 
-**The map and the engine balance against different takts, and that is correct.** The map uses the
-**viewed period's** and the engine uses **the one each order opened under** (§7.9). They call the
-same function — `takt_balance.dart`, pure and shared — so they can differ by their takt and never by
+**The map and the engine balance against different takts, and that is correct.** The map and the
+Summary use the **viewed period's** and the engine uses **the one each order opened under** (§7.9).
+They call the same function — `takt_balance.dart`, pure and shared — so they can differ by their takt and never by
 their arithmetic. That file exists precisely because §7.6 is the record of what two copies of one
 rule cost.
 
@@ -872,18 +916,19 @@ the defect rather than the design._ A run has as many takts as its releases reac
 period at a time. The two agree exactly when the period being viewed is the one an order opened in,
 which is worth knowing before the map and a bar are read against each other.
 
-**The split is therefore resolved per takt, not per run.** `SimStep.balancedProcessTimes` is keyed
-`takt → part → duration`, filled at assembly for every figure the line's schedule states, and the
-engine looks up the takt the order carries. **Keyed by the figure**, so two adjacent periods both
-stating `4 days` are one key and not a change — the rule `TaktScheduleSpec.changeAfter` already
+**The split is therefore resolved per takt, not per run.** `SimStep.balancedWork` is keyed
+`takt → part and batch → duration`, filled at assembly for every figure the line's schedule states and
+every lot the study orders, and the engine looks up the takt the order carries. **Keyed by the
+figure**, so two adjacent periods both stating `4 days` are one key and not a change — the rule `TaktScheduleSpec.changeAfter` already
 applies to the map's own caption.
 
 **Where the two figures live.** `FlowStepView.processTime` is the *derived* share and
 `measuredProcessTime` is the observation. The derived figure lands in the field every consumer
 already reads — the box, the ladder, the footer, PCE, the printed map — because a rule that put it
 anywhere else would need each of those to remember to ask, and one that forgot would be §7.6's drift
-again. In the engine the share rides on `SimStep.balancedProcessTimes`, keyed by **part**: two parts
-of one flow legitimately balance differently, and keying by target instead would collide on a flow
+again. In the engine the share rides on `SimStep.balancedWork`, keyed by **part and batch**: two parts
+of one flow legitimately balance differently, and so do one piece and ten of the same part, so it is an
+order's work and never a figure per piece. Keying by target instead would collide on a flow
 that visits one machine twice in a row.
 
 **A rebalanced box is marked**, on screen and on paper. What it shows is the group's work split
@@ -960,9 +1005,12 @@ workcenter takes all of it and the rest derive zero — on 11D, `PN-1106-2` has 
 and the map shows 0 h there. That is "top the first workcenter at the takt" working as specified,
 and it means a derived zero and a stored zero look alike on the map while meaning different things.
 
-**A group whose takt cannot be resolved is not balanced at all.** One member with no schedule and
-there is no cap to fill to, so the split would be an invention; the measured figures stand and the
-step's own readiness problem says why.
+**A step the map cannot cost takes no share.** With no schedule in the period its box is a dash
+(§11), so there is nothing to put a share in; its neighbours share without it, and its own readiness
+problem says why. (The run meets it differently: a like machine nobody has staffed at the study's first
+slot has no takt of capacity, so it keeps none of the work and its neighbours do it.) Where the *takt*
+cannot be resolved there is no cap to fill to at any of them, so the
+split would be an invention and the group is not balanced at all.
 
 _The cost, stated plainly:_ a workcenter's process time inside a group stops being what the map shows
 for it. The formula owns that, and a planner who wants CLAD07 at forty minutes because that is what
@@ -972,7 +1020,9 @@ rejected for the map, and would be right there for a different reason.
 
 _Worth knowing:_ **the flow equivalent is a fixed point of the balance.** Under it every step costs
 one takt of its own capacity by construction (§6.1), so measured and cap are the same figure at every
-member and the split returns what it was given. A map that is not showing a real part therefore reads
+member and the split returns what it was given. Its dummy part is one piece and pays no rework, so none
+is taken out of the cap either; until #69 it was, and the first boxes of a group read less than their
+takt and the last one more. A map that is not showing a real part therefore reads
 exactly as it did before this rule existed — not by a special case, but because there is nothing to
 move.
 
@@ -1788,7 +1838,7 @@ in an in-app glossary and translated consistently across en/es/pt.
 ### 8.4 The Summary, as built
 
 ```
-required   = Σ (part_pt × batch × (1 + rework))
+required   = Σ (order's work at the step × (1 + rework))      its balanced share where it has one
            + changeovers × changeover
            + repeats × changeover × same_part%
 available  = open time across the span × availability
@@ -1797,6 +1847,11 @@ occupation = required ÷ available
 
 - **Availability appears once, in the denominator.** The part's own time is left alone. Applying it
   to both sides is §4.4's oldest trap and would square the loss.
+- **A run of like machines is loaded with its balanced shares** (§6.2.1, #69), order by order: each
+  order's own part and batch, at the viewed period's takt. The Summary used to add up the measured times,
+  so it ranked machines by a split neither the map nor the run makes, and could name the wrong one of a
+  group as the bottleneck. A step the balance empties for a part is not a visit, so it pays no changeover
+  there, as in a run.
 - **In operator-hours where the operators set the pace** (§7.5, #68). There `available` weights each
   open hour by the crew on it, and a changeover counts once per person, exactly as the run's grid
   counts both, so the two give one occupation for one load. (What still parts them, there as at a
@@ -4264,8 +4319,8 @@ no UI.
   hold no database connection.
 - **The resource model is one workcenter per workcenter**, however many studies point at it (§7.7).
   That is the whole reason a run is a plant-level object rather than a study-level one.
-- **A buffer's wait is resolved before the run.** A quantity buffer is `pieces × takt` and which
-  takt depends on the period — a question the map already answers. The engine is handed a duration
+- **A buffer's wait is resolved before the run.** A quantity buffer is `pieces ÷ batch × takt` (§5.5) and
+  which takt depends on the period — a question the map already answers. The engine is handed a duration
   and does not ask where it came from.
 - **`WorkingCalendar.retreat` is the mirror of `advance`.** A run began at the first order's need
   date minus its theoretical lead time (§7.8), and "minus" there is a walk, not a subtraction. The

@@ -546,7 +546,7 @@
     }
   },
   "periodVariesHelp": "Takt or staffing changes inside this period. The map shows the state on its first day.",
-  "footerTaktHelp": "The rhythm of the production line in this period — one unit leaves the line every takt.",
+  "footerTaktHelp": "The rhythm of the production line in this period — one order leaves the line every takt.",
   "footerProcessTimeHelp": "Every step's process time added up. Value-adding time only; waiting is not counted.",
   "footerLeadTimeHelp": "Process time plus every wait between steps — how long one order takes to cross the whole flow.",
   "footerPceHelp": "Process cycle efficiency: process time ÷ lead time. The share of elapsed time that is value-adding.",
@@ -608,7 +608,7 @@
   "inventoryModeQuantity": "Pieces",
   "inventoryModeDuration": "Fixed Wait",
   "inventoryPieces": "Pieces waiting",
-  "inventoryPiecesHelp": "Counted as days of stock: pieces × takt of the period being viewed.",
+  "inventoryPiecesHelp": "Counted as days of stock: pieces ÷ the most common batch size in this study's orders × takt of the period being viewed. One takt covers a whole order.",
   "inventoryWait": "Wait",
   "inventoryWaitHelp": "A day is 24 hours here. Whether those hours pass on the clock or only while the plant runs is the switch below.",
   "footerProcessTime": "Process time",

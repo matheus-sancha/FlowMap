@@ -1119,7 +1119,7 @@ void main() {
       expect(
         [
           for (final step in study.steps)
-            step.processTimeFor(part.id, part, takt: takt),
+            step.orderWork(part.id, part, batchSize: 1, takt: takt),
         ],
         const [Duration(hours: 4), Duration(hours: 6)],
       );
@@ -1167,7 +1167,7 @@ void main() {
       expect(
         [
           for (final step in study.steps)
-            step.processTimeFor(part.id, part, takt: takt),
+            step.orderWork(part.id, part, batchSize: 1, takt: takt),
         ],
         const [Duration(hours: 4), Duration(hours: 6)],
       );
@@ -1211,7 +1211,7 @@ void main() {
     expect(
       [
         for (final step in study.steps)
-          step.processTimeFor(part.id, part, takt: takt),
+          step.orderWork(part.id, part, batchSize: 1, takt: takt),
       ],
       const [Duration.zero, Duration(hours: 10)],
     );

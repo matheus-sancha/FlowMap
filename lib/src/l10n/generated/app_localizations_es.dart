@@ -1014,7 +1014,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get footerTaktHelp =>
-      'El ritmo de la línea de producción en este periodo — una unidad sale de la línea cada takt.';
+      'El ritmo de la línea de producción en este periodo — un pedido sale de la línea cada takt.';
 
   @override
   String get footerProcessTimeHelp =>
@@ -1195,7 +1195,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get inventoryPiecesHelp =>
-      'Contadas como días de stock: piezas × takt del periodo mostrado.';
+      'Contadas como días de stock: piezas ÷ el tamaño de lote más común en los pedidos de este estudio × takt del periodo mostrado. Un takt cubre un pedido completo.';
 
   @override
   String get inventoryWait => 'Espera';

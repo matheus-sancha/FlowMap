@@ -1002,7 +1002,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get footerTaktHelp =>
-      'The rhythm of the production line in this period — one unit leaves the line every takt.';
+      'The rhythm of the production line in this period — one order leaves the line every takt.';
 
   @override
   String get footerProcessTimeHelp =>
@@ -1180,7 +1180,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inventoryPiecesHelp =>
-      'Counted as days of stock: pieces × takt of the period being viewed.';
+      'Counted as days of stock: pieces ÷ the most common batch size in this study\'s orders × takt of the period being viewed. One takt covers a whole order.';
 
   @override
   String get inventoryWait => 'Wait';

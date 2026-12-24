@@ -12,6 +12,7 @@ library;
 
 import '../../../data/database/enums.dart';
 import '../../calendar/application/working_calendar.dart';
+import '../../flow/application/takt_balance.dart' show OrderLot;
 import '../../schedules/application/takt_schedule.dart';
 import '../../schedules/application/workcenter_schedule.dart';
 
@@ -150,7 +151,7 @@ class SimStep {
     this.teardownUnit,
     this.samePartFraction = 0,
     this.queueStock = Duration.zero,
-    this.balancedProcessTimes = const {},
+    this.balancedWork = const {},
   });
 
   final String id;
@@ -171,10 +172,10 @@ class SimStep {
   /// one, never a member standing in for it (§9).
   final String demandKey;
 
-  /// Takt → part id → the share §7.4's balance gave this step, where it sits in
-  /// a run of adjacent like machines. Empty everywhere else.
+  /// Takt → lot → the share of the order §7.4's balance gave this step, where it
+  /// sits in a run of adjacent like machines. Empty everywhere else.
   ///
-  /// **Keyed by part and held on the step**, rather than folded into
+  /// **Keyed by part and batch, and held on the step**, rather than folded into
   /// [SimPart.processTimes] before the engine sees them. Those are keyed by
   /// *target*, and two steps of one group are two workcenters only if they name
   /// two — a flow that visits one machine twice in a row would collide on the
@@ -189,10 +190,14 @@ class SimStep {
   /// **By figure, not by period.** Two adjacent periods both stating `4 days`
   /// are one key and not a change, which is the rule
   /// `TaktScheduleSpec.changeAfter` already applies to the map's caption.
-  final Map<SimTakt, Map<String, Duration>> balancedProcessTimes;
+  final Map<SimTakt, Map<OrderLot, Duration>> balancedWork;
 
-  /// What one piece of [partId] costs here **at [takt]**: the balanced share
-  /// where this step is in a group, and the measured time otherwise.
+  /// The work of an order of [batchSize] pieces of [partId] here **at [takt]**:
+  /// the balanced share where this step is in a group, and the measured time of
+  /// that many pieces otherwise. Before any rework.
+  ///
+  /// **Never a figure per piece.** One takt covers the whole order (§6.2.1), so a
+  /// share is an order's and has no per-piece size to multiply back up.
   ///
   /// The one place the choice is made, so the engine and the theoretical walk
   /// cannot disagree about which of the two figures a step is worth.
@@ -200,9 +205,18 @@ class SimStep {
   /// A null [takt] is a caller with no order in hand — the map's own reading is
   /// elsewhere — and falls back to the measurement, which is what every step
   /// outside a balance group is worth anyway.
-  Duration? processTimeFor(String partId, SimPart? part, {SimTakt? takt}) =>
-      (takt == null ? null : balancedProcessTimes[takt]?[partId]) ??
-      part?.timeAt(demandKey);
+  Duration? orderWork(
+    String partId,
+    SimPart? part, {
+    required int batchSize,
+    SimTakt? takt,
+  }) {
+    final shares = takt == null ? null : balancedWork[takt];
+    final share = shares?[(partId: partId, batchSize: batchSize)];
+    if (share != null) return share;
+    final perPiece = part?.timeAt(demandKey);
+    return perPiece == null ? null : perPiece * batchSize;
+  }
 
   /// The pool this step targets, or null where it names a single workcenter
   /// (§3.1). Carried so a finished run can record which pool each of its
@@ -240,7 +254,7 @@ class SimStep {
   /// A copy rather than a mutable field: a `SimStep` is handed to the engine,
   /// the theoretical walk and the run writer, and a value any of them could
   /// change is a value none of them can trust.
-  SimStep withBalance(Map<SimTakt, Map<String, Duration>> shares) => SimStep(
+  SimStep withBalance(Map<SimTakt, Map<OrderLot, Duration>> shares) => SimStep(
     id: id,
     position: position,
     queue: queue,
@@ -255,15 +269,15 @@ class SimStep {
     teardownUnit: teardownUnit,
     samePartFraction: samePartFraction,
     queueStock: queueStock,
-    balancedProcessTimes: shares,
+    balancedWork: shares,
   );
 
   /// How long the stock in [queue] represents, resolved for **this study**
   /// (§5.5, §7.9).
   ///
-  /// A quantity is `pieces × takt` at this step's own productive day, which is
-  /// the same arithmetic the map draws — so a queue's days of stock read alike
-  /// on both. Zero where nothing is standing there.
+  /// A quantity is `pieces ÷ batch × takt` at this step's own productive day,
+  /// which is the same arithmetic the map draws — so a queue's days of stock read
+  /// alike on both. Zero where nothing is standing there.
   ///
   /// **The engine does not charge it** and never has: it is an observation of a
   /// current state, and how long an order really waits is the question a run
@@ -343,9 +357,9 @@ class SimQueue {
   /// What is standing in this queue today, exactly as stored (§5.5).
   ///
   /// **Carried raw, and read by nobody but the assembler.** A quantity is
-  /// `pieces × takt`, and a takt belongs to a *study's* line while this queue is
-  /// shared across every study that reaches the target — so the resolution
-  /// happens per study, into [SimStep.queueStock]. The engine still charges
+  /// `pieces ÷ batch × takt`, and both the batch and the takt belong to a *study*
+  /// while this queue is shared across every study that reaches the target — so the
+  /// resolution happens per study, into [SimStep.queueStock]. The engine still charges
   /// nothing for it: an order passes straight through and waits, if it waits, in
   /// the queue where the engine measures it.
   final InventoryMode? stockMode;

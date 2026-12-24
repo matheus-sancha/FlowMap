@@ -11,6 +11,7 @@ import '../../schedules/application/schedules_providers.dart';
 import '../../studies/application/studies_providers.dart';
 import '../data/flow_queues_repository.dart';
 import 'flow_view.dart';
+import 'takt_balance.dart' show modalBatchSize;
 
 part 'flow_providers.g.dart';
 
@@ -96,42 +97,34 @@ class FlowBatchOverride extends _$FlowBatchOverride {
   void set(int? batch) => state = batch;
 }
 
-/// The batch the selected part's orders actually use.
+/// How many pieces most of a study's orders hold, which is what a pile of stock is
+/// divided by to say how many orders it is (§5.5).
 ///
-/// **The most common one**, not the first and not the mean: a part ordered in
-/// tens with one sample of one should read ten. Ties break to the larger, which
-/// is the more conservative statement of what a workcenter is occupied for.
-int modalBatchSize(Iterable<int> batches) {
-  final counts = <int, int>{};
-  for (final batch in batches) {
-    if (batch >= 1) counts[batch] = (counts[batch] ?? 0) + 1;
-  }
-  if (counts.isEmpty) return 1;
-  var best = 1;
-  var bestCount = 0;
-  for (final entry in counts.entries) {
-    if (entry.value > bestCount ||
-        (entry.value == bestCount && entry.key > best)) {
-      best = entry.key;
-      bestCount = entry.value;
-    }
-  }
-  return best;
-}
+/// A provider of its own so the map redraws when this figure moves and not at
+/// every edit to an order.
+final studyBatchSizeProvider = Provider.family<int, String>(
+  (ref, studyId) => modalBatchSize([
+    for (final order in ref.watch(demandOrdersProvider(studyId)).value ??
+        const <DemandOrder>[])
+      order.batchSize,
+  ]),
+);
 
 /// What the map reads out of the demand table for a study at one period.
 ///
-/// Empty under [FlowDataSource.flowEquivalent] — assembling a mix nothing will
-/// read would make every map redraw on every demand edit.
+/// Empty but for that batch under [FlowDataSource.flowEquivalent] — assembling a
+/// mix nothing will read would make every map redraw on every demand edit.
 final flowDemandProvider = Provider.family<FlowDemandInput, String>((
   ref,
   studyId,
 ) {
   final source = ref.watch(flowDataSourceSelectionProvider(studyId));
-  if (!source.isDemandPart) return const FlowDemandInput();
+  final studyBatch = ref.watch(studyBatchSizeProvider(studyId));
+  final empty = FlowDemandInput(stockBatchSize: studyBatch);
+  if (!source.isDemandPart) return empty;
 
   final table = ref.watch(demandTableProvider(studyId));
-  if (table == null) return const FlowDemandInput();
+  if (table == null) return empty;
 
   // Null means "the first part", resolved here rather than stored, so a
   // deleted part cannot leave the map pointing at nothing.
@@ -167,8 +160,7 @@ final flowDemandProvider = Provider.family<FlowDemandInput, String>((
               for (final order in orders)
                 if (order.partId == selected?.id) order.batchSize,
             ]))
-      : (ref.watch(flowBatchOverrideProvider(studyId)) ??
-            modalBatchSize([for (final order in orders) order.batchSize]));
+      : (ref.watch(flowBatchOverrideProvider(studyId)) ?? studyBatch);
 
   return FlowDemandInput(
     processTimes: table.times,
@@ -176,6 +168,7 @@ final flowDemandProvider = Provider.family<FlowDemandInput, String>((
     selectedPartId: selected?.id,
     selectedPartNumber: selected?.partNumber,
     batchSize: batch,
+    stockBatchSize: studyBatch,
   );
 });
 

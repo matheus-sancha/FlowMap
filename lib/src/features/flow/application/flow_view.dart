@@ -51,6 +51,7 @@ class FlowDemandInput {
     this.selectedPartId,
     this.selectedPartNumber,
     this.batchSize = 1,
+    this.stockBatchSize = 1,
   });
 
   /// How many pieces the boxes are costing at once (§7.6).
@@ -65,6 +66,15 @@ class FlowDemandInput {
   /// One under [FlowDataSource.flowEquivalent]: the dummy part is one piece by
   /// definition (§6.1).
   final int batchSize;
+
+  /// How many pieces make an order, for saying how long a pile of them lasts
+  /// (§5.5): the batch most of the **study's** orders use.
+  ///
+  /// **Not [batchSize]**, which is the selected part's or a figure somebody is
+  /// trying out on the toolbar. The pile holds whatever parts the line makes and
+  /// was counted before anyone asked what a lot of five would do, so its days do
+  /// not change with the part on screen, and the run reads the same figure.
+  final int stockBatchSize;
 
   /// `partId → nodeId → stored per-piece time`, exactly as typed. Rework
   /// is applied here, not stored (§4.4).
@@ -266,7 +276,8 @@ class FlowQueueView {
   final int? capacity;
 
   /// How long the stock standing here represents. For a quantity this is
-  /// `pieces × takt`, resolved through the capacity of the step it feeds.
+  /// `pieces ÷ batch × takt` ([stockDuration]), resolved through the capacity of
+  /// the step it feeds.
   final Duration wait;
 
   /// Pieces, for a quantity observation.
@@ -340,7 +351,8 @@ class FlowEndStockView {
   /// was none*, which is a different statement from silence (§5.2).
   final int quantity;
 
-  /// [quantity] × the line's takt — how long that pile represents.
+  /// How many orders [quantity] is, × the line's takt — how long that pile
+  /// represents ([stockDuration]).
   ///
   /// **The line's takt, never a workcenter's equivalent.** Stock at the ends
   /// drains at the rate units leave the line, which is the same argument
@@ -486,6 +498,24 @@ class FlowStepView {
   /// Pinned out of its balance group by the user (§7.7.4), whether or not it
   /// would otherwise have been in one.
   bool get isPinned => node.balanceDisabled ?? false;
+
+  /// This step as §6.2.1's balance reads it, for a part that takes [measured] a
+  /// piece here.
+  ///
+  /// **A step that cannot be costed is not a member**, whatever the part needs
+  /// there: its box is a dash (§11), and there is no share to put in one. A part
+  /// with no time here is not that problem, and [measured] already says it.
+  BalanceStep _asBalanceStep(Duration? measured, {required double rework}) => (
+    typeName: typeName,
+    measured: problems.any((p) => p != StepProblem.noProcessTime)
+        ? null
+        : measured,
+    // A step that states its own equivalent has said what a takt is worth at it,
+    // and that is what it fills to rather than the line's (§6.1.1).
+    takt: equivalentProcessTime,
+    rework: rework,
+    pinned: isPinned,
+  );
 
   /// One takt of this workcenter's productive capacity — the flow equivalent's
   /// process time here (DESIGN.md §6.1), or the step's own Process Specific
@@ -727,6 +757,30 @@ class FlowView {
 
   Iterable<FlowStepView> get steps => nodes;
 
+  /// The work of one order of [batchSize] pieces at each step, by node id, for a
+  /// part that takes [perPiece] of them — balanced where the step shares its work
+  /// (§6.2.1), and before the rework is charged ([withRework]).
+  ///
+  /// **What the boxes show for one part, for any part**: the Summary adds up a
+  /// month of orders from this, so its rows and the boxes are the same split at
+  /// the same takt. Absent where the part has no time.
+  Map<String, Duration> orderWork(
+    Map<String, Duration> perPiece, {
+    required int batchSize,
+  }) {
+    final shares = balancedOrderWork([
+      for (final step in nodes)
+        step._asBalanceStep(perPiece[step.id], rework: step.rework ?? 0),
+    ], batchSize: batchSize);
+    return {
+      for (final (i, step) in nodes.indexed)
+        step.id: ?shares[i] ?? _times(perPiece[step.id], batchSize),
+    };
+  }
+
+  static Duration? _times(Duration? perPiece, int batchSize) =>
+      perPiece == null ? null : perPiece * batchSize;
+
   /// The queues the flow stands in, in flow order.
   ///
   /// **Deduplicated by target**, because two steps of one study may feed the
@@ -952,9 +1006,15 @@ FlowView buildFlowView({
       if (node.kind == FlowNodeKind.step) node,
   ];
 
+  // **The dummy part is one piece and pays no rework** (§6.1), so the equivalent
+  // is worth one takt at every member of a group and the balance has nothing to
+  // move. Charging it the workcenter's rework would make it over by that much.
+  final isPart = dataSource.isDemandPart;
+  final batchSize = isPart && demand.batchSize > 1 ? demand.batchSize : 1;
+
   FlowStepView buildOne(
-    FlowNode node,
-    Duration? balanced, [
+    FlowNode node, [
+    Duration? balanced,
     BalanceStanding standing = BalanceStanding.noLikeNeighbour,
   ]) => _buildStep(
     node: node,
@@ -967,42 +1027,31 @@ FlowView buildFlowView({
     periodEnd: end,
     dataSource: dataSource,
     demand: demand,
+    batchSize: batchSize,
     balanced: balanced,
     standing: standing,
   );
 
   // **Built twice, because a balance group is a property of the flow and
-  // `_buildStep` sees one node** (§7.4). The first pass is what each workcenter
-  // measured and what one takt is worth at it; the balance reads the sequence
-  // of those, and the second pass hands each group member its share.
+  // `_buildStep` sees one node** (§7.4). The first pass is what one takt is worth
+  // at each workcenter; the balance reads the sequence of those beside what was
+  // measured there, and the second pass hands each group member its share.
   //
   // Calling a pure function twice rather than making the view mutable or giving
   // it a twenty-field `copyWith`. A flow is a handful of steps, and the two
   // passes cannot disagree because the second differs only in the argument the
   // first computed.
-  final draft = [for (final node in steps) buildOne(node, null)];
+  final draft = [for (final node in steps) buildOne(node)];
   final balanceInput = [
     for (final step in draft)
-      (
-        typeName: step.typeName,
-        measured: step.processTime,
-        // **What fits in one takt once rework is charged** (§9.8). A step that
-        // states its own equivalent has said what a takt is worth at it, and
-        // that is the figure to divide rather than the line's default.
-        //
-        // The equivalent itself is untouched: it is the yardstick MM3 divides
-        // *measured* times by, and [rework] says in its own doc that it is a
-        // loss on a part's work and never on the yardstick.
-        takt: step.equivalentProcessTime == null
-            ? null
-            : contentThatFitsInOneTakt(
-                step.equivalentProcessTime!,
-                step.rework ?? 0,
-              ),
-        pinned: step.node.balanceDisabled ?? false,
+      step._asBalanceStep(
+        isPart
+            ? _timePerPiece(node: step.node, dataSource: dataSource, demand: demand)
+            : step.equivalentProcessTime,
+        rework: isPart ? step.rework ?? 0 : 0,
       ),
   ];
-  final shares = balancedProcessTimes(balanceInput);
+  final shares = balancedOrderWork(balanceInput, batchSize: batchSize);
   final standings = balanceStandings(balanceInput);
 
   final views = [
@@ -1021,12 +1070,14 @@ FlowView buildFlowView({
     inbound: _buildEndStock(
       end: FlowEnd.inbound,
       quantity: study.inboundStock,
+      batchSize: demand.stockBatchSize,
       takt: takt,
       productivePerWorkingDay: views.firstOrNull?.referenceWorkingDay,
     ),
     outbound: _buildEndStock(
       end: FlowEnd.outbound,
       quantity: study.outboundStock,
+      batchSize: demand.stockBatchSize,
       takt: takt,
       productivePerWorkingDay: views.lastOrNull?.referenceWorkingDay,
     ),
@@ -1046,7 +1097,7 @@ FlowView buildFlowView({
     selectedPartNumber: dataSource == FlowDataSource.singlePart
         ? demand.selectedPartNumber
         : null,
-    demandBatchSize: dataSource.isDemandPart ? demand.batchSize : 1,
+    demandBatchSize: batchSize,
   );
 }
 
@@ -1064,7 +1115,11 @@ FlowStepView _buildStep({
   required FlowDataSource dataSource,
   required FlowDemandInput demand,
 
-  /// The share §7.4's balance gave this step, or null where it is in no group.
+  /// How many pieces the box is costed for.
+  required int batchSize,
+
+  /// The share of one order §7.4's balance gave this step, before its rework is
+  /// charged, or null where it is in no group.
   ///
   /// Passed in rather than resolved here because a group is a property of the
   /// *flow* — which steps sit next to which — and this function sees one node.
@@ -1230,37 +1285,38 @@ FlowStepView _buildStep({
         productivePerDay,
       );
 
-  final localEquivalent = node.equivalentValue == null
+  final equivalentProcessTime = problems.isNotEmpty
       ? null
-      : TaktPeriodSpec(
-          startDate: asOf,
-          endDate: asOf,
-          value: node.equivalentValue!,
-          unit: node.equivalentUnit ?? TaktUnit.hours,
+      : oneTaktAt(
+          node,
+          takt: takt == null ? null : (value: takt.value, unit: takt.unit),
+          productivePerDay: productivePerDay,
         );
-
-  final Duration? equivalentProcessTime;
-  if (problems.isNotEmpty) {
-    equivalentProcessTime = null;
-  } else if (localEquivalent != null) {
-    equivalentProcessTime = localEquivalent.equivalentAt(productivePerDay);
-  } else if (takt != null) {
-    equivalentProcessTime = takt.equivalentAt(productivePerDay);
-  } else {
-    equivalentProcessTime = null;
-  }
 
   // What the box shows. The equivalent needs no demand at all; the other two
   // read a real part's stored time and charge this workcenter's rework against it
-  // (DESIGN.md §6.2).
+  // (DESIGN.md §6.2) — for **a whole order's work, in productive hours** (§7.6).
+  // This was one piece, which is why a box read a tenth of what a run charged an
+  // order of ten.
+  //
+  // **Availability is deliberately not divided out here**, and the tests that
+  // caught it doing so are §6.2's: the engine works in open-clock hours and
+  // divides by availability to get there, while the map works in *productive*
+  // hours throughout and divides the rung by a productive day. The two units
+  // differ by exactly that factor, so applying it here would count the loss
+  // twice — and it is why `pt × batch × (1 + rework)` over a productive day
+  // lands on the same number of days §7.9 walks over an open one.
+  Duration charged(Duration work) =>
+      dataSource.isDemandPart ? withRework(work, rework ?? 0) : work;
+
   var processTime = equivalentProcessTime;
   if (dataSource.isDemandPart && problems.isEmpty) {
-    processTime = _demandProcessTime(
+    final perPiece = _timePerPiece(
       node: node,
       dataSource: dataSource,
       demand: demand,
-      rework: rework ?? 0,
     );
+    processTime = perPiece == null ? null : charged(perPiece * batchSize);
     // A step the part being shown has no time for is a blocking readiness
     // error (§11) — not a zero, and not a quiet fall-back to the takt.
     //
@@ -1275,7 +1331,7 @@ FlowStepView _buildStep({
   }
 
   final measuredProcessTime = processTime;
-  if (balanced != null) processTime = balanced;
+  if (balanced != null) processTime = charged(balanced);
 
   return FlowStepView(
     node,
@@ -1287,6 +1343,7 @@ FlowStepView _buildStep({
       targetId: node.poolId ?? node.workcenterId,
       targetName: poolName ?? workcenterName ?? title,
       queues: queues,
+      batchSize: demand.stockBatchSize,
       takt: takt,
       productivePerWorkingDay: productivePerDay,
     ),
@@ -1298,7 +1355,7 @@ FlowStepView _buildStep({
     measuredProcessTime: measuredProcessTime,
     standing: standing,
     equivalentProcessTime: equivalentProcessTime,
-    usesLocalEquivalent: localEquivalent != null,
+    usesLocalEquivalent: node.equivalentValue != null,
     changeover: changeover,
     samePartFraction: (node.samePartPercent ?? 0) / 100,
     openPerWorkingDay: openPerDay,
@@ -1316,6 +1373,26 @@ FlowStepView _buildStep({
     problems: problems,
     scheduleCarriedForward: carriedForward,
   );
+}
+
+/// One takt of [node]'s own capacity (DESIGN.md §6.1): the line's [takt] over a
+/// productive day of the workcenter it targets, or the step's Process Specific
+/// Takt Time where it states one (§6.1.1).
+///
+/// Shared with the run's assembler, because it is what a balance group fills to
+/// (§6.2.1): the run used to read the line's takt at a step that states its own,
+/// and split its work differently from the map.
+Duration? oneTaktAt(
+  FlowNode node, {
+  required ({double value, TaktUnit unit})? takt,
+  required Duration productivePerDay,
+}) {
+  final value = node.equivalentValue ?? takt?.value;
+  if (value == null) return null;
+  final unit = node.equivalentValue == null
+      ? takt!.unit
+      : node.equivalentUnit ?? TaktUnit.hours;
+  return taktUnitDuration(value, unit, productivePerDay);
 }
 
 /// The queue in front of one step, resolved for the period being viewed
@@ -1342,6 +1419,7 @@ FlowStepView _buildStep({
 FlowEndStockView? _buildEndStock({
   required FlowEnd end,
   required int? quantity,
+  required int batchSize,
   required TaktPeriodSpec? takt,
   required Duration? productivePerWorkingDay,
 }) {
@@ -1352,14 +1430,18 @@ FlowEndStockView? _buildEndStock({
           productivePerWorkingDay == Duration.zero
       ? null
       : productivePerWorkingDay;
-  final perPiece = takt == null || productive == null
+  final perOrder = takt == null || productive == null
       ? Duration.zero
       : takt.equivalentAt(productive);
 
   return FlowEndStockView(
     end: end,
     quantity: quantity,
-    wait: perPiece * quantity,
+    wait: stockDuration(
+      pieces: quantity,
+      batchSize: batchSize,
+      takt: perOrder,
+    ),
     referenceWorkingDay: productive,
   );
 }
@@ -1368,6 +1450,7 @@ FlowQueueView? _buildQueue({
   required String? targetId,
   required String targetName,
   required Map<String, ProjectQueue> queues,
+  required int batchSize,
   required TaktPeriodSpec? takt,
   required Duration productivePerWorkingDay,
 }) {
@@ -1379,14 +1462,14 @@ FlowQueueView? _buildQueue({
       : productivePerWorkingDay;
   final mode = row?.stockMode ?? InventoryMode.quantity;
 
-  // A quantity is `pieces × takt` (§5.5) — days of stock at the rate the parts
-  // drain. The **line's** takt, deliberately, never the step's own equivalent:
+  // A quantity is `pieces ÷ batch × takt` (§5.5) — days of stock at the rate the
+  // orders drain it. The **line's** takt, deliberately, never the step's own equivalent:
   // stock drains at the rate units leave the line, and a step's equivalent is a
   // yardstick for balancing the equivalent part rather than a local rate.
   final quantity = mode == InventoryMode.quantity
       ? (row?.stockQuantity ?? 0)
       : null;
-  final perPiece = takt == null || productive == null
+  final perOrder = takt == null || productive == null
       ? Duration.zero
       : takt.equivalentAt(productive);
 
@@ -1396,7 +1479,11 @@ FlowQueueView? _buildQueue({
     rule: row?.rule,
     capacity: row?.capacity,
     wait: mode == InventoryMode.quantity
-        ? perPiece * (quantity ?? 0)
+        ? stockDuration(
+            pieces: quantity ?? 0,
+            batchSize: batchSize,
+            takt: perOrder,
+          )
         : Duration(seconds: row?.stockSeconds ?? 0),
     quantity: quantity,
     unit: row?.stockUnit,
@@ -1409,49 +1496,25 @@ FlowQueueView? _buildQueue({
   );
 }
 
-/// A real part's process time at one step, with that workcenter's rework charged
-/// against it (DESIGN.md §6.2).
+/// What one piece takes at one step, as measured: one part's own time, or the mean
+/// of the mix (DESIGN.md §5.4, §6.2). Null where the part has none.
 ///
 /// **Keyed by the step, not by what it targets** (§9). Reading it by target id
 /// compiles and returns null on every box, so a flow that visits one workcenter
 /// twice — and every flow that does not — reported the part uncosted while the
 /// grid was showing its times. A pool step still needs no special case: the
 /// step is one step whichever member stands in for it (§3.1).
-Duration? _demandProcessTime({
+Duration? _timePerPiece({
   required FlowNode node,
   required FlowDataSource dataSource,
   required FlowDemandInput demand,
-  required double rework,
 }) {
-  final key = node.id;
-
-  // **A whole order's work, in productive hours** (§7.6). This was one piece,
-  // which is why a box read a tenth of what a run charged an order of ten.
-  //
-  // **Availability is deliberately not divided out here**, and the tests that
-  // caught it doing so are §6.2's: the engine works in open-clock hours and
-  // divides by availability to get there, while the map works in *productive*
-  // hours throughout and divides the rung by a productive day. The two units
-  // differ by exactly that factor, so applying it here would count the loss
-  // twice — and it is why `pt × batch × (1 + rework)` over a productive day
-  // lands on the same number of days §7.9 walks over an open one.
-  Duration cost(Duration stored) => Duration(
-    seconds:
-        (stored.inSeconds *
-                (demand.batchSize < 1 ? 1 : demand.batchSize) *
-                (1 + rework))
-            .round(),
-  );
-
   switch (dataSource) {
     case FlowDataSource.flowEquivalent:
       return null;
 
     case FlowDataSource.singlePart:
-      final partId = demand.selectedPartId;
-      if (partId == null) return null;
-      final stored = demand.processTimes[partId]?[key];
-      return stored == null ? null : cost(stored);
+      return demand.processTimes[demand.selectedPartId]?[node.id];
 
     case FlowDataSource.weightedVariants:
       // Sigma(pt x pieces) / Sigma pieces, over the parts that actually visit
@@ -1462,12 +1525,11 @@ Duration? _demandProcessTime({
       var pieces = 0;
       for (final entry in demand.piecesDueInPeriod.entries) {
         if (entry.value <= 0) continue;
-        final stored = demand.processTimes[entry.key]?[key];
+        final stored = demand.processTimes[entry.key]?[node.id];
         if (stored == null) continue;
         work += stored.inSeconds * entry.value;
         pieces += entry.value;
       }
-      if (pieces == 0) return null;
-      return cost(Duration(seconds: (work / pieces).round()));
+      return pieces == 0 ? null : Duration(seconds: (work / pieces).round());
   }
 }

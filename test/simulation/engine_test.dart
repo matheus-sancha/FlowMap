@@ -348,9 +348,9 @@ void main() {
                 title: 'W',
                 candidates: const ['W'],
                 demandKey: 'W',
-                balancedProcessTimes: {
-                  early: const {'p1': Duration(hours: 6)},
-                  late: const {'p1': Duration.zero},
+                balancedWork: {
+                  early: const {(partId: 'p1', batchSize: 1): Duration(hours: 6)},
+                  late: const {(partId: 'p1', batchSize: 1): Duration.zero},
                 },
               ),
               step(1, ['X']),
@@ -426,9 +426,9 @@ void main() {
       title: 'W',
       candidates: const ['W'],
       demandKey: 'W',
-      balancedProcessTimes: {
-        early: const {'p1': Duration(hours: 6)},
-        late: const {'p1': Duration(hours: 3)},
+      balancedWork: {
+        early: const {(partId: 'p1', batchSize: 1): Duration(hours: 6)},
+        late: const {(partId: 'p1', batchSize: 1): Duration(hours: 3)},
       },
     );
 

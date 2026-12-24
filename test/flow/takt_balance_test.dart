@@ -11,17 +11,26 @@ void main() {
     String? type, {
     int? measured,
     Duration? cap = takt,
+    double rework = 0,
     bool pinned = false,
   }) => (
     typeName: type,
     measured: measured == null ? null : Duration(minutes: measured),
     takt: cap,
+    rework: rework,
     pinned: pinned,
   );
 
+  // Orders of one piece, which is what the rule was written for. What a batch
+  // does to it is a group of its own below.
+  List<BalanceGroup> groupsOf(List<BalanceStep> steps) =>
+      balanceFlow(steps, batchSize: 1);
+  Map<int, Duration> sharesOf(List<BalanceStep> steps) =>
+      balancedOrderWork(steps, batchSize: 1);
+
   group('what makes a group', () {
     test('adjacent steps of one type are one group', () {
-      final groups = balanceFlow([
+      final groups = groupsOf([
         step('Cladding', measured: 30),
         step('Cladding', measured: 30),
         step('Cladding', measured: 30),
@@ -36,7 +45,7 @@ void main() {
       // Adjacency is what makes the rule physical: work cannot move across an
       // intervening operation, so cladding again after heat treat is a
       // different operation rather than more of the same one.
-      final groups = balanceFlow([
+      final groups = groupsOf([
         step('Cladding', measured: 30),
         step('Cladding', measured: 30),
         step('Heat treat', measured: 60),
@@ -52,14 +61,14 @@ void main() {
     test('a lone workcenter is not a group and keeps what was measured', () {
       // The case that has to stay exactly as it was: a flow of unlike machines
       // must behave as it did before this rule existed.
-      final groups = balanceFlow([
+      final groups = groupsOf([
         step('Cladding', measured: 30),
         step('Heat treat', measured: 60),
         step('Test', measured: 10),
       ]);
 
       expect(groups, isEmpty);
-      expect(balancedProcessTimes([
+      expect(sharesOf([
         step('Cladding', measured: 30),
         step('Heat treat', measured: 60),
       ]), isEmpty);
@@ -69,7 +78,7 @@ void main() {
       // An unbound step, or one whose workcenter was never typed. It cannot be
       // balanced against anything, and it separates what is on either side of
       // it for the same reason a furnace does.
-      final groups = balanceFlow([
+      final groups = groupsOf([
         step('Cladding', measured: 30),
         step(null, measured: 30),
         step('Cladding', measured: 30),
@@ -83,7 +92,7 @@ void main() {
     test('each fills to takt and the last takes the remainder', () {
       // 90 minutes of work across three 40-minute workcenters: 40, 40, and 10 left
       // over on the last.
-      final groups = balanceFlow([
+      final groups = groupsOf([
         step('Cladding', measured: 30),
         step('Cladding', measured: 30),
         step('Cladding', measured: 30),
@@ -99,7 +108,7 @@ void main() {
     test('the last workcenter may be over takt, and that is the finding', () {
       // 150 minutes across three: the group is the bottleneck and the overflow
       // shows at the end of the run rather than being smeared across it.
-      final groups = balanceFlow([
+      final groups = groupsOf([
         step('Cladding', measured: 50),
         step('Cladding', measured: 50),
         step('Cladding', measured: 50),
@@ -111,7 +120,7 @@ void main() {
     test('a group with slack leaves later workcenters empty', () {
       // 30 minutes across three 40-minute workcenters: the first swallows it and
       // the two behind it have nothing left to do.
-      final groups = balanceFlow([
+      final groups = groupsOf([
         step('Cladding', measured: 25),
         step('Cladding', measured: 4),
         step('Cladding', measured: 1),
@@ -128,7 +137,7 @@ void main() {
       // The invariant that makes this a redistribution rather than a rewrite:
       // no work is created or lost, whatever the takt is.
       for (final cap in [1, 7, 40, 500]) {
-        final group = balanceFlow([
+        final group = groupsOf([
           step('Cladding', measured: 30, cap: Duration(minutes: cap)),
           step('Cladding', measured: 45, cap: Duration(minutes: cap)),
           step('Cladding', measured: 15, cap: Duration(minutes: cap)),
@@ -151,12 +160,12 @@ void main() {
         step('Cladding', measured: 30, cap: Duration(minutes: cap)),
       ];
 
-      expect(balancedProcessTimes(flow(40)), {
+      expect(sharesOf(flow(40)), {
         0: const Duration(minutes: 40),
         1: const Duration(minutes: 40),
         2: const Duration(minutes: 10),
       });
-      expect(balancedProcessTimes(flow(25)), {
+      expect(sharesOf(flow(25)), {
         0: const Duration(minutes: 25),
         1: const Duration(minutes: 25),
         2: const Duration(minutes: 40),
@@ -166,7 +175,7 @@ void main() {
     test('each workcenter fills to its own takt, not to a shared one', () {
       // A three-shift workcenter and a one-shift one of the same type: one takt is
       // worth more clock at the first, so it takes more of the work.
-      final group = balanceFlow([
+      final group = groupsOf([
         step('Cladding', measured: 60, cap: const Duration(minutes: 60)),
         step('Cladding', measured: 60, cap: const Duration(minutes: 20)),
         step('Cladding', measured: 60, cap: const Duration(minutes: 20)),
@@ -184,14 +193,14 @@ void main() {
     test('a zero keeps its zero and is not a member', () {
       // The defect, as data. `PN-1043` stores 0 h at CEU30 and 146 h at
       // CEU32; §7.4 gave CEU30 94.3 h of CEU32's work.
-      final groups = balanceFlow([
+      final groups = groupsOf([
         step('Machining', measured: 0),
         step('Machining', measured: 146),
       ]);
 
       // One member is not a group, so CEU32 keeps every minute of it.
       expect(groups, isEmpty);
-      expect(balancedProcessTimes([
+      expect(sharesOf([
         step('Machining', measured: 0),
         step('Machining', measured: 146),
       ]), isEmpty);
@@ -202,7 +211,7 @@ void main() {
       // (§6.2) rather than saying the part skips the workcenter — but neither is
       // positive work, so neither takes a share.
       expect(
-        balanceFlow([step('Machining'), step('Machining', measured: 146)]),
+        groupsOf([step('Machining'), step('Machining', measured: 146)]),
         isEmpty,
       );
     });
@@ -211,7 +220,7 @@ void main() {
       // Transparent, not a wall: it is the same operation, it simply has no
       // work of this part. Walling here would stop two machines sharing for a
       // reason nobody asked for and nothing on screen would say.
-      final group = balanceFlow([
+      final group = groupsOf([
         step('Machining', measured: 60),
         step('Machining', measured: 0),
         step('Machining', measured: 60),
@@ -231,7 +240,7 @@ void main() {
       // A workcenter with no schedule would stop the group (see below) — but only
       // if it is a member. One this part does not run on has no cap to fill and
       // its missing schedule is not this group's problem.
-      final group = balanceFlow([
+      final group = groupsOf([
         step('Machining', measured: 60),
         step('Machining', measured: 0, cap: null),
         step('Machining', measured: 60),
@@ -245,7 +254,7 @@ void main() {
   /// always something someone chose.
   group('a workcenter pinned by the user', () {
     test('keeps its measurement and takes no share', () {
-      final group = balanceFlow([
+      final group = groupsOf([
         step('Cladding', measured: 30),
         step('Cladding', measured: 30, pinned: true),
         step('Cladding', measured: 30),
@@ -265,7 +274,7 @@ void main() {
       // The decision that only bites at three members or more: pinning the
       // middle workcenter must not stop the outer two sharing, because it is the
       // same operation and only its content is fixed.
-      final group = balanceFlow([
+      final group = groupsOf([
         step('Cladding', measured: 50),
         step('Cladding', measured: 50, pinned: true),
         step('Cladding', measured: 50),
@@ -280,7 +289,7 @@ void main() {
       // Every group on the real plant is exactly two workcenters, so this is the
       // case the field will actually see: nothing moves at all.
       expect(
-        balanceFlow([
+        groupsOf([
           step('Cladding', measured: 30, pinned: true),
           step('Cladding', measured: 30),
         ]),
@@ -290,7 +299,7 @@ void main() {
 
     test('pinning every member balances nothing', () {
       expect(
-        balanceFlow([
+        groupsOf([
           step('Cladding', measured: 30, pinned: true),
           step('Cladding', measured: 30, pinned: true),
         ]),
@@ -379,7 +388,7 @@ void main() {
       // Zero split three ways is three zeroes, and a zero is a number someone
       // will add up. The step's own readiness problem is what should speak.
       expect(
-        balanceFlow([step('Cladding'), step('Cladding'), step('Cladding')]),
+        groupsOf([step('Cladding'), step('Cladding'), step('Cladding')]),
         isEmpty,
       );
     });
@@ -388,7 +397,7 @@ void main() {
       // No cap to fill to, so the split would be an invention. The measured
       // figures stand and the missing schedule is what gets reported.
       expect(
-        balanceFlow([
+        groupsOf([
           step('Cladding', measured: 30),
           step('Cladding', measured: 30, cap: null),
           step('Cladding', measured: 30),
@@ -398,8 +407,8 @@ void main() {
     });
 
     test('an empty flow balances nothing', () {
-      expect(balanceFlow(const []), isEmpty);
-      expect(balancedProcessTimes(const []), isEmpty);
+      expect(groupsOf(const []), isEmpty);
+      expect(sharesOf(const []), isEmpty);
     });
   });
 
@@ -477,37 +486,113 @@ void main() {
 
     test('the group still fills the first and leaves the rest on the last', () {
       // The rule itself is untouched — only the cap it fills to. Two cladding
-      // machines, 113 h measured between them, a cap of 91.1 h of capacity.
-      final capacity = const Duration(minutes: 5466); // 91.1 h
-      final cap = contentThatFitsInOneTakt(capacity, 0.037); // 87.8 h
+      // machines, 113 h measured between them, 91.1 h of capacity in a takt.
+      const capacity = Duration(minutes: 5466); // 91.1 h
+      final derived = groupsOf([
+        step('Cladding', measured: 4620, cap: capacity, rework: 0.037), // 77 h
+        step('Cladding', measured: 2160, cap: capacity, rework: 0.037), // 36 h
+      ]).single.derived;
 
-      final groups = balanceFlow([
-        (
-          typeName: 'Cladding',
-          measured: const Duration(minutes: 4620), // 77 h
-          takt: cap,
-          pinned: false,
-        ),
-        (
-          typeName: 'Cladding',
-          measured: const Duration(minutes: 2160), // 36 h
-          takt: cap,
-          pinned: false,
-        ),
-      ]);
-
-      final derived = groups.single.derived;
-      expect(derived[0], cap, reason: 'the first fills to the cap');
+      expect(
+        derived[0],
+        contentThatFitsInOneTakt(capacity, 0.037),
+        reason: 'the first fills to the cap',
+      );
       expect(
         derived[0]! + derived[1]!,
         const Duration(minutes: 4620 + 2160),
         reason: 'and nothing is created or lost between them',
       );
       // The first is now charged exactly one takt rather than 3.7 % over it.
-      expect(
-        (derived[0]!.inSeconds * 1.037).round(),
-        closeTo(capacity.inSeconds, 60),
-      );
+      expect(withRework(derived[0]!, 0.037), capacity);
+    });
+  });
+
+  group('one takt covers the whole order (#69)', () {
+    // Three like machines, 30 h a piece measured at each, one takt worth 40 h of
+    // their capacity, 3.7 % rework. By hand:
+    //
+    //   one takt holds 40 ÷ 1.037        = 38.5728 h of measured work
+    //   an order of 1 is 3 × 30          = 90 h:  38.5728, 38.5728, 12.8544
+    //     and with the rework charged    =        40.00,   40.00,   13.33
+    //   an order of 10 is 10 × 90        = 900 h: 38.5728, 38.5728, 822.8544
+    //     and with the rework charged    =        40.00,   40.00,   853.30
+    List<double> chargedHours(int batchSize, {double rework = 0.037}) {
+      final shares = balancedOrderWork([
+        for (var i = 0; i < 3; i++)
+          step(
+            'Cladding',
+            measured: 30 * 60,
+            cap: const Duration(hours: 40),
+            rework: rework,
+          ),
+      ], batchSize: batchSize);
+      return [
+        for (var i = 0; i < 3; i++)
+          withRework(shares[i]!, rework).inSeconds / 3600,
+      ];
+    }
+
+    void expectHours(List<double> actual, List<double> byHand) => expect(
+      actual,
+      [for (final hours in byHand) closeTo(hours, 0.005)],
+    );
+
+    test('an order of one, with rework', () {
+      expectHours(chargedHours(1), [40, 40, 13.33]);
+    });
+
+    test('an order of ten fills the first machine no further', () {
+      expectHours(chargedHours(10), [40, 40, 853.30]);
+    });
+
+    test('and with no rework the measured hours are split as they are', () {
+      expectHours(chargedHours(1, rework: 0), [40, 40, 10]);
+      expectHours(chargedHours(10, rework: 0), [40, 40, 820]);
+    });
+
+    test('each member fills by its own rework, not by its neighbour\'s', () {
+      // 40 ÷ 1.25 = 32 h of work at the first and 40 ÷ 1.6 = 25 h at the second,
+      // each of them one whole takt once charged; the last is left 43 of 100.
+      final shares = sharesOf([
+        for (final (minutes, rework) in const [
+          (40 * 60, 0.25),
+          (30 * 60, 0.6),
+          (30 * 60, 0.0),
+        ])
+          step(
+            'Cladding',
+            measured: minutes,
+            cap: const Duration(hours: 40),
+            rework: rework,
+          ),
+      ]);
+
+      expect(shares, {
+        0: const Duration(hours: 32),
+        1: const Duration(hours: 25),
+        2: const Duration(hours: 43),
+      });
+    });
+  });
+
+  group('days of stock (§5.5)', () {
+    // One takt releases one order, and a takt here is 40 h.
+    Duration stock(int pieces, {required int batchSize}) => stockDuration(
+      pieces: pieces,
+      batchSize: batchSize,
+      takt: const Duration(hours: 40),
+    );
+
+    test('are pieces × takt when an order is one piece', () {
+      expect(stock(10, batchSize: 1), const Duration(hours: 400));
+    });
+
+    test('are orders\' worth of pieces × takt when it is more', () {
+      expect(stock(10, batchSize: 10), const Duration(hours: 40));
+      // Half an order's worth is half a takt, not none and not a whole one.
+      expect(stock(15, batchSize: 10), const Duration(hours: 60));
+      expect(stock(0, batchSize: 10), Duration.zero);
     });
   });
 }

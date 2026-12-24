@@ -1866,7 +1866,7 @@ abstract class AppLocalizations {
   /// No description provided for @footerTaktHelp.
   ///
   /// In en, this message translates to:
-  /// **'The rhythm of the production line in this period — one unit leaves the line every takt.'**
+  /// **'The rhythm of the production line in this period — one order leaves the line every takt.'**
   String get footerTaktHelp;
 
   /// No description provided for @footerProcessTimeHelp.
@@ -2190,7 +2190,7 @@ abstract class AppLocalizations {
   /// No description provided for @inventoryPiecesHelp.
   ///
   /// In en, this message translates to:
-  /// **'Counted as days of stock: pieces × takt of the period being viewed.'**
+  /// **'Counted as days of stock: pieces ÷ the most common batch size in this study\'s orders × takt of the period being viewed. One takt covers a whole order.'**
   String get inventoryPiecesHelp;
 
   /// No description provided for @inventoryWait.
