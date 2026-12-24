@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
+import 'package:flowmap/src/common/pdf_document.dart';
 import 'package:flowmap/src/common/unit_labels.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/enums.dart';
@@ -186,10 +189,13 @@ void main() {
         () async {
       final l10n = lookupAppLocalizations(Locale(locale));
       expect(l10n.stepProcessTime, processTime);
-      // A day and a half, a working day and an accent, each worded over there.
+      // Durations against a working day, a queue with a rule and one end's
+      // stock, all worded over there; and an arrow only the second font has.
       final view = viewWith(
-        [step(0, notes: 'Célula'), step(1)],
-        queues: stocked,
+        [step(0, notes: 'Célula → Montagem'), step(1)],
+        queues: {
+          'WC': stocked['WC']!.copyWith(rule: const Value(DispatchRule.fifo)),
+        },
         inbound: 2,
       );
 
@@ -213,6 +219,15 @@ void main() {
       expect(withoutStamp(there), withoutStamp(here));
     });
   }
+
+  testWidgets('the app embeds the fonts these tests do', (tester) async {
+    final app = await loadPdfFonts();
+    final (:regular, :bold, :fallback) = testPdfFonts();
+    List<int> bytes(ByteData font) => Uint8List.sublistView(font);
+    expect(bytes(app.regular), bytes(regular));
+    expect(bytes(app.bold), bytes(bold));
+    expect(bytes(app.fallback), bytes(fallback));
+  });
 
   test('a walk\'s findings reach the printed map', () async {
     // A note is why anyone prints a current state to take to a meeting, so a

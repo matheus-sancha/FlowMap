@@ -12,7 +12,6 @@ Future<T> whileBusy<T>(BuildContext context, Future<T> Function() work) async {
   final cover = RawDialogRoute<void>(
     barrierDismissible: false,
     barrierColor: null,
-    transitionDuration: Duration.zero,
     pageBuilder: (_, _, _) => const PopScope(canPop: false, child: _Busy()),
   );
   navigator.push(cover);

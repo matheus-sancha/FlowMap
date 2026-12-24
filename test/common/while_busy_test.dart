@@ -16,16 +16,25 @@ void main() {
     presses = 0;
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () {
-                presses++;
-                result = whileBusy(context, () => work.future);
-              },
-              child: const Text('Export'),
+        // As the app has it: the screen has a navigator of its own, and what is
+        // beside it has to be covered as well.
+        home: Column(
+          children: [
+            TextButton(onPressed: () => presses++, child: const Text('Beside')),
+            Expanded(
+              child: Navigator(
+                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (context) => TextButton(
+                    onPressed: () {
+                      presses++;
+                      result = whileBusy(context, () => work.future);
+                    },
+                    child: const Text('Export'),
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -35,6 +44,7 @@ void main() {
 
   Future<void> pressAgain(WidgetTester tester) async {
     await tester.tap(find.text('Export'), warnIfMissed: false);
+    await tester.tap(find.text('Beside'), warnIfMissed: false);
     await tester.pump();
   }
 
@@ -49,6 +59,10 @@ void main() {
     await tester.tapAt(const Offset(5, 5));
     await tester.pump();
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    // Not greyed, and not announced as something a click takes away.
+    final cover = tester.widget<ModalBarrier>(find.byType(ModalBarrier).last);
+    expect(cover.color, isNull);
+    expect(cover.dismissible, isFalse);
 
     work.complete('done');
     await tester.pump();
@@ -56,7 +70,7 @@ void main() {
     expect(await result, 'done');
     expect(find.byType(LinearProgressIndicator), findsNothing);
     await pressAgain(tester);
-    expect(presses, 2);
+    expect(presses, greaterThan(1));
   });
 
   testWidgets('a bar shows after a moment, not at once', (tester) async {

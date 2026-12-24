@@ -207,7 +207,10 @@ void main() {
       ),
     );
     await tester.tap(find.text('press'));
-    await tester.pump();
+    for (var i = 0; i < 3; i++) {
+      await tester.pump();
+    }
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
   }
 
   testWidgets('an import, through to the mapping', (tester) async {

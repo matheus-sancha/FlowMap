@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -213,10 +214,12 @@ void main() {
         List<Object> plain(List<ImportSheet> sheets) => [
           for (final sheet in sheets) [sheet.name, sheet.rows],
         ];
-        expect(
-          plain(await readImportFileInBackground(name, bytes)),
-          plain(readImportFile(name, bytes)),
-        );
+        // An event, so it only comes if what follows waits for another isolate.
+        var turned = false;
+        Timer.run(() => turned = true);
+        final read = await readImportFileInBackground(name, bytes);
+        expect(turned, isTrue, reason: 'it was read on this isolate');
+        expect(plain(read), plain(readImportFile(name, bytes)));
       }
     });
   });
