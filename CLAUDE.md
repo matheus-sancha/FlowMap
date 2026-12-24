@@ -18,7 +18,8 @@ issues, PRs or commit messages.
 - Take names from the sample plant: `unzip -p tool/drop/example.flowmap plant.json` (and
   `project.json`). Make up a new one in the same style when it has none that fits.
 - `test/common/plant_names_test.dart` fails on a name in the real plant's format. It knows the format,
-  not the names, so it can't see one spelled as a plain word: the rule above is still yours to keep.
+  not the names, so it can't see one spelled as a plain word or in lower case: the rule above is still
+  yours to keep. People in tests are `alice` and `bob`.
   Commits and PRs from before #79 hold real names. Never copy or quote one, in a PR either.
 - The `live_*` tests skip unless `FLOWMAP_LIVE_DB` points at a copy of a real database. Their output
   is real plant data too.

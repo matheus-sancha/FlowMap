@@ -8,11 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// `test/` (#79). This repo is public, so a name comes from the sample plant,
 /// `tool/drop/example.flowmap`, or is made up in its style.
 ///
-/// **It knows the format and not the names**, so it can be public too. It can't
-/// see a name spelled as a plain word: a buffer, a person, a customer, a
-/// workcenter with no number in it. It doesn't read pictures, and it lets
-/// through a code in lower case or with a hyphen before its number, which is how
-/// the sample plant spells its own.
+/// **It knows the format and not the names**, so it can be public too. That is
+/// also why it misses some, and why reading a diff still matters:
+///
+/// - a name spelled as a plain word or in full, a person's or a customer's
+///   among them, and a code shortened to its letters;
+/// - a code in lower or mixed case, or with a hyphen before its number: the
+///   sample plant's own are written both ways;
+/// - a name split over two lines, or inside a picture.
 void main() {
   test('no name in docs, lib or test is spelled like the real plant\'s', () {
     final found = [
@@ -44,22 +47,51 @@ void main() {
       'Line ${n}B',
       '${n}B/C',
       'Cell $n',
+      'CELL $n',
       'Cell-$n.flowmap',
       'célula $n',
+      'CÉLULA-$n',
+      'Línea $n',
+      'LÍNEA-$n',
+      // Inside an identifier.
+      'atXYZ$n',
+      'XYZ${n}Id',
+      '_XYZ_$n',
+      'study${n}B',
+      'onLine$n',
+      'cells$n',
+      'line_$n',
+      // The same to a reader: a space or a hyphen that doesn't break the line,
+      // and an accent stored beside its letter.
+      'XYZ\u00A0$n',
+      'Cell\u2011$n',
+      'ce\u0301lula $n',
     ]) {
       expect(inFile('a.md', utf8.encode('one\n$name\n')), [
         'a.md:2',
       ], reason: name);
     }
-    expect(inFile('Cell $n.md', const []), ['a file name in .']);
+  });
+
+  test('a name in any part of a path is caught, and never printed', () {
+    expect(inFile('docs/Cell $n/a.md', const []), ['docs/***/a.md: its path']);
+    expect(inFile('docs/XYZ$n.md', utf8.encode('Cell $n')), [
+      'docs/***: its path',
+      'docs/***:1',
+    ]);
+    expect(inFile('docs\\XYZ$n\\a.md', const []), ['docs/***/a.md: its path']);
   });
 
   test('a name inside a document or a workbook is caught', () {
     final zip = Archive()
-      ..addFile(ArchiveFile.bytes('plant.json', utf8.encode('"XYZ$n"')));
+      ..addFile(ArchiveFile.bytes('plant.json', utf8.encode('"XYZ$n"')))
+      ..addFile(ArchiveFile.bytes('XYZ$n/a.json', utf8.encode('Cell $n')));
 
-    expect(inFile('a.flowmap', ZipEncoder().encode(zip)), [
-      'a.flowmap/plant.json:1',
+    expect(inFile('Cell $n.flowmap', ZipEncoder().encode(zip)), [
+      '***: its path',
+      '***/plant.json:1',
+      '***/***/a.json: its path',
+      '***/***/a.json:1',
     ]);
   });
 
@@ -73,13 +105,21 @@ void main() {
         'Line 2C',
         'Cladding pool · Cell 2B/2C',
         'PN-1043-1',
+        'PN-${n}B',
         'PN404',
         'SHA256',
         'UTF-16',
         '0.00E+00',
         '06:00:${n}Z',
         '#XYZ$n',
+        '0xXYZ$n',
+        'XYZ${n}B2',
         '<a:srgbClr val="XYZ$n"/>',
+        'cld01',
+        'line2B',
+        'main.dart, line $n',
+        'baseline$n',
+        'BASELINE $n',
         ...spelledApart,
       ]) {
         expect(inFile('a.md', utf8.encode(name)), isEmpty, reason: name);
@@ -92,38 +132,66 @@ void main() {
 /// migration drops, and a spreadsheet heading that still finds its column.
 const spelledApart = ['HBM 02', 'CLD 01'];
 
+/// Read against a line that [_plain] has been through.
 final _formats = [
   // A workcenter: three to five capitals, then two digits with no hyphen. Not a
-  // colour, in HTML or in a workbook's theme.
-  RegExp(r'(?<![A-Za-z0-9_#]|val=")[A-Z]{3,5} ?\d{2}(?![A-Za-z0-9_])'),
+  // colour, in HTML, in Dart or in a workbook's theme, nor a hardware id.
+  RegExp(r'(?<![A-Z0-9#]|0x|val=")[A-Z]{3,5}[ _]?\d{2}(?![0-9]|[A-Z][0-9])'),
   // A line, or the study on it: two digits and a capital. Not the end of a
   // time in UTC.
-  RegExp(r'(?<![A-Za-z0-9_.\-]|\d:)\d{2}[A-Z](?![A-Za-z0-9_])'),
+  RegExp(r'(?<![A-Z0-9.\-]|\d:)\d{2}[A-Z](?![A-Za-z0-9_])'),
   // A cell or a line by its number. The sample plant's have one digit.
-  RegExp(r'(?:[Cc]ell|[Cc][eé]lula|Line|L[ií]nea|Linha)s?[ \-]\d{2}(?!\d)'),
+  RegExp(r'(?:[Cc]ell|[Cc]elula|Line|Linea|Linha)s?[ \-]\d{2}(?!\d)'),
+  RegExp(r'(?<![A-Z])(?:CELL|CELULA|LINE|LINEA|LINHA)S?[ \-_]?\d{2}(?!\d)'),
+  // The same inside an identifier, where a small letter starts a word only when
+  // no letter comes before it.
+  RegExp(
+    r'(?:Cell|Celula|Line|Linea|Linha|'
+    r'(?<![A-Za-z])(?:cell|celula|line|linea|linha))s?_?\d{2}(?!\d)',
+  ),
 ];
 
-bool _isRealFormat(String line) => _formats.any(
-  (format) =>
-      format.allMatches(line).any((match) => !spelledApart.contains(match[0])),
-);
+/// [line] with every kind of space and hyphen made the ordinary one, and the
+/// accents a cell or a line is written with taken off.
+String _plain(String line) => line
+    .replaceAll(RegExp(r'\s'), ' ')
+    .replaceAll(RegExp('[\u2010-\u2015]'), '-')
+    .replaceAll(RegExp('[\u0300-\u036F]'), '')
+    .replaceAll('é', 'e')
+    .replaceAll('É', 'E')
+    .replaceAll('í', 'i')
+    .replaceAll('Í', 'I');
 
-/// Where in the file at [path] such a name is, its own name and what a zip
-/// holds included.
-List<String> inFile(String path, List<int> bytes) {
-  final slash = path.lastIndexOf(RegExp(r'[/\\]'));
+bool _isRealFormat(String text) {
+  final plain = _plain(text);
+  return _formats.any(
+    (format) => format
+        .allMatches(plain)
+        .any((match) => !spelledApart.contains(match[0])),
+  );
+}
+
+/// Where in the file at [path] such a name is: in the path, or on which line,
+/// what a zip holds included. A part of a path that is itself such a name is
+/// starred out, so that no place spells one.
+///
+/// [inside] is the place of the zip that holds the file, ready to print.
+List<String> inFile(String path, List<int> bytes, {String inside = ''}) {
+  final parts = path.split(RegExp(r'[/\\]'));
+  final place =
+      inside +
+      [for (final part in parts) _isRealFormat(part) ? '***' : part].join('/');
   final isZip = bytes.length > 3 && bytes[0] == 0x50 && bytes[1] == 0x4b;
   return [
-    if (_isRealFormat(path.substring(slash + 1)))
-      'a file name in ${slash < 0 ? '.' : path.substring(0, slash)}',
+    if (parts.any(_isRealFormat)) '$place: its path',
     if (isZip)
       for (final entry in ZipDecoder().decodeBytes(bytes))
-        ...inFile('$path/${entry.name}', entry.content)
+        ...inFile(entry.name, entry.content, inside: '$place/')
     else if (!path.endsWith('.png'))
       for (final (i, line)
           in const LineSplitter()
               .convert(utf8.decode(bytes, allowMalformed: true))
               .indexed)
-        if (_isRealFormat(line)) '$path:${i + 1}',
+        if (_isRealFormat(line)) '$place:${i + 1}',
   ];
 }
