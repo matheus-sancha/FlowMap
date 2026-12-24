@@ -70,7 +70,9 @@ write that fails or never ends changes nothing about the eight seconds.
 
 **And for one that is still loading** (#76). A document has its lock from before it is loaded, so a
 window that went meanwhile left it locked for five minutes. Closing waits for the load, then closes
-what it loaded, within the same eight seconds.
+what it loaded, within the same eight seconds. A window closed just before or just after the load
+can still leave that lock: before it, while *New project* or *Save a copy* is writing the file it is
+about to open, and after it, while the document that was open lets go of its own lock.
 
 **An edit made during the last write is written too.** The document is listened to until that write
 is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
