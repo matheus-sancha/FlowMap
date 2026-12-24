@@ -70,13 +70,13 @@ class FlowDemandInput {
   final int batchSize;
 
   /// How many pieces make an order, for saying how long a pile of them lasts
-  /// (§5.5): the batch most of the **study's** orders use.
+  /// (§5.5): the average over the **study's** orders ([averageBatchSize]).
   ///
   /// **Not [batchSize]**, which is the selected part's or a figure somebody is
   /// trying out on the toolbar. The pile holds whatever parts the line makes and
   /// was counted before anyone asked what a lot of five would do, so its days do
   /// not change with the part on screen, and the run reads the same figure.
-  final int stockBatchSize;
+  final double stockBatchSize;
 
   /// `partId → nodeId → stored per-piece time`, exactly as typed. Rework
   /// is applied here, not stored (§4.4).
@@ -1485,7 +1485,7 @@ Duration? oneTaktAt(
 FlowEndStockView? _buildEndStock({
   required FlowEnd end,
   required int? quantity,
-  required int batchSize,
+  required double batchSize,
   required TaktPeriodSpec? takt,
   required Duration? productivePerWorkingDay,
 }) {
@@ -1516,7 +1516,7 @@ FlowQueueView? _buildQueue({
   required String? targetId,
   required String targetName,
   required Map<String, ProjectQueue> queues,
-  required int batchSize,
+  required double batchSize,
   required TaktPeriodSpec? takt,
   required Duration productivePerWorkingDay,
 }) {

@@ -652,7 +652,7 @@ void main() {
         for (final outcome in result.orders)
           ProductionPlanRow(
             outcome: outcome,
-            partNumber: 'PN1',
+            partNumber: 'PN-1001',
             partDescription: null,
             customerProject: null,
             batchNumber: null,
@@ -663,7 +663,7 @@ void main() {
       ],
       metrics: summariseRun(
         result: result,
-        partNumbers: const {'part-1': 'PN1'},
+        partNumbers: const {'part-1': 'PN-1001'},
         workcenterNames: const {},
         theoreticalByOrder: const {},
       ),
@@ -710,18 +710,24 @@ void main() {
 
   for (final (ends, average) in [
     // An hour late and half an hour late: 45 minutes, which is not 0 days.
-    ([DateTime(2026, 8, 21, 0, 30), DateTime(2026, 8, 21, 1)], '-1'),
-    // Both on the need date.
-    ([DateTime(2026, 8, 20, 9), DateTime(2026, 8, 20, 15)], '0'),
-    ([DateTime(2026, 8, 17, 9)], '3'),
+    ([DateTime(2026, 8, 21, 0, 30), DateTime(2026, 8, 21, 1)], -1),
+    // The midnight that ends the need date, which is late, and the one that
+    // starts it, which is not a day early.
+    ([DateTime(2026, 8, 21)], -1),
+    ([DateTime(2026, 8, 20)], 0),
+    ([DateTime(2026, 8, 20, 9), DateTime(2026, 8, 20, 15)], 0),
+    ([DateTime(2026, 8, 17, 9)], 3),
   ]) {
-    testWidgets('an average float of $average rounds down, as its cells do', (
+    testWidgets('the average reads as its cells do, for orders ended $ends', (
       tester,
     ) async {
+      final run = runEnding(ends);
+      expect(run.result.orders.map((o) => o.daysEarly), everyElement(average));
+
       await pump(
         tester,
         assembled: input(readiness: const []),
-        run: runEnding(ends),
+        run: run,
         tab: SimulationTab.float,
       );
 

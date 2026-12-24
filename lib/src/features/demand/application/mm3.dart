@@ -160,10 +160,7 @@ List<Mm3Step> mm3StepsOf(FlowView flow) => [
 ///
 /// A step that cannot be costed contributes nothing to either side. Null where
 /// the part has no time at any step, or no step can be costed.
-double? partEquivalence(
-  Map<String, Duration>? times,
-  Iterable<Mm3Step> steps,
-) {
+double? partEquivalence(Map<String, Duration>? times, Iterable<Mm3Step> steps) {
   var yardstick = 0;
   var work = 0.0;
   var visited = false;

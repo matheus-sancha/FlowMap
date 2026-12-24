@@ -105,43 +105,44 @@ void main() {
     expect(find.textContaining("one machine's"), findsNothing);
   });
 
-  testWidgets('a pace setter of several machines says its takt is one of them', (
-    tester,
-  ) async {
-    await pump(
-      tester,
-      SummaryView(
-        start: DateTime(2026, 8, 1),
-        end: DateTime(2026, 8, 31),
-        ordersInPeriod: 20,
-        targets: [
-          target(
-            'CNC Lathes',
-            work: const Duration(hours: 349),
-            available: const Duration(hours: 930),
+  testWidgets(
+    'a pace setter of several machines says its takt is one of them',
+    (tester) async {
+      await pump(
+        tester,
+        SummaryView(
+          start: DateTime(2026, 8, 1),
+          end: DateTime(2026, 8, 31),
+          ordersInPeriod: 20,
+          targets: [
+            target(
+              'Lathes',
+              work: const Duration(hours: 349),
+              available: const Duration(hours: 930),
+            ),
+          ],
+          demandTakt: DemandTaktView(
+            paceSetterTitle: 'Lathes',
+            paceSetterWorkingDay: const Duration(hours: 10),
+            paceSetterLabourPaced: false,
+            paceSetterIsOneOfSeveral: true,
+            available: const Duration(hours: 310),
+            orders: 20,
+            equivalents: 24,
+            configured: const Duration(hours: 10),
           ),
-        ],
-        demandTakt: DemandTaktView(
-          paceSetterTitle: 'CNC Lathes',
-          paceSetterWorkingDay: const Duration(hours: 10),
-          paceSetterLabourPaced: false,
-          paceSetterIsOneOfSeveral: true,
-          available: const Duration(hours: 310),
-          orders: 20,
-          equivalents: 24,
-          configured: const Duration(hours: 10),
         ),
-      ),
-    );
+      );
 
-    expect(
-      find.textContaining(
-        "31.0 d available this period. This is one machine's time",
-      ),
-      findsOneWidget,
-    );
-    expect(find.textContaining('on the clock'), findsNothing);
-  });
+      expect(
+        find.textContaining(
+          "31.0 d available this period. This is one machine's time",
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('on the clock'), findsNothing);
+    },
+  );
 
   testWidgets('only an operator-paced row says its hours are operator-hours', (
     tester,

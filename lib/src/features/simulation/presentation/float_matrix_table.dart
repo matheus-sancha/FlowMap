@@ -223,9 +223,8 @@ class _Legend extends StatelessWidget {
 
 /// A mean float, banded like the cells it summarises (#14).
 ///
-/// **Banded on the same thresholds**, so an average that has fallen into the
-/// red reads as red — the aggregate is not a different kind of number from the
-/// cells above it, only a coarser one.
+/// The same number as the cells above it, only coarser. **Its colours are its
+/// own**, not the project's thresholds: red is late, amber the need date's day.
 PeriodMatrixCell? _averageCell(
   Duration? average,
   BuildContext context,
@@ -234,9 +233,9 @@ PeriodMatrixCell? _averageCell(
   if (average == null) return null;
 
   final status = FlowStatus.of(context);
-  // Down, never toward zero: an average an hour late is -1 as an order an hour
-  // late is, and 0 stays the need date's own day.
-  final days = (average.inSeconds / Duration.secondsPerDay).floor();
+  // As [SimOrderOutcome.daysEarly] counts one order: 0 for the whole of the need
+  // date, -1 from the midnight that ends it, where the float is zero.
+  final days = (average.inSeconds / Duration.secondsPerDay).ceil() - 1;
   final (Color background, Color foreground) = switch (days) {
     _ when days < 0 => (status.critical.fill, status.critical.ink),
     _ when days == 0 => (status.warning.fill, status.warning.ink),

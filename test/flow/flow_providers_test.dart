@@ -3,7 +3,6 @@ import 'package:flowmap/src/features/demand/application/demand_providers.dart';
 import 'package:flowmap/src/features/demand/application/demand_table.dart';
 import 'package:flowmap/src/features/flow/application/flow_providers.dart';
 import 'package:flowmap/src/features/flow/application/flow_view.dart';
-import 'package:flowmap/src/features/flow/application/takt_balance.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,9 +29,10 @@ void main() {
   });
 
   test('stock is counted in the study\'s own lots, whatever is on screen', () async {
-    // PN-1015 is made in threes and most of the line in tens. The pile in front of
-    // a machine holds both, so how long it lasts is not the selected part's
-    // question (§5.5), nor one about a lot somebody is trying out.
+    // PN-1015 is made in threes and most of the line in tens: 24 pieces in four
+    // orders, six to an order. The pile in front of a machine holds them all, so
+    // how long it lasts is not the selected part's question (§5.5), nor one about
+    // a lot somebody is trying out.
     final now = DateTime(2026, 8);
     final container = ProviderContainer(
       overrides: [
@@ -57,6 +57,7 @@ void main() {
               ('p1', 3),
               ('p2', 10),
               ('p2', 10),
+              ('p2', 1),
             ].indexed)
               DemandOrder(
                 id: 'o$i',
@@ -78,7 +79,7 @@ void main() {
       ..listen(flowBatchOverrideProvider('s'), (_, _) {})
       ..listen(flowDemandProvider('s'), (_, _) {});
     await container.read(demandOrdersProvider('s').future);
-    (int box, int stock) batches(FlowDataSource source) {
+    (int box, double stock) batches(FlowDataSource source) {
       container
           .read(flowDataSourceSelectionProvider('s').notifier)
           .select(source);
@@ -86,20 +87,20 @@ void main() {
       return (demand.batchSize, demand.stockBatchSize);
     }
 
-    expect(batches(FlowDataSource.flowEquivalent), (1, 10));
-    expect(batches(FlowDataSource.singlePart), (3, 10));
-    expect(batches(FlowDataSource.weightedVariants), (10, 10));
+    expect(batches(FlowDataSource.flowEquivalent), (1, 6));
+    expect(batches(FlowDataSource.singlePart), (3, 6));
+    expect(batches(FlowDataSource.weightedVariants), (10, 6));
 
     container.read(flowBatchOverrideProvider('s').notifier).set(5);
-    expect(batches(FlowDataSource.singlePart), (5, 10));
-    expect(batches(FlowDataSource.weightedVariants), (5, 10));
+    expect(batches(FlowDataSource.singlePart), (5, 6));
+    expect(batches(FlowDataSource.weightedVariants), (5, 6));
   });
 
   test('a demand table still loading does not change the days of stock', () {
     final container = ProviderContainer(
       overrides: [
         demandTableProvider('s').overrideWithValue(null),
-        studyBatchSizeProvider('s').overrideWithValue(10),
+        averageBatchSizeProvider('s').overrideWithValue(10),
       ],
     );
     addTearDown(container.dispose);

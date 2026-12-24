@@ -146,7 +146,11 @@ void main() {
     container.listen(summaryViewProvider(studyId), (_, _) {});
     // The rows arrive on streams, so it is polled until it has all of them.
     SummaryView? summary;
-    for (var i = 0; i < 400 && summary?.ordersInPeriod != sequence.length; i++) {
+    for (
+      var i = 0;
+      i < 400 && summary?.ordersInPeriod != sequence.length;
+      i++
+    ) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
       summary = container.read(summaryViewProvider(studyId));
     }
@@ -194,25 +198,28 @@ void main() {
   });
 
   for (final availability in [1.0, 0.8]) {
-    test('its changeovers count for the whole crew on both, at $availability', () async {
-      final (:summary, :grid) = await august(
-        labourPaced: true,
-        availability: availability,
-        setup: 2,
-      );
+    test(
+      'its changeovers count for the whole crew on both, at $availability',
+      () async {
+        final (:summary, :grid) = await august(
+          labourPaced: true,
+          availability: availability,
+          setup: 2,
+        );
 
-      // Ten changeovers of two hours, each holding three people. The Summary
-      // counts usable hours and the run the hours they held, 75 of them at 80 %,
-      // each over hours of its own kind (§8.4).
-      expect(summary.changeovers, 10);
-      expect(summary.changeoverTime, const Duration(hours: 60));
-      expect(grid.changeover, summary.changeoverTime * (1 / availability));
-      expect(
-        summary.occupation,
-        closeTo(480 / (1428 * availability), 0.0001),
-      );
-      expect(summary.occupation, closeTo(grid.ratio!, 0.0001));
-    });
+        // Ten changeovers of two hours, each holding three people. The Summary
+        // counts usable hours and the run the hours they held, 75 of them at 80 %,
+        // each over hours of its own kind (§8.4).
+        expect(summary.changeovers, 10);
+        expect(summary.changeoverTime, const Duration(hours: 60));
+        expect(grid.changeover, summary.changeoverTime * (1 / availability));
+        expect(
+          summary.occupation,
+          closeTo(480 / (1428 * availability), 0.0001),
+        );
+        expect(summary.occupation, closeTo(grid.ratio!, 0.0001));
+      },
+    );
   }
 
   test('archiving its type leaves it operator-paced on both', () async {
@@ -226,64 +233,70 @@ void main() {
   });
 
   for (final availability in [1.0, 0.8]) {
-    test('a machine with a crew of three is on the clock, at $availability', () async {
-      final (:summary, :grid) = await august(
-        labourPaced: false,
-        availability: availability,
-        setup: 2,
-      );
+    test(
+      'a machine with a crew of three is on the clock, at $availability',
+      () async {
+        final (:summary, :grid) = await august(
+          labourPaced: false,
+          availability: availability,
+          setup: 2,
+        );
 
-      expect(summary.changeoverTime, const Duration(hours: 20));
-      expect(grid.changeover, summary.changeoverTime * (1 / availability));
-      expect(summary.occupation, closeTo(440 / (476 * availability), 0.0001));
-      expect(summary.occupation, closeTo(grid.ratio!, 0.0001));
-    });
+        expect(summary.changeoverTime, const Duration(hours: 20));
+        expect(grid.changeover, summary.changeoverTime * (1 / availability));
+        expect(summary.occupation, closeTo(440 / (476 * availability), 0.0001));
+        expect(summary.occupation, closeTo(grid.ratio!, 0.0001));
+      },
+    );
   }
 
   /// One workcenter, whatever is typed at it (#70). A pool is left out, because
   /// a run splits its orders between the members and so pays other changeovers
   /// than the sequence does.
   for (var seed = 0; seed < 40; seed++) {
-    test('any setup at any availability reads the same on both, $seed', () async {
-      final random = Random(seed);
-      T pick<T>(List<T> of) => of[random.nextInt(of.length)];
+    test(
+      'any setup at any availability reads the same on both, $seed',
+      () async {
+        final random = Random(seed);
+        T pick<T>(List<T> of) => of[random.nextInt(of.length)];
 
-      final availability = pick([0.2, 0.55, 0.77, 0.8, 0.95, 1.0]);
-      final teardown = pick([0.0, 0.0, 1.0, 2.5]);
-      final crew = [for (var i = 0; i < 3; i++) 1 + random.nextInt(3)];
-      final labourPaced = random.nextBool();
-      final (:summary, :grid) = await august(
-        labourPaced: labourPaced,
-        // One crew size for the whole day at a bench: which shift a changeover
-        // falls in is the run's to say and the Summary takes the average.
-        crew: labourPaced ? List.filled(3, crew.first) : crew,
-        availability: availability,
-        rework: pick([0.0, 0.1]),
-        setup: pick([0.25, 0.5, 1.0]),
-        setupUnit: pick([TaktUnit.hours, TaktUnit.days]),
-        teardownHours: teardown,
-        samePartPercent: pick([null, 0, 0.4, 1]),
-        sequence: [for (var i = 0; i < 10; i++) random.nextInt(2)],
-        times: [
-          for (var i = 0; i < 2; i++)
-            Duration(minutes: 30 + random.nextInt(600)),
-        ],
-      );
+        final availability = pick([0.2, 0.55, 0.77, 0.8, 0.95, 1.0]);
+        final teardown = pick([0.0, 0.0, 1.0, 2.5]);
+        final crew = [for (var i = 0; i < 3; i++) 1 + random.nextInt(3)];
+        final labourPaced = random.nextBool();
+        final (:summary, :grid) = await august(
+          labourPaced: labourPaced,
+          // One crew size for the whole day at a bench: which shift a changeover
+          // falls in is the run's to say and the Summary takes the average.
+          crew: labourPaced ? List.filled(3, crew.first) : crew,
+          availability: availability,
+          rework: pick([0.0, 0.1]),
+          setup: pick([0.25, 0.5, 1.0]),
+          setupUnit: pick([TaktUnit.hours, TaktUnit.days]),
+          teardownHours: teardown,
+          samePartPercent: pick([null, 0, 0.4, 1]),
+          sequence: [for (var i = 0; i < 10; i++) random.nextInt(2)],
+          times: [
+            for (var i = 0; i < 2; i++)
+              Duration(minutes: 30 + random.nextInt(600)),
+          ],
+        );
 
-      // The first order of all finds nothing to strip, which a run knows and
-      // the Summary charges like any other.
-      final people = labourPaced ? crew.first : 1;
-      final unstripped = teardown * people;
-      double hours(Duration of) => of.inSeconds / 3600;
+        // The first order of all finds nothing to strip, which a run knows and
+        // the Summary charges like any other.
+        final people = labourPaced ? crew.first : 1;
+        final unstripped = teardown * people;
+        double hours(Duration of) => of.inSeconds / 3600;
 
-      expect(
-        hours(grid.changeover) * availability,
-        closeTo(hours(summary.changeoverTime) - unstripped, 0.02),
-      );
-      expect(
-        grid.ratio! * hours(summary.availableProductive),
-        closeTo(hours(summary.required) - unstripped, 0.02),
-      );
-    });
+        expect(
+          hours(grid.changeover) * availability,
+          closeTo(hours(summary.changeoverTime) - unstripped, 0.02),
+        );
+        expect(
+          grid.ratio! * hours(summary.availableProductive),
+          closeTo(hours(summary.required) - unstripped, 0.02),
+        );
+      },
+    );
   }
 }

@@ -642,6 +642,48 @@ void main() {
       expect(result.steps.single.occupied, const Duration(hours: 10));
     });
 
+    test('an order of no pieces stops the run instead of being delivered', () {
+      // No screen stores one, but a project file changed outside the app can.
+      // No pieces are no work, and an order with no work anywhere passes every
+      // step and is delivered the moment it opens: a plausible wrong answer.
+      for (final batch in [0, -1]) {
+        final lot = (partId: 'p1', batchSize: batch);
+        final measured = step(0, ['W']);
+        // Where like machines share the work, the share is found and is zero.
+        final shared = measured.withBalance({
+          (value: 3, unit: TaktUnit.hours): {lot: Duration.zero},
+        });
+        for (final node in [measured, shared]) {
+          expect(
+            () => runSimulation(
+              studies: [
+                study(
+                  nodes: [node],
+                  parts: {
+                    'p1': part('p1', {'W': const Duration(hours: 1)}),
+                  },
+                  orders: [order(0, 'p1', batch: batch)],
+                  taktPeriods: [
+                    taktPeriod(
+                      aug1,
+                      DateTime(2027),
+                      3,
+                      const Duration(hours: 3),
+                    ),
+                  ],
+                ),
+              ],
+              workcenters: {'W': workcenter('W')},
+              start: aug1,
+            ),
+            throwsA(
+              isA<ArgumentError>().having((e) => e.name, 'name', 'batchSize'),
+            ),
+          );
+        }
+      }
+    });
+
     test('busy time over open time is utilization (§8.3)', () {
       final result = runSimulation(
         studies: [
@@ -1510,10 +1552,7 @@ void main() {
 
     test('it costs the availability of the day it starts', () {
       final schedule = WorkcenterScheduleSpec([
-        for (final (from, to, availability) in [
-          (1, 9, 1.0),
-          (10, 31, 0.5),
-        ])
+        for (final (from, to, availability) in [(1, 9, 1.0), (10, 31, 0.5)])
           WorkcenterSchedulePeriodSpec(
             startDate: DateTime(2026, 8, from),
             endDate: DateTime(2026, 8, to),
@@ -1562,27 +1601,27 @@ void main() {
     test('it holds the whole crew where the operators set the pace (§7.5)', () {
       SimOrderStep at({required bool labourPaced, double availability = 1}) =>
           runSimulation(
-        studies: [
-          study(
-            nodes: [
-              step(0, ['W'], changeover: const Duration(hours: 1)),
+            studies: [
+              study(
+                nodes: [
+                  step(0, ['W'], changeover: const Duration(hours: 1)),
+                ],
+                parts: {
+                  'p1': part('p1', {'W': const Duration(hours: 6)}),
+                },
+                orders: [order(0, 'p1')],
+              ),
             ],
-            parts: {
-              'p1': part('p1', {'W': const Duration(hours: 6)}),
+            workcenters: {
+              'W': workcenter(
+                'W',
+                crew: 3,
+                labourPaced: labourPaced,
+                availability: availability,
+              ),
             },
-            orders: [order(0, 'p1')],
-          ),
-        ],
-        workcenters: {
-          'W': workcenter(
-            'W',
-            crew: 3,
-            labourPaced: labourPaced,
-            availability: availability,
-          ),
-        },
-        start: aug1,
-      ).steps.single;
+            start: aug1,
+          ).steps.single;
 
       // On the clock the setup is the hour that was typed, whoever is there: one
       // hour of it, then six hours of work between three people.
