@@ -6,6 +6,7 @@ import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dart';
 import 'package:flowmap/src/features/calendar/application/working_calendar.dart';
+import 'package:flowmap/src/features/documents/data/document_lock.dart';
 import 'package:flowmap/src/features/schedules/application/workcenter_schedule.dart';
 import 'package:flowmap/src/features/simulation/application/engine.dart';
 import 'package:flowmap/src/features/simulation/application/occupation_graph.dart';
@@ -44,6 +45,14 @@ void main() {
     expect(dateOnly(instant), eleventh, reason: 'cold');
     dateOnly(DateTime(2026, 6, 11, 12));
     expect(dateOnly(instant), eleventh, reason: 'warm');
+  }, skip: Platform.isWindows);
+
+  test("a 2.2.0 lock's time is read as this machine's local time", () {
+    // It says no zone. 14:00 here is 12:00 UTC in June.
+    final holder = LockHolder.decode(
+      '{"user":"bob","machine":"PC-2","touched":"2026-06-10T14:00:00.000"}',
+    );
+    expect(holder.touched.toUtc(), DateTime.utc(2026, 6, 10, 12));
   }, skip: Platform.isWindows);
 
   test("a schedule's last month holds its last day whole, however long that "

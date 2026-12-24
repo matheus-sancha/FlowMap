@@ -112,12 +112,17 @@ to be opened next is then not opened, because its lock would outlive the window;
 for a close in the same way, because that close still reads its last write out of the tables. A last
 write that fails or never ends changes nothing about the eight seconds.
 
+**And for one that is still loading** (#76). A document has its lock from before it is loaded, so a
+window that went meanwhile left it locked for five minutes. Closing waits for the load, then closes
+what it loaded, within the same eight seconds.
+
 **An edit made during the last write is written too.** The document is listened to until that write
 is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
 when that is where the work is going. An edit is heard only once it has committed, so after each
-write the database is asked one thing more: it answers in order, and by then every edit begun during
-the write has been heard. It used to stop listening before it wrote, and an edit made in between
-reached no file.
+write the database is asked one thing more: it answers in order, and by then every edit already sent
+to it has been heard. What is sent after that question is not waited for: an edit begun once the
+last write has ended, or the write of one that reads first, outside a transaction, and is still
+reading. It used to stop listening before it wrote, and an edit made in between reached no file.
 
 **A second of that wait is redundant, and is being kept anyway — decided 2026-09-14.** Reported from
 the field as *"the app is taking a little bit of time to close"*, and the reading is that `detach`
@@ -155,11 +160,23 @@ trips between a rival's look and the rival's write. It cannot outlast a sync cli
 lock to another machine in its own time: there two people can both be let in, and the replacement
 check above is what keeps both their work.
 
+**Every lock is one length, filled up with spaces to 1024 bytes** (#76). Writing a file empties it
+and then fills it, so two machines taking over one lock can both empty it before either fills it.
+The second name then lands on top of the first, and the end of a longer first one stayed behind it:
+nobody could read that, so both were refused. At one length the last to write covers the other
+whole. Any reader passes over the spaces, 2.2.0's too, which is why this and not a reader that puts
+up with a tail: 2.2.0 would still have taken such a lock for none. Writing a second file and
+renaming it over the lock would do it too, but Windows can refuse that while anybody is reading the
+lock, and a sync client carries it as a delete and a new file. Trying again after a random wait
+makes the collision rarer and the opening longer.
+
 **A lock is refreshed and deleted only by the session that took it.** Each opening writes an id of
 its own into the lock, and reads it before touching it. A laptop that wakes after somebody took over
 its stale lock leaves theirs alone and stops refreshing; its own window stays open, and the
 replacement check decides where its next save goes. Letting go waits for a refresh already under
-way, which could otherwise write the lock back after it was deleted. Before this, two people opening
+way, which could otherwise write the lock back after it was deleted. A lock of its own that has gone
+stale is left lying there: somebody may be taking it over that moment, the delete would land on
+theirs, and a stale one stands in nobody's way. Before this, two people opening
 at once both got the document, and an old holder's heartbeat overwrote the new holder's lock and its
 close deleted it.
 

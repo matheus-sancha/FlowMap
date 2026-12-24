@@ -468,6 +468,89 @@ void main() {
     });
   }
 
+  for (final before in [null, 'another']) {
+    test('closing while a document loads over ${before ?? 'nothing'} leaves no '
+        'lock', () async {
+      if (before != null) {
+        await notifier().open(pathA, user: user, machine: machine);
+      }
+      final pc = LockPc();
+      final opening = pc.run(
+        () => notifier().open(pathB, user: user, machine: machine),
+      );
+      await pc.waiting;
+      expect(DocumentLock.holderOf(pathB), isNotNull);
+
+      var over = false;
+      final closed = notifier().close().whenComplete(() => over = true);
+      await pumpEventQueue();
+      expect(over, isFalse, reason: 'its lock is still there');
+      await pc.settles();
+      await closed;
+
+      expect(DocumentLock.holderOf(pathA), isNull);
+      expect(DocumentLock.holderOf(pathB), isNull);
+      final outcome = await opening;
+      expect(outcome.taken || outcome.unsaved, isFalse);
+      expect(container.read(openDocumentProvider), isNull);
+    });
+  }
+
+  test('closing while a document loads that turns out taken has nothing to say',
+      () async {
+    final pc = LockPc();
+    final opening = pc.run(
+      () => notifier().open(pathB, user: user, machine: machine),
+    );
+    await pc.waiting;
+    final closed = notifier().close();
+    File(DocumentLock.lockPathFor(pathB)).writeAsStringSync(
+      jsonEncode(
+        LockHolder(
+          user: 'bob',
+          machine: 'PC-2',
+          touched: DateTime.now(),
+        ).toJson(),
+      ),
+    );
+    await pc.settles();
+    await closed;
+
+    expect((await opening).taken, isFalse);
+    expect(DocumentLock.holderOf(pathB)!.user, 'bob');
+  });
+
+  test('closing while a load that failed lets its lock go waits for that',
+      () async {
+    final b = onDisk(pathB);
+    final bad = FlowmapDocument(
+      manifest: b.manifest,
+      plant: {
+        'plants': [
+          for (final row in b.plant['plants']!) {...row, 'from_the_future': 1},
+        ],
+      },
+      project: b.project,
+    );
+    await DocumentStore.writeAtomically(File(pathB), bad.write());
+    final pc = LockPc();
+    final held = pc.hold('delete');
+    final refused = expectLater(
+      pc.run(() => notifier().open(pathB, user: user, machine: machine)),
+      throwsA(isA<DocumentFormatException>()),
+    );
+    await held.reached;
+
+    var over = false;
+    final closed = notifier().close().whenComplete(() => over = true);
+    await pumpEventQueue();
+    expect(over, isFalse, reason: 'its lock is still there');
+    held.go.complete();
+    await closed;
+    expect(DocumentLock.holderOf(pathB), isNull);
+    await refused;
+  });
+
   test('closing the window waits for a close already under way', () async {
     await notifier().open(pathA, user: user, machine: machine);
     await renameProject('The last edit');

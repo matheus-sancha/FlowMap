@@ -63,6 +63,16 @@ class DocumentLock {
   /// the file is still the one it opened, is what keeps the work.
   static const settle = Duration(milliseconds: 300);
 
+  /// How much of the file every lock fills, with spaces after its text.
+  ///
+  /// **All of one length, so that two written at once leave one of them whole**
+  /// (#76). Writing a file empties it and then fills it. When two machines both
+  /// empty it before either fills it, the second text lands on top of the first,
+  /// and the end of a longer first one stays behind it: that was no lock at all,
+  /// and both were refused. Spaces after the text are nothing to any reader,
+  /// 2.2.0's included. No user and machine name come near it.
+  static const _length = 1024;
+
   static String lockPathFor(String documentPath) => '$documentPath.lock';
 
   /// Reads whoever holds the lock on [documentPath], or null if nobody does.
@@ -155,8 +165,12 @@ class DocumentLock {
 
   bool _isOurs(LockHolder? found) => found?.session == holder.session;
 
-  Future<void> _write(LockHolder holder) =>
-      file.writeAsString(jsonEncode(holder.toJson()), flush: true);
+  /// Over whatever is in the file, and never by renaming another into its
+  /// place: Windows can refuse that while anybody is reading this one.
+  Future<void> _write(LockHolder holder) => file.writeAsString(
+    jsonEncode(holder.toJson()).padRight(_length),
+    flush: true,
+  );
 
   /// Refreshes the stamp, which is the only thing keeping the lock alive.
   ///
@@ -193,13 +207,18 @@ class DocumentLock {
   ///
   /// **A [touch] under way is waited for**, or it could write the lock back
   /// after it was deleted.
-  Future<void> release() => _releasing ??= _release();
+  ///
+  /// **One that has gone stale is left where it is**, though it is ours:
+  /// somebody may be taking it over this moment, and the delete would land on
+  /// theirs. It stands in nobody's way.
+  Future<void> release({DateTime? now}) => _releasing ??= _release(now);
 
-  Future<void> _release() async {
+  Future<void> _release(DateTime? now) async {
     _heartbeat?.cancel();
     await _touching;
     try {
-      if (_isOurs((await _look(file)).holder)) await file.delete();
+      final found = (await _look(file)).holder;
+      if (_isOurs(found) && !found!.isStale(now: now)) await file.delete();
     } catch (_) {
       // Left behind, it goes stale in [staleAfter] and stops mattering.
     }

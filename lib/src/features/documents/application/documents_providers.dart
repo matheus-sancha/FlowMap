@@ -1,4 +1,5 @@
 import 'package:path/path.dart' as p;
+import 'dart:async';
 import 'dart:io';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -67,6 +68,10 @@ class OpenDocument extends _$OpenDocument {
   /// wait can tell whether it was overtaken by one.
   int _closes = 0;
 
+  /// Done once the last document asked for has loaded, or could not be. It has
+  /// its lock from before that, and until then nothing here can let go of it.
+  Future<void> _loading = Future.value();
+
   @override
   DocumentSession? build() {
     ref.onDispose(() => _held?.close());
@@ -80,8 +85,9 @@ class OpenDocument extends _$OpenDocument {
   /// it.
   ///
   /// `opened` is also the answer when [close] was asked for while this waited
-  /// for the document before it: nothing is open then, and there is nothing to
-  /// report. A caller that goes to the open document looks at [state] first.
+  /// for the document before it, or loaded this one: nothing is open then, and
+  /// there is nothing to report. A caller that goes to the open document looks
+  /// at [state] first.
   Future<OpenOutcome> open(
     String path, {
     required String user,
@@ -120,6 +126,9 @@ class OpenDocument extends _$OpenDocument {
     // afterwards did to `Plan Q1.flowmap`.
     if (await _putAway(previous) case final outcome?) return outcome;
 
+    final closes = _closes;
+    final loaded = Completer<void>();
+    _loading = loaded.future;
     final DocumentSession? session;
     try {
       session = await DocumentSession.open(
@@ -128,12 +137,19 @@ class OpenDocument extends _$OpenDocument {
         user: user,
         machine: machine,
       );
+      if (_closes != closes) {
+        // The window is waiting to go, and would leave this lock behind (#76).
+        await session?.close();
+        return const OpenOutcome.opened();
+      }
     } catch (_) {
       // Nothing was loaded, so what the tables held they still hold, an edit
       // made since [_putAway] included. Filling them again would lose that one,
       // and could fail for the reason the load did.
       await previous?.resume(reload: emptied);
       rethrow;
+    } finally {
+      loaded.complete();
     }
     if (session == null) {
       // Refused before this load touched anything, or only once it was over,
@@ -243,12 +259,14 @@ class OpenDocument extends _$OpenDocument {
   /// Returns where the work went when the file had been replaced on disk.
   ///
   /// Asked again before the first is done, it waits for the same close: the
-  /// window must not go in the middle of one either (#99).
+  /// window must not go in the middle of one either (#99). Nor in the middle of
+  /// a load, which would leave that document locked for five minutes (#76).
   Future<File?> close() async {
     _closes++;
     final session = _held;
     state = null;
     await session?.close();
+    await _loading;
     // Unless another document was opened meanwhile, which is now the one held.
     if (identical(_held, session)) _held = null;
     return session?.conflictCopy;
