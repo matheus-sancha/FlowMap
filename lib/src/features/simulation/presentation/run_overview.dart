@@ -552,7 +552,6 @@ class _PartSwatch extends StatelessWidget {
           height: 14,
           decoration: BoxDecoration(
             color: partColour(index).fill,
-            borderRadius: BorderRadius.circular(3),
             border: Border.all(color: theme.colorScheme.outlineVariant),
           ),
         ),

@@ -160,6 +160,7 @@ class _WorkcenterEditorDialogState extends State<_WorkcenterEditorDialog> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String?>(
+                elevation: 0,
                 initialValue: _typeId,
                 decoration: InputDecoration(labelText: l10n.workcenterType),
                 items: [

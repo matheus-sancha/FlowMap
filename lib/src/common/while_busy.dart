@@ -36,7 +36,6 @@ class _Busy extends StatelessWidget {
       builder: (context, opacity, child) =>
           Opacity(opacity: opacity, child: child),
       child: Card(
-        elevation: 6,
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(

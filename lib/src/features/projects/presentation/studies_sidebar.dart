@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/dialogs.dart';
 import '../../../common/help_icon.dart';
 import '../../../data/database/database.dart';
@@ -129,6 +130,7 @@ class _StudyTile extends ConsumerWidget {
       onTap: () =>
           context.go('/projects/${study.projectId}/studies/${study.id}'),
       trailing: PopupMenuButton<String>(
+        popUpAnimationStyle: Motion.menu,
         onSelected: (action) async {
           switch (action) {
             case 'duplicate':
@@ -344,6 +346,7 @@ class _StudyDialogState extends State<_StudyDialog> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              elevation: 0,
               initialValue: _line.line.id,
               decoration: InputDecoration(
                 labelText: l10n.productionLine,

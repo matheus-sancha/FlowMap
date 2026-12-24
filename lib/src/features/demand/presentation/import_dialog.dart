@@ -209,6 +209,7 @@ class _DemandImportDialogState extends ConsumerState<DemandImportDialog> {
             children: [
               if (widget.sheets.length > 1) ...[
                 DropdownButtonFormField<String>(
+                  elevation: 0,
                   initialValue: _sheet.name,
                   decoration: InputDecoration(labelText: l10n.importSheet),
                   items: [
@@ -245,6 +246,7 @@ class _DemandImportDialogState extends ConsumerState<DemandImportDialog> {
                       ),
                       Expanded(
                         child: DropdownButtonFormField<int>(
+                          elevation: 0,
                           initialValue: _mapping[column.gridColumn],
                           isDense: true,
                           decoration: InputDecoration(

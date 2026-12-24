@@ -1,5 +1,9 @@
 /// The scales every widget draws from (v2.0).
 ///
+/// The palette, the type scale and the radii are those of the MS Engineering
+/// Labs design system. `design/tokens.json` is the app's copy of its token file
+/// (DESIGN.md §12.11), and `theme_test.dart` holds the values here to it.
+///
 /// **One rule: if a value is not on a scale here, either it is wrong or the
 /// scale is missing a step.** Fix the scale, not the widget. A `SizedBox(height:
 /// 13)` or a one-off `Color(0xFF…)` in a widget is the thing this file exists to
@@ -11,9 +15,10 @@
 /// already true — and exposes the strays, of which there was one worth folding
 /// (`6`, thirteen uses).
 ///
-/// **Colour is split three ways on purpose**, because FlowMap draws in three
-/// different languages and v1.0 let them share four Material roles:
+/// **Colour is split four ways on purpose**, because FlowMap draws in four
+/// different languages and v1.0 let three of them share four Material roles:
 ///
+/// * [Palette] — the page, its layers and its text. Neutral, bar `danger`.
 /// * [FlowStatus] — reserved states. Never a series, never decoration.
 /// * [OccupationRamp] — an *ordered* quantity, so one hue light-to-dark.
 /// * `partPalette` (in `common/part_palette.dart`) — categorical identity.
@@ -48,26 +53,106 @@ abstract final class Space {
   static const huge = 64.0;
 }
 
-/// Radius — one family, picked by component role rather than per whim.
+/// Radius — square unless the thing is a control or a card.
+///
+/// A panel, a chart mark or a colour swatch has no radius at all, so there is no
+/// step here for it.
 abstract final class Radii {
-  static const sm = 4.0;
-  static const md = 8.0;
-  static const lg = 12.0;
-  static const xl = 16.0;
+  /// Buttons, inputs, menus and tags.
+  static const sm = 2.0;
 
-  /// Pills and avatars.
+  /// Cards and dialogs.
+  static const md = 6.0;
+
+  /// Status dots only.
   static const full = 999.0;
 }
 
-/// Motion — three durations and one curve.
+/// Motion — three durations and one curve, and none of them overshoots.
 ///
-/// Enter and exit only, where it clarifies. The sidebar's collapse ran at 160 ms
-/// before this scale existed; it snaps to [base].
+/// Enter and exit only, where it clarifies.
 abstract final class Motion {
-  static const fast = Duration(milliseconds: 100);
-  static const base = Duration(milliseconds: 200);
-  static const slow = Duration(milliseconds: 300);
+  static const fast = Duration(milliseconds: 120);
+  static const base = Duration(milliseconds: 160);
+  static const slow = Duration(milliseconds: 200);
   static const curve = Curves.easeOutCubic;
+
+  /// For a `PopupMenuButton`, which runs for 300 ms unless each one is told and
+  /// has no theme to be told by.
+  static const menu = AnimationStyle(duration: base, curve: curve);
+}
+
+/// The typeface of every word and number on screen, bundled with the app.
+///
+/// Named here as well as in the theme because a `TextPainter` in a
+/// `CustomPainter` inherits no theme: one that names no family draws in the
+/// platform's.
+const appFontFamily = 'Inter';
+
+/// The neutral surfaces, the text on them, and the one hue for something wrong.
+class Palette {
+  const Palette._({
+    required this.ground,
+    required this.surface1,
+    required this.surface2,
+    required this.line,
+    required this.ink,
+    required this.inkMuted,
+    required this.focus,
+    required this.danger,
+    required this.onDanger,
+  });
+
+  factory Palette.of(Brightness brightness) =>
+      brightness == Brightness.dark ? _dark : _light;
+
+  static const _light = Palette._(
+    ground: Color(0xFFF6F7F8),
+    surface1: Color(0xFFFFFFFF),
+    surface2: Color(0xFFECEEF0),
+    line: Color(0xFFD6DADE),
+    ink: Color(0xFF0F1113),
+    inkMuted: Color(0xFF58616B),
+    focus: Color(0xFF0F1113),
+    danger: Color(0xFFB3261E),
+    onDanger: Color(0xFFFFFFFF),
+  );
+
+  static const _dark = Palette._(
+    ground: Color(0xFF0F1113),
+    surface1: Color(0xFF16191C),
+    surface2: Color(0xFF22262A),
+    line: Color(0xFF2C3136),
+    ink: Color(0xFFF6F7F8),
+    inkMuted: Color(0xFF9AA3AD),
+    focus: Color(0xFFF6F7F8),
+    danger: Color(0xFFFF8A80),
+    onDanger: Color(0xFF0F1113),
+  );
+
+  /// The page.
+  final Color ground;
+
+  /// Cards, dialogs and menus, which sit on [ground].
+  final Color surface1;
+
+  /// Inputs, the chosen one of a set, and what is raised over [surface1].
+  final Color surface2;
+
+  /// Hairlines.
+  final Color line;
+
+  /// Text, and the fill of a view's one main button.
+  final Color ink;
+
+  /// Secondary text.
+  final Color inkMuted;
+
+  final Color focus;
+
+  /// Errors and destructive actions only.
+  final Color danger;
+  final Color onDanger;
 }
 
 /// A reserved state, as the pair a cell actually needs.
@@ -88,7 +173,8 @@ class StatusColour {
 /// **Chosen is the whole point.** In v1.0 these were `primaryContainer`,
 /// `tertiaryContainer` and `errorContainer` — so re-seeding the brand for
 /// aesthetic reasons silently moved the meaning of every delivery-float cell.
-/// Now the seed can move and these cannot.
+/// The theme can change and these do not: where a Material role has to carry one
+/// of them, `theme.dart` takes it from here.
 ///
 /// Every pair clears **5.78:1 or better** ink-on-fill and ink-on-surface in both
 /// brightnesses, checked with `dataviz`'s validator rather than by eye.
@@ -105,7 +191,11 @@ class FlowStatus {
   });
 
   factory FlowStatus.of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? _dark : _light;
+      FlowStatus.forBrightness(Theme.of(context).brightness);
+
+  /// For `theme.dart`, which has no context to ask yet.
+  factory FlowStatus.forBrightness(Brightness brightness) =>
+      brightness == Brightness.dark ? _dark : _light;
 
   static const _light = FlowStatus(
     good: StatusColour(Color(0xFFD1F2D7), Color(0xFF00601C)),

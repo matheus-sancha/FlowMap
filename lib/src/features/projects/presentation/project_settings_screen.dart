@@ -203,6 +203,7 @@ class _PlantFieldState extends ConsumerState<_PlantField> {
     if (plants == null) return const Center(child: CircularProgressIndicator());
 
     return DropdownButtonFormField<String>(
+      elevation: 0,
       key: ValueKey('${project.plantId}#$_revision'),
       initialValue: plants.any((p) => p.id == project.plantId)
           ? project.plantId
@@ -378,6 +379,7 @@ class _PatternField extends ConsumerWidget {
       for (final pattern in patterns) pattern.id: pattern,
     };
     return DropdownButtonFormField<String>(
+      elevation: 0,
       initialValue: options.containsKey(project.shiftPatternId)
           ? project.shiftPatternId
           : null,

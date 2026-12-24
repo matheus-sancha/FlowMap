@@ -39,8 +39,8 @@ Future<PdfFonts> loadPdfFonts() async => (
   fallback: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
 );
 
-/// The seed blue the mark's arrow is drawn in (#8).
-const _seedBlue = Color(0xFF1F5C8B);
+/// The blue the mark's arrow is drawn in (#8).
+const _markBlue = Color(0xFF1F5C8B);
 
 /// The mark, as vectors in the document (#33) — never a raster, because the
 /// document holds none and a header image would be its first.
@@ -53,7 +53,7 @@ pw.Widget pdfMark({double height = 20}) => pw.SizedBox(
       PdfPen(canvas, size.y),
       Size(size.x, size.y),
       barColor: const Color(0xFF161B23),
-      arrowColor: _seedBlue,
+      arrowColor: _markBlue,
     ),
   ),
 );

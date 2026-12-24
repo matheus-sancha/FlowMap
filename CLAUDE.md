@@ -6,6 +6,11 @@ Read these before any change:
 - [docs/DESIGN.md](docs/DESIGN.md): the source of truth for intended behaviour. It is long: read
   §1–§3, then the sections your change touches. Code comments cite it by section (`DESIGN.md §7.6`).
 
+- [design/tokens.json](design/tokens.json): the colours, type scale and radii of the MS Engineering
+  Labs design system, which the theme is held to by `test/app/theme_test.dart`. Read DESIGN.md §12.11
+  before changing how anything looks. The file is a copy: never edit it, replace it whole, in an issue
+  of its own.
+
 Planned work is in GitHub, not `docs/TODO.md`: the 2.3 release is the issues in milestone `2.3`, and
 v3.0 is the map in issue #34.
 

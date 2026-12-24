@@ -82,6 +82,7 @@ class _StartupWaiting extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Material(
+      color: theme.colorScheme.surface,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -168,6 +169,7 @@ class _StartupFailureState extends State<_StartupFailure> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Material(
+      color: theme.colorScheme.surface,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),

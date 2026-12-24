@@ -191,6 +191,7 @@ class _ShowingPicker extends ConsumerWidget {
 
     return DropdownButtonHideUnderline(
       child: DropdownButton<String>(
+        elevation: 0,
         value: value,
         onChanged: (choice) {
           if (choice == null) return;

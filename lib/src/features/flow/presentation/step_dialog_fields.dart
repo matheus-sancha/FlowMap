@@ -226,6 +226,7 @@ class ValueAndUnit extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: DropdownButtonFormField<TaktUnit>(
+            elevation: 0,
             initialValue: unit,
             decoration: InputDecoration(labelText: l10n.taktUnit),
             items: [
@@ -319,6 +320,7 @@ class QueueTypeField extends StatelessWidget {
     final theme = Theme.of(context);
 
     return DropdownButtonFormField<QueueTypeChoice>(
+      elevation: 0,
       initialValue: value,
       isExpanded: true,
       decoration: InputDecoration(
@@ -404,6 +406,7 @@ class ValueAndUnitDuration extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: DropdownButtonFormField<DurationUnit>(
+            elevation: 0,
             initialValue: unit,
             decoration: InputDecoration(labelText: l10n.taktUnit),
             items: [

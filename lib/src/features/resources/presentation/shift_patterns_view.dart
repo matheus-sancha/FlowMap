@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/dialogs.dart';
 import '../../../common/formatters.dart';
 import '../../../common/resource_row_menu.dart';
@@ -112,6 +113,7 @@ class _PatternTile extends ConsumerWidget {
         '${l10n.shiftPatternOpenPerDay(formatDurationHms(openPerDay))}',
       ),
       trailing: PopupMenuButton<String>(
+        popUpAnimationStyle: Motion.menu,
         onSelected: (action) async {
           switch (action) {
             case 'edit':

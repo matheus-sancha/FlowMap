@@ -135,7 +135,6 @@ class _LegendEntry extends StatelessWidget {
           height: 12,
           decoration: BoxDecoration(
             color: partColour(part.colourIndex).fill,
-            borderRadius: BorderRadius.circular(3),
             border: Border.all(color: theme.colorScheme.outlineVariant),
           ),
         ),
