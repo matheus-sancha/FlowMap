@@ -1527,6 +1527,33 @@ void main() {
 
     await debounceRunsOut(session);
     expect(nameOnDisk(), 'Typed in between');
+
+    // And the time after that, when nothing comes in between.
+    expect(await session.detach(), isTrue);
+    await resume(session, reload: true);
+    await rename('Later');
+    await debounceRunsOut(session);
+    expect(nameOnDisk(), 'Later');
+  });
+
+  test('what is on screen is read again when a document is put back', () async {
+    final session = await open();
+    closeAtEnd(session);
+    await rename('First');
+    expect(await session.detach(), isTrue);
+    await rename('In the tables of another');
+    final shown = <String>[];
+    final watching = db
+        .select(db.projects)
+        .watchSingle()
+        .listen((project) => shown.add(project.name));
+    addTearDown(watching.cancel);
+    await pumpEventQueue();
+
+    await resume(session, reload: true);
+    await pumpEventQueue();
+
+    expect(shown, ['In the tables of another', 'First']);
   });
 
   for (final reload in [false, true]) {
