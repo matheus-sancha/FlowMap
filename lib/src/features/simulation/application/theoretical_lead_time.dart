@@ -79,10 +79,10 @@ class TheoreticalLeadTime {
 }
 
 /// A step [_visits] found the part really goes through.
-typedef _Visit = ({SimStep step, Duration perPiece, bool chargesStock});
+typedef _Visit = ({SimStep step, Duration work, bool chargesStock});
 
-/// The steps this part visits, in flow order, each with whether it is the one
-/// its queue's stock is charged at.
+/// The steps an order of [batchSize] of this part visits, in flow order, each
+/// with its work there and whether it is the one its queue's stock is charged at.
 ///
 /// **One list for both walks**, because they invert each other only while they
 /// agree on it. The skip is the engine's own test (`_nextStep`, §7.9), under the
@@ -97,16 +97,21 @@ typedef _Visit = ({SimStep step, Duration perPiece, bool chargesStock});
 /// `A → B → A` with two days at A, the walks landed 5 Jun → 10 Jun forwards and
 /// 10 Jun → 4 Jun backwards. The first order's start date and its stated lead
 /// time then do not add up to its need date.
-List<_Visit> _visits(List<SimStep> nodes, SimPart part, SimTakt? takt) {
+List<_Visit> _visits(
+  List<SimStep> nodes,
+  SimPart part,
+  int batchSize,
+  SimTakt? takt,
+) {
   // One floor space per target, however many steps of this flow feed it.
   final counted = <String>{};
   return [
     for (final step in nodes)
-      if (step.processTimeFor(part.id, part, takt: takt) case final perPiece?
-          when perPiece > Duration.zero)
+      if (step.orderWork(part.id, part, batchSize: batchSize, takt: takt)
+          case final work? when work > Duration.zero)
         (
           step: step,
-          perPiece: perPiece,
+          work: work,
           chargesStock: counted.add(step.queue.targetId),
         ),
   ];
@@ -118,7 +123,6 @@ List<_Visit> _visits(List<SimStep> nodes, SimPart part, SimTakt? takt) {
   DateTime at,
   _Visit visit,
   SimWorkcenter workcenter,
-  int batchSize,
 ) {
   // Read on the day the step starts, not once for the whole run: a walk may
   // cross a schedule boundary where availability changes.
@@ -131,8 +135,7 @@ List<_Visit> _visits(List<SimStep> nodes, SimPart part, SimTakt? takt) {
       workcenter.calendar.openTimePerWorkingDay(at) * availability;
 
   final work = effectiveProcessTime(
-    processTimePerPiece: visit.perPiece,
-    batchSize: batchSize,
+    work: visit.work,
     availability: availability,
     rework: workcenter.schedule.reworkOn(at),
     // The crew divides the work at a labour-paced workcenter (§7.5), and the
@@ -167,7 +170,7 @@ TheoreticalLeadTime? theoreticalLeadTime({
   var working = Duration.zero;
 
   try {
-    for (final visit in _visits(nodes, part, takt)) {
+    for (final visit in _visits(nodes, part, batchSize, takt)) {
       // A pool step is costed on the member that would run it if the pool were
       // empty — its first, which is the same workcenter the map draws its
       // capacity from. Members are interchangeable (§3.1), so which one is not a
@@ -184,7 +187,7 @@ TheoreticalLeadTime? theoreticalLeadTime({
       if (visit.chargesStock) cursor = cursor.add(visit.step.queueStock);
 
       final start = workcenter.calendar.nextOpen(cursor);
-      final cost = _costAt(start, visit, workcenter, batchSize);
+      final cost = _costAt(start, visit, workcenter);
       cursor = workcenter.calendar.advance(start, cost.held);
 
       // **The floor counts the work and nothing else.** Not the changeover,
@@ -229,7 +232,7 @@ DateTime? coldStartDate({
   List<TheoreticalLeadTimeProblem>? problems,
 }) {
   final route = <(_Visit, SimWorkcenter)>[];
-  for (final visit in _visits(nodes, part, takt).reversed) {
+  for (final visit in _visits(nodes, part, batchSize, takt).reversed) {
     final workcenter = workcenters[visit.step.candidates.firstOrNull];
     if (workcenter == null) {
       problems?.add(TheoreticalLeadTimeProblem.unknownWorkcenter);
@@ -242,7 +245,7 @@ DateTime? coldStartDate({
   // its step in leaves none at all, and this is where that is found out.
   var latest = needDate;
   for (final (visit, workcenter) in route) {
-    final arrival = _latestArrival(latest, visit, workcenter, batchSize);
+    final arrival = _latestArrival(latest, visit, workcenter);
     if (arrival == null) {
       problems?.add(TheoreticalLeadTimeProblem.neverOpen);
       return null;
@@ -289,7 +292,7 @@ DateTime? coldStartDate({
   for (final (visit, workcenter) in route.reversed) {
     final calendar = workcenter.calendar;
     final from = last.add(_stockAt(visit));
-    final longest = _longestHold(visit, workcenter, batchSize);
+    final longest = _longestHold(visit, workcenter);
     last = calendar.openTimeBetween(from, needDate) > longest
         ? calendar.advance(from, longest)
         : calendar.stretchesBefore(needDate).first.end;
@@ -302,7 +305,6 @@ DateTime? coldStartDate({
       arrivals,
       visit,
       workcenter,
-      batchSize,
     ).take(_mostSpans).toList();
   }
   for (final span in arrivals) {
@@ -348,14 +350,13 @@ Iterable<({OpenInterval stretch, Duration held, Duration back})> _beginnings(
   DateTime until,
   _Visit visit,
   SimWorkcenter workcenter,
-  int batchSize,
 ) sync* {
   var back = Duration.zero;
   for (final stretch in workcenter.calendar.stretchesBefore(until)) {
     back += stretch.duration;
     // The schedule grid takes a 0 %, and no work can be begun under one.
     if (workcenter.schedule.availabilityOn(stretch.start) <= 0) continue;
-    final held = _costAt(stretch.start, visit, workcenter, batchSize).held;
+    final held = _costAt(stretch.start, visit, workcenter).held;
     yield (stretch: stretch, held: held, back: back);
   }
 }
@@ -369,13 +370,11 @@ DateTime? _latestArrival(
   DateTime until,
   _Visit visit,
   SimWorkcenter workcenter,
-  int batchSize,
 ) {
   for (final (:stretch, :held, :back) in _beginnings(
     until,
     visit,
     workcenter,
-    batchSize,
   )) {
     if (held > back) continue;
     return _earlier(
@@ -394,11 +393,10 @@ Iterable<OpenInterval> _arrivalsFor(
   List<OpenInterval> ends,
   _Visit visit,
   SimWorkcenter workcenter,
-  int batchSize,
 ) sync* {
   if (ends.isEmpty) return;
   final calendar = workcenter.calendar;
-  final longest = _longestHold(visit, workcenter, batchSize);
+  final longest = _longestHold(visit, workcenter);
   final stock = _stockAt(visit);
 
   // Measured as open time back from the last of [ends], where the calendar is
@@ -423,7 +421,6 @@ Iterable<OpenInterval> _arrivalsFor(
     last,
     visit,
     workcenter,
-    batchSize,
   )) {
     // Further back than the slowest rate reaches: done before every span.
     if (here - stretch.duration - targets.last.after > longest) break;
@@ -479,7 +476,7 @@ DateTime _later(DateTime a, DateTime b) => a.isAfter(b) ? a : b;
 
 /// The longest [visit] could hold [workcenter], under the worst figures its
 /// schedule has: a bound on how far back a start can be, not a cost.
-Duration _longestHold(_Visit visit, SimWorkcenter workcenter, int batchSize) {
+Duration _longestHold(_Visit visit, SimWorkcenter workcenter) {
   // What a date no period covers is read at.
   var availability = 1.0;
   var rework = 0.0;
@@ -491,8 +488,7 @@ Duration _longestHold(_Visit visit, SimWorkcenter workcenter, int batchSize) {
   }
   const wholeDay = Duration(days: 1);
   return effectiveProcessTime(
-        processTimePerPiece: visit.perPiece,
-        batchSize: batchSize,
+        work: visit.work,
         availability: availability,
         rework: rework,
       ) +

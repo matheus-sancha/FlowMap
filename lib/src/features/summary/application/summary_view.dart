@@ -13,6 +13,7 @@ import '../../../data/database/database.dart';
 import '../../calendar/application/shift_pattern_spec.dart' show dateOnly;
 import '../../demand/application/demand_table.dart';
 import '../../flow/application/flow_view.dart';
+import '../../flow/application/takt_balance.dart' show OrderLot, withRework;
 import '../../schedules/application/takt_schedule.dart';
 
 /// One workcenter or pool's load in the viewed period (DESIGN.md §8.1, §8.3).
@@ -42,7 +43,8 @@ class TargetOccupation {
   final int visits;
 
   /// `Σ part_pt × batch × (1 + rework)` over the orders due in the period, once
-  /// per visit. Availability is **not** applied here — it is in
+  /// per visit — each order's balanced share where the step is in a run of like
+  /// machines (§6.2.1). Availability is **not** applied here — it is in
   /// [availableProductive], and applying it twice is §4.4's oldest trap.
   final Duration work;
 
@@ -238,6 +240,17 @@ SummaryView buildSummary({
     (byTarget[targetId] ??= []).add(step);
   }
 
+  // **The split the map draws and the run makes** (§6.2.1), one per part and
+  // batch: a lot of ten fills the first of a run of like machines no further than
+  // a lot of one does. Kept because a month of orders repeats a few of them.
+  final splits = <OrderLot, Map<String, Duration>>{};
+  Map<String, Duration> workOf(DemandOrder order) =>
+      splits[(partId: order.partId, batchSize: order.batchSize)] ??= flow
+          .orderWork(
+            demand.times[order.partId] ?? const {},
+            batchSize: order.batchSize,
+          );
+
   final targets = <TargetOccupation>[];
   for (final entry in byTarget.entries) {
     final targetId = entry.key;
@@ -258,14 +271,12 @@ SummaryView buildSummary({
       var orderWork = Duration.zero;
       var costedEvery = true;
       for (final step in steps) {
-        final stored = demand.times[order.partId]?[step.node.id];
-        if (stored == null) {
+        final share = workOf(order)[step.id];
+        if (share == null) {
           costedEvery = false;
           continue;
         }
-        orderWork +=
-            Duration(seconds: (stored.inSeconds * (1 + rework)).round()) *
-            order.batchSize;
+        orderWork += withRework(share, rework);
       }
       // **A part is reported once if any of its visits is uncosted**, not only
       // when all of them are: a second pass nobody has typed a time for is
@@ -283,7 +294,8 @@ SummaryView buildSummary({
     // **A blank and a zero both say the part does not go there** (§9.7), which is
     // the engine's own test for a step it skips. So neither pays a changeover at
     // that step, and a part with no time at any step here never came between the
-    // orders either side of it.
+    // orders either side of it. A step the balance has emptied is the same to the
+    // engine, so it is asked of the share rather than of the measurement.
     //
     // **No previous order counts as a change**, which is the engine's rule since
     // v17: an empty workcenter is set up for nothing. Only the very first order of
@@ -292,10 +304,10 @@ SummaryView buildSummary({
     var changeoverTime = Duration.zero;
     String? previousPart;
     for (final order in orders) {
-      final times = demand.times[order.partId];
+      final work = workOf(order);
       final visited = [
         for (final step in steps)
-          if ((times?[step.node.id] ?? Duration.zero) > Duration.zero) step,
+          if ((work[step.id] ?? Duration.zero) > Duration.zero) step,
       ];
       if (visited.isEmpty) continue;
       if (dueInPeriod(order)) {
