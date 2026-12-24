@@ -173,7 +173,6 @@ class GanttHoverCard extends StatelessWidget {
         child: SizedBox(
           width: _cardWidth,
           child: Card(
-            elevation: 6,
             margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(10),
@@ -188,7 +187,6 @@ class GanttHoverCard extends StatelessWidget {
                         height: 12,
                         decoration: BoxDecoration(
                           color: partColour(part.colourIndex).fill,
-                          borderRadius: BorderRadius.circular(3),
                         ),
                       ),
                       const SizedBox(width: 8),

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/tokens.dart';
 import 'data_grid_column.dart';
 
 /// One field of a `DataGrid`: it holds what is being typed and hands the grid the
@@ -189,17 +190,18 @@ class _DataGridCellState extends State<DataGridCell> {
               horizontal: 8,
               vertical: 10,
             ),
-            border: const OutlineInputBorder(),
             errorText: null,
             errorStyle: const TextStyle(height: 0),
             enabledBorder: error == null
                 ? null
                 : OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(Radii.sm),
                     borderSide: BorderSide(color: theme.colorScheme.error),
                   ),
             focusedBorder: error == null
                 ? null
                 : OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(Radii.sm),
                     borderSide: BorderSide(
                       color: theme.colorScheme.error,
                       width: 2,

@@ -409,6 +409,7 @@ class _ExceptionDialogState extends ConsumerState<_ExceptionDialog> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<CalendarExceptionScope>(
+                elevation: 0,
                 initialValue: _scope,
                 decoration: InputDecoration(
                   labelText: l10n.exceptionScope,
@@ -436,6 +437,7 @@ class _ExceptionDialogState extends ConsumerState<_ExceptionDialog> {
               if (needsTarget) ...[
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                  elevation: 0,
                   initialValue: _scopeId,
                   decoration: InputDecoration(
                     labelText: _scope == CalendarExceptionScope.productionLine

@@ -78,10 +78,7 @@ class OccupationBands extends StatelessWidget {
         Container(
           width: 12,
           height: 12,
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(3),
-          ),
+          decoration: BoxDecoration(color: fill),
         ),
         const SizedBox(width: 4),
         Text(
@@ -504,7 +501,7 @@ void _paintText(
   final painter = TextPainter(
     text: TextSpan(
       text: text,
-      style: TextStyle(color: colour, fontSize: 10),
+      style: TextStyle(color: colour, fontFamily: appFontFamily, fontSize: 10),
     ),
     textDirection: direction,
   )..layout();

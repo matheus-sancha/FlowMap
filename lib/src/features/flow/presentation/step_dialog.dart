@@ -300,6 +300,7 @@ class _StepDialogState extends State<StepDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String?>(
+                elevation: 0,
                 initialValue: _target,
                 isExpanded: true,
                 decoration: InputDecoration(

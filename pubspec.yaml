@@ -91,7 +91,7 @@ flutter:
   # The app's first assets, and they are fonts, not images (#27). A PDF that
   # does not embed its font falls back to Helvetica under WinAnsiEncoding, which
   # silently dropped the em dash and could not draw ▽/▲ at all. Roboto is
-  # Apache-2.0 and is the face the screen already uses. DejaVu Sans (Bitstream
+  # Apache-2.0. DejaVu Sans (Bitstream
   # Vera licence) is the fallback for the two characters Roboto lacks and the
   # PDFs print: ⇄, the balanced mark, and →, a run's span.
   assets:
@@ -100,6 +100,15 @@ flutter:
     - assets/fonts/LICENSE-Roboto.txt
     - assets/fonts/DejaVuSans.ttf
     - assets/fonts/LICENSE-DejaVu.txt
+    # Inter's own licence, which has to travel with the font below.
+    - assets/fonts/LICENSE-Inter.txt
+
+  # The screen's typeface (DESIGN.md §12.11), one variable file for every weight.
+  # Bundled, so nothing is fetched. The PDFs keep Roboto, above.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/InterVariable.ttf
 
   # Generate localized strings (ARB -> AppLocalizations) via `flutter gen-l10n`.
   # Config lives in l10n.yaml at the repo root.

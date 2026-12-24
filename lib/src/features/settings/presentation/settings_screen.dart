@@ -103,9 +103,9 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<AppLanguage>(
+                    elevation: 0,
                     initialValue: language,
                     decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
                     ),
                     items: [
                       for (final value in AppLanguage.values)
@@ -162,9 +162,9 @@ class SettingsScreen extends ConsumerWidget {
                   // reading survives the collapse, including in the closed
                   // state, where it describes the current choice.
                   DropdownButtonFormField<DateFormatSetting>(
+                    elevation: 0,
                     initialValue: setting,
                     decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
                     ),
                     items: [
                       for (final value in DateFormatSetting.values)
@@ -216,9 +216,9 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<AppThemeMode>(
+                    elevation: 0,
                     initialValue: themeMode,
                     decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
                     ),
                     items: [
                       for (final value in AppThemeMode.values)

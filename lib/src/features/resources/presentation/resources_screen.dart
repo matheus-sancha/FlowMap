@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tokens.dart';
 import '../../documents/application/documents_providers.dart';
 import '../../projects/application/projects_providers.dart';
 
@@ -176,6 +177,7 @@ class _PlantSelector extends ConsumerWidget {
     if (plants.length == 1) return Text(selected.name);
     return DropdownButtonHideUnderline(
       child: DropdownButton<String>(
+        elevation: 0,
         value: selected.id,
         onChanged: (id) => ref.read(selectedPlantProvider.notifier).select(id),
         items: [
@@ -196,6 +198,7 @@ class _PlantMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return PopupMenuButton<String>(
+      popUpAnimationStyle: Motion.menu,
       onSelected: (action) async {
         final repository = ref.read(resourcesRepositoryProvider);
         switch (action) {
