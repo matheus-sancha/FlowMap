@@ -9,6 +9,13 @@ import '../../studies/application/studies_providers.dart';
 import '../data/demand_repository.dart';
 import 'demand_table.dart';
 
+export '../data/import_reader.dart'
+    show
+        ImportReadException,
+        ImportReadProblem,
+        ImportSheet,
+        readImportFileInBackground;
+
 part 'demand_providers.g.dart';
 
 @riverpod

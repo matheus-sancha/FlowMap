@@ -7,8 +7,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../application/documents_providers.dart';
-import '../data/documents_directory.dart';
-import '../data/save_as.dart';
 import 'documents_screen.dart' show reportConflictCopy;
 import 'opening_screen.dart';
 
@@ -72,7 +70,7 @@ class DocumentMenu extends ConsumerWidget {
       // plant rather than a second window onto somebody else's.
       final outcome = await whileOpening(
         context,
-        SaveAs.projectNameFor(path),
+        projectNameFor(path),
         () => ref
             .read(openDocumentProvider.notifier)
             .saveAs(

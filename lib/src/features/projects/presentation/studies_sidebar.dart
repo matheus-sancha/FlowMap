@@ -9,7 +9,6 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/application/templates_providers.dart';
 import '../../documents/presentation/templates_screen.dart';
 import '../../resources/application/resources_providers.dart';
-import '../../resources/data/resources_repository.dart';
 import '../../studies/application/studies_providers.dart';
 
 /// The project's studies, and where a new one is made.

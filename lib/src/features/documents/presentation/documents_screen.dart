@@ -11,11 +11,6 @@ import '../../../common/dialogs.dart';
 import '../../../app/drop_files.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../application/documents_providers.dart';
-import '../data/document_lock.dart';
-import '../data/documents_directory.dart';
-import '../data/flowmap_document.dart';
-import '../data/new_document.dart';
-import '../data/recent_documents.dart';
 import 'opening_screen.dart';
 
 /// What the app shows when no project is open.
@@ -176,12 +171,12 @@ class DocumentsScreen extends ConsumerWidget {
       // chose, rather than content the app pressed on them.
       final outcome = await whileOpening(
         context,
-        NewDocument.projectNameFor(path),
+        projectNameFor(path),
         () => ref
             .read(openDocumentProvider.notifier)
             .create(
               path,
-              projectName: NewDocument.projectNameFor(path),
+              projectName: projectNameFor(path),
               plantName: plantName,
               user: _user(),
               machine: Platform.localHostname,
@@ -222,7 +217,7 @@ Future<void> openDocumentAt(
   try {
     final outcome = await whileOpening(
       context,
-      NewDocument.projectNameFor(path),
+      projectNameFor(path),
       () => ref
           .read(openDocumentProvider.notifier)
           .open(path, user: _user(), machine: Platform.localHostname),
@@ -239,7 +234,7 @@ Future<void> openDocumentAt(
       // Asked only now: whoever took it a moment ago was not there before. They
       // may also be gone already, or still writing their name, and then nobody
       // is named.
-      final holder = DocumentLock.holderOf(path);
+      final holder = documentHolder(path);
       // **Held by this account on this computer** is not a colleague: it is
       // another FlowMap window, or this one before it crashed. A message naming
       // the reader as the one in their own way reads as a bug.

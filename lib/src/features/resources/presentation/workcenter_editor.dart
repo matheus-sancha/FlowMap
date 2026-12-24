@@ -3,7 +3,7 @@ import '../../../common/help_icon.dart';
 
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../data/resources_repository.dart';
+import '../application/resources_providers.dart';
 
 /// What the workcenter editor produced.
 class WorkcenterDraft {

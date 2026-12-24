@@ -114,10 +114,8 @@ class TemplatesRepository {
       );
     }
 
-    return TemplateBinding(_db).apply(
-      template,
-      projectId: projectId,
-      plantId: plantId,
-    );
+    return TemplateBinding(
+      _db,
+    ).apply(template, projectId: projectId, plantId: plantId);
   }
 }

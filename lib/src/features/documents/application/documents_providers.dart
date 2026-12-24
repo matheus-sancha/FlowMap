@@ -6,6 +6,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../data/database/database_providers.dart';
+import '../data/document_lock.dart';
 import '../data/document_migration.dart';
 import '../data/documents_directory.dart';
 import '../data/document_store.dart';
@@ -14,7 +15,17 @@ import '../data/save_as.dart';
 import '../data/recent_documents.dart';
 import 'document_session.dart';
 
+export '../data/documents_directory.dart' show documentsDirectory;
+export '../data/flowmap_document.dart' show DocumentFormatException;
+export '../data/recent_documents.dart' show RecentDocument;
+
 part 'documents_providers.g.dart';
+
+/// Who has the document at [path] open, or null when nobody can be named.
+LockHolder? documentHolder(String path) => DocumentLock.holderOf(path);
+
+/// The project name a chosen file name implies.
+String projectNameFor(String path) => NewDocument.projectNameFor(path);
 
 @Riverpod(keepAlive: true)
 RecentDocuments recentDocumentsStore(Ref ref) =>

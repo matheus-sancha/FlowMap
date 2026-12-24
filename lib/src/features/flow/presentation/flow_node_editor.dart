@@ -6,7 +6,6 @@ import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../diagnostics/application/diagnostics.dart';
 import '../../studies/application/studies_providers.dart';
-import '../data/flow_queues_repository.dart';
 import '../application/flow_providers.dart';
 import '../application/flow_step_view.dart';
 import 'step_dialog.dart';
@@ -40,8 +39,8 @@ Future<void> showInsertNodeMenu(
   if (draft == null) return;
 
   // **Both repositories, before the first await.** After it the dialog has
-  // closed and this `ref` belongs to an unmounted widget; see `_saveQueue`.
-  final queueWrites = ref.read(flowQueuesRepositoryProvider);
+  // closed and this `ref` belongs to an unmounted widget; see `_queueSaver`.
+  final saveQueue = _queueSaver(ref, study.projectId);
   await ref
       .read(studiesRepositoryProvider)
       .insertStep(
@@ -59,10 +58,10 @@ Future<void> showInsertNodeMenu(
         equivalentUnit: draft.equivalentUnit,
         notes: draft.notes,
       );
-  await _saveQueue(queueWrites, projectId: study.projectId, draft: draft);
+  await saveQueue(draft);
 }
 
-/// Writes the step's queue, and only when the dialog says it changed.
+/// What writes a step's queue, and only when the dialog says it changed.
 ///
 /// **A step's dialog is opened to change its notes or its times far more often
 /// than to change a queue**, and the row it would write is shared by every study
@@ -72,46 +71,49 @@ Future<void> showInsertNodeMenu(
 /// field actually differs from what the dialog loaded, and a target nobody has
 /// described keeps no row at all.
 ///
-/// **Takes the repository rather than the `ref` it came from**, and that is the
-/// whole of a defect the field hit four times in one evening: *"I'm trying to
-/// input the lane capacity to 2, but it's not saving."* This runs after the
+/// **Reads the repository now, not when it writes**, and that is the whole of a
+/// defect the field hit four times in one evening: *"I'm trying to
+/// input the lane capacity to 2, but it's not saving."* The write comes after the
 /// step has been written, which is an `await` — by then the dialog has closed
 /// and the widget that owns the `ref` is unmounted, so `ref.read` throws
 /// `Using "ref" when a widget is about to or has been unmounted is unsafe`.
 /// The step row moved and the queue row did not, with nothing on screen to say
 /// why.
 ///
-/// The caller reads both repositories **before** the first await, which is what
+/// So the caller asks for this **before** the first await, which is what
 /// `studiesRepositoryProvider` already did one line above and is why *it*
 /// survived.
-Future<void> _saveQueue(
-  FlowQueuesRepository queueWrites, {
-  required String projectId,
-  required StepDraft draft,
-}) async {
-  final queue = draft.queue;
-  final targetId = draft.targetId;
-  if (queue == null || targetId == null) return;
+Future<void> Function(StepDraft draft) _queueSaver(
+  WidgetRef ref,
+  String projectId,
+) {
+  final repository = ref.read(flowQueuesRepositoryProvider);
+  return (draft) async {
+    final queue = draft.queue;
+    final targetId = draft.targetId;
+    if (queue == null || targetId == null) return;
 
-  // **Caught, because the alternative is silence.** This is awaited inside an
-  // async gap with no handler above it: a throw here unwinds into the framework,
-  // the dialog has already closed, and the only symptom is a row that did not
-  // move. Whatever else goes wrong with a queue write, it now says so.
-  try {
-    await queueWrites.saveQueue(
-          projectId: projectId,
-          targetId: targetId,
-          rule: queue.rule,
-          capacity: queue.capacity,
-          stockMode: queue.stockMode,
-          stockQuantity: queue.stockQuantity,
-          stockSeconds: queue.stockSeconds,
-          stockUnit: queue.stockUnit,
-        );
-  } catch (error, stack) {
-    Diag.error('queue.save', error, stack);
-    rethrow;
-  }
+    // **Caught, because the alternative is silence.** This is awaited inside an
+    // async gap with no handler above it: a throw here unwinds into the
+    // framework, the dialog has already closed, and the only symptom is a row
+    // that did not move. Whatever else goes wrong with a queue write, it now
+    // says so.
+    try {
+      await repository.saveQueue(
+        projectId: projectId,
+        targetId: targetId,
+        rule: queue.rule,
+        capacity: queue.capacity,
+        stockMode: queue.stockMode,
+        stockQuantity: queue.stockQuantity,
+        stockSeconds: queue.stockSeconds,
+        stockUnit: queue.stockUnit,
+      );
+    } catch (error, stack) {
+      Diag.error('queue.save', error, stack);
+      rethrow;
+    }
+  };
 }
 
 /// Edits, moves or removes a process step — and the queue in front of it.
@@ -152,8 +154,8 @@ Future<void> showStepEditor(
 
   final repository = ref.read(studiesRepositoryProvider);
   // Read here rather than after the step is written: by then this `ref` is an
-  // unmounted widget's and reading it throws. See `_saveQueue`.
-  final queueWrites = ref.read(flowQueuesRepositoryProvider);
+  // unmounted widget's and reading it throws. See `_queueSaver`.
+  final saveQueue = _queueSaver(ref, study.projectId);
   switch (result) {
     case StepDraft draft:
       await repository.updateStep(
@@ -170,7 +172,7 @@ Future<void> showStepEditor(
         equivalentUnit: draft.equivalentUnit,
         notes: draft.notes,
       );
-      await _saveQueue(queueWrites, projectId: study.projectId, draft: draft);
+      await saveQueue(draft);
       case MoveNode move:
       await repository.moveNode(
         study.id,

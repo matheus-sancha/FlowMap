@@ -9,7 +9,6 @@ import '../../../data/database/enums.dart';
 import '../../../data/database/staffing_codec.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../resources/application/resources_providers.dart';
-import '../../resources/data/resources_repository.dart';
 import '../application/schedules_providers.dart';
 import 'date_range_field.dart';
 
