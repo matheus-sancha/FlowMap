@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 
 import '../../../data/database/database.dart';
 import '../../../data/database/enums.dart';
@@ -28,11 +29,14 @@ class StudiesRepository {
       (_db.select(_db.studies)
             ..where((s) => s.projectId.equals(projectId))
             ..orderBy([(s) => OrderingTerm(expression: s.name)]))
-          .watch();
+          .watch()
+          .distinct(_sameStudies);
 
-  Stream<Study?> watchStudy(String id) => (_db.select(
-    _db.studies,
-  )..where((s) => s.id.equals(id))).watchSingleOrNull();
+  Stream<Study?> watchStudy(String id) =>
+      (_db.select(_db.studies)..where((s) => s.id.equals(id)))
+          .watch()
+          .distinct(_sameStudies)
+          .map((rows) => rows.singleOrNull);
 
   /// The studies flagged to take part in the next run (DESIGN.md §10.1).
   ///
@@ -41,7 +45,7 @@ class StudiesRepository {
   /// always sees which study is selected instead of finding out when they
   /// press Simulate.
   Stream<List<Study>> watchFlaggedStudies(String projectId) =>
-      _flaggedQuery(projectId).watch();
+      _flaggedQuery(projectId).watch().distinct(_sameStudies);
 
   Future<List<Study>> loadFlaggedStudies(String projectId) =>
       _flaggedQuery(projectId).get();
@@ -271,11 +275,27 @@ class StudiesRepository {
 
   // --- The flow spine -----------------------------------------------------
 
+  /// Whether two reads of the studies say the same but for when each was last
+  /// touched.
+  ///
+  /// Every edit to a step touches its study, and nothing shows the time: without
+  /// this, one edit reaches everything that watches a study a second time (§16.25).
+  static bool _sameStudies(List<Study> before, List<Study> after) =>
+      before.length == after.length &&
+      before.indexed.every(
+        (entry) =>
+            entry.$2.copyWith(updatedAt: after[entry.$1].updatedAt) ==
+            after[entry.$1],
+      );
+
+  /// A study's steps, again only when one of **its own** has changed: the
+  /// database says that some study's flow did, and a run watches them all.
   Stream<List<FlowNode>> watchNodes(String studyId) =>
       (_db.select(_db.flowNodes)
             ..where((n) => n.studyId.equals(studyId))
             ..orderBy([(n) => OrderingTerm(expression: n.position)]))
-          .watch();
+          .watch()
+          .distinct(listEquals);
 
   Future<List<FlowNode>> loadNodes(String studyId) =>
       (_db.select(_db.flowNodes)

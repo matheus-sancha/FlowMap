@@ -3,14 +3,16 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../data/database/database.dart';
 import '../../../data/database/database_providers.dart';
+import '../../projects/application/projects_providers.dart';
 import '../../resources/application/resources_providers.dart';
 import '../data/schedules_repository.dart';
+import 'project_calendars.dart';
 
 part 'schedules_providers.g.dart';
 
 @riverpod
 SchedulesRepository schedulesRepository(Ref ref) => SchedulesRepository(
-  ref.watch(appDatabaseProvider),
+  ref.watch(documentDatabaseProvider),
   ref.watch(resourcesRepositoryProvider),
 );
 
@@ -48,3 +50,65 @@ final calendarExceptionsProvider =
       (ref, projectId) =>
           ref.watch(schedulesRepositoryProvider).watchExceptions(projectId),
     );
+
+/// The pattern a project works and every exception to it.
+///
+/// Keyed by the pattern as well as the project, so that a project moved to
+/// another one waits for it rather than showing the old one's hours.
+final calendarRulesProvider =
+    StreamProvider.family<
+      CalendarRules?,
+      ({String projectId, String shiftPatternId})
+    >(
+      (ref, scope) => ref
+          .watch(schedulesRepositoryProvider)
+          .watchCalendarRules(
+            projectId: scope.projectId,
+            shiftPatternId: scope.shiftPatternId,
+          ),
+    );
+
+/// The hours of every workcenter in a project, for the map and the run
+/// (DESIGN.md §16.25).
+///
+/// **It watches what a calendar is made of and nothing else** — the pattern and
+/// its shifts, the exceptions, the lines they reach workcenters through, and the
+/// schedules — so an edit to a flow or to demand leaves it standing, with every
+/// day its calendars have already walked.
+///
+/// Null once loaded when the project or its pattern has gone missing.
+final projectCalendarsProvider =
+    Provider.family<AsyncValue<ProjectCalendars?>, String>((ref, projectId) {
+      // The project's pattern and not the project: its name opens nothing.
+      final (:loaded, :patternId) = ref.watch(
+        projectProvider(projectId).select(
+          (project) => (
+            loaded: !project.isLoading,
+            patternId: project.value?.shiftPatternId,
+          ),
+        ),
+      );
+      if (!loaded) return const AsyncLoading();
+      if (patternId == null) return const AsyncData(null);
+
+      final rules = ref.watch(
+        calendarRulesProvider((
+          projectId: projectId,
+          shiftPatternId: patternId,
+        )),
+      );
+      final schedules = ref.watch(projectSchedulesProvider(projectId));
+      if (rules.isLoading || schedules.isLoading) return const AsyncLoading();
+      if (!rules.hasValue) return rules.whenData((_) => null);
+      if (!schedules.hasValue) return schedules.whenData((_) => null);
+
+      return AsyncData(switch (rules.value) {
+        null => null,
+        final rules => ProjectCalendars(
+          rules: rules,
+          schedules: SchedulesRepository.schedulesByWorkcenter(
+            schedules.requireValue,
+          ),
+        ),
+      });
+    });

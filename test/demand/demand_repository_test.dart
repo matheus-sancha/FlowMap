@@ -435,4 +435,57 @@ void main() {
     expect((await demand.watchProcessTimes(studyId).first)[partId], hasLength(1));
   });
 
+  test('the times of one study say nothing of another\'s (§16.25)', () async {
+    final otherStudy = await studies.createStudy(
+      projectId: projectId,
+      productionCellId: cellId,
+      productionLineId: lineId,
+      name: 'Cell 2C',
+    );
+    final otherStep = await studies.insertStep(
+      studyId: otherStudy,
+      atPosition: 0,
+      workcenterId: workcenterA,
+    );
+    final part = await demand.createPart(studyId: studyId, partNumber: 'PN-1001');
+    final second = await demand.createPart(studyId: studyId, partNumber: 'PN-1002');
+    final otherPart = await demand.createPart(
+      studyId: otherStudy,
+      partNumber: 'PN-1001',
+    );
+    await demand.setProcessTime(
+      partId: part,
+      nodeId: stepA,
+      time: const Duration(hours: 1),
+    );
+
+    final heard = <Map<String, Map<String, Duration>>>[];
+    final listening = demand.watchProcessTimes(studyId).listen(heard.add);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(heard, hasLength(1));
+    Future<void> set(String partId, String nodeId, int? hours) async {
+      heard.clear();
+      await demand.setProcessTime(
+        partId: partId,
+        nodeId: nodeId,
+        time: hours == null ? null : Duration(hours: hours),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+
+    await set(otherPart, otherStep, 5);
+    expect(heard, isEmpty);
+
+    // A time changed, one on another step, a part's first and a part's last.
+    await set(part, stepA, 2);
+    expect(heard.single[part], {stepA: const Duration(hours: 2)});
+    await set(part, stepB, 2);
+    expect(heard.single[part], hasLength(2));
+    await set(second, stepA, 3);
+    expect(heard.single.keys, {part, second});
+    await set(second, stepA, null);
+    expect(heard.single.keys, {part});
+
+    await listening.cancel();
+  });
 }

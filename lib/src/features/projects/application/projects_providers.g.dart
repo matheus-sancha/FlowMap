@@ -55,7 +55,7 @@ final class ProjectsRepositoryProvider
 }
 
 String _$projectsRepositoryHash() =>
-    r'c17ea1de10b31a0163442f4ce752ed310d31af61';
+    r'7c0eecdc221457302c850ca86d10088f3904efc3';
 
 @ProviderFor(plantMove)
 final plantMoveProvider = PlantMoveProvider._();

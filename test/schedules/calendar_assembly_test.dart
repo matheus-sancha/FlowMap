@@ -1,13 +1,14 @@
 import 'package:drift/native.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/enums.dart';
+import 'package:flowmap/src/features/calendar/application/working_calendar.dart';
 import 'package:flowmap/src/features/projects/data/projects_repository.dart';
 import 'package:flowmap/src/features/resources/data/resources_repository.dart';
 import 'package:flowmap/src/features/schedules/data/schedules_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The seam where M1's calendar engine meets project data
-/// (`SchedulesRepository.loadWorkcenterCalendar`).
+/// (`SchedulesRepository.loadProjectCalendars`).
 ///
 /// These are the tests that would catch a wiring mistake the pure calendar
 /// suite cannot see: the wrong pattern, staffing that does not switch between
@@ -61,6 +62,18 @@ void main() {
 
   tearDown(() => db.close());
 
+  Future<WorkingCalendar?> calendarOf({
+    required String projectId,
+    required String workcenterId,
+  }) async {
+    final project = await projects.watchProject(projectId).first;
+    final calendars = await schedules.loadProjectCalendars(
+      projectId: projectId,
+      shiftPatternId: project!.shiftPatternId,
+    );
+    return calendars?.of(workcenterId).calendar;
+  }
+
   Future<void> schedulePeriod({
     required String start,
     required String end,
@@ -85,7 +98,7 @@ void main() {
       operators: [1, 1, 1],
     );
 
-    final calendar = await schedules.loadWorkcenterCalendar(
+    final calendar = await calendarOf(
       projectId: projectId,
       workcenterId: workcenterId,
     );
@@ -112,7 +125,7 @@ void main() {
       operators: [1, 1, 0],
     );
 
-    final calendar = (await schedules.loadWorkcenterCalendar(
+    final calendar = (await calendarOf(
       projectId: projectId,
       workcenterId: workcenterId,
     ))!;
@@ -143,7 +156,7 @@ void main() {
         operators: [1, 1, 0],
       );
 
-      final calendar = (await schedules.loadWorkcenterCalendar(
+      final calendar = (await calendarOf(
         projectId: projectId,
         workcenterId: workcenterId,
       ))!;
@@ -168,7 +181,7 @@ void main() {
       operators: [1, 1, 1],
     );
 
-    final calendar = (await schedules.loadWorkcenterCalendar(
+    final calendar = (await calendarOf(
       projectId: projectId,
       workcenterId: workcenterId,
     ))!;
@@ -206,7 +219,7 @@ void main() {
       );
 
       for (final id in [workcenterId, otherWorkcenterId]) {
-        final calendar = (await schedules.loadWorkcenterCalendar(
+        final calendar = (await calendarOf(
           projectId: projectId,
           workcenterId: id,
         ))!;
@@ -232,11 +245,11 @@ void main() {
           scopeId: lineId,
         );
 
-        final onLine = (await schedules.loadWorkcenterCalendar(
+        final onLine = (await calendarOf(
           projectId: projectId,
           workcenterId: workcenterId,
         ))!;
-        final elsewhere = (await schedules.loadWorkcenterCalendar(
+        final elsewhere = (await calendarOf(
           projectId: projectId,
           workcenterId: otherWorkcenterId,
         ))!;
@@ -245,6 +258,90 @@ void main() {
         expect(elsewhere.openTimeOnDate(monday), isNot(Duration.zero));
       },
     );
+
+    test('two lines that share a workcenter: the later line id wins the day', () async {
+      await resources.setWorkcenterLines(workcenterId, {lineId, otherLineId});
+      final [first, last] = [lineId, otherLineId]..sort();
+      // Written last to first, so that the order they are read in is not the
+      // order they went in.
+      for (final (line, kind) in [
+        (last, CalendarExceptionKind.extraWorking),
+        (first, CalendarExceptionKind.nonWorking),
+      ]) {
+        await schedules.addExceptionRange(
+          projectId: projectId,
+          from: saturday,
+          to: saturday,
+          kind: kind,
+          scope: CalendarExceptionScope.productionLine,
+          scopeId: line,
+        );
+      }
+
+      final shared = await calendarOf(
+        projectId: projectId,
+        workcenterId: workcenterId,
+      );
+      expect(shared!.openTimeOnDate(saturday), isNot(Duration.zero));
+    });
+
+    test('another project\'s exceptions and staffing stay its own', () async {
+      final patterns = await resources.watchShiftPatterns().first;
+      final other = await projects.createProject(
+        name: 'FlowMap example 2',
+        plantId: plantId,
+        shiftPatternId: patterns.firstWhere((p) => p.name == 'ABC').id,
+      );
+      await schedules.addExceptionRange(
+        projectId: other,
+        from: monday,
+        to: monday,
+        kind: CalendarExceptionKind.nonWorking,
+        scope: CalendarExceptionScope.plant,
+      );
+
+      final here = await calendarOf(
+        projectId: projectId,
+        workcenterId: workcenterId,
+      );
+      final there = await calendarOf(
+        projectId: other,
+        workcenterId: workcenterId,
+      );
+      expect(here!.openTimeOnDate(monday), isNot(Duration.zero));
+      expect(
+        there!.openTimeOnDate(monday.add(const Duration(days: 1))),
+        Duration.zero,
+        reason: 'nobody is on shift there',
+      );
+    });
+
+    test('a workcenter nobody has scheduled can still be opened for a day', () async {
+      final spare = await resources.createWorkcenter(
+        plantId: plantId,
+        name: 'CLD-02',
+        lineIds: {lineId},
+      );
+      await schedules.addExceptionRange(
+        projectId: projectId,
+        from: saturday,
+        to: saturday,
+        kind: CalendarExceptionKind.extraWorking,
+        scope: CalendarExceptionScope.productionLine,
+        scopeId: lineId,
+        operatorsPerShift: [1, 0, 0],
+      );
+
+      final calendar = await calendarOf(
+        projectId: projectId,
+        workcenterId: spare,
+      );
+      expect(calendar!.openTimeOnDate(monday), Duration.zero);
+      expect(
+        calendar.openTimeOnDate(saturday),
+        const Duration(hours: 8, minutes: 48),
+      );
+    });
 
     test('extra hours on one workcenter beat a plant shutdown', () async {
       await schedules.addExceptionRange(
@@ -264,11 +361,11 @@ void main() {
         operatorsPerShift: [1, 0, 0],
       );
 
-      final bottleneck = (await schedules.loadWorkcenterCalendar(
+      final bottleneck = (await calendarOf(
         projectId: projectId,
         workcenterId: workcenterId,
       ))!;
-      final rest = (await schedules.loadWorkcenterCalendar(
+      final rest = (await calendarOf(
         projectId: projectId,
         workcenterId: otherWorkcenterId,
       ))!;
@@ -369,10 +466,12 @@ void main() {
   });
 
   test('a project whose pattern is gone yields no calendar', () async {
-    final calendar = await schedules.loadWorkcenterCalendar(
-      projectId: 'nope',
-      workcenterId: workcenterId,
+    expect(
+      await schedules.loadProjectCalendars(
+        projectId: projectId,
+        shiftPatternId: 'nope',
+      ),
+      isNull,
     );
-    expect(calendar, isNull);
   });
 }

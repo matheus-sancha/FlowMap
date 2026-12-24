@@ -24,6 +24,17 @@ void main() {
 
   tearDown(() => db.close());
 
+  Future<ShiftPatternSpec> specOf(ShiftPattern pattern) async =>
+      repository.patternSpecOf(
+        pattern,
+        await repository.watchPatternShifts(pattern.id).first,
+      );
+
+  Future<Set<String>> linesOf(String plantId, String workcenterId) async {
+    final lines = await repository.watchWorkcenterLines(plantId).first;
+    return lines[workcenterId] ?? const {};
+  }
+
   group('seeding', () {
     test('a fresh database has the spec\'s workcenter types', () async {
       final types = await repository.watchWorkcenterTypes().first;
@@ -85,11 +96,10 @@ void main() {
     test('is worth 22:40 a day with all three shifts staffed', () async {
       final patterns = await repository.watchShiftPatterns().first;
       final abc = patterns.firstWhere((p) => p.name == 'ABC');
-      final spec = await repository.loadPatternSpec(abc.id);
+      final spec = await specOf(abc);
 
-      expect(spec, isNotNull);
       final calendar = WorkingCalendar(
-        pattern: spec!,
+        pattern: spec,
         operatorsPerShift: const [1, 1, 1],
       );
       // Same hand-computed figure as the calendar suite, but reached through
@@ -103,10 +113,10 @@ void main() {
     test('ABCD is continuous', () async {
       final patterns = await repository.watchShiftPatterns().first;
       final abcd = patterns.firstWhere((p) => p.name == 'ABCD');
-      final spec = await repository.loadPatternSpec(abcd.id);
+      final spec = await specOf(abcd);
 
       final calendar = WorkingCalendar(
-        pattern: spec!,
+        pattern: spec,
         operatorsPerShift: const [1, 1],
       );
       expect(calendar.openTimePerWorkingDay(monday), const Duration(hours: 24));
@@ -115,10 +125,6 @@ void main() {
         calendar.openTimeOnDate(DateTime(2026, 8, 9)),
         const Duration(hours: 24),
       );
-    });
-
-    test('loadPatternSpec returns null for an unknown pattern', () async {
-      expect(await repository.loadPatternSpec('nope'), isNull);
     });
   });
 
@@ -150,9 +156,7 @@ void main() {
 
       final workcenters = await repository.watchWorkcenters(plantId).first;
       expect(workcenters.single.name, 'Cladding 04');
-      expect(await repository.loadWorkcenterLines(workcenters.single.id), {
-        lineId,
-      });
+      expect(await linesOf(plantId, workcenters.single.id), {lineId});
     });
 
     test('a workcenter needs no line — it belongs to the plant', () async {
@@ -162,7 +166,7 @@ void main() {
       );
       final workcenters = await repository.watchWorkcenters(plantId).first;
       expect(workcenters.single.name, 'Shared oven');
-      expect(await repository.loadWorkcenterLines(id), isEmpty);
+      expect(await linesOf(plantId, id), isEmpty);
     });
 
     test('deleting a line leaves its workcenters on the plant', () async {
@@ -188,10 +192,7 @@ void main() {
         hasLength(1),
         reason: 'the line is where it is drawn, not what owns it',
       );
-      expect(
-        await repository.loadWorkcenterLines(workcenters.single.id),
-        isEmpty,
-      );
+      expect(await linesOf(plantId, workcenters.single.id), isEmpty);
     });
 
     test('deleting a plant cascades to its cells and workcenters', () async {
@@ -418,22 +419,19 @@ void main() {
       // arrangement the app exists to analyse (DESIGN.md §7.7).
       await repository.addWorkcenterToLine(workcenterId, lineB);
 
-      expect(await repository.loadWorkcenterLines(workcenterId), {
-        lineA,
-        lineB,
-      });
+      expect(await linesOf(plantId, workcenterId), {lineA, lineB});
     });
 
     test('adding the same line twice is not an error', () async {
       await repository.addWorkcenterToLine(workcenterId, lineA);
-      expect(await repository.loadWorkcenterLines(workcenterId), {lineA});
+      expect(await linesOf(plantId, workcenterId), {lineA});
     });
 
     test('taking it out of one line leaves the other', () async {
       await repository.addWorkcenterToLine(workcenterId, lineB);
       await repository.removeWorkcenterFromLine(workcenterId, lineA);
 
-      expect(await repository.loadWorkcenterLines(workcenterId), {lineB});
+      expect(await linesOf(plantId, workcenterId), {lineB});
       // The workcenter itself is untouched: it belongs to the plant.
       final workcenters = await repository.watchWorkcenters(plantId).first;
       expect(workcenters.map((w) => w.name), contains('CLAD04'));
@@ -442,16 +440,16 @@ void main() {
     test('a workcenter under no line at all is still a workcenter', () async {
       await repository.removeWorkcenterFromLine(workcenterId, lineA);
 
-      expect(await repository.loadWorkcenterLines(workcenterId), isEmpty);
+      expect(await linesOf(plantId, workcenterId), isEmpty);
       expect(await repository.watchWorkcenters(plantId).first, hasLength(1));
     });
 
     test('setWorkcenterLines replaces the whole set', () async {
       await repository.setWorkcenterLines(workcenterId, {lineB});
-      expect(await repository.loadWorkcenterLines(workcenterId), {lineB});
+      expect(await linesOf(plantId, workcenterId), {lineB});
 
       await repository.setWorkcenterLines(workcenterId, {});
-      expect(await repository.loadWorkcenterLines(workcenterId), isEmpty);
+      expect(await linesOf(plantId, workcenterId), isEmpty);
     });
 
     test('updateWorkcenter leaves membership alone unless asked', () async {
@@ -459,7 +457,7 @@ void main() {
 
       // Null lineIds means "not editing membership" — distinct from an empty
       // set, which means "under no line at all".
-      expect(await repository.loadWorkcenterLines(workcenterId), {lineA});
+      expect(await linesOf(plantId, workcenterId), {lineA});
     });
 
     test('the plant-wide membership map is keyed by workcenter', () async {
@@ -480,7 +478,7 @@ void main() {
       await repository.addWorkcenterToLine(workcenterId, lineB);
       await repository.deleteLine(lineB);
 
-      expect(await repository.loadWorkcenterLines(workcenterId), {lineA});
+      expect(await linesOf(plantId, workcenterId), {lineA});
       expect(await repository.watchWorkcenters(plantId).first, hasLength(1));
     });
   });

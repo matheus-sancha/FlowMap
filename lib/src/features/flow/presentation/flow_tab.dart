@@ -25,6 +25,10 @@ import 'vsm_symbols.dart';
 /// Nodes are widgets positioned by [layoutFlow]; the arrows and the lead-time
 /// ladder are painted behind them. Nothing here computes a number — every
 /// figure comes from [FlowView], which the PDF renders from too.
+///
+/// **Each part watches what it draws and no more** (§16.25): this whether there
+/// is a map, the canvas its shape, a box its own step. So an edit to one step
+/// redraws that box, its rung and the footer.
 class FlowTab extends ConsumerWidget {
   const FlowTab({super.key, required this.study});
 
@@ -32,23 +36,26 @@ class FlowTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final flow = ref.watch(flowViewProvider(study.id));
+    final hasMap = ref.watch(
+      flowViewProvider(
+        study.id,
+      ).select((flow) => flow.whenData((view) => view != null)),
+    );
 
     return Column(
       children: [
         _Toolbar(study: study),
         const Divider(height: 1),
         Expanded(
-          child: flow.when(
+          child: hasMap.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, _) => Center(child: Text('$error')),
-            data: (view) => view == null
-                ? const SizedBox.shrink()
-                : _Canvas(view: view, study: study),
+            data: (hasMap) =>
+                hasMap ? _Canvas(study: study) : const SizedBox.shrink(),
           ),
         ),
         const Divider(height: 1),
-        _FooterMetrics(view: flow.value),
+        _FooterMetrics(study: study),
       ],
     );
   }
@@ -289,9 +296,8 @@ class _ShowingPicker extends ConsumerWidget {
 }
 
 class _Canvas extends ConsumerStatefulWidget {
-  const _Canvas({required this.view, required this.study});
+  const _Canvas({required this.study});
 
-  final FlowView view;
   final Study study;
 
   @override
@@ -395,11 +401,18 @@ class _CanvasState extends ConsumerState<_Canvas> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final view = widget.view;
-    final study = widget.study;
     // The arrows now come from the layout, which knows what each of them is
     // (§5.2) and can be asserted without a frame.
-    final layout = layoutFlow(view);
+    final layout = ref.watch(
+      flowLayoutProvider(
+        widget.study.id,
+      ).select((layout) => layout == null ? null : FlowShape(layout)),
+    );
+    // The study the map was drawn from, for what its two ends are called.
+    final study = ref.watch(
+      flowViewProvider(widget.study.id).select((flow) => flow.value?.study),
+    );
+    if (layout == null || study == null) return const SizedBox.shrink();
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -430,7 +443,7 @@ class _CanvasState extends ConsumerState<_Canvas> {
         return Stack(
           children: [
             Positioned.fill(
-              child: _viewer(theme, layout, view, study),
+              child: _viewer(theme, layout, study),
             ),
             Positioned(
               right: 12,
@@ -449,8 +462,7 @@ class _CanvasState extends ConsumerState<_Canvas> {
 
   Widget _viewer(
     ThemeData theme,
-    FlowLayout layout,
-    FlowView view,
+    FlowShape layout,
     Study study,
   ) {
     final l10n = AppLocalizations.of(context);
@@ -468,7 +480,14 @@ class _CanvasState extends ConsumerState<_Canvas> {
             Positioned.fill(
               child: CustomPaint(
                 painter: FlowConnectionsPainter(
-                  connections: layout.connections,
+                  connections: [
+                    for (final link in layout.connections)
+                      FlowConnection(
+                        from: link.from,
+                        to: link.to,
+                        kind: link.kind,
+                      ),
+                  ],
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -476,16 +495,16 @@ class _CanvasState extends ConsumerState<_Canvas> {
             Positioned.fill(
               child: CustomPaint(
                 painter: LeadTimeLadderPainter(
-                  rungs: [for (final rung in layout.ladder) rung.rect],
+                  rungs: layout.ladder,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
             _Endpoint(
               rect: layout.supplier,
-              label: view.study.supplierName ?? l10n.flowSupplier,
+              label: study.supplierName ?? l10n.flowSupplier,
               title: l10n.flowEndStockInbound,
-              stock: view.study.inboundStock,
+              stock: study.inboundStock,
               onCommit: ({required name, required stock}) => _writeEndpoint(
                 ref,
                 inbound: true,
@@ -495,9 +514,9 @@ class _CanvasState extends ConsumerState<_Canvas> {
             ),
             _Endpoint(
               rect: layout.customer,
-              label: view.study.customerName ?? l10n.flowCustomer,
+              label: study.customerName ?? l10n.flowCustomer,
               title: l10n.flowEndStockOutbound,
-              stock: view.study.outboundStock,
+              stock: study.outboundStock,
               onCommit: ({required name, required stock}) => _writeEndpoint(
                 ref,
                 inbound: false,
@@ -517,10 +536,10 @@ class _CanvasState extends ConsumerState<_Canvas> {
                 width: placed.rect.width,
                 height: placed.rect.height,
                 child: Draggable<int>(
-                  data: placed.view.node.position,
+                  data: placed.position,
                   dragAnchorStrategy: pointerDragAnchorStrategy,
                   onDragStarted: () => setState(
-                    () => _draggingFrom = placed.view.node.position,
+                    () => _draggingFrom = placed.position,
                   ),
                   onDraggableCanceled: (_, _) =>
                       setState(() => _draggingFrom = null),
@@ -540,9 +559,8 @@ class _CanvasState extends ConsumerState<_Canvas> {
                           width: placed.rect.width,
                           height: placed.rect.height,
                           child: _StepBox(
-                            step: placed.view,
+                            nodeId: placed.id,
                             study: study,
-                            layout: layout,
                           ),
                         ),
                       ),
@@ -554,15 +572,13 @@ class _CanvasState extends ConsumerState<_Canvas> {
                   childWhenDragging: Opacity(
                     opacity: 0.3,
                     child: _StepBox(
-                      step: placed.view,
+                      nodeId: placed.id,
                       study: study,
-                      layout: layout,
                     ),
                   ),
                   child: _StepBox(
-                    step: placed.view,
+                    nodeId: placed.id,
                     study: study,
-                    layout: layout,
                   ),
                 ),
               ),
@@ -577,7 +593,7 @@ class _CanvasState extends ConsumerState<_Canvas> {
             // queue is drawn on the link and set in the dialog of the step it
             // feeds.
             for (var i = 0; i < layout.nodes.length; i++)
-              if (layout.connections[i].queue case final queue?)
+              if (layout.connections[i].hasQueue)
                 Positioned(
                   left: layout.connections[i].from.dx,
                   // From just above the shaft, so the **channel itself** is the
@@ -592,21 +608,24 @@ class _CanvasState extends ConsumerState<_Canvas> {
                       34 +
                       FlowMetrics.stockOffset * 2,
                   child: _QueueNode(
-                    queue: queue,
-                    step: layout.nodes[i].view,
+                    nodeId: layout.nodes[i].id,
                     study: study,
                   ),
                 ),
             // The two end piles (§7.3), under their own endpoints rather than
             // on a link — so the inbound one cannot be mistaken for the first
             // step's queue, which is a different pile in a different place.
-            for (final placed in [?layout.inboundStock, ?layout.outboundStock])
-              Positioned(
-                left: placed.rect.left - 40,
-                top: placed.rect.top,
-                width: placed.rect.width + 80,
-                child: _EndStock(stock: placed.view, study: study),
-              ),
+            for (final (end, rect) in [
+              (FlowEnd.inbound, layout.inboundStock),
+              (FlowEnd.outbound, layout.outboundStock),
+            ])
+              if (rect != null)
+                Positioned(
+                  left: rect.left - 40,
+                  top: rect.top,
+                  width: rect.width + 80,
+                  child: _EndStock(end: end, study: study),
+                ),
             // **The `+` is the drop target too**, and deliberately not a
             // wider band: the gap already carries §7.3's queue, whose whole
             // channel is a click target, and a drop zone spread across the
@@ -656,24 +675,51 @@ class _CanvasState extends ConsumerState<_Canvas> {
               ),
             // Centred over the rung it belongs to: a left-aligned label sits
             // under the previous step and reads as that step's time.
-            for (final rung in layout.ladder)
+            for (final (i, rect) in layout.ladder.indexed)
               Positioned(
-                left: rung.rect.left,
-                top: rung.rect.top - 20,
-                width: rung.rect.width,
-                child: Text(
-                  formatAdaptiveDuration(
-                    l10n,
-                    rung.duration,
-                    workingDay: rung.referenceWorkingDay,
-                  ),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall,
-                ),
+                left: rect.left,
+                top: rect.top - 20,
+                width: rect.width,
+                child: _RungLabel(study: study, rung: i),
               ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// How long one rung of the ladder stands for.
+class _RungLabel extends ConsumerWidget {
+  const _RungLabel({required this.study, required this.rung});
+
+  final Study study;
+
+  /// Which rung, along the ladder.
+  final int rung;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final figure = ref.watch(
+      flowLayoutProvider(study.id).select(
+        (layout) => switch (layout?.ladder.elementAtOrNull(rung)) {
+          null => null,
+          final rung => (
+            duration: rung.duration,
+            workingDay: rung.referenceWorkingDay,
+          ),
+        },
+      ),
+    );
+    if (figure == null) return const SizedBox.shrink();
+    return Text(
+      formatAdaptiveDuration(
+        AppLocalizations.of(context),
+        figure.duration,
+        workingDay: figure.workingDay,
+      ),
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodySmall,
     );
   }
 }
@@ -883,15 +929,23 @@ class _EndpointDialogState extends State<_EndpointDialog> {
 /// it, so the triangle means *this was counted* and the figure under it says
 /// what the count was. A counted zero is a finding.
 class _EndStock extends ConsumerWidget {
-  const _EndStock({required this.stock, required this.study});
+  const _EndStock({required this.end, required this.study});
 
-  final FlowEndStockView stock;
+  final FlowEnd end;
   final Study study;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
+    final quantity = ref.watch(
+      flowViewProvider(study.id).select((flow) {
+        final view = flow.value;
+        final stock = end == FlowEnd.inbound ? view?.inbound : view?.outbound;
+        return stock?.quantity;
+      }),
+    );
+    if (quantity == null) return const SizedBox.shrink();
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -902,9 +956,9 @@ class _EndStock extends ConsumerWidget {
             painter: _TrianglePainter(color: theme.colorScheme.onSurface),
           ),
         ),
-        Text('${stock.quantity}', style: theme.textTheme.bodySmall),
+        Text('$quantity', style: theme.textTheme.bodySmall),
         Text(
-          stock.end == FlowEnd.inbound
+          end == FlowEnd.inbound
               ? l10n.flowEndStockInbound
               : l10n.flowEndStockOutbound,
           style: theme.textTheme.bodySmall?.copyWith(
@@ -939,28 +993,33 @@ class _FactoryPainter extends CustomPainter {
   bool shouldRepaint(_FactoryPainter old) => old.color != color;
 }
 
+/// Every target's queue as it stands when a dialog opens, so that its queue
+/// section can follow the target picker.
+///
+/// Read at the click rather than watched: nothing on screen is drawn from it, and
+/// the map holds it loaded because it cannot draw a channel without it.
+Map<String, ProjectQueue> _queuesNow(WidgetRef ref, Study study) =>
+    ref.read(projectQueuesProvider(study.projectId)).value ?? const {};
+
 /// A process box: header, then the data rows of the mockup.
 class _StepBox extends ConsumerWidget {
-  const _StepBox({
-    required this.step,
-    required this.study,
-    required this.layout,
-  });
+  const _StepBox({required this.nodeId, required this.study});
 
-  final FlowStepView step;
+  final String nodeId;
   final Study study;
-  final FlowLayout layout;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final step = ref.watch(
+      flowViewProvider(
+        study.id,
+      ).select((flow) => flow.value?.stepAt(nodeId)),
+    );
+    if (step == null) return const SizedBox.shrink();
     final hasProblem = step.problems.isNotEmpty;
     final notes = step.node.notes;
-    // Watched here rather than plumbed down from the canvas: the dialog needs
-    // every target's queue so its section can follow the target picker, and
-    // this is already loaded — the map cannot draw a channel without it.
-    final queues = ref.watch(projectQueuesProvider(study.projectId)).value;
 
     return Tooltip(
       // A note is the reader's own writing and outranks the box's description
@@ -975,7 +1034,7 @@ class _StepBox extends ConsumerWidget {
           ref,
           study: study,
           step: step,
-          queues: queues ?? const {},
+          queues: _queuesNow(ref, study),
         ),
         child: Container(
           decoration: BoxDecoration(
@@ -1153,8 +1212,11 @@ class _StepBox extends ConsumerWidget {
     final targetId = demandTargetOf(step.node);
     if (targetId == null) return null;
     return ref
-        .watch(summaryViewProvider(study.id))
-        ?.occupationByTarget[targetId];
+        .watch(
+          summaryViewProvider(
+            study.id,
+          ).select((summary) => summary?.occupationByTarget[targetId]),
+        );
   }
 
   String _occupation(WidgetRef ref, FlowStepView step) {
@@ -1261,34 +1323,40 @@ class _DataRow extends StatelessWidget {
 /// still works, because the map is where a planner is looking when they think of
 /// a queue.
 class _QueueNode extends ConsumerWidget {
-  const _QueueNode({
-    required this.queue,
-    required this.step,
-    required this.study,
-  });
-
-  final FlowQueueView queue;
+  const _QueueNode({required this.nodeId, required this.study});
 
   /// The step this link runs into — the one whose dialog owns the queue.
-  final FlowStepView step;
+  final String nodeId;
   final Study study;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    final queues = ref.watch(projectQueuesProvider(study.projectId)).value;
+    final queue = ref.watch(
+      flowViewProvider(
+        study.id,
+      ).select((flow) => flow.value?.stepAt(nodeId)?.queue),
+    );
+    if (queue == null) return const SizedBox.shrink();
 
     return Tooltip(
       message: l10n.flowQueueEdit,
       child: InkWell(
-        onTap: () => showStepEditor(
-          context,
-          ref,
-          study: study,
-          step: step,
-          queues: queues ?? const {},
-        ),
+        onTap: () {
+          final step = ref
+              .read(flowViewProvider(study.id))
+              .value
+              ?.stepAt(nodeId);
+          if (step == null) return;
+          showStepEditor(
+            context,
+            ref,
+            study: study,
+            step: step,
+            queues: _queuesNow(ref, study),
+          );
+        },
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1465,7 +1533,6 @@ class _InsertButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final queues = ref.watch(projectQueuesProvider(study.projectId)).value;
     return Opacity(
       opacity: inert ? 0.25 : 1,
       child: Tooltip(
@@ -1480,7 +1547,7 @@ class _InsertButton extends ConsumerWidget {
             ref,
             study: study,
             position: position,
-            queues: queues ?? const {},
+            queues: _queuesNow(ref, study),
           ),
           child: Icon(
             highlighted ? Icons.arrow_downward : Icons.add,
@@ -1495,18 +1562,19 @@ class _InsertButton extends ConsumerWidget {
 }
 
 /// The metrics band along the bottom of the mockup.
-class _FooterMetrics extends StatelessWidget {
-  const _FooterMetrics({required this.view});
+class _FooterMetrics extends ConsumerWidget {
+  const _FooterMetrics({required this.study});
 
-  final FlowView? view;
+  final Study study;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final view = ref.watch(flowViewProvider(study.id)).value;
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     if (view == null) return const SizedBox(height: 56);
 
-    final takt = view!.takt;
+    final takt = view.takt;
     return Container(
       height: 56,
       color: theme.colorScheme.surfaceContainerHighest,
@@ -1521,7 +1589,7 @@ class _FooterMetrics extends StatelessWidget {
                   ? '—'
                   : '${_number(takt.value)} ${taktUnitShort(l10n, takt.unit)}',
               help: l10n.footerTaktHelp,
-              warning: view!.taktMissing,
+              warning: view.taktMissing,
             ),
             // Measured in the same days as the rungs above them, so the footer
             // is the sum of the ladder rather than a second opinion about it
@@ -1530,8 +1598,8 @@ class _FooterMetrics extends StatelessWidget {
               label: l10n.footerProcessTime,
               value: formatAdaptiveDuration(
                 l10n,
-                view!.processTime,
-                workingDay: view!.processTimeWorkingDay,
+                view.processTime,
+                workingDay: view.processTimeWorkingDay,
               ),
               help: l10n.footerProcessTimeHelp,
             ),
@@ -1554,8 +1622,8 @@ class _FooterMetrics extends StatelessWidget {
               label: l10n.footerLeadTime,
               value: formatAdaptiveDuration(
                 l10n,
-                view!.leadTime,
-                workingDay: view!.leadTimeWorkingDay,
+                view.leadTime,
+                workingDay: view.leadTimeWorkingDay,
               ),
               help: l10n.footerLeadTimeHelp,
             ),
@@ -1563,21 +1631,21 @@ class _FooterMetrics extends StatelessWidget {
               label: l10n.footerLeadTimeRunning,
               value: formatAdaptiveDuration(
                 l10n,
-                view!.leadTimeInRunningDays,
-                workingDay: view!.leadTimeWorkingDay,
+                view.leadTimeInRunningDays,
+                workingDay: view.leadTimeWorkingDay,
               ),
               help: l10n.footerLeadTimeRunningHelp,
             ),
-            if (view!.flowEquivalence != null)
+            if (view.flowEquivalence != null)
               _Metric(
                 label: l10n.footerEquivalence,
-                value: view!.flowEquivalence!.toStringAsFixed(2),
+                value: view.flowEquivalence!.toStringAsFixed(2),
                 help: l10n.footerEquivalenceHelp,
               ),
             _Metric(
               label: l10n.footerPce,
               value:
-                  '${(view!.processCycleEfficiency * 100).toStringAsFixed(1)}%',
+                  '${(view.processCycleEfficiency * 100).toStringAsFixed(1)}%',
               help: l10n.footerPceHelp,
             ),
             const SizedBox(width: 16),
