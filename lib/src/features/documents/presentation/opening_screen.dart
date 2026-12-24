@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/flowmap_mark.dart';
@@ -18,15 +20,17 @@ Future<T> whileOpening<T>(
 ) async {
   final navigator = Navigator.of(context, rootNavigator: true);
   var showing = true;
-  showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    transitionDuration: const Duration(milliseconds: 120),
-    pageBuilder: (context, _, _) => PopScope(
-      canPop: false,
-      child: _OpeningScreen(projectName: projectName),
-    ),
-  ).whenComplete(() => showing = false);
+  unawaited(
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      transitionDuration: const Duration(milliseconds: 120),
+      pageBuilder: (context, _, _) => PopScope(
+        canPop: false,
+        child: _OpeningScreen(projectName: projectName),
+      ),
+    ).whenComplete(() => showing = false),
+  );
 
   try {
     return await work();

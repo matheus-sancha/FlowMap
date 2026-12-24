@@ -46,6 +46,7 @@ class TemplateBinding {
 
   final GeneratedDatabase _db;
   static const _uuid = Uuid();
+  static const _none = <Map<String, Object?>>[];
 
   Future<BindingResult> apply(
     FlowTemplate template, {
@@ -66,7 +67,7 @@ class TemplateBinding {
     // update unless it declares one, and the document session saves only what
     // raises one — an applied template otherwise reached the file at the next
     // unrelated edit, or never if the app crashed first.
-    Set<TableInfo> touches(String table) => {
+    Set<TableInfo<Table, Object?>> touches(String table) => {
       _db.allTables.firstWhere((t) => t.actualTableName == table),
     };
 
@@ -250,11 +251,11 @@ class TemplateBinding {
 
     final studyId = _uuid.v4();
     final nodeIds = <String, String>{
-      for (final node in template.study['flow_nodes'] ?? const [])
+      for (final node in template.study['flow_nodes'] ?? _none)
         node['id']! as String: _uuid.v4(),
     };
     final partIds = <String, String>{
-      for (final part in template.study['demand_parts'] ?? const [])
+      for (final part in template.study['demand_parts'] ?? _none)
         part['id']! as String: _uuid.v4(),
     };
 
@@ -281,7 +282,7 @@ class TemplateBinding {
     }
 
     for (final table in FlowTemplate.studyTables) {
-      for (final row in template.study[table] ?? const []) {
+      for (final row in template.study[table] ?? _none) {
         final mapped = <String, Object?>{
           for (final column in row.entries)
             column.key: remap(table, column.key, column.value),

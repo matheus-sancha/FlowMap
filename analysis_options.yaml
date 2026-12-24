@@ -2,6 +2,12 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  # A cast, a type nothing pins down and a bare generic each have to be written
+  # out, so that `dynamic` is never what the compiler fell back to.
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
   exclude:
     # Generated code (Drift, Riverpod, gen-l10n) — not hand-authored, don't lint.
     - "**/*.g.dart"
@@ -10,5 +16,17 @@ analyzer:
     - build/**
     - windows/**
 
+# **`riverpod_lint` is left out** (#78). 3.2.0 fits our Riverpod and found nothing
+# here, but it runs as a second analyzer: `flutter analyze` went from about 5
+# seconds to 40, and to over a minute on a machine that hasn't built it, which is
+# every CI run. To ask it again, put `plugins:` with `riverpod_lint: 3.2.0` at the
+# top of this file.
 linter:
   rules:
+    # A future nobody waits for is awaited, or marked `unawaited(...)` to say it
+    # was looked at. `void ... async` is out because it hides one from the first
+    # two.
+    - unawaited_futures
+    - discarded_futures
+    - avoid_void_async
+    - avoid_dynamic_calls

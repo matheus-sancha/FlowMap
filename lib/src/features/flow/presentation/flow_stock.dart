@@ -95,12 +95,14 @@ class _QueueNode extends ConsumerWidget {
               .value
               ?.stepAt(nodeId);
           if (step == null) return;
-          showStepEditor(
-            context,
-            ref,
-            study: study,
-            step: step,
-            queues: _queuesNow(ref, study),
+          unawaited(
+            showStepEditor(
+              context,
+              ref,
+              study: study,
+              step: step,
+              queues: _queuesNow(ref, study),
+            ),
           );
         },
         child: Column(

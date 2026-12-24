@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -420,9 +422,11 @@ class _CanvasState extends ConsumerState<_Canvas> {
                       gap: insertion.position,
                     );
                     if (to == null) return;
-                    ref
-                        .read(studiesRepositoryProvider)
-                        .moveNode(study.id, details.data, to);
+                    unawaited(
+                      ref
+                          .read(studiesRepositoryProvider)
+                          .moveNode(study.id, details.data, to),
+                    );
                   },
                   builder: (context, candidate, _) => _InsertButton(
                     study: study,

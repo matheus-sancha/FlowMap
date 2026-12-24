@@ -141,7 +141,7 @@ class DocumentStore {
           'plant_id': '(SELECT plant_id FROM projects)',
         },
         'production_lines' => const {'cell_id': 'production_cell_id'},
-        _ => const {},
+        _ => const <String, String>{},
       },
     };
     await _db.customStatement(

@@ -153,7 +153,7 @@ class _StartupFailureState extends State<_StartupFailure> {
   @override
   void initState() {
     super.initState();
-    _locate();
+    unawaited(_locate());
   }
 
   /// The folder, and the newest pre-update copy in it if there is one.

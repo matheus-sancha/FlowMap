@@ -50,7 +50,7 @@ class SaveAs {
 
     // The name is the project's, not the file's copy of it: the row is what the
     // app reads, and the manifest only reports.
-    for (final row in project['projects'] ?? const []) {
+    for (final row in project['projects'] ?? const <Map<String, Object?>>[]) {
       if (row['id'] == newProjectId) row['name'] = newProjectName;
     }
 
