@@ -1018,7 +1018,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get footerTaktHelp =>
-      'The rhythm of the production line in this period — one unit leaves the line every takt.';
+      'The rhythm of the production line in this period — one order leaves the line every takt.';
 
   @override
   String get footerProcessTimeHelp =>
@@ -1173,7 +1173,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stepEquivalentHelp =>
-      'This step\'s own takt, used by the flow equivalent instead of the line\'s. Leave blank to follow the line\'s takt. Set it where a full takt would skew the balance — an inspection worth a fraction of one. Days are this workcenter\'s productive days, so 1 day equals one takt-day.';
+      'This step\'s own takt, used by the flow equivalent instead of the line\'s. Where workcenters of the same type next to each other share their work, this one also fills to it, on the map, in the Summary and in a run, unless it is the last of them, which takes the remainder. Leave blank to follow the line\'s takt. Set it where a full takt would skew the balance — an inspection worth a fraction of one. Days are this workcenter\'s productive days, so 1 day equals one takt-day.';
 
   @override
   String get stepProblemUnbound => 'No workcenter or pool selected.';
@@ -1204,7 +1204,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inventoryPiecesHelp =>
-      'Counted as days of stock: pieces × takt of the period being viewed.';
+      'Counted as days of stock: pieces ÷ the average batch size of this study\'s orders × takt of the period being viewed. One takt covers a whole order.';
 
   @override
   String get inventoryWait => 'Wait';

@@ -602,7 +602,10 @@ void main() {
       nodes: [step(0, workcenterId: 'W'), step(1, workcenterId: 'X')],
       parts: parts ?? [part('p1', 'PN1')],
       processTimes: processTimes,
-      orders: [order(0, 'p1')],
+      orders: [
+        for (final (i, p) in (parts ?? [part('p1', 'PN1')]).indexed)
+          order(i, p.id),
+      ],
       taktSchedule: taktOf(3, TaktUnit.hours),
       resources: resources(types: types),
       asOf: now,
@@ -618,11 +621,11 @@ void main() {
 
       // Four hours of cladding at a 3-hour takt: 3 on the first, 1 on the last.
       expect(
-        built.steps.first.processTimeFor('p1', built.parts['p1'], takt: takt3h),
+        built.steps.first.orderWork('p1', built.parts['p1'], batchSize: 1, takt: takt3h),
         const Duration(hours: 3),
       );
       expect(
-        built.steps.last.processTimeFor('p1', built.parts['p1'], takt: takt3h),
+        built.steps.last.orderWork('p1', built.parts['p1'], batchSize: 1, takt: takt3h),
         const Duration(hours: 1),
       );
     });
@@ -636,7 +639,7 @@ void main() {
       final built = twoWorkcenters()!;
 
       expect(
-        built.steps.first.processTimeFor('p1', built.parts['p1']),
+        built.steps.first.orderWork('p1', built.parts['p1'], batchSize: 1),
         const Duration(hours: 2),
       );
     });
@@ -648,9 +651,10 @@ void main() {
       final built = twoWorkcenters()!;
 
       expect(
-        built.steps.first.processTimeFor(
+        built.steps.first.orderWork(
           'p1',
           built.parts['p1'],
+          batchSize: 1,
           takt: (value: 4.0, unit: TaktUnit.hours),
         ),
         const Duration(hours: 2),
@@ -671,9 +675,9 @@ void main() {
       // out byte for byte as it did.
       final built = twoWorkcenters(types: const {'W': 'Cladding', 'X': 'Testing'})!;
 
-      expect(built.steps.every((s) => s.balancedProcessTimes.isEmpty), isTrue);
+      expect(built.steps.every((s) => s.balancedWork.isEmpty), isTrue);
       expect(
-        built.steps.first.processTimeFor('p1', built.parts['p1'], takt: takt3h),
+        built.steps.first.orderWork('p1', built.parts['p1'], batchSize: 1, takt: takt3h),
         const Duration(hours: 2),
       );
     });
@@ -681,7 +685,7 @@ void main() {
     test('a run with no types at all balances nothing', () {
       final built = twoWorkcenters(types: const {})!;
 
-      expect(built.steps.every((s) => s.balancedProcessTimes.isEmpty), isTrue);
+      expect(built.steps.every((s) => s.balancedWork.isEmpty), isTrue);
     });
 
     test('two parts balance separately', () {
@@ -697,17 +701,17 @@ void main() {
       )!;
 
       expect(
-        built.steps.first.processTimeFor('p1', built.parts['p1'], takt: takt3h),
+        built.steps.first.orderWork('p1', built.parts['p1'], batchSize: 1, takt: takt3h),
         const Duration(hours: 3),
       );
       // One hour of work fits inside a 3-hour takt, so the first takes it all
       // and the last takes nothing.
       expect(
-        built.steps.first.processTimeFor('p2', built.parts['p2'], takt: takt3h),
+        built.steps.first.orderWork('p2', built.parts['p2'], batchSize: 1, takt: takt3h),
         const Duration(hours: 1),
       );
       expect(
-        built.steps.last.processTimeFor('p2', built.parts['p2'], takt: takt3h),
+        built.steps.last.orderWork('p2', built.parts['p2'], batchSize: 1, takt: takt3h),
         Duration.zero,
       );
     });
@@ -722,15 +726,94 @@ void main() {
         },
       )!;
 
-      expect(built.steps.every((s) => s.balancedProcessTimes.isEmpty), isTrue);
+      expect(built.steps.every((s) => s.balancedWork.isEmpty), isTrue);
       expect(
-        built.steps.first.processTimeFor('p1', built.parts['p1']),
+        built.steps.first.orderWork('p1', built.parts['p1'], batchSize: 1),
         Duration.zero,
       );
       expect(
-        built.steps.last.processTimeFor('p1', built.parts['p1']),
+        built.steps.last.orderWork('p1', built.parts['p1'], batchSize: 1),
         const Duration(hours: 4),
       );
+    });
+
+    test('a member whose working day nobody knows leaves the group as measured', () {
+      // No day is no takt to fill to, which is not a takt of nothing: that would
+      // empty the machine and hand its work to the next.
+      final built = assembleSimStudy(
+        study: study,
+        nodes: [step(0, workcenterId: 'W'), step(1, workcenterId: 'X')],
+        parts: [part('p1', 'PN1')],
+        processTimes: const {
+          'p1': {'W': Duration(hours: 2), 'X': Duration(hours: 2)},
+        },
+        orders: [order(0, 'p1')],
+        taktSchedule: taktOf(3, TaktUnit.hours),
+        resources: resources(
+          types: const {'W': 'Cladding', 'X': 'Cladding'},
+          productive: const {'X': Duration(hours: 10)},
+        ),
+        asOf: now,
+      )!;
+
+      expect(built.steps.every((s) => s.balancedWork.isEmpty), isTrue);
+    });
+
+    test('a step with a takt of its own fills to that one (§6.1.1)', () {
+      // What the map divides by at such a step. The run used to fill it to the
+      // line's takt, and the two placed the same order differently.
+      final own = step(0, workcenterId: 'W');
+      Duration? firstShareAt(double value, TaktUnit? unit) => assembleSimStudy(
+        study: study,
+        nodes: [
+          own.copyWith(
+            equivalentValue: Value(value),
+            equivalentUnit: Value(unit),
+          ),
+          step(1, workcenterId: 'X'),
+        ],
+        parts: [part('p1', 'PN1')],
+        processTimes: const {
+          'p1': {'W': Duration(hours: 8), 'X': Duration(hours: 8)},
+        },
+        orders: [order(0, 'p1')],
+        taktSchedule: taktOf(3, TaktUnit.hours),
+        resources: resources(types: const {'W': 'Cladding', 'X': 'Cladding'}),
+        asOf: now,
+      )!.steps.first.orderWork('p1', null, batchSize: 1, takt: takt3h);
+
+      expect(firstShareAt(2, TaktUnit.hours), const Duration(hours: 2));
+      expect(firstShareAt(2, null), const Duration(hours: 2));
+      // Productive days of its own workcenter, which has 10 h in one.
+      expect(firstShareAt(1, TaktUnit.days), const Duration(hours: 10));
+    });
+
+    test('each batch a part is ordered in has a split of its own (#69)', () {
+      final built = assembleSimStudy(
+        study: study,
+        nodes: [step(0, workcenterId: 'W'), step(1, workcenterId: 'X')],
+        parts: [part('p1', 'PN1')],
+        processTimes: const {
+          'p1': {'W': Duration(hours: 2), 'X': Duration(hours: 2)},
+        },
+        orders: [order(0, 'p1'), order(1, 'p1', batch: 10)],
+        taktSchedule: taktOf(3, TaktUnit.hours),
+        resources: resources(types: const {'W': 'Cladding', 'X': 'Cladding'}),
+        asOf: now,
+      )!;
+      List<Duration?> split(int batchSize) => [
+        for (final step in built.steps)
+          step.orderWork(
+            'p1',
+            built.parts['p1'],
+            batchSize: batchSize,
+            takt: takt3h,
+          ),
+      ];
+
+      // 4 h and 40 h of work, and the first machine has 3 h for either.
+      expect(split(1), const [Duration(hours: 3), Duration(hours: 1)]);
+      expect(split(10), const [Duration(hours: 3), Duration(hours: 37)]);
     });
 
     test('a pinned step is honoured by the run too (§7.7.4)', () {
@@ -752,9 +835,9 @@ void main() {
         asOf: now,
       )!;
 
-      expect(built.steps.every((s) => s.balancedProcessTimes.isEmpty), isTrue);
+      expect(built.steps.every((s) => s.balancedWork.isEmpty), isTrue);
       expect(
-        built.steps.first.processTimeFor('p1', built.parts['p1']),
+        built.steps.first.orderWork('p1', built.parts['p1'], batchSize: 1),
         const Duration(hours: 2),
       );
     });
@@ -792,25 +875,28 @@ void main() {
       // Four hours of work: 3 + 1 at the first takt, and all four on the first
       // workcenter at the second, where one takt is wider than the whole group.
       expect(
-        built.steps.first.processTimeFor(
+        built.steps.first.orderWork(
           'p1',
           built.parts['p1'],
+          batchSize: 1,
           takt: (value: 3.0, unit: TaktUnit.hours),
         ),
         const Duration(hours: 3),
       );
       expect(
-        built.steps.first.processTimeFor(
+        built.steps.first.orderWork(
           'p1',
           built.parts['p1'],
+          batchSize: 1,
           takt: (value: 5.0, unit: TaktUnit.hours),
         ),
         const Duration(hours: 4),
       );
       expect(
-        built.steps.last.processTimeFor(
+        built.steps.last.orderWork(
           'p1',
           built.parts['p1'],
+          batchSize: 1,
           takt: (value: 5.0, unit: TaktUnit.hours),
         ),
         Duration.zero,
@@ -858,7 +944,7 @@ void main() {
         asOf: now,
       )!;
 
-      expect(built.steps.first.balancedProcessTimes, hasLength(1));
+      expect(built.steps.first.balancedWork, hasLength(1));
     });
 
     test('a pool step is in no group', () {
@@ -890,8 +976,45 @@ void main() {
         asOf: now,
       )!;
 
-      expect(built.steps.every((s) => s.balancedProcessTimes.isEmpty), isTrue);
+      expect(built.steps.every((s) => s.balancedWork.isEmpty), isTrue);
     });
+  });
+
+  test('stock is counted in orders of the study\'s average size (#69)', () {
+    // What the map says of the same pile: 21 pieces in three orders are seven to
+    // an order, so fourteen are two orders, and a 3 h takt opens one.
+    final built = assembleSimStudy(
+      study: study,
+      nodes: [step(0, workcenterId: 'W')],
+      parts: [part('p1', 'PN1'), part('p2', 'PN2')],
+      processTimes: const {
+        'p1': {'W': Duration(hours: 1)},
+        'p2': {'W': Duration(hours: 1)},
+      },
+      orders: [
+        order(0, 'p1'),
+        order(1, 'p2', batch: 10),
+        order(2, 'p2', batch: 10),
+      ],
+      taktSchedule: taktOf(3, TaktUnit.hours),
+      resources: SimResourceContext(
+        workcenterNames: const {'W': 'TRN-06'},
+        poolNames: const {},
+        poolMembers: const {},
+        productivePerWorkingDay: const {'W': Duration(hours: 10)},
+        openPerWorkingDay: const {'W': Duration(hours: 10)},
+        queues: const {
+          'W': SimQueue(
+            targetId: 'W',
+            stockMode: InventoryMode.quantity,
+            stockQuantity: 14,
+          ),
+        },
+      ),
+      asOf: now,
+    )!;
+
+    expect(built.steps.single.queueStock, const Duration(hours: 6));
   });
 
   group('a takt period covers the whole of its last day (§7.2)', () {

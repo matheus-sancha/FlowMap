@@ -7,24 +7,33 @@
 /// rest, under or over, to the last workcenter of the same type in the
 /// sequence."*
 ///
-/// **Pure, and shared by the map and the engine**, which is the whole reason it
-/// is a file of its own. The map balances against the viewed period's takt and
-/// the engine against the run's, so the two legitimately differ — but they must
-/// not differ because the arithmetic was written twice.
+/// **Pure, and shared by the map, the Summary and the engine**, which is the
+/// whole reason it is a file of its own. The first two balance against the viewed
+/// period's takt and the engine against the one an order opened under, so they
+/// legitimately differ — but they must not differ because the arithmetic was
+/// written twice.
+///
+/// **It is told what was measured and what a takt is worth, and does the units
+/// itself** (#69). Callers used to hand over a time and a cap they had already
+/// scaled, and each scaled them differently: the map had charged the rework into
+/// the time and taken it out of the cap as well, and the engine compared one piece
+/// with a takt that covers an order. So a caller says what one piece takes, what
+/// one takt of capacity is, the rework and the batch, and nothing is multiplied
+/// before it gets here.
 library;
 
 /// One step, as the balance sees it.
 ///
-/// Deliberately not a `FlowStepView` or a `SimStep`: those are the two callers,
-/// and a rule that named either of them could not be shared by both.
+/// Deliberately not a `FlowStepView` or a `SimStep`: those are what the callers
+/// hold, and a rule that named either of them could not be shared by both.
 typedef BalanceStep = ({
   /// The workcenter type, which is the identity a group is formed on. Null
   /// where the step names no workcenter, or its workcenter has no type — either way
   /// it can belong to no group.
   String? typeName,
 
-  /// What was measured at this workcenter: the observation, straight from the
-  /// demand table.
+  /// What was measured at this workcenter for **one piece**: the observation,
+  /// straight from the demand table, with no rework and no batch in it.
   ///
   /// **Zero means the part does not route here, and null means nobody has
   /// said** — and neither takes a share (§7.7.1). They are different statements
@@ -34,28 +43,12 @@ typedef BalanceStep = ({
   /// is a workcenter this part does not use.
   Duration? measured,
 
-  /// **How much measured content fits in one takt at this workcenter** — the cap
-  /// it fills to. Null where the takt or the workcenter's schedule could not be
-  /// resolved.
+  /// **One takt of this workcenter's capacity**, before any rework — what the
+  /// workcenter can do between one order and the next. Null where the takt or the
+  /// workcenter's schedule could not be resolved.
   ///
-  /// **Not one takt of capacity, which is what this was until §9.8.** The
-  /// engine charges `measured × (1 + rework) ÷ availability` in the workcenter's
-  /// open clock, so filling to `productive × takt` put every balanced workcenter
-  /// over its takt by exactly `(1 + rework)`:
-  ///
-  ///     cap     = O·a·T                   filled with measured work
-  ///     charged = (O·a·T) × (1+r) ÷ a  =  O·T·(1+r)
-  ///     open in one takt               =  O·T
-  ///
-  /// **Availability cancels; rework does not.** Measured on the live plant at
-  /// two availabilities — CLAD06 at 1.00 and CEU27 at 0.83 — and the overshoot
-  /// was 1.037 in both, which is the rework and nothing else. Found by the
-  /// field reading a Gantt: *"the balancing should consider the rework,
-  /// otherwise the balancing will always be over the takt time."*
-  ///
-  /// So callers pass `productive × takt ÷ (1 + rework)` and a workcenter filled to
-  /// it is charged exactly one takt. **Each member divides by its own rework**,
-  /// because each fills to its own cap and is charged at its own rate.
+  /// **It covers one order, however many pieces the order holds** (§7.2: one takt
+  /// slot releases one order). [balanceFlow] is told the batch for that reason.
   ///
   /// **Changeover is deliberately not reserved.** Whether an order pays one is
   /// sequence-dependent — it turns on the part before it at this workcenter — and
@@ -67,6 +60,13 @@ typedef BalanceStep = ({
   /// decision rather than the next thing somebody finds.
   Duration? takt,
 
+  /// The fraction of the work done again here (§4.4), which is what
+  /// [contentThatFitsInOneTakt] takes out of [takt].
+  ///
+  /// **Each member has its own**, because each fills to its own cap and is charged
+  /// at its own rate.
+  double rework,
+
   /// Pinned by the user (§7.7.4): this workcenter keeps what was measured at it
   /// and takes no share.
   ///
@@ -76,6 +76,12 @@ typedef BalanceStep = ({
   /// to be a wall because nothing says it is like its neighbours at all.
   bool pinned,
 });
+
+/// An order as the balance sees it: what it is of and how many.
+///
+/// What a split is kept under, because one takt covers the whole order: ten pieces
+/// are not ten times the share one piece has.
+typedef OrderLot = ({String partId, int batchSize});
 
 /// Why a step is not taking a derived share, for a surface that has to say so
 /// (§7.7.4).
@@ -134,14 +140,41 @@ class BalanceGroup {
   /// out (§7.7.1), without breaking the run for the ones either side of it.
   final List<int> indices;
 
-  /// The work content the group holds for this part — the sum of what was
-  /// measured at its members, which is the figure the split is derived from and
-  /// the only thing about the group that is stored.
+  /// The work content the group holds for one order of this part — what was
+  /// measured at its members for a piece, summed, times the batch. The figure the
+  /// split is derived from.
   final Duration measuredTotal;
 
-  /// What each member should take, by index. Sums to [measuredTotal] exactly.
+  /// What each member should take of one order, by index, before its rework is
+  /// charged ([withRework]). Sums to [measuredTotal] exactly.
   final Map<int, Duration> derived;
 }
+
+/// How much content fits in one takt of [capacity] at a workcenter that does
+/// [rework] of its work again (§9.8) — the cap a member fills to.
+///
+/// **Not one takt of capacity, which is what this was until §9.8.** The engine
+/// charges `measured × (1 + rework) ÷ availability` in the workcenter's open
+/// clock, so filling to `productive × takt` put every balanced workcenter over its
+/// takt by exactly `(1 + rework)`:
+///
+///     cap     = O·a·T                   filled with measured work
+///     charged = (O·a·T) × (1+r) ÷ a  =  O·T·(1+r)
+///     open in one takt               =  O·T
+///
+/// **Availability cancels; rework does not.** Found by the field reading a Gantt:
+/// *"the balancing should consider the rework, otherwise the balancing will always
+/// be over the takt time."*
+Duration contentThatFitsInOneTakt(Duration capacity, double rework) =>
+    rework <= 0
+    ? capacity
+    : Duration(seconds: (capacity.inSeconds / (1 + rework)).round());
+
+/// [work] with the share of it that is done again (§4.4) — what a part costs a
+/// workcenter in productive hours, and the other half of
+/// [contentThatFitsInOneTakt].
+Duration withRework(Duration work, double rework) =>
+    Duration(seconds: (work.inSeconds * (1 + rework)).round());
 
 /// Groups the flow's steps and splits each group's work against the takt.
 ///
@@ -171,16 +204,15 @@ class BalanceGroup {
 /// with no schedule and there is no cap to fill to, so the split would be an
 /// invention — the measured figures stand and the step's own readiness problem
 /// says why.
-/// One takt of capacity, as much of it as measured content can fill (§9.8).
 ///
-/// Shared by the map and the engine for the reason the rest of this file is:
-/// the two resolve `capacity` differently and must not divide it differently.
-Duration contentThatFitsInOneTakt(Duration capacity, double rework) =>
-    rework <= 0
-    ? capacity
-    : Duration(seconds: (capacity.inSeconds / (1 + rework)).round());
-
-List<BalanceGroup> balanceFlow(List<BalanceStep> steps) {
+/// **The takt is filled by the order, not by the piece.** An order of
+/// [batchSize] pieces is released by one slot and moves as one object (§7.2, §7.6),
+/// so its whole work is what is split and one takt is what the first workcenter
+/// takes of it.
+List<BalanceGroup> balanceFlow(
+  List<BalanceStep> steps, {
+  required int batchSize,
+}) {
   final groups = <BalanceGroup>[];
 
   var start = 0;
@@ -214,10 +246,9 @@ List<BalanceGroup> balanceFlow(List<BalanceStep> steps) {
 
     // Positive by construction now, so there is no zero-total case left to
     // guard: a group is two or more workcenters that each have work.
-    final total = indices.fold(
-      Duration.zero,
-      (sum, i) => sum + steps[i].measured!,
-    );
+    final total =
+        indices.fold(Duration.zero, (sum, i) => sum + steps[i].measured!) *
+        batchSize;
     // Asked of the members only. A workcenter sitting out has no cap to fill and
     // its missing schedule is not this group's problem.
     if (indices.any((i) => steps[i].takt == null)) continue;
@@ -229,7 +260,8 @@ List<BalanceGroup> balanceFlow(List<BalanceStep> steps) {
     final derived = <int, Duration>{};
     var remaining = total;
     for (final i in indices.take(indices.length - 1)) {
-      final take = steps[i].takt! < remaining ? steps[i].takt! : remaining;
+      final cap = contentThatFitsInOneTakt(steps[i].takt!, steps[i].rework);
+      final take = cap < remaining ? cap : remaining;
       derived[i] = take;
       remaining -= take;
     }
@@ -253,11 +285,14 @@ List<BalanceGroup> balanceFlow(List<BalanceStep> steps) {
 bool _takesAShare(BalanceStep step) =>
     !step.pinned && (step.measured ?? Duration.zero) > Duration.zero;
 
-/// [balanceFlow]'s answer flattened to the lookup both callers actually want:
-/// the derived time for a step, by index, absent where the step is not in a
-/// balanced group.
-Map<int, Duration> balancedProcessTimes(List<BalanceStep> steps) => {
-  for (final group in balanceFlow(steps)) ...group.derived,
+/// [balanceFlow]'s answer flattened to the lookup every caller actually wants:
+/// the share of one order a step takes, by index, absent where the step is not in
+/// a balanced group.
+Map<int, Duration> balancedOrderWork(
+  List<BalanceStep> steps, {
+  required int batchSize,
+}) => {
+  for (final group in balanceFlow(steps, batchSize: batchSize)) ...group.derived,
 };
 
 /// Why each step is or is not taking a share, by index (§7.7.4).
@@ -271,7 +306,8 @@ Map<int, BalanceStanding> balanceStandings(List<BalanceStep> steps) {
   // the one thing the flattened map cannot say — and it is the difference
   // between the two balanced standings.
   final balanced = <int, BalanceStanding>{};
-  for (final group in balanceFlow(steps)) {
+  // Which steps are in a group, and which is its last, does not turn on the batch.
+  for (final group in balanceFlow(steps, batchSize: 1)) {
     for (final i in group.indices) {
       balanced[i] = i == group.indices.last
           ? BalanceStanding.balancedRemainder
@@ -298,4 +334,30 @@ Map<int, BalanceStanding> balanceStandings(List<BalanceStep> steps) {
     };
   }
   return standings;
+}
+
+/// How long a pile of [pieces] lasts (§5.5): **orders' worth of pieces × takt**.
+///
+/// One takt releases one order, so ten pieces in front of a line whose orders are
+/// of ten go in one takt and not in ten. [takt] is that of what drains the pile,
+/// and [batchSize] is [averageBatchSize] of the study's orders.
+Duration stockDuration({
+  required int pieces,
+  required double batchSize,
+  required Duration takt,
+}) => takt * (pieces / batchSize);
+
+/// How many pieces a study's orders hold **on average**, which is what a pile of
+/// stock is divided by (§5.5). One where there is no order to read.
+///
+/// **Not the most common batch**, which is what a box is costed for: a pile
+/// drains through every order of the study, large and small, so one order more of
+/// one size must not turn a hundred takts of stock into twelve.
+///
+/// Here because the map and the run both ask it of the same orders. A batch below
+/// one is nobody's order and is left out.
+double averageBatchSize(Iterable<int> batches) {
+  final orders = [for (final batch in batches) if (batch >= 1) batch];
+  if (orders.isEmpty) return 1;
+  return orders.fold(0, (sum, batch) => sum + batch) / orders.length;
 }

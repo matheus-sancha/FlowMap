@@ -1030,7 +1030,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get footerTaktHelp =>
-      'El ritmo de la línea de producción en este periodo — una unidad sale de la línea cada takt.';
+      'El ritmo de la línea de producción en este periodo — un pedido sale de la línea cada takt.';
 
   @override
   String get footerProcessTimeHelp =>
@@ -1186,7 +1186,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get stepEquivalentHelp =>
-      'El takt propio de este paso, usado por el equivalente del flujo en lugar del de la línea. Déjalo vacío para seguir el takt de la línea. Rellénalo cuando un takt completo desequilibraría la comparación — una inspección que vale solo una fracción. Los días son días productivos de este centro de trabajo, así que 1 día equivale a un día de takt.';
+      'El takt propio de este paso, usado por el equivalente del flujo en lugar del de la línea. Donde centros de trabajo contiguos del mismo tipo reparten su trabajo, este también se llena hasta él, en el mapa, en el Resumen y en una corrida, salvo que sea el último de ellos, que se queda con el resto. Déjalo vacío para seguir el takt de la línea. Rellénalo cuando un takt completo desequilibraría la comparación — una inspección que vale solo una fracción. Los días son días productivos de este centro de trabajo, así que 1 día equivale a un día de takt.';
 
   @override
   String get stepProblemUnbound =>
@@ -1219,7 +1219,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get inventoryPiecesHelp =>
-      'Contadas como días de stock: piezas × takt del periodo mostrado.';
+      'Contadas como días de stock: piezas ÷ el tamaño de lote promedio de los pedidos de este estudio × takt del periodo mostrado. Un takt cubre un pedido completo.';
 
   @override
   String get inventoryWait => 'Espera';
