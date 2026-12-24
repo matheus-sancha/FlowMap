@@ -17,7 +17,9 @@ issues, PRs or commit messages.
 
 - Take names from the sample plant: `unzip -p tool/drop/example.flowmap plant.json` (and
   `project.json`). Make up a new one in the same style when it has none that fits.
-- Real names may still be in the tree until #79 is done. Never copy or quote one, in the PR either.
+- `test/common/plant_names_test.dart` fails on a name in the real plant's format. It knows the format,
+  not the names, so it can't see one spelled as a plain word: the rule above is still yours to keep.
+  Commits and PRs from before #79 hold real names. Never copy or quote one, in a PR either.
 - The `live_*` tests skip unless `FLOWMAP_LIVE_DB` points at a copy of a real database. Their output
   is real plant data too.
 

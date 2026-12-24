@@ -22,7 +22,7 @@ alternatives and the live-database evidence, and is what a session building that
 first. Nothing here restates a decision — it points at the one place each lives.
 
 **Version 2.0 is complete and closed.** Its section below stays as the record. Its map closed with
-sections 5–7 of `docs/DRIVE-2026-09-07.md` **abandoned rather than deferred**, including one defect
+sections 5–7 of the 2026-09-07 drive sheet (`HISTORY.md` §12) **abandoned rather than deferred**, including one defect
 confirmed by reading; nothing from that sheet is inherited here.
 
 ### How a phase works
@@ -346,7 +346,7 @@ whole-window **"Opening {name}…"** screen for exactly as long as the work (`op
 an auto-disposing `FutureProvider` read once for its side effect; by the time the file was written the
 provider was disposed, `ref.invalidate(templatesProvider)` threw, and the Templates screen — kept alive
 in its shell branch — went on showing its old list. The file was on disk all along
-(`Documents\FlowMap\Templates\Célula 11B.flowtemplate`). `applyTemplate` had the same shape, plus a
+(`Documents\FlowMap\Templates\Cell 2B.flowtemplate`). `applyTemplate` had the same shape, plus a
 cache that could apply the same template twice as once. Both are plain functions now; the caller
 refreshes the shelf through the `ProviderContainer`. **Watch for the pattern elsewhere:** a
 `@riverpod` provider used as a command is disposed under its own `await`.
@@ -385,10 +385,14 @@ downloaded cannot be recalled, and a force-push would break every clone to hide 
   once and not kept, because it had to contain the real values; and
   `test/documents/shipped_example_test.dart`, which opens the shipped file, checks integrity and
   simulates it on every CI run, since nothing else reads it before a user does.
-- **The tree too, but only the high-signal ids.** Part numbers, product families, the customer
-  project, the plant's number and the project's name are gone from code, tests and docs. Workcenter,
-  cell and line codes (`CEU27`, `Célula 11B`) stay: on their own they are shop-floor labels, and
-  renaming forty files of fixtures while the history is public buys little.
+- **The tree too, in two steps.** Part numbers, product families, the customer project, the plant's
+  number and the project's name went from code, tests and docs with 2.1.4. **Workcenter, cell, line,
+  buffer and pool names are gone too since #79**, which also took the customer projects and people's
+  names left in fixtures. 2.1.4 had kept them as shop-floor labels. Every one is now a name from the
+  sample plant, or one made up in its style, and one name stands for the same thing everywhere, so an
+  explanation that needs two workcenters still has two. The history before #79 still holds the old
+  ones, by the decision above. `test/common/plant_names_test.dart` fails when a name in the real
+  plant's format comes back.
 - **What it does not reach.** A machine that already pressed *Open the example* keeps its copy —
   an existing `FlowMap example.flowmap` is reopened, never replaced — so the plant PCs still hold the
   real one. That is inside the company, and was accepted.
@@ -528,12 +532,12 @@ and the large surface work then runs on a settled model. It is also the order th
 recorded their migration numbers in, so no resolution has to be corrected.
 
 Schema is at **v30** (`database.dart:78`). **164 runs are stored** — 163 with step rows, 20 of them
-with the monthly capacity the Occupation view needs. (`DRIVE-2026-08-29.md` says 104; that was true
-at schema v22 on 29 August.)
+with the monthly capacity the Occupation view needs. (It was 104 at
+schema v22 on 29 August.)
 
 **The 2026-09-08 sitting is the first drive here to return confirmations rather than adjustments.**
-`DRIVE-2026-09-07.md` sections 1–3 are answered; **4, 5, 6 and 7 are not**, and 4 and 5 have been
-owed since 2026-08-31.
+Sections 1–3 of its sheet are answered; **4, 5, 6 and 7 are not**, and 4 and 5 have been owed since
+2026-08-31. The next sitting, on 2026-09-12, answered 4 (`HISTORY.md` §12).
 
 ---
 
@@ -542,13 +546,13 @@ owed since 2026-08-31.
 A queue was only ever keyed by its target, so it does not need a name of its own.
 
 - `project_queues.name` is dropped; the caption is **derived** as `<queue type> - <target>` —
-  `FIFO - CLAD07`, and `Queue - CEU27` for an untyped lane, renamed from *Push*. The striped VSM
+  `FIFO - CLD-05`, and `Queue - HBM-06` for an untyped lane, renamed from *Push*. The striped VSM
   arrow keeps the word *Push*.
 - The step's `label` goes with it, so a box is its workcenter everywhere.
 - The invariant: **one queue per dispatch target, not per workcenter.** A machine reached both
   directly and through a pool genuinely has two lines.
 - **Short queue-type names, in three languages.** The derived caption needs them —
-  `Earliest need date - CLAD07` does not fit a 140 pt process box. Left to this phase by #5 as too
+  `Earliest need date - CLD-05` does not fit a 140 pt process box. Left to this phase by #5 as too
   small to ticket.
 
 *The live database decided three of these*: all 15 queue names are `FIFO ` plus a mangled target
@@ -559,18 +563,18 @@ target. **Stored runs survive untouched.**
 the real 149 MB database: it upgraded to v27, `PRAGMA integrity_check` returned `ok`, both columns
 are gone, and **all 15 queues and all 25 steps survived** with 250 orders, 147 runs and 189,623
 step rows untouched. Seven of the fifteen are untyped, exactly the seven #5 predicted, and every
-caption derives — including `FIFO · CLAD Pool - Célula 11B/C`, the pool whose own name contains a
+caption derives — including `FIFO · Cladding pool - Cell 2B/C`, the pool whose own name contains a
 hyphen and is why the separator is a middot. `live_db_check_test.dart` carries the assertions.
 
-**The drive is done** — `docs/DRIVE-queue.md`, 2026-08-30 under `0.1.0-2026-08-30a`, session
-21:20:45, `db.open schema 27 from 27`. Reported correct for the group; recorded there as a group
+**The drive is done** — 2026-08-30 under `0.1.0-2026-08-30a`, session
+21:20:45, `db.open schema 27 from 27`. Reported correct for the group; recorded as a group
 result and not itemised, which §5.3 is the standing warning about.
 
 **What the drive settled that nothing else could.** The Gantt read against a *stored* run shows the
 caption unchanged — `gantt_view.dart:355` draws `lane.name` when the run carries one, and all 147
 runs stored before this phase do. That is §7.10 working, and it means those runs' Gantts keep saying
-`FIFO BAN` and `FIFO CLAD` permanently while the map says `Queue · BAN11` and
-`FIFO · CLAD Pool - Célula 11B/C`. Left standing; nobody decided otherwise. A simulation was then
+`FIFO DBR` and `FIFO CLD` permanently while the map says `Queue · DBR-02` and
+`FIFO · Cladding pool - Cell 2B/C`. Left standing; nobody decided otherwise. A simulation was then
 run — `e0d93a45`, 21:26, **148 runs** — and stores **`name` NULL on all 15 lanes**, so the derive
 path is live. That is the first evidence for `19813d6`'s one deliberate deviation from #5, which
 asked for the caption to be written in and got null instead so it re-derives in the reader's
@@ -580,8 +584,8 @@ language.
 all 15 lanes, including the seven `project_queues` holds as null.
 `simulation_repository.dart:129` loads a queue as `rule: row.rule ?? DispatchRule.fifo`, erasing the
 null at the boundary into the sim model — correct for the engine, and harmless while `SimLane.rule`
-was write-only. **This phase made it load-bearing**, so those seven derive `FIFO · CEU27` on the
-Gantt while the map draws `Queue · CEU27`: §5.5's *null is not FIFO* holds on the map and is lost on
+was write-only. **This phase made it load-bearing**, so those seven derive `FIFO · HBM-06` on the
+Gantt while the map draws `Queue · HBM-06`: §5.5's *null is not FIFO* holds on the map and is lost on
 the run. The fix is a nullable `SimQueue.rule` with the FIFO default applied where the engine sorts
 rather than where the project loads — **which is phase 2's own comparator**, so it goes there rather
 than reopening this phase.
@@ -604,7 +608,7 @@ anything even if they had**. One read site, `engine.dart:955`.
   `rule: row.rule ?? DispatchRule.fifo` and erases the null before the run's copy-in can see it.
   Run `e0d93a45` stores `fifo` on all 15 lanes while the project holds 8 and 7. Harmless while the
   column was write-only; phase 1 made it the Gantt caption, so seven untyped lanes now derive
-  `FIFO · CEU27` there while the map draws `Queue · CEU27`. This phase is already rewriting the
+  `FIFO · HBM-06` there while the map draws `Queue · HBM-06`. This phase is already rewriting the
   comparator that applies the default, which is why it lands here.
 
 *The live database proves it never fired*: all 3 studies and all 324 stored study rows across 147
@@ -623,7 +627,7 @@ stored. `live_db_check_test.dart` carries the assertions; `HISTORY.md` §6.2 car
 the tie-break line.
 
 **The re-run diff is done too, and it corrects this phase's own prediction.**
-`live_tiebreak_check_test.dart` re-runs Célula 11B/C/D on today's input and diffs against
+`live_tiebreak_check_test.dart` re-runs Cell 2B/C/D on today's input and diffs against
 `e0d93a45` — the newest stored run, and the last made under the old fall-through, so it is the least
 drifted baseline available. Result: **1,871 steps on both sides, zero input drift, and not one step
 starting at a different second.**
@@ -681,7 +685,7 @@ one they press every time), and the plan tab's help text is **capped at two line
 wrapped far enough on a 768 pt pane to push the table out of its column, which a test caught as
 `RenderFlex overflowed by 5.0 pixels`.
 
-**Driven 2026-08-30** under `0.1.0-2026-08-30c`, session 22:07:56 — `docs/DRIVE-nav.md`. Reported
+**Driven 2026-08-30** under `0.1.0-2026-08-30c`, session 22:07:56. Reported
 correct for the group, which §5.3 is the standing warning about; **but this is the one phase whose
 group answer a log can sharpen.** §15's route breadcrumbs record every location, and the whole phase
 is about locations, so what was actually reached is objective for once.
@@ -745,7 +749,7 @@ release sequence and that order is the record, while *combined* spans three inde
 there is no single order to destroy and Start Date ascending is a presentation choice like any other.
 The rule stands unchanged.
 
-**Still owed: `docs/DRIVE-grids.md`** — drag a row across all 130, sort each of the four surfaces and
+**Still owed: a drive sheet** — drag a row across all 130, sort each of the four surfaces and
 confirm the two that must not offer it do not. What the suite already covers, so the drive need not:
 the drag arithmetic and its clamps (`data_grid_reorder_test`), and the sort toggle, the
 ascending-on-a-new-column rule and the unsortable column (`sortable_result_table_test`). What is left
@@ -809,7 +813,7 @@ chart either — but the number is in `HISTORY.md` §6.3 rather than left to be 
    callers computing it separately is how it came to be applied in neither.
 3. **The rows were too narrow** for a two-line workcenter header. 34 pt → 48 pt.
 
-**Still owed: `docs/DRIVE-occupation.md`** — the grid on the real run, both groupings, all three
+**Still owed: a drive sheet** — the grid on the real run, both groupings, all three
 units, and a project whose thresholds have been changed from the defaults. What the suite already
 covers, so the drive need not: that a structural filter never shrinks what a machine was asked for,
 that an order-level filter moves the share and not the band, that the PLANT row disappears the moment
@@ -834,8 +838,8 @@ palettes it has replaced.
 
 #### Phases 6 and 7 — what the field sent back, 2026-08-31
 
-**The map was declared finished on 30 August and reopened on the 31st.** A sitting was prepared as
-`docs/DRIVE-2026-08-31.md` — 23 checks covering everything phases 3, 4 and 5 still owed — and came
+**The map was declared finished on 30 August and reopened on the 31st.** A sitting was prepared —
+23 checks covering everything phases 3, 4 and 5 still owed — and came
 back with **four adjustments instead of 23 answers**, all inside one screen. Three tickets carry
 them, and they are still *deciding*, not built.
 
@@ -847,7 +851,7 @@ them, and they are still *deciding*, not built.
   segment, all three coloured segments survive, and there is now an **hours axis pinned outside the
   horizontal scroll** with **dotted** gridlines. One named cost: the workcenters-over badge is gone, so
   an unnarrowed chart no longer hints that April's 87 % holds seven overloaded machines.
-  **`docs/DRIVE-occupation.md` is still owed** and now owes the new chart too.
+  **That sheet is still owed** and now owes the new chart too.
   [#14](https://github.com/matheus-sancha/FlowMap/issues/14) is still open — the **PLANT row into a
   TOTAL row at the bottom**, and because `PeriodMatrix.pinned` is shared with the float matrix, it
   has to answer for both.
@@ -898,7 +902,7 @@ them, and they are still *deciding*, not built.
     not the same claim as said zero.
   - **`scheduleHorizon` is computed over the workcenters the run USES, not the ones it can draw.** It is
     the *minimum* of each schedule's last end date, and on the live database the one idle workcenter
-    (`CLAD09`) ends **2026-12-31** while all seventeen busy ones end **2027-12-31** — so writing its
+    (`CLD-07`) ends **2026-12-31** while all seventeen busy ones end **2027-12-31** — so writing its
     capacity without this separation would drag the horizon back a year and start firing the
     schedule-tail warning on runs that have nothing wrong with them. **This is the trap in the
     phase.**
@@ -912,14 +916,14 @@ them, and they are still *deciding*, not built.
 
   ```
   resource model=17  scheduled=18  horizon=2027-12-31
-  scheduled but unrouted: [CLAD09]
+  scheduled but unrouted: [CLD-07]
   capacity rows=636 across 18 workcenters
-  CLAD09: 24 months, 2025-01 → 2026-12, steps=false
+  CLD-07: 24 months, 2025-01 → 2026-12, steps=false
   the run spans 15 months, its workcenters 36
   ```
 
   **636 rows, not the 648 the ticket predicted.** 648 was 18 × 36 — the unragged arithmetic — and
-  `CLAD09` is scheduled for 24 months rather than 36. The ticket's own two figures could not both
+  `CLD-07` is scheduled for 24 months rather than 36. The ticket's own two figures could not both
   be true, and *"its columns must stop at 2026-12"* is the one that held. Everything else landed as
   written, the horizon included.
 
@@ -931,7 +935,7 @@ them, and they are still *deciding*, not built.
   - **The idle workcenter needed an identity, not just capacity.** `workcentersInView` iterates
     `openByWorkcenterMonth.keys` — which the ticket read as *filterable with no change* — but the
     name and the type it filters and labels by come from `simulation_run_workcenters`, and that
-    table was written from the resource model. `CLAD09` would have drawn as a **uuid** and vanished
+    table was written from the resource model. `CLD-07` would have drawn as a **uuid** and vanished
     under any type filter. Its whole-run open time is written too, so it appears in the utilization
     table at 0 % — which is that table's own stated purpose: *a workcenter that sat idle all run is
     evidence too*.
@@ -1016,16 +1020,15 @@ them, and they are still *deciding*, not built.
   the column added beside it.
 
 **The 23 checks are still owed, and the sheet asking them has been rewritten.**
-`docs/DRIVE-2026-09-07.md` is the live sitting: sections A, B, C and E of the 2026-08-31 sheet
+The 2026-09-07 sheet is the live sitting: sections A, B, C and E of the 2026-08-31 sheet
 re-pointed at the app as it stands, plus what the six tickets closed since have never had looked at
 — the rebuilt Occupation surface, the period slicer and its granularity dropdown, and the four `ⓘ`
-left on a five-tab strip. `docs/DRIVE-2026-08-31.md` stays for its **Findings**, which are the
-field's own words and the origin of three tickets; its unanswered checks have moved.
+left on a five-tab strip. What each sheet answered is in `HISTORY.md` §12.
 
 **Two changes of method, both paid for.** The new sheet leads with **light mode** — four sittings
 have now missed it, every one of them because it sat last — and it names two preconditions the last
 sheet did not: **run a fresh simulation first** (the newest stored run is from 2026-08-30 and
-predates every surface change since), and **do not report `CLAD09` or the 68 % TOTAL column**, which
+predates every surface change since), and **do not report `CLD-07` or the 68 % TOTAL column**, which
 are phase 9 decided and not yet built.
 
 > **The standing lesson, since this is the second time it has cost something.** A phase built is not
