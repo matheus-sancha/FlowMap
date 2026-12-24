@@ -2,6 +2,8 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flowmap/src/common/xlsx.dart';
+import 'package:flowmap/src/common/xlsx_reader.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dart';
@@ -135,6 +137,20 @@ void main() {
     expect(cells.map((c) => c.open), open);
     expect(cells.map((c) => c.asked), asked);
     expect(cells.any((c) => c.isOver), isFalse);
+  }, skip: Platform.isWindows);
+
+  test('a workbook shows the clock reading here, not the UTC one', () {
+    final sheet = readXlsx(
+      writeXlsx([
+        XlsxSheet('One', [
+          [XlsxDate(DateTime(2026, 8, 3, 6), format: 'dd/mm/yyyy hh:mm')],
+        ]),
+      ]),
+    ).single;
+    expect(
+      (sheet.rows.single.single! as XlsxDate).value,
+      DateTime.utc(2026, 8, 3, 6),
+    );
   }, skip: Platform.isWindows);
 }
 

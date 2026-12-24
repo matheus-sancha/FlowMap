@@ -146,6 +146,95 @@ void main() {
     expect(find.byIcon(Icons.arrow_upward), findsOne);
   });
 
+  group('a sort is by a column, not by a position (#98)', () {
+    /// The same three rows with the columns [shown], each labelled by [label].
+    /// Queue and visits rank them oppositely, and neither is the order they
+    /// arrive in.
+    Widget changing(
+      List<String> shown, {
+      bool withIds = true,
+      String Function(String id)? label,
+    }) => SortableResultTable<Map<String, int>>(
+      columns: [
+        for (final id in shown)
+          ResultColumn(
+            id: withIds ? id : null,
+            label: label?.call(id) ?? id,
+            width: 100,
+          ),
+      ],
+      rows: const [
+        {'row': 1, 'queue': 30, 'visits': 1},
+        {'row': 2, 'queue': 10, 'visits': 3},
+        {'row': 3, 'queue': 20, 'visits': 2},
+      ],
+      sortKeyOf: (row, column) => row[shown[column]],
+      cellAt: (row, column) =>
+          Text(shown[column] == 'row' ? 'R${row['row']}' : '-'),
+    );
+
+    List<String> order(WidgetTester tester) => [
+      for (final text in tester.widgetList<Text>(find.textContaining('R')))
+        text.data!,
+    ];
+
+    final arrow = find.byType(Icon);
+
+    testWidgets('it follows its column when one before it goes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(changing(['row', 'queue', 'visits'])));
+      await tester.tap(find.text('visits'));
+      await tester.pumpAndSettle();
+      expect(order(tester), ['R1', 'R3', 'R2']);
+
+      await tester.pumpWidget(host(changing(['row', 'visits'])));
+      expect(order(tester), ['R1', 'R3', 'R2']);
+
+      // And the heading still turns it round, where it now stands.
+      await tester.tap(find.text('visits'));
+      await tester.pumpAndSettle();
+      expect(order(tester), ['R2', 'R3', 'R1']);
+      expect(tester.widget<Icon>(arrow).icon, Icons.arrow_downward);
+    });
+
+    testWidgets('while its column is gone, the rows are as they arrived', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(changing(['row', 'queue', 'visits'])));
+      await tester.tap(find.text('queue'));
+      await tester.pumpAndSettle();
+      expect(order(tester), ['R2', 'R3', 'R1']);
+
+      await tester.pumpWidget(host(changing(['row', 'visits'])));
+      expect(order(tester), ['R1', 'R2', 'R3']);
+      expect(arrow, findsNothing);
+
+      await tester.pumpWidget(host(changing(['row', 'queue', 'visits'])));
+      expect(order(tester), ['R2', 'R3', 'R1']);
+      expect(arrow, findsOne);
+    });
+
+    for (final withIds in [true, false]) {
+      testWidgets('new labels leave the sort alone, '
+          '${withIds ? 'with' : 'without'} ids', (tester) async {
+        // What changing the language does to a table that is on screen.
+        const shown = ['row', 'queue', 'visits'];
+        await tester.pumpWidget(host(changing(shown, withIds: withIds)));
+        await tester.tap(find.text('visits'));
+        await tester.pumpAndSettle();
+        expect(order(tester), ['R1', 'R3', 'R2']);
+
+        await tester.pumpWidget(
+          host(changing(shown, withIds: withIds, label: (id) => '$id-es')),
+        );
+        expect(find.text('visits-es'), findsOne);
+        expect(order(tester), ['R1', 'R3', 'R2']);
+        expect(arrow, findsOne);
+      });
+    }
+  });
+
   testWidgets('an empty table does not sort and does not throw', (
     tester,
   ) async {
@@ -165,5 +254,6 @@ void main() {
     await tester.tap(find.text('Only'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(find.byType(Icon), findsNothing);
   });
 }

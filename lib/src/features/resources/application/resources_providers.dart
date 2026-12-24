@@ -87,6 +87,38 @@ final poolsProvider = StreamProvider.family<List<WorkcenterPool>, String>(
       .watchPools(plantId, includeArchived: ref.watch(showArchivedProvider)),
 );
 
+/// What every workcenter and pool of a plant is called, by id, each list in name
+/// order and the workcenters first.
+///
+/// **Archived ones included**, for [labourPacedTypeIdsProvider]'s reason: a
+/// study may still point at one, and a name missing here means the row is gone.
+final targetNamesProvider =
+    Provider.family<
+      ({Map<String, String> workcenters, Map<String, String> pools})?,
+      String
+    >((ref, plantId) {
+      final workcenters = ref.watch(_everyWorkcenterProvider(plantId)).value;
+      final pools = ref.watch(_everyPoolProvider(plantId)).value;
+      if (workcenters == null || pools == null) return null;
+      return (
+        workcenters: {for (final row in workcenters) row.id: row.name},
+        pools: {for (final row in pools) row.id: row.name},
+      );
+    });
+
+final _everyWorkcenterProvider =
+    StreamProvider.family<List<Workcenter>, String>(
+      (ref, plantId) => ref
+          .watch(resourcesRepositoryProvider)
+          .watchWorkcenters(plantId, includeArchived: true),
+    );
+
+final _everyPoolProvider = StreamProvider.family<List<WorkcenterPool>, String>(
+  (ref, plantId) => ref
+      .watch(resourcesRepositoryProvider)
+      .watchPools(plantId, includeArchived: true),
+);
+
 final poolMembershipProvider =
     StreamProvider.family<Map<String, List<String>>, String>(
       (ref, plantId) =>
