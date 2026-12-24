@@ -1216,6 +1216,7 @@
   "documentsTakenHelp": "Only one person can edit a project at a time. Try again in a few minutes, or ask them to close it.",
   "documentsConverted": "Your existing work is now a project file.",
   "documentsOpenFailed": "This file could not be opened",
+  "documentsSomethingMissing": "Something was missing from this project's file, so it now shows as “?” or what depended on it was left out; to keep the file as it was, copy it before you change or close the project.",
   "documentsOpening": "Opening {name}…",
   "@documentsOpening": {
     "placeholders": {

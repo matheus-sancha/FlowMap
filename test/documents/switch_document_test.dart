@@ -225,6 +225,50 @@ void main() {
         'After the failure');
   });
 
+  test('a document with something missing opens, says so, and is whole once '
+      'left', () async {
+    final b = onDisk(pathB);
+    b.plant['plants']!.clear();
+    final bytes = b.write();
+    await DocumentStore.writeAtomically(File(pathB), bytes);
+
+    expect(
+      (await notifier().open(pathA, user: user, machine: machine))
+          .somethingMissing,
+      isFalse,
+    );
+    expect(
+      (await notifier().open(pathB, user: user, machine: machine))
+          .somethingMissing,
+      isTrue,
+    );
+    expect(await projectNames(), ['Plan Q2']);
+    // Until then there is time to copy it as it was, which is what is said.
+    expect(File(pathB).readAsBytesSync(), bytes);
+
+    await notifier().close();
+    expect(onDisk(pathB).plant['plants']!.map((r) => r['name']), ['?']);
+    expect(
+      (await notifier().open(pathB, user: user, machine: machine))
+          .somethingMissing,
+      isFalse,
+    );
+  });
+
+  test('a document replaced while open by one with something missing says so',
+      () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    final b = onDisk(pathB);
+    b.plant['plants']!.clear();
+    await DocumentStore.writeAtomically(File(pathA), b.write());
+
+    final outcome = await notifier().open(pathA, user: user, machine: machine);
+
+    expect(outcome.conflictCopy, isNotNull);
+    expect(outcome.somethingMissing, isTrue);
+    expect(await projectNames(), ['Plan Q2']);
+  });
+
   /// Rewrites B so that its last table holds a row the database refuses, which
   /// it finds only after everything else of B is in.
   Future<void> breakB() async {

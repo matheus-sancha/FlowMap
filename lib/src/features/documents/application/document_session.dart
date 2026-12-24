@@ -56,6 +56,7 @@ class DocumentSession {
     required this.projectName,
     required this._debounce,
     required this._onDisk,
+    required this.somethingMissing,
   }) : _detachedAs = _onDisk.bytes;
 
   /// How long a change waits before it is written.
@@ -71,6 +72,10 @@ class DocumentSession {
   final GeneratedDatabase _db;
   final String projectId;
   final String projectName;
+
+  /// Whether the file referred to something it did not carry, so that what is
+  /// open is not quite what it held. See [DocumentStore.load].
+  final bool somethingMissing;
   final Duration _debounce;
 
   StreamSubscription<void>? _watch;
@@ -153,12 +158,13 @@ class DocumentSession {
     }
 
     final store = DocumentStore(db);
+    var somethingMissing = false;
     final lock = await DocumentLock.acquire(
       path,
       user: user,
       machine: machine,
       meanwhile: () => Future.wait([
-        store.load(document),
+        store.load(document).then((found) => somethingMissing = found),
         DocumentStore.removeAbandoned(
           file,
           justWritten: DocumentLock.lockPathFor(path),
@@ -177,6 +183,7 @@ class DocumentSession {
       projectName: document.manifest.projectName,
       debounce: debounce,
       onDisk: onDisk,
+      somethingMissing: somethingMissing,
     );
     session._savedAt = DateTime.now();
     session._follow();

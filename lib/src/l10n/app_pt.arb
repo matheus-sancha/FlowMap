@@ -1019,6 +1019,7 @@
   "documentsTakenHelp": "Apenas uma pessoa pode editar um projeto de cada vez. Tente novamente daqui a alguns minutos ou peça-lhe que o feche.",
   "documentsConverted": "O seu trabalho existente é agora um ficheiro de projeto.",
   "documentsOpenFailed": "Não foi possível abrir este ficheiro",
+  "documentsSomethingMissing": "Faltava algo no ficheiro deste projeto, por isso aparece agora como “?” ou foi retirado o que dependia disso; para conservar o ficheiro como estava, copie-o antes de alterar ou fechar o projeto.",
   "documentsOpening": "A abrir {name}…",
   "documentsCurrentUnsaved": "Não foi possível guardar o projeto aberto, por isso continua aberto e nada mais foi aberto. Verifique se a pasta está acessível e tente novamente.",
   "resourcesNeedDocument": "Abra um projeto para ver a sua fábrica",

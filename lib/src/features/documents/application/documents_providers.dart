@@ -119,7 +119,10 @@ class OpenDocument extends _$OpenDocument {
       final outcome = await open(path, user: user, machine: machine);
       return outcome.taken || outcome.unsaved
           ? outcome
-          : OpenOutcome.opened(conflictCopy: kept);
+          : OpenOutcome.opened(
+              conflictCopy: kept,
+              somethingMissing: outcome.somethingMissing,
+            );
     }
     // **The open document gets out of the way before anything touches the
     // tables under it** — see [DocumentSession.detach] for what closing it
@@ -168,7 +171,10 @@ class OpenDocument extends _$OpenDocument {
         .read(recentDocumentsStoreProvider)
         .remember(path, name: session.projectName);
     ref.invalidate(recentDocumentsProvider);
-    return OpenOutcome.opened(conflictCopy: previous?.conflictCopy);
+    return OpenOutcome.opened(
+      conflictCopy: previous?.conflictCopy,
+      somethingMissing: session.somethingMissing,
+    );
   }
 
   /// Gets [session] out of the way of whatever is to replace it.
@@ -275,18 +281,27 @@ class OpenDocument extends _$OpenDocument {
 
 /// What opening a document did.
 class OpenOutcome {
-  const OpenOutcome.opened({this.conflictCopy})
+  const OpenOutcome.opened({this.conflictCopy, this.somethingMissing = false})
     : taken = false,
       unsaved = false;
-  const OpenOutcome.taken() : taken = true, unsaved = false, conflictCopy = null;
+  const OpenOutcome.taken()
+    : taken = true,
+      unsaved = false,
+      somethingMissing = false,
+      conflictCopy = null;
   const OpenOutcome.unsaved()
     : taken = false,
       unsaved = true,
+      somethingMissing = false,
       conflictCopy = null;
 
   /// Where the previous document's work was kept, when its own file had been
   /// replaced on disk and could not take it.
   final File? conflictCopy;
+
+  /// True when what was opened referred to something its file did not carry:
+  /// [DocumentSession.somethingMissing].
+  final bool somethingMissing;
 
   /// True when another person holds the lock and nothing was opened.
   final bool taken;

@@ -3798,6 +3798,12 @@ abstract class AppLocalizations {
   /// **'This file could not be opened'**
   String get documentsOpenFailed;
 
+  /// No description provided for @documentsSomethingMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out; to keep the file as it was, copy it before you change or close the project.'**
+  String get documentsSomethingMissing;
+
   /// No description provided for @documentsOpening.
   ///
   /// In en, this message translates to:

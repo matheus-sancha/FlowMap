@@ -41,11 +41,29 @@ settings, the templates folder (§10.2), the diagnostics log (§15), and stored 
 transaction, so a load that fails anywhere — a row the database refuses, a full disk, the process
 ending — leaves them holding the document that was open, and that one simply goes on; an edit made in
 the meantime is still there and is saved. Foreign keys stay on and are judged as the transaction
-ends (`defer_foreign_keys`), and a document that refers to something it does not carry is refused with
-a sentence saying what. It used to open with the piece missing, because the keys were off for the
-length of the load and nothing asked afterwards. Before this every row was a write of its own: a
-failure half-way left half a document, put right only if the one before it could be loaded again, and
-the shipped example's 765 rows took 3.3 s on a disk where they now take 17 ms.
+ends (`defer_foreign_keys`). Before this every row was a write of its own: a failure half-way left
+half a document, put right only if the one before it could be loaded again, and the shipped example's
+765 rows took 3.3 s on a disk where they now take 17 ms.
+
+**A document with something missing opens, and says so** (#75). One can refer to a row it does not
+carry, and up to 2.2.0 FlowMap could write it that way itself: a save read the tables one at a time,
+so an edit landing between two of them reached the file in part. 2.2.0 opened such a file with every
+row it had, checked nothing, and said nothing. Refusing it would lock somebody out of their own work,
+and the transaction cannot end with a reference to nothing in it, so the reference is settled as if
+the missing row had just been deleted, by the rules the schema already has: it is cleared (a
+workcenter's type, a step's workcenter), or its row goes with everything below it (the orders of a
+missing part). A message says that something was missing. The file itself is not touched until the
+next edit or until the project is left, so there is time to copy it as it was.
+
+**The project and its studies are never lost to this.** By those rules one missing cell deletes every
+study in it, which in the shipped example is all three and their 250 orders, for want of a name. Where
+the project, a study, a line or a cell names a plant, a shift pattern, a cell or a line that is not
+there, an empty one called `?` is put in its place, under the same id, so all that belonged to it
+still does. An empty shift pattern has no working day: hours are not guessed. A file broken in any other way is refused as
+before.
+
+**A save reads all the tables in one transaction** (#75), which is what stops such files from being
+written: an edit is in all of them or in none, and waits the few milliseconds the read takes.
 
 **There is no Save.** Every edit commits to the database as it always has, and the file follows a
 couple of seconds later; the indicator under the nav rail reads `saved 14:22` or `saving…`. §12 has

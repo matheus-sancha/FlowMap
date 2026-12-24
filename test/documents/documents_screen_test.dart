@@ -159,6 +159,57 @@ void main() {
       );
     });
   }
+
+  for (final missing in [true, false]) {
+    testWidgets(
+        missing
+            ? 'a project opened with something missing says so'
+            : 'a project opened whole says nothing', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            openDocumentProvider.overrideWith(() => _Opened(missing)),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) => TextButton(
+                  onPressed: () => openDocumentAt(context, ref, 'Plan.flowmap'),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), missing ? findsOneWidget : findsNothing);
+      expect(
+        find.text(l10n.documentsSomethingMissing),
+        missing ? findsOneWidget : findsNothing,
+      );
+    });
+  }
+}
+
+/// Answers that the document is open, with something missing from it or not.
+class _Opened extends OpenDocument {
+  _Opened(this._somethingMissing);
+
+  final bool _somethingMissing;
+
+  @override
+  Future<OpenOutcome> open(
+    String path, {
+    required String user,
+    required String machine,
+  }) async => OpenOutcome.opened(somethingMissing: _somethingMissing);
 }
 
 /// Answers that somebody else has the document, who took it just now.

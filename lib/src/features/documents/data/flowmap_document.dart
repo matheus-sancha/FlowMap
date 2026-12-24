@@ -186,7 +186,19 @@ class FlowmapDocument {
   ///
   /// Rows come back as the columns the database has, so a schema that grows a
   /// column grows the document with it.
+  ///
+  /// **One transaction for all the tables**, so that an edit is in every one of
+  /// them or in none. Landing between two, it could leave a row here without
+  /// the one it refers to (#75).
   static Future<FlowmapDocument> fromDatabase(
+    GeneratedDatabase db, {
+    required String projectId,
+    required String projectName,
+  }) => db.transaction(
+    () => _read(db, projectId: projectId, projectName: projectName),
+  );
+
+  static Future<FlowmapDocument> _read(
     GeneratedDatabase db, {
     required String projectId,
     required String projectName,

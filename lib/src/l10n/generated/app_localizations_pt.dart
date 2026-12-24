@@ -2177,6 +2177,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get documentsOpenFailed => 'Não foi possível abrir este ficheiro';
 
   @override
+  String get documentsSomethingMissing =>
+      'Faltava algo no ficheiro deste projeto, por isso aparece agora como “?” ou foi retirado o que dependia disso; para conservar o ficheiro como estava, copie-o antes de alterar ou fechar o projeto.';
+
+  @override
   String documentsOpening(String name) {
     return 'A abrir $name…';
   }

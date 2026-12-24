@@ -6,6 +6,16 @@ import 'package:uuid/uuid.dart';
 
 import 'flowmap_document.dart';
 
+/// A row whose [column] refers to a row of [parent] that is not there, and what
+/// the schema does with it when such a row is deleted.
+typedef Dangling = ({
+  String table,
+  int rowid,
+  String parent,
+  String column,
+  String onDelete,
+});
+
 /// Loads a `.flowmap` into the working database, and writes it back out.
 ///
 /// **The working database holds exactly one document at a time** (#37). Opening
@@ -37,12 +47,12 @@ class DocumentStore {
   ///
   /// One transaction, with foreign keys left on and judged at its end. Row by
   /// row a swap cannot satisfy them, because no single ordering suits every
-  /// row; as a whole it must, and [checkIntegrity] says so in words before the
-  /// commit would refuse without any.
+  /// row; as a whole it must, so what refers to something [document] does not
+  /// carry is settled before then. Returns whether anything did.
   ///
   /// Sent to the database as one batch, so a document of 765 rows is not 765
   /// round trips to its isolate.
-  Future<void> load(FlowmapDocument document) async {
+  Future<bool> load(FlowmapDocument document) async {
     final inserts = [
       for (final table in workingTables)
         ..._insertsInto(
@@ -50,7 +60,7 @@ class DocumentStore {
           document.plant[table] ?? document.project[table] ?? const [],
         ),
     ];
-    await _db.transaction(() async {
+    return _db.transaction(() async {
       // `foreign_keys` cannot be changed inside a transaction. This can, and
       // SQLite turns it off again by itself at the end of one.
       await _db.customStatement('PRAGMA defer_foreign_keys = ON');
@@ -63,14 +73,86 @@ class DocumentStore {
           batch.customStatement(sql, values);
         }
       });
-      final dangling = await checkIntegrity();
-      if (dangling.isNotEmpty) {
-        throw DocumentFormatException(
-          'This document is damaged: ${dangling.first}. '
-          'Open an earlier copy of it.',
-        );
-      }
+      return _settleDangling();
     });
+  }
+
+  /// Leaves every reference to a missing row as deleting that row would have,
+  /// and returns whether there was one.
+  ///
+  /// **Never a refusal**: FlowMap up to 2.2.0 could write such a file itself,
+  /// and always opened one (#75). The schema already says, column by column,
+  /// what becomes of a reference when its target goes: it is cleared, or its
+  /// row goes too, with everything below it.
+  ///
+  /// **Except for the project, its studies and the lines and cells they are
+  /// in.** One missing cell would take every study in it, so where any of these
+  /// names a plant, a pattern, a cell or a line that is not there, one is put
+  /// there.
+  Future<bool> _settleDangling() async {
+    final found = await checkIntegrity();
+    if (found.isEmpty) return false;
+    // First, because all that is in a missing plant refers to it as well, and
+    // would go with it.
+    for (final it in found) {
+      if (_kept.contains(it.table) && it.parent != 'projects') {
+        await _putStandIn(it);
+      }
+    }
+    for (final it in await checkIntegrity()) {
+      await _db.customStatement(
+        it.onDelete == 'SET NULL'
+            ? 'UPDATE "${it.table}" SET "${it.column}" = NULL WHERE rowid = ?'
+            : 'DELETE FROM "${it.table}" WHERE rowid = ?',
+        [it.rowid],
+      );
+    }
+    return true;
+  }
+
+  static const _kept = {
+    'projects',
+    'studies',
+    'production_lines',
+    'production_cells',
+  };
+
+  /// Inserts the row [it] refers to, holding nothing but what its table insists
+  /// on, unless an earlier one has.
+  ///
+  /// It is called `?`, its name having gone with it, and by its id as well when
+  /// there is a `?` already: names are unique. A pattern gets no working day,
+  /// so that no hours are made up.
+  Future<void> _putStandIn(Dangling it) async {
+    final id = '"${it.table}"."${it.column}"';
+    final columns = {
+      'id': id,
+      'name':
+          'CASE WHEN EXISTS (SELECT 1 FROM "${it.parent}" WHERE name = \'?\') '
+          "THEN '? ' || $id ELSE '?' END",
+      'created_at': '0',
+      'updated_at': '0',
+      ...switch (it.parent) {
+        'shift_patterns' => const {
+          'cycle_type': "'fixedWeekly'",
+          'working_weekdays': '0',
+        },
+        'production_cells' => const {
+          'plant_id': '(SELECT plant_id FROM projects)',
+        },
+        'production_lines' => const {'cell_id': 'production_cell_id'},
+        _ => const {},
+      },
+    };
+    await _db.customStatement(
+      'INSERT INTO "${it.parent}" (${columns.keys.join(', ')}) '
+      'SELECT ${columns.values.join(', ')} FROM "${it.table}" '
+      'WHERE rowid = ? '
+      // Without a project there is no work to keep.
+      'AND EXISTS (SELECT 1 FROM projects) '
+      'AND NOT EXISTS (SELECT 1 FROM "${it.parent}" WHERE id = $id)',
+      [it.rowid],
+    );
   }
 
   /// One insert for each of [rows], by the columns it actually has.
@@ -122,22 +204,27 @@ class DocumentStore {
     return const {};
   }
 
-  /// Asks SQLite whether the loaded document left anything dangling.
+  /// Every reference in the working tables to a row that is not there.
   ///
-  /// This is how a document that references a workcenter it does not carry is
-  /// caught, with the row to blame. **The document's tables only**: the stored
-  /// runs are hundreds of thousands of rows, and none of them is the
-  /// document's to answer for.
-  Future<List<String>> checkIntegrity() async {
+  /// **The document's tables only**: the stored runs are hundreds of thousands
+  /// of rows, and none of them is the document's to answer for.
+  Future<List<Dangling>> checkIntegrity() async {
     final rows = await _db.customSelect([
       for (final table in workingTables)
-        'SELECT "table", "rowid", "parent" FROM '
-            "pragma_foreign_key_check('$table')",
+        'SELECT bad."table", bad."rowid", bad."parent", '
+            'fk."from", fk."on_delete" '
+            "FROM pragma_foreign_key_check('$table') bad "
+            "JOIN pragma_foreign_key_list('$table') fk ON fk.id = bad.fkid",
     ].join(' UNION ALL ')).get();
     return [
       for (final row in rows)
-        '${row.data['table']} row ${row.data['rowid']} references a missing '
-            '${row.data['parent']}',
+        (
+          table: row.read('table'),
+          rowid: row.read('rowid'),
+          parent: row.read('parent'),
+          column: row.read('from'),
+          onDelete: row.read('on_delete'),
+        ),
     ];
   }
 

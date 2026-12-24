@@ -8,8 +8,9 @@ import 'package:drift/drift.dart';
 /// slow disk does.
 ///
 /// Every write starts by reading the whole document, the project's row
-/// included, so that read stands for the write. It is held once it has its
-/// answer: an edit made meanwhile is not in what that write goes on to save.
+/// included, so that read stands for the write. It is held once all of it is
+/// read and the database is free again: an edit made meanwhile goes through, and
+/// is not in what that write goes on to save.
 class HeldWrites extends QueryInterceptor {
   int begun = 0;
 
@@ -17,6 +18,9 @@ class HeldWrites extends QueryInterceptor {
   bool failing = false;
   Completer<void>? _reached;
   Completer<void>? _release;
+
+  /// The transaction that is reading the document, until it ends.
+  QueryExecutor? _reading;
 
   /// Holds the next write until `release` completes; `reached` says it is held.
   ({Future<void> reached, Completer<void> release}) holdNext() {
@@ -35,6 +39,15 @@ class HeldWrites extends QueryInterceptor {
     final rows = await super.runSelect(executor, statement, args);
     if (!statement.startsWith('SELECT * FROM "projects"')) return rows;
     begun++;
+    _reading = executor;
+    return rows;
+  }
+
+  @override
+  Future<void> commitTransaction(TransactionExecutor inner) async {
+    await super.commitTransaction(inner);
+    if (!identical(inner, _reading)) return;
+    _reading = null;
     final reached = _reached;
     final release = _release;
     _reached = _release = null;
@@ -42,7 +55,6 @@ class HeldWrites extends QueryInterceptor {
       reached.complete();
       await release!.future;
     }
-    return rows;
   }
 }
 
