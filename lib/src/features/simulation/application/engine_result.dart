@@ -140,9 +140,11 @@ SimRunResult buildRunResult({
       to0 = DateTime(last.year, last.month, last.day + 1);
     }
     final months = <DateTime, Duration>{};
-    for (var month = dates.monthStart(from0.year, from0.month);
-        month.isBefore(to0);
-        month = dates.monthStart(month.year, month.month + 1)) {
+    for (
+      var month = dates.monthStart(from0.year, from0.month);
+      month.isBefore(to0);
+      month = dates.monthStart(month.year, month.month + 1)
+    ) {
       final next = dates.monthStart(month.year, month.month + 1);
       final from = month.isBefore(from0) ? from0 : month;
       final to = next.isAfter(to0) ? to0 : next;

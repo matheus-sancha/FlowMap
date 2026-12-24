@@ -60,7 +60,6 @@ class StepDraft implements StepResult {
   final double? equivalentValue;
   final TaktUnit? equivalentUnit;
 
-
   /// What a current-state walk found here — a problem, an opportunity, a
   /// question to come back to (§5.4). Free text, on the node, affecting no
   /// number.

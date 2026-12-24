@@ -65,9 +65,7 @@ String flowStepTitle({
 /// the app's. The middot is already this app's qualifier separator — the Gantt
 /// writes `Cladding pool · CLD-01` for a pooled row and its legend `part · study`.
 String flowQueueCaption(String type, String? targetName) =>
-    (targetName == null || targetName.isEmpty)
-    ? type
-    : '$type · $targetName';
+    (targetName == null || targetName.isEmpty) ? type : '$type · $targetName';
 
 /// How the material flow between two boxes is drawn (DESIGN.md §5.2, §7.3).
 ///
@@ -219,7 +217,8 @@ class FlowQueueView {
     // A calendar wait is measured in calendar days: 48 h of cooling is two
     // days, not the 2.9 productive days it would be against a 16.77-hour
     // working day.
-    final day = (isCalendarWait ? null : referenceWorkingDay) ??
+    final day =
+        (isCalendarWait ? null : referenceWorkingDay) ??
         const Duration(hours: 24);
     return day.inSeconds == 0 ? 0 : wait.inSeconds / day.inSeconds;
   }

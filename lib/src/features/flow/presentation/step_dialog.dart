@@ -248,10 +248,10 @@ class _StepDialogState extends State<StepDialog> {
   /// than a wrong message: the button greys out and the dialog does not say why.
   bool get _stockInvalid {
     if (_targetId == null) return false;
-    final text = (_stockMode == InventoryMode.quantity ? _stockQuantity
-            : _stockWait)
-        .text
-        .trim();
+    final text =
+        (_stockMode == InventoryMode.quantity ? _stockQuantity : _stockWait)
+            .text
+            .trim();
     if (text.isEmpty) return false;
     final value = double.tryParse(text.replaceAll(',', '.'));
     return value == null || value < 0;

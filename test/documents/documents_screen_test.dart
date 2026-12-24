@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:flowmap/src/features/documents/application/document_session.dart';
 import 'package:flowmap/src/features/documents/application/documents_providers.dart';
 import 'package:flowmap/src/features/documents/data/document_lock.dart';
 import 'package:flowmap/src/features/documents/presentation/documents_screen.dart';
+import 'package:flowmap/src/features/documents/presentation/save_indicator.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -210,6 +212,65 @@ void main() {
       );
     });
   }
+
+  // The words are the point: work that closing would lose is never called
+  // safe, in any language.
+  for (final (language, notSaving, notInTheFile) in [
+    (
+      'en',
+      'Your changes are not being saved.',
+      'Your latest changes are not in the file, and closing the project now '
+          'could lose them.',
+    ),
+    (
+      'es',
+      'Tus cambios no se están guardando.',
+      'Tus últimos cambios no están en el archivo, y podrías perderlos si '
+          'cierras el proyecto ahora.',
+    ),
+    (
+      'pt',
+      'As suas alterações não estão a ser guardadas.',
+      'As suas últimas alterações não estão no ficheiro e podem perder-se se '
+          'fechar o projeto agora.',
+    ),
+  ]) {
+    testWidgets('work that is in no file is not called safe ($language)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [openDocumentProvider.overrideWithValue(_Unsaved())],
+          child: MaterialApp(
+            locale: Locale(language),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: SaveIndicator()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = await AppLocalizations.delegate.load(Locale(language));
+
+      expect(l10n.documentsOriginalNotKept, startsWith(notSaving));
+      expect(
+        tester.widget<Tooltip>(find.byType(Tooltip)).message,
+        startsWith(notInTheFile),
+      );
+    });
+  }
+}
+
+/// A document whose last save failed.
+class _Unsaved implements DocumentSession {
+  @override
+  SaveState get state => SaveState.failed;
+
+  @override
+  Stream<SaveState> get states => const Stream.empty();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Answers that the document is open.

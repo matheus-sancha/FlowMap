@@ -166,7 +166,9 @@ class FieldGroup extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        Expanded(child: Divider(height: 1, color: theme.colorScheme.outlineVariant)),
+        Expanded(
+          child: Divider(height: 1, color: theme.colorScheme.outlineVariant),
+        ),
       ],
     );
   }
@@ -302,7 +304,11 @@ enum QueueTypeChoice {
 /// Its own widget because the list has a shape: five things that can be chosen
 /// and one that is named and cannot.
 class QueueTypeField extends StatelessWidget {
-  const QueueTypeField({super.key, required this.value, required this.onChanged});
+  const QueueTypeField({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
 
   final QueueTypeChoice value;
   final ValueChanged<QueueTypeChoice> onChanged;

@@ -230,10 +230,7 @@ class _ShowingPicker extends ConsumerWidget {
           // The parts themselves, under a rule: they are the same kind of
           // choice as the two above and a different kind of thing.
           if (parts.isNotEmpty)
-            const DropdownMenuItem(
-              enabled: false,
-              child: Divider(height: 1),
-            ),
+            const DropdownMenuItem(enabled: false, child: Divider(height: 1)),
           for (final part in parts)
             DropdownMenuItem(
               value: 'part:${part.id}',

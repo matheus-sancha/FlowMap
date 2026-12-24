@@ -304,17 +304,17 @@ void main() {
       );
 
       final steps = (await runs.loadRun(runId))!.result.steps;
-      final atCeu = steps.where((s) => s.laneNodeId == 'wc-2').toList();
+      final atQueue = steps.where((s) => s.laneNodeId == 'wc-2').toList();
       // Two orders, two visits each to the one workcenter's queue.
-      expect(atCeu.length, 4);
+      expect(atQueue.length, 4);
       expect(
-        atCeu.map((s) => s.nodeId).toSet(),
+        atQueue.map((s) => s.nodeId).toSet(),
         {'node-1', 'node-2'},
         reason: 'the two stays name the two steps, not the one workcenter',
       );
       for (final order in ['o0', 'o1']) {
         expect(
-          atCeu.where((s) => s.orderId == order).length,
+          atQueue.where((s) => s.orderId == order).length,
           2,
           reason: '$order queued at HBM-12 twice and both are recorded',
         );
@@ -579,8 +579,8 @@ void main() {
     // The first step of `model()` carries a 1-hour setup, so its work and its
     // occupancy are not the same number — which is what makes the two columns
     // worth keeping apart (§7.6).
-    final clad = steps.firstWhere((s) => s.workcenterId == 'wc-1');
-    expect(clad.changeoverSeconds, greaterThan(0));
+    final cladding = steps.firstWhere((s) => s.workcenterId == 'wc-1');
+    expect(cladding.changeoverSeconds, greaterThan(0));
   });
 
   group('what a run carries so it can be graphed (§10.2, v25)', () {
@@ -647,7 +647,7 @@ void main() {
           entry.key: workcenter(
             entry.key,
             entry.value.name,
-            typeId: 'type-clad',
+            typeId: 'type-cladding',
             typeName: 'Cladding',
           ),
       };
@@ -663,7 +663,7 @@ void main() {
         db.simulationRunWorkcenters,
       )..where((w) => w.runId.equals(runId))).get();
       expect(rows, isNotEmpty);
-      expect(rows.every((r) => r.typeId == 'type-clad'), isTrue);
+      expect(rows.every((r) => r.typeId == 'type-cladding'), isTrue);
       expect(rows.every((r) => r.typeName == 'Cladding'), isTrue);
     });
 

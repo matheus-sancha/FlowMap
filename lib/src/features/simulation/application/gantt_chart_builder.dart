@@ -273,7 +273,10 @@ Map<String, List<GanttLaneRow>> _laneRows({
   // Where each lane's orders went next, and every stay in it.
   final feeds = <String, String>{};
   final stays =
-      <String, List<({DateTime from, DateTime to, String orderId, bool open})>>{};
+      <
+        String,
+        List<({DateTime from, DateTime to, String orderId, bool open})>
+      >{};
 
   for (final step in result.steps) {
     final laneId = step.laneNodeId;
@@ -287,28 +290,24 @@ Map<String, List<GanttLaneRow>> _laneRows({
       laneId,
       () => groupOf[step.workcenterId] ?? step.workcenterId,
     );
-    stays
-        .putIfAbsent(laneId, () => [])
-        .add((
-          from: step.queueStart,
-          to: step.processStart,
-          orderId: step.orderId,
-          open: false,
-        ));
+    stays.putIfAbsent(laneId, () => []).add((
+      from: step.queueStart,
+      to: step.processStart,
+      orderId: step.orderId,
+      open: false,
+    ));
   }
 
   // Orders the guard caught mid-wait leave no step, and dropping them would
   // draw the lane emptiest exactly when a jam is the finding.
   for (final open in result.openLaneVisits) {
     if (!laneById.containsKey(open.laneNodeId)) continue;
-    stays
-        .putIfAbsent(open.laneNodeId, () => [])
-        .add((
-          from: open.enteredAt,
-          to: result.end,
-          orderId: open.orderId,
-          open: true,
-        ));
+    stays.putIfAbsent(open.laneNodeId, () => []).add((
+      from: open.enteredAt,
+      to: result.end,
+      orderId: open.orderId,
+      open: true,
+    ));
   }
 
   final rows = <String, List<GanttLaneRow>>{};
@@ -335,21 +334,26 @@ Map<String, List<GanttLaneRow>> _laneRows({
     // which §5.5 is careful to say is not a rule. A capped one is drawn at its
     // capacity whether or not it ever filled, because the empty slots are the
     // headroom and hiding them would make every capped lane look full.
-    final deepest = visits.fold(0, (most, v) => v.slot + 1 > most ? v.slot + 1 : most);
+    final deepest = visits.fold(
+      0,
+      (most, v) => v.slot + 1 > most ? v.slot + 1 : most,
+    );
     final wanted = lane.capacity ?? deepest;
     final depth = wanted.clamp(1, GanttMetrics.maxLaneDepth);
 
     // Appended rather than assigned: a group fed by two lanes keeps both.
-    rows.putIfAbsent(entry.value, () => []).add(
-      GanttLaneRow(
-        laneNodeId: lane.nodeId,
-        name: laneCaption(lane),
-        poolName: poolNameOf[entry.value],
-        capacity: lane.capacity,
-        depth: depth,
-        visits: visits,
-      ),
-    );
+    rows
+        .putIfAbsent(entry.value, () => [])
+        .add(
+          GanttLaneRow(
+            laneNodeId: lane.nodeId,
+            name: laneCaption(lane),
+            poolName: poolNameOf[entry.value],
+            capacity: lane.capacity,
+            depth: depth,
+            visits: visits,
+          ),
+        );
   }
   return rows;
 }
@@ -372,10 +376,11 @@ List<GanttLaneVisit> _stackVisits(
   required Map<String, GanttPart> partsById,
   required Map<String, SimOrderOutcome> ordersById,
 }) {
-  final sorted = [...stays]..sort((a, b) {
-    final byArrival = a.from.compareTo(b.from);
-    return byArrival != 0 ? byArrival : a.orderId.compareTo(b.orderId);
-  });
+  final sorted = [...stays]
+    ..sort((a, b) {
+      final byArrival = a.from.compareTo(b.from);
+      return byArrival != 0 ? byArrival : a.orderId.compareTo(b.orderId);
+    });
 
   // When each slot next falls free.
   final freeAt = <DateTime>[];

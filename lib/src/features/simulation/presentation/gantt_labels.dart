@@ -68,11 +68,10 @@ TextStyle _bandNameStyle(GanttBand band, ThemeData theme) {
 /// for. **It keeps the row's own slant** — italic over a lane, upright over a
 /// workcenter — so the row still reads as one label rather than as two fragments
 /// that happen to be adjacent.
-TextStyle _poolStyle(GanttBand band, ThemeData theme) =>
-    _bandNameStyle(band, theme).copyWith(
-      color: theme.colorScheme.outline,
-      fontSize: 10,
-    );
+TextStyle _poolStyle(GanttBand band, ThemeData theme) => _bandNameStyle(
+  band,
+  theme,
+).copyWith(color: theme.colorScheme.outline, fontSize: 10);
 
 /// The width the frozen label column needs for [chart]'s labels, bounded.
 ///
@@ -100,7 +99,10 @@ double ganttLabelWidth(GanttChart chart, ThemeData theme) {
   // Half a pixel of slack, so a label measured at exactly the width it was
   // given does not ellipsise on a rounding difference between this pass and
   // the one the framework makes.
-  return (widest + _labelPadding + 0.5).clamp(ganttLabelMinWidth, _labelMaxWidth);
+  return (widest + _labelPadding + 0.5).clamp(
+    ganttLabelMinWidth,
+    _labelMaxWidth,
+  );
 }
 
 /// The workcenter and lane names, one per band, aligned to the bands beside them.

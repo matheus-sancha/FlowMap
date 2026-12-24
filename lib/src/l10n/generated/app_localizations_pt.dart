@@ -179,9 +179,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get workcenterTypeIcon => 'Ícone';
 
   @override
-  String get workcenterTypeLabourPaced => 'Os Operadores Ditam o Ritmo';
-
-  @override
   String get workcenterCapacityType =>
       'Tipo de Capacidade do Centro de Trabalho';
 
@@ -962,7 +959,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get scheduleOperatorsHelp =>
-      'Quantas pessoas há em cada turno. Um zero fecha aquele turno. Se mais pessoas terminam antes é uma propriedade do tipo do centro de trabalho, não deste número: ative “Os Operadores Ditam o Ritmo” em Recursos › Tipos de centro de trabalho, ou a equipe apenas abre o turno.';
+      'Quantas pessoas há em cada turno. Um zero fecha aquele turno. Se mais pessoas terminam antes é uma propriedade do tipo do centro de trabalho, não deste número: escolha “Ritmo de Operador” em “Tipo de Capacidade do Centro de Trabalho”, dentro de Recursos › Tipos de centro de trabalho, ou a equipe apenas abre o turno.';
 
   @override
   String get availability => 'Disponibilidade';
@@ -2182,7 +2179,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get documentsSaveFailedHelp =>
-      'O seu trabalho está seguro no FlowMap. O ficheiro não pôde ser escrito — verifique se a unidade está ligada.';
+      'As suas últimas alterações não estão no ficheiro e podem perder-se se fechar o projeto agora. Verifique se a unidade está ligada e se a pasta tem espaço e lhe permite adicionar ficheiros.';
 
   @override
   String get documentsSaveConflict => 'Ficheiro alterado fora';
@@ -2219,12 +2216,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get documentsOriginalNotKept =>
-      'Faltava algo no ficheiro deste projeto, por isso aparece agora como “?” ou foi retirado o que dependia disso. Não foi possível copiar o ficheiro como estava, por isso nada será guardado por cima dele até que seja possível. Verifique se a pasta tem espaço e lhe permite adicionar ficheiros.';
+      'As suas alterações não estão a ser guardadas. Falta algo no ficheiro deste projeto, e o FlowMap não conseguiu conservar uma cópia de como estava. Verifique se a pasta tem espaço e lhe permite adicionar ficheiros.';
 
   @override
   String documentsOpening(String name) {
     return 'A abrir $name…';
   }
+
+  @override
+  String get workingOnFile => 'Trabalhando no arquivo…';
 
   @override
   String get documentsCurrentUnsaved =>

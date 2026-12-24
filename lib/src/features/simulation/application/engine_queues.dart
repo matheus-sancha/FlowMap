@@ -144,9 +144,8 @@ class RunServer {
   ///
   /// **Every lane counts, whether or not anyone is standing in it**, so this is
   /// settled once, when the first choice comes up, and holds for the run.
-  late final int Function(WaitingOrder a, WaitingOrder b) betweenHeads = _between({
-    for (final lane in lanes) lane.queue.effectiveRule,
-  });
+  late final int Function(WaitingOrder a, WaitingOrder b) betweenHeads =
+      _between({for (final lane in lanes) lane.queue.effectiveRule});
 
   /// Null when idle.
   DateTime? busyUntil;
@@ -291,8 +290,9 @@ int Function(WaitingOrder a, WaitingOrder b) _inOrderOf(DispatchRule rule) =>
     };
 
 /// How a server whose lanes are on [rules] orders their heads (§7.4).
-int Function(WaitingOrder a, WaitingOrder b) _between(Set<DispatchRule> rules) =>
-    rules.length == 1 ? _inOrderOf(rules.single) : _byArrival;
+int Function(WaitingOrder a, WaitingOrder b) _between(
+  Set<DispatchRule> rules,
+) => rules.length == 1 ? _inOrderOf(rules.single) : _byArrival;
 
 /// Arrival, then **need date**, then sequence number, then order id — so
 /// contention between two studies over a shared workcenter is reproducible.

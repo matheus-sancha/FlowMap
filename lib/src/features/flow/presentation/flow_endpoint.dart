@@ -61,11 +61,8 @@ class FlowEndpoint extends StatelessWidget {
           onTap: () async {
             final result = await showDialog<({String? name, int? stock})>(
               context: context,
-              builder: (context) => _EndpointDialog(
-                title: title,
-                name: label,
-                stock: stock,
-              ),
+              builder: (context) =>
+                  _EndpointDialog(title: title, name: label, stock: stock),
             );
             // An emptied name puts the default back, rather than leaving a
             // blank factory nobody can click.
@@ -174,9 +171,11 @@ class _EndpointDialogState extends State<_EndpointDialog> {
             ),
             onChanged: (_) {
               if (_stockError == null) return;
-              setState(() => _stockError = _readStock().ok
-                  ? null
-                  : l10n.validationNumber);
+              setState(
+                () => _stockError = _readStock().ok
+                    ? null
+                    : l10n.validationNumber,
+              );
             },
           ),
         ],

@@ -79,9 +79,9 @@ abstract final class FlowMetrics {
   /// **The same width as a process box**, and that is the whole point: the
   /// lead-time ladder puts one rung over each link and one under each box, so
   /// equal slots make equal rungs. It also buys the queue room for its name and
-  /// its capacity, which `FIFO COATING · max 2` does not fit into 64 px — the
+  /// its capacity, which `FIFO CTG-01 · max 2` does not fit into 64 px — the
   /// first build of §7.3 drew them into the gap below and they truncated to
-  /// `FIFO COA…`.
+  /// `FIFO CTG…`.
   ///
   /// _Rejected: sizing the ladder independently of the map._ Rungs could then be
   /// equal at any gap width, but a rung that does not sit under the box or the

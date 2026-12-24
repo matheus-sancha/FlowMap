@@ -2,7 +2,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-
 /// Turns ctrl-scroll over the chart into a zoom, and leaves every other scroll
 /// alone.
 ///
@@ -45,10 +44,8 @@ class GanttCtrlScroll extends StatelessWidget {
 /// drives their offsets rather than a transform of its own; reserving plain
 /// left-drag is what leaves room for a marquee or a time brush later without
 /// having to take panning back off it first.
-bool get ganttPanModifierHeld =>
-    HardwareKeyboard.instance.logicalKeysPressed.contains(
-      LogicalKeyboardKey.space,
-    );
+bool get ganttPanModifierHeld => HardwareKeyboard.instance.logicalKeysPressed
+    .contains(LogicalKeyboardKey.space);
 
 /// Drag the chart to move it, without the window position becoming a second
 /// piece of state (#10).

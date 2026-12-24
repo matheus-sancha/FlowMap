@@ -146,7 +146,7 @@ void main() {
       );
       await repository.createWorkcenter(
         plantId: plantId,
-        name: 'Cladding 04',
+        name: 'CLD-04',
         lineIds: {lineId},
       );
 
@@ -155,7 +155,7 @@ void main() {
       expect(lines.single.qualifiedName, 'Cell A · Line 1');
 
       final workcenters = await repository.watchWorkcenters(plantId).first;
-      expect(workcenters.single.name, 'Cladding 04');
+      expect(workcenters.single.name, 'CLD-04');
       expect(await linesOf(plantId, workcenters.single.id), {lineId});
     });
 
@@ -180,7 +180,7 @@ void main() {
       );
       await repository.createWorkcenter(
         plantId: plantId,
-        name: 'Cladding 04',
+        name: 'CLD-04',
         lineIds: {lineId},
       );
 

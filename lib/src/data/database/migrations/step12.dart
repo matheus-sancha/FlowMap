@@ -25,16 +25,8 @@ extension StepTo12 on AppDatabase {
       simulationRunOrders,
       simulationRunOrders.customerProject,
     );
-    await ensureColumn(
-      m,
-      simulationRunOrders,
-      simulationRunOrders.batchNumber,
-    );
-    await ensureColumn(
-      m,
-      simulationRunOrders,
-      simulationRunOrders.batchSize,
-    );
+    await ensureColumn(m, simulationRunOrders, simulationRunOrders.batchNumber);
+    await ensureColumn(m, simulationRunOrders, simulationRunOrders.batchSize);
     await ensureColumn(
       m,
       simulationRunOrders,

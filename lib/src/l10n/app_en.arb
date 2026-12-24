@@ -70,7 +70,6 @@
   },
   "workcenterDeleteBody": "This removes the workcenter from the plant, not just from this line. Its schedules go with it.",
   "workcenterTypeIcon": "Icon",
-  "workcenterTypeLabourPaced": "Operators set the pace",
   "workcenterCapacityType": "Workcenter Capacity Type",
   "workcenterCapacityMachine": "Machine Pace",
   "workcenterCapacityOperator": "Operator Pace",
@@ -475,7 +474,7 @@
   "schedulePeriodDeleteTitle": "Delete this schedule period?",
   "scheduleShifts": "Shifts",
   "scheduleOperatorsPerShift": "Operators per shift",
-  "scheduleOperatorsHelp": "How many people are on each shift. A zero closes that shift. Whether more of them finish the work sooner is a property of the workcenter's type, not of this number — turn on “Operators set the pace” under Resources › Workcenter types, or the crew only opens the shift.",
+  "scheduleOperatorsHelp": "How many people are on each shift. A zero closes that shift. Whether more of them finish the work sooner is a property of the workcenter's type, not of this number — choose “Operator Pace” as the “Workcenter Capacity Type” under Resources › Workcenter types, or the crew only opens the shift.",
   "availability": "Availability",
   "rework": "Rework",
   "occupation": "Occupation",
@@ -1210,7 +1209,7 @@
   },
   "documentsSaving": "Saving…",
   "documentsSaveFailed": "Could not save",
-  "documentsSaveFailedHelp": "Your work is safe in FlowMap. The file could not be written — check the drive is connected.",
+  "documentsSaveFailedHelp": "Your latest changes are not in the file, and closing the project now could lose them. Check that the drive is connected and that the folder has room and lets you add files.",
   "documentsSaveConflict": "File changed elsewhere",
   "documentsSaveConflictHelp": "This project's file was replaced while it was open, so FlowMap is not saving over it. Your work is safe: closing the project keeps it as a separate copy beside the file.",
   "documentsConflictKept": "The file had been replaced while the project was open, so your work was kept separately as {name}.",
@@ -1240,7 +1239,7 @@
       }
     }
   },
-  "documentsOriginalNotKept": "Something was missing from this project's file, so it now shows as “?” or what depended on it was left out. The file as it was could not be copied, so nothing is saved over it until it can be. Check that its folder has room and lets you add files.",
+  "documentsOriginalNotKept": "Your changes are not being saved. Something is missing from this project's file, and FlowMap could not keep a copy of it as it was. Check that its folder has room and lets you add files.",
   "documentsOpening": "Opening {name}…",
   "@documentsOpening": {
     "placeholders": {
@@ -1248,6 +1247,10 @@
         "type": "String"
       }
     }
+  },
+  "workingOnFile": "Working on the file…",
+  "@workingOnFile": {
+    "description": "Under the bar that covers the window while a file is exported or imported"
   },
   "documentsCurrentUnsaved": "The project that is open could not be saved, so it was kept open and nothing else was opened. Check that its folder is reachable, then try again.",
   "resourcesNeedDocument": "Open a project to see its plant",

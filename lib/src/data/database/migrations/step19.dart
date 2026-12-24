@@ -179,8 +179,7 @@ extension StepTo19 on AppDatabase {
           variables: [
             Variable<String>(parts[0]),
             Variable<String>(parts[1]),
-            if (foldsName)
-              Variable<String>(entry.value['name'] as String?),
+            if (foldsName) Variable<String>(entry.value['name'] as String?),
             Variable<String>(entry.value['rule'] as String?),
             Variable<int>(entry.value['capacity'] as int?),
             Variable<String>(entry.value['mode'] as String?),
@@ -193,10 +192,7 @@ extension StepTo19 on AppDatabase {
         );
       }
 
-      Diag.event(
-        'v19.fold',
-        '${nodes.length} nodes → ${folded.length} queues',
-      );
+      Diag.event('v19.fold', '${nodes.length} nodes → ${folded.length} queues');
     }
 
     // **The inventory rows are kept and stop being read.** The same call

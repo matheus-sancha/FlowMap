@@ -197,9 +197,11 @@ through to its file a couple of seconds after each change.
   restored or synced in while open, FlowMap stops saving and, when the project is left, keeps the
   work beside it as `<name> (conflict <date> <time>).flowmap`.
 - **`<name> (original <date> <time>).flowmap`** is a file that something was missing from, kept as it
-  was before FlowMap first saved over it.
+  was before FlowMap first saved over it. To see what is in it, open a copy: opened itself, it is
+  saved over like any project, and what it held is kept once more under a longer name.
 - **`<name>.flowmap.<8 hex digits>.saving`** is a save being written. One left by a crash goes the
-  next time that project is opened, once it is a day old.
+  next time the project of that exact name is opened, once it is a day old; one left while an
+  `(original …)` or `(conflict …)` copy was being written stays, and can be deleted.
 - **Templates** are `.flowtemplate` files in `Documents\FlowMap\Templates\` — one study's flow, applied
   to any project by matching workcenters by name.
 

@@ -134,8 +134,8 @@ class AppDatabase extends _$AppDatabase {
       await seedReferenceData();
     },
     onUpgrade: (m, from, to) async {
-      // **Every step in `migrations/` asks the database what it has rather than inferring
-      // it from `from`.**
+      // **Every step in `migrations/` asks the database what it has rather than
+      // inferring it from `from`.**
       //
       // A migration cannot run inside a transaction: `alterTable` needs
       // foreign keys off, and SQLite refuses to change that mid-transaction.

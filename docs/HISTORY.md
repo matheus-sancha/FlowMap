@@ -39,7 +39,7 @@ move too.
 
 Every type ships **Machine Pace**, which is what the model assumed before the distinction existed,
 so nothing moved on the day it landed and nothing moves until someone marks a type. Where one is
-marked the break is real: on the live plant, marking *Coating* at a crew of `3/3/2` takes its
+marked the break is real: on the live plant, marking CTG-01's type, at a crew of `3/3/2`, takes its
 capacity from **17,742 h to 48,992 h** with its demand unchanged at **6,335 h**, and moves no other
 workcenter at all. Runs stored before a type was marked describe the plant as it was paced then;
 `created_at` dates them and this line is the record.
@@ -141,6 +141,7 @@ is worked out when a run is read, so every stored run is judged by it too: its o
 up, and every float is one day more. And on the Summary the demand takt changes (§8.2): an equivalent
 includes the rework, so the adjusted one is shorter wherever there is any, by 3 to 4 % on the example, and
 at a pool or a workcenter of several units both are one machine's instead of all of them added up.
+For the pool that is Matheus's answer of 2026-12-24.
 
 ---
 
@@ -1109,7 +1110,7 @@ is not processing any order."* Correct, and it was §5.5 working as specified �
 order simply waits that long between steps." The spec was wrong for what the field models.
 
 **What the model showed.** Cell 2B's six inventory nodes are named `FIFO CLD-07`, `FIFO HTR-02`,
-`FIFO HBM-06`, `FIFO HBM-05`, `FIFO DBR`, `FIFO INS-03`, `FIFO COATING`, five of them DURATION at
+`FIFO HBM-06`, `FIFO HBM-05`, `FIFO DBR`, `FIFO INS-03`, `FIFO CTG-01`, five of them DURATION at
 3/3/3/2/2/1 days in calendar time. The names are the tell: what is being modelled is the **queue
 between workcenters**, and a queue is an outcome. Measured on the stored run, per order: **14.0 d of
 buffer delay**, 5.9 d of queueing at workcenters, 19.9 d of processing, 39.8 d of lead time. So 35 % of
@@ -1159,7 +1160,7 @@ none of §2's recorded figures carry over.
 | HBM-06 | 60 | **8** | **21.3 d** |
 | CLD-06 | 28 | 1 | 2.7 d |
 | CLD-01 | 32 | 2 | 2.3 d |
-| Coating | 60 | 1 | 0.1 d |
+| CTG-01 | 60 | 1 | 0.1 d |
 | HTR-02 | 60 | 1 | 0.0 d |
 | DBR-02 | 60 | 1 | 0.0 d |
 | HBM-05, INS-03 | 60 | 0 | 0.0 d |
@@ -2599,3 +2600,8 @@ enough?
 tab change, the help text after its sweep, and the pacing controls (sections 5 to 7 of the 2026-09-07
 sheet, abandoned when v2.0 closed); Spanish and Portuguese, light mode, and the dialogs at any scale
 but 100 %; and text size above 150 %.
+
+**One defect was confirmed by reading and left in the app until #79.** The help under operators per
+shift told the reader to turn a setting on by the name it had before it became the Workcenter
+Capacity Type, in all three languages. It now uses the setting's own labels, and `l10n_test.dart`
+holds the two together.

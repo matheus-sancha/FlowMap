@@ -55,9 +55,8 @@ InlineSpan occupationTooltip({
 
 /// `147%`, or `>100%` for load with no capacity to divide it by. Null where
 /// there is neither. **One wording for a cell and for the bar above it.**
-String? occupationPercent(double? ratio, {required bool isOver}) => ratio == null
-    ? (isOver ? '>100%' : null)
-    : '${(ratio * 100).round()}%';
+String? occupationPercent(double? ratio, {required bool isOver}) =>
+    ratio == null ? (isOver ? '>100%' : null) : '${(ratio * 100).round()}%';
 
 /// The two thresholds, named beside the grid they band.
 ///
@@ -224,7 +223,11 @@ class OccupationChartAxis extends StatelessWidget {
 /// The bars, in the matrix's scrolling body — one column per month, each
 /// exactly as wide as the grid column beneath it.
 class OccupationChartPlot extends StatelessWidget {
-  const OccupationChartPlot({super.key, required this.graph, required this.columnWidth});
+  const OccupationChartPlot({
+    super.key,
+    required this.graph,
+    required this.columnWidth,
+  });
 
   final OccupationGraph graph;
 

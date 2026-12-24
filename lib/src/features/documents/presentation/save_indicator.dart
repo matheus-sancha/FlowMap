@@ -7,7 +7,7 @@ import '../application/document_session.dart';
 import '../application/documents_providers.dart';
 
 /// The whole of the app's save vocabulary: `saved 14:22`, `saving…`, or a
-/// failure that says the work is not lost.
+/// failure that says the file is behind.
 ///
 /// **There is no Save button and this is not one** (#37). Every edit commits to
 /// the database as it always has; this only reports whether the file has caught
@@ -54,9 +54,6 @@ class SaveIndicator extends ConsumerWidget {
             ),
             color: muted,
           ),
-          // **Never silent, and never alarming past what is true.** The work is
-          // in the database; it is the file that is behind, and the next change
-          // tries again.
           // **Not a failure to retry.** The file is somebody else's now, so
           // nothing is written to it; the work waits in the database and goes
           // beside the file, as its own copy, when the project is left.
@@ -72,6 +69,9 @@ class SaveIndicator extends ConsumerWidget {
               color: theme.colorScheme.error,
             ),
           ),
+          // **Never silent, and never calmer than what is true.** The work is
+          // in the database and the next change tries again, but if closing
+          // cannot write it either, it is lost.
           SaveState.failed => Tooltip(
             message: l10n.documentsSaveFailedHelp,
             child: _Line(

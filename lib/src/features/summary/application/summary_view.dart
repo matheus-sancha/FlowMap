@@ -419,9 +419,6 @@ DemandTaktView? _demandTakt({
 /// **One machine's: the one its configured takt is resolved at** (§8.2, #70).
 /// The two are read against each other, and a pool of three gave three times the
 /// hours against one machine's takt, so it looked three times as easy as it was.
-///
-/// The whole choice is this line. The time of every machine there is
-/// `step.capacityInPeriod * (1 / step.crewInPeriod)`.
 Duration _machineTime(FlowStepView step) => step.productiveInPeriod;
 
 Duration? _configuredTakt(TaktPeriodSpec? takt, Duration productivePerDay) =>
