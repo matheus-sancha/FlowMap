@@ -26,7 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final now = DateTime(2026, 8, 1);
 
-  final clad = Workcenter(
+  final cladding = Workcenter(
     id: 'wc-1',
     plantId: 'plant-1',
     parallelCapacity: 1,
@@ -159,7 +159,7 @@ void main() {
       overrides: [
         flowTargetsProvider('study-1').overrideWith(
           (ref) async => (
-            workcenters: workcenters.isEmpty ? [clad] : workcenters,
+            workcenters: workcenters.isEmpty ? [cladding] : workcenters,
             pools: <WorkcenterPool>[],
           ),
         ),
@@ -520,7 +520,7 @@ void main() {
         ),
         overrides: [
           flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [clad], pools: <WorkcenterPool>[]),
+            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
           ),
           flowQueuesRepositoryProvider.overrideWithValue(writes),
           // Save writes the step before it writes the queue, and the step's
@@ -552,7 +552,7 @@ void main() {
     testWidgets('typing a lane capacity writes it', (tester) async {
       // **Reported from the field:** "I'm trying to input the lane capacity to
       // 2, but it's not saving." The queue this opens on is untyped and
-      // uncapped, which is what the live plant's Coating lane is.
+      // uncapped, which is what the live plant's CTG-01 lane is.
       final writes = _RecordingQueues();
 
       await pumpHost(
@@ -566,7 +566,7 @@ void main() {
         ),
         overrides: [
           flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [clad], pools: <WorkcenterPool>[]),
+            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
           ),
           flowQueuesRepositoryProvider.overrideWithValue(writes),
           studiesRepositoryProvider.overrideWithValue(_SilentSteps()),
@@ -613,7 +613,7 @@ void main() {
         ),
         overrides: [
           flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [clad], pools: <WorkcenterPool>[]),
+            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
           ),
           flowQueuesRepositoryProvider.overrideWithValue(writes),
           studiesRepositoryProvider.overrideWithValue(_SlowSteps()),
@@ -659,7 +659,7 @@ void main() {
         ),
         overrides: [
           flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [clad], pools: <WorkcenterPool>[]),
+            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
           ),
           flowQueuesRepositoryProvider.overrideWithValue(writes),
           // Save writes the step before it writes the queue, and the step's
@@ -751,7 +751,7 @@ void main() {
         ),
         overrides: [
           flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [clad], pools: <WorkcenterPool>[]),
+            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
           ),
         ],
       );

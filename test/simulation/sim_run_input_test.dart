@@ -38,7 +38,7 @@ void main() {
   late ProviderContainer container;
 
   late String lineId;
-  late String cladId;
+  late String cldId;
   late String millId;
   late String claddingId;
   late String projectId;
@@ -58,7 +58,7 @@ void main() {
     // Two adjacent workcenters, both untyped to begin with — which is every flow
     // in the app before §6.2.1 existed, and the state the balance finds no
     // group in.
-    cladId = await resources.createWorkcenter(
+    cldId = await resources.createWorkcenter(
       plantId: plantId,
       name: 'CLD-01',
       lineIds: {lineId},
@@ -83,7 +83,7 @@ void main() {
       shiftPatternId: patterns.firstWhere((p) => p.name == 'ABC').id,
     );
 
-    for (final workcenterId in [cladId, millId]) {
+    for (final workcenterId in [cldId, millId]) {
       await schedules.createWorkcenterSchedulePeriod(
         projectId: projectId,
         workcenterId: workcenterId,
@@ -117,7 +117,7 @@ void main() {
         await studies.insertStep(
           studyId: studyId,
           atPosition: i,
-          workcenterId: [cladId, millId][i],
+          workcenterId: [cldId, millId][i],
         ),
       );
     }
@@ -193,10 +193,10 @@ void main() {
 
     // The edit a planner makes on the Workcenters screen, and nothing else:
     // `lineIds` is left null so the write lands on `workcenters` alone.
-    for (final id in [cladId, millId]) {
+    for (final id in [cldId, millId]) {
       await resources.updateWorkcenter(
         id,
-        name: id == cladId ? 'CLD-01' : 'CLD-03',
+        name: id == cldId ? 'CLD-01' : 'CLD-03',
         typeId: claddingId,
       );
     }
@@ -207,16 +207,16 @@ void main() {
     final after = await assembledUntil((input) => sharesOf(input).isNotEmpty);
     expect(
       sharesOf(after),
-      {cladId: const Duration(hours: 4), millId: Duration.zero},
+      {cldId: const Duration(hours: 4), millId: Duration.zero},
       reason: 'the run assembled against a plant the user has already changed',
     );
   });
 
   test('untyping a workcenter puts the work back where it was measured', () async {
-    for (final id in [cladId, millId]) {
+    for (final id in [cldId, millId]) {
       await resources.updateWorkcenter(
         id,
-        name: id == cladId ? 'CLD-01' : 'CLD-03',
+        name: id == cldId ? 'CLD-01' : 'CLD-03',
         typeId: claddingId,
       );
     }

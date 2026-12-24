@@ -136,7 +136,7 @@ void main() {
         'wc-1',
         'CLD-01',
         rework: rework,
-        typeId: 'type-clad',
+        typeId: 'type-cladding',
         typeName: 'Cladding',
       ),
       'wc-2': workcenter(
@@ -1052,7 +1052,7 @@ void main() {
         'wc-3': workcenter(
           'wc-3',
           'CLD-07',
-          typeId: 'type-clad',
+          typeId: 'type-cladding',
           typeName: 'Cladding',
         ),
       });
@@ -1136,7 +1136,7 @@ void main() {
         'wc-1': workcenter(
           'wc-1',
           'CLD-01',
-          typeId: 'type-clad',
+          typeId: 'type-cladding',
           typeName: 'Cladding',
           from: DateTime(2026, 7),
           to: DateTime(2026, 10, 31),
@@ -1215,10 +1215,10 @@ void main() {
   });
 
   group('load past the end of a schedule', () {
-    /// The two lines of [model], scheduled from July to [cladEnds] and
+    /// The two lines of [model], scheduled from July to [claddingEnds] and
     /// [millEnds], with every order needed on [needDate], and [idle] beside them.
     Future<StoredRun> storedEnding({
-      required DateTime cladEnds,
+      required DateTime claddingEnds,
       required DateTime millEnds,
       required DateTime needDate,
       Duration startBuffer = const Duration(days: 4),
@@ -1233,10 +1233,10 @@ void main() {
         'wc-1': workcenter(
           'wc-1',
           'CLD-01',
-          typeId: 'type-clad',
+          typeId: 'type-cladding',
           typeName: 'Cladding',
           from: DateTime(2026, 7),
-          to: cladEnds,
+          to: claddingEnds,
         ),
         'wc-2': workcenter(
           'wc-2',
@@ -1264,7 +1264,7 @@ void main() {
 
     /// Both schedules end in August and all the work arrives in October.
     Future<StoredRun> storedAllEnded() => storedEnding(
-      cladEnds: DateTime(2026, 8, 31),
+      claddingEnds: DateTime(2026, 8, 31),
       millEnds: DateTime(2026, 8, 31),
       needDate: DateTime(2026, 10, 20),
     );
@@ -1297,7 +1297,7 @@ void main() {
 
     test('has its month when a filter leaves only the ended schedule', () async {
       final run = await storedEnding(
-        cladEnds: DateTime(2026, 10, 31),
+        claddingEnds: DateTime(2026, 10, 31),
         millEnds: DateTime(2026, 8, 31),
         needDate: DateTime(2026, 10, 20),
       );
@@ -1315,7 +1315,7 @@ void main() {
 
     test('has no month at a workcenter it never came to', () async {
       final run = await storedEnding(
-        cladEnds: DateTime(2026, 10, 31),
+        claddingEnds: DateTime(2026, 10, 31),
         millEnds: DateTime(2026, 10, 31),
         needDate: DateTime(2026, 10, 20),
         idle: {
@@ -1381,7 +1381,7 @@ void main() {
       // Needed as August closes, and the later orders only reach a machine in
       // September: a month with no need date and no capacity.
       final run = await storedEnding(
-        cladEnds: DateTime(2026, 8, 31),
+        claddingEnds: DateTime(2026, 8, 31),
         millEnds: DateTime(2026, 8, 31),
         needDate: DateTime(2026, 8, 31, 23),
         startBuffer: Duration.zero,

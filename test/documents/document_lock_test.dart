@@ -342,7 +342,8 @@ void main() {
             case 'stale':
               file.writeAsStringSync(
                 jsonEncode({
-                  'user': 'christina',
+                  // Longer than both, so an unemptied file would keep its tail.
+                  'user': 'carol-on-nights',
                   'machine': 'PC-3',
                   'touched': left.toIso8601String(),
                 }),

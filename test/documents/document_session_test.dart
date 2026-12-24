@@ -75,8 +75,8 @@ void main() {
       () => DocumentSession.open(
         path,
         db: db,
-        user: 'matheus',
-        machine: 'ENG-04',
+        user: 'alice',
+        machine: 'PC-1',
         debounce: d,
       ),
     );
@@ -264,8 +264,8 @@ void main() {
     final second = await DocumentSession.open(
       path,
       db: db,
-      user: 'ana',
-      machine: 'ENG-09',
+      user: 'bob',
+      machine: 'PC-2',
     );
     expect(second, isNull);
   });
@@ -382,7 +382,7 @@ void main() {
     await DocumentStore.writeAtomically(File(path), ahead.write());
 
     await expectLater(
-      DocumentSession.open(path, db: db, user: 'm', machine: 'ENG-04'),
+      DocumentSession.open(path, db: db, user: 'alice', machine: 'PC-1'),
       throwsA(
         isA<DocumentFormatException>().having(
           (e) => e.message,
@@ -1159,14 +1159,14 @@ void main() {
     await session.close();
     final other = await DocumentLock.acquire(
       path,
-      user: 'ana',
-      machine: 'ENG-09',
+      user: 'bob',
+      machine: 'PC-2',
     );
     addTearDown(other!.release);
 
     await session.close();
 
-    expect(DocumentLock.holderOf(path)?.user, 'ana');
+    expect(DocumentLock.holderOf(path)?.user, 'bob');
   });
 
   test('an edit made during the last write is in the file', () async {

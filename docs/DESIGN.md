@@ -558,7 +558,7 @@ genuinely are variants of one shaft remain variants of one shaft.
 
 **A link that carries a queue is drawn as wide as a process box.** The lead-time ladder puts one rung
 over each link and one under each box, so equal slots make equal rungs — and a 64 px gap truncated
-`FIFO COATING` to `FIFO COA…` the first time this was driven. The one link that stays narrow is the
+`FIFO CTG-01` to `FIFO CTG…` the first time this was driven. The one link that stays narrow is the
 last, into the customer: not a workcenter, no queue, nothing to make room for. _Rejected: sizing the
 ladder independently of the map._ Rungs would be equal at any gap width, but a rung that does not sit
 under the box or link it measures reads as the wrong one's time.
@@ -1506,7 +1506,7 @@ capacity because *"two operators on one CNC do not double its output"*. The seco
 true and the first does not follow from it: a CNC is **machine-paced** and its crew only opens the
 shift, but a spray booth, a bench, an inspection table and a weld workcenter are **labour-paced** —
 the crew is the constraint, and adding to it is how the work goes faster. On the live plant that is
-about half the types. The claim was corrected by the field, which crewed Coating from 1/1/1 to
+about half the types. The claim was corrected by the field, which crewed CTG-01 from 1/1/1 to
 3/2/2 and watched nothing move.
 
 **The two levers, which this section had let run together.** *Orders at once*
@@ -1563,7 +1563,7 @@ at such a workcenter shorter by the crew, and move the dates of every run.
 and for the reason §4.4 gives for availability: a rate that changes mid-process is a different
 engine. A job beginning at 22:00 under a two-operator night shift is costed at two even if it runs
 into a three-operator morning. The capacity side is weighted the same way and by the same walk, so
-the two agree: on the live plant Coating at `3/3/2` reads **17,742 h → 48,992 h** of capacity, a
+the two agree: on the live plant CTG-01 at `3/3/2` reads **17,742 h → 48,992 h** of capacity, a
 factor of 2.76 rather than 3, because the shifts are 8:48, 8:34 and 5:25 and the smallest carries
 the smallest crew.
 
@@ -2583,7 +2583,7 @@ order, which is the one thing §7.7 exists to model.
   **The pool travels on the rows it names, rather than on a heading above them.** A `GanttPoolGroup`
   band carried no bars, answered no hover and took no band fill, and that is exactly how it read: an
   empty lane between the axis and the first thing with bars. *"It looks like there is a pool lane,
-  then a fifo, then the clads."* A band that belongs to nothing looks like a band with nothing in it,
+  then a fifo, then the cladding."* A band that belongs to nothing looks like a band with nothing in it,
   so it is gone and every member and every lane feeding the pool is labelled `Cladding pool · CLD-05`
   instead. The band union is a workcenter or a lane, which is what this section said it was before the
   heading was added.

@@ -39,7 +39,7 @@ move too.
 
 Every type ships **Machine Pace**, which is what the model assumed before the distinction existed,
 so nothing moved on the day it landed and nothing moves until someone marks a type. Where one is
-marked the break is real: on the live plant, marking *Coating* at a crew of `3/3/2` takes its
+marked the break is real: on the live plant, marking CTG-01's type, at a crew of `3/3/2`, takes its
 capacity from **17,742 h to 48,992 h** with its demand unchanged at **6,335 h**, and moves no other
 workcenter at all. Runs stored before a type was marked describe the plant as it was paced then;
 `created_at` dates them and this line is the record.
@@ -1110,7 +1110,7 @@ is not processing any order."* Correct, and it was §5.5 working as specified �
 order simply waits that long between steps." The spec was wrong for what the field models.
 
 **What the model showed.** Cell 2B's six inventory nodes are named `FIFO CLD-07`, `FIFO HTR-02`,
-`FIFO HBM-06`, `FIFO HBM-05`, `FIFO DBR`, `FIFO INS-03`, `FIFO COATING`, five of them DURATION at
+`FIFO HBM-06`, `FIFO HBM-05`, `FIFO DBR`, `FIFO INS-03`, `FIFO CTG-01`, five of them DURATION at
 3/3/3/2/2/1 days in calendar time. The names are the tell: what is being modelled is the **queue
 between workcenters**, and a queue is an outcome. Measured on the stored run, per order: **14.0 d of
 buffer delay**, 5.9 d of queueing at workcenters, 19.9 d of processing, 39.8 d of lead time. So 35 % of
@@ -1160,7 +1160,7 @@ none of §2's recorded figures carry over.
 | HBM-06 | 60 | **8** | **21.3 d** |
 | CLD-06 | 28 | 1 | 2.7 d |
 | CLD-01 | 32 | 2 | 2.3 d |
-| Coating | 60 | 1 | 0.1 d |
+| CTG-01 | 60 | 1 | 0.1 d |
 | HTR-02 | 60 | 1 | 0.0 d |
 | DBR-02 | 60 | 1 | 0.0 d |
 | HBM-05, INS-03 | 60 | 0 | 0.0 d |

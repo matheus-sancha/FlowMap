@@ -25,7 +25,8 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// The second half needs names, which are the plant's own: put them in
 /// `FLOWMAP_LIVE_LOOP`, comma separated, the workcenter inside the loop first
-/// and then those after it. Unset, it looks for the sample plant's.
+/// and then those after it. The test reports itself skipped when it compared
+/// none of them.
 void main() {
   test('a revisited workcenter charges each pass its own time', () async {
     final path = Platform.environment['FLOWMAP_LIVE_DB'];
@@ -144,9 +145,8 @@ void main() {
     // The workcenters are named by whoever runs this, because their names are
     // the plant's: the one inside the loop first, then those after it.
     final [inLoop, ...after] =
-        (Platform.environment['FLOWMAP_LIVE_LOOP'] ??
-                'TRN-08,DBR-02,INS-03,Coating')
-            .split(',');
+        (Platform.environment['FLOWMAP_LIVE_LOOP'] ?? '').split(',');
+    var compared = 0;
     for (final downstream in after) {
       final rank = named[downstream];
       final loop = named[inLoop];
@@ -155,6 +155,15 @@ void main() {
         rank,
         greaterThan(loop),
         reason: '$downstream must sit below $inLoop',
+      );
+      compared++;
+    }
+    // ignore: avoid_print
+    print('row order: compared $compared of ${after.length} with the loop');
+    if (compared == 0) {
+      markTestSkipped(
+        'row order not compared: name this plant\'s workcenters in '
+        'FLOWMAP_LIVE_LOOP, the one inside the loop first',
       );
     }
   });
