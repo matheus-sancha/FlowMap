@@ -157,4 +157,22 @@ void main() {
       findsOneWidget,
     );
   });
+
+  test('a file that cannot be read is answered in the reader\'s language', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l10n = lookupAppLocalizations(locale);
+      String why(ImportReadProblem problem) =>
+          importReadProblem(l10n, ImportReadException(problem, 'RangeError'));
+
+      expect(why(ImportReadProblem.unsupportedType), l10n.importUnreadableType);
+      expect(
+        why(ImportReadProblem.notAWorkbook),
+        l10n.importUnreadableNotWorkbook,
+      );
+      expect(why(ImportReadProblem.damaged), l10n.importUnreadableDamaged);
+      expect(why(ImportReadProblem.tooLarge), l10n.importUnreadableTooLarge);
+      // Something nobody planned for still says what it was.
+      expect(importReadProblem(l10n, 'disk gone'), 'disk gone');
+    }
+  });
 }

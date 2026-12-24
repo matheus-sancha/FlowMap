@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show ApplyInterceptor, Value;
 import 'package:drift/native.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/database_providers.dart';
@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import 'held_writes.dart';
+
 /// Going from one document to another (field report, 2026-09-13).
 ///
 /// **What happened:** opening B loaded B into the working tables and only then
@@ -26,6 +28,7 @@ import 'package:path/path.dart' as p;
 /// last time, before anything replaces the tables under it.**
 void main() {
   late AppDatabase db;
+  late HeldWrites writes;
   late Directory dir;
   late ProviderContainer container;
   late String pathA;
@@ -35,7 +38,8 @@ void main() {
   const machine = 'Desktop';
 
   setUp(() async {
-    db = AppDatabase(NativeDatabase.memory());
+    writes = HeldWrites();
+    db = AppDatabase(NativeDatabase.memory().interceptWith(writes));
     dir = Directory.systemTemp.createTempSync('flowmap_switch');
     container = ProviderContainer(
       overrides: [appDatabaseProvider.overrideWithValue(db)],
@@ -275,5 +279,154 @@ void main() {
     // what is really open.
     await notifier().close();
     expect(onDisk(pathA).project['projects']!.single['name'], 'Plan Q2');
+  });
+
+  // --- closing while the open document is still being put away (#99) ------
+
+  final newPath = p.join('c', 'New.flowmap');
+  for (final (what, act) in <(String, Future<OpenOutcome> Function())>[
+    (
+      'opening another',
+      () => notifier().open(pathB, user: user, machine: machine),
+    ),
+    (
+      'creating another',
+      () => notifier().create(
+        p.join(dir.path, newPath),
+        projectName: 'New',
+        plantName: 'Demo Plant',
+        user: user,
+        machine: machine,
+      ),
+    ),
+    (
+      'reopening it once replaced',
+      () async {
+        await DocumentStore.writeAtomically(
+          File(pathA),
+          File(pathB).readAsBytesSync(),
+        );
+        return notifier().open(pathA, user: user, machine: machine);
+      },
+    ),
+  ]) {
+    test('closing while $what waits for the last write, and opens nothing',
+        () async {
+      await notifier().open(pathA, user: user, machine: machine);
+      final session = container.read(openDocumentProvider)!;
+      await renameProject('The last edit');
+      final (:reached, :release) = writes.holdNext();
+      final acting = act();
+      await reached;
+
+      var over = false;
+      final closed = notifier().close().whenComplete(() => over = true);
+      await pumpEventQueue();
+      expect(over, isFalse, reason: 'the write is not over');
+      expect(DocumentLock.holderOf(pathA), isNotNull);
+      release.complete();
+      await closed;
+      final outcome = await acting;
+
+      final kept = session.conflictCopy?.path ?? pathA;
+      expect(
+        onDisk(kept).project['projects']!.single['name'],
+        'The last edit',
+      );
+      expect(outcome.unsaved, isFalse);
+      expect(container.read(openDocumentProvider), isNull);
+      // Nothing to load for a window that is gone, and no lock left standing.
+      expect(await projectNames(), ['The last edit']);
+      expect(File(p.join(dir.path, newPath)).existsSync(), isFalse);
+      expect(DocumentLock.holderOf(pathA), isNull);
+      expect(DocumentLock.holderOf(pathB), isNull);
+      expect(await notifier().close(), isNull, reason: 'nothing is open');
+    });
+  }
+
+  test('closing the window waits for a close already under way', () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('The last edit');
+    final (:reached, :release) = writes.holdNext();
+    final fromTheMenu = notifier().close();
+    expect(container.read(openDocumentProvider), isNull);
+    await reached;
+
+    var over = false;
+    final fromTheWindow = notifier().close().whenComplete(() => over = true);
+    await pumpEventQueue();
+    expect(over, isFalse, reason: 'the write is not over');
+    release.complete();
+    await fromTheWindow;
+    await fromTheMenu;
+
+    expect(onDisk(pathA).project['projects']!.single['name'], 'The last edit');
+    expect(DocumentLock.holderOf(pathA), isNull);
+  });
+
+  test('opening another waits for the one still closing', () async {
+    // Its last write is still to come, and it is read out of the tables the
+    // other document would be loaded into.
+    await notifier().open(pathA, user: user, machine: machine);
+    final session = container.read(openDocumentProvider)!;
+    final (:reached, :release) = writes.holdNext();
+    final saving = session.save();
+    await reached;
+    await renameProject('The last edit');
+    final closed = notifier().close();
+    final opening = notifier().open(pathB, user: user, machine: machine);
+    await pumpEventQueue();
+    expect(DocumentLock.holderOf(pathB), isNull, reason: 'it did not wait');
+    release.complete();
+    await saving;
+    await closed;
+    await opening;
+
+    expect(onDisk(pathA).project['projects']!.single['name'], 'The last edit');
+    expect(container.read(openDocumentProvider)?.file.path, pathB);
+    expect(await projectNames(), ['Plan Q2']);
+    // And it is held, so that closing now closes it.
+    await notifier().close();
+    expect(DocumentLock.holderOf(pathB), isNull);
+  });
+
+  test('closing the window after opening another during a close opens nothing',
+      () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('The last edit');
+    final (:reached, :release) = writes.holdNext();
+    final fromTheMenu = notifier().close();
+    await reached;
+    final opening = notifier().open(pathB, user: user, machine: machine);
+    final fromTheWindow = notifier().close();
+    release.complete();
+    await (fromTheMenu, fromTheWindow).wait;
+    final outcome = await opening;
+
+    expect(outcome.taken || outcome.unsaved, isFalse);
+    expect(onDisk(pathA).project['projects']!.single['name'], 'The last edit');
+    expect(container.read(openDocumentProvider), isNull);
+    expect(await projectNames(), ['The last edit'], reason: 'B was loaded');
+    expect(DocumentLock.holderOf(pathA), isNull);
+    expect(DocumentLock.holderOf(pathB), isNull);
+  });
+
+  test('a document opened while the one before it closes can be closed',
+      () async {
+    final closes = <Future<File?>>[];
+    await watchingLocks(
+      () => notifier().open(pathA, user: user, machine: machine),
+      // B is loaded, and A is letting go of its lock to make room for it.
+      onRelease: () => closes.add(notifier().close()),
+    );
+    await notifier().open(pathB, user: user, machine: machine);
+    await closes.single;
+    expect(container.read(openDocumentProvider)?.file.path, pathB);
+    await renameProject('Typed in B');
+
+    await notifier().close();
+
+    expect(onDisk(pathB).project['projects']!.single['name'], 'Typed in B');
+    expect(DocumentLock.holderOf(pathB), isNull);
   });
 }

@@ -43,9 +43,11 @@ Future<void> showDemandImport(
   } on Object catch (error, stack) {
     Diag.error('demand.import', error, stack);
     if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.importUnreadable('$error'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.importUnreadable(importReadProblem(l10n, error))),
+        ),
+      );
     }
     return;
   }
@@ -72,6 +74,18 @@ Future<void> showDemandImport(
     ),
   );
 }
+
+/// Why a file could not be read, as the end of a sentence that says it wasn't.
+String importReadProblem(AppLocalizations l10n, Object error) =>
+    switch (error) {
+      ImportReadException(:final problem) => switch (problem) {
+        ImportReadProblem.unsupportedType => l10n.importUnreadableType,
+        ImportReadProblem.notAWorkbook => l10n.importUnreadableNotWorkbook,
+        ImportReadProblem.damaged => l10n.importUnreadableDamaged,
+        ImportReadProblem.tooLarge => l10n.importUnreadableTooLarge,
+      },
+      _ => '$error',
+    };
 
 /// The mapping-and-preview dialog, public so it can be mounted in a test
 /// without a file picker (DESIGN.md §16.4 — every UI failure this project has

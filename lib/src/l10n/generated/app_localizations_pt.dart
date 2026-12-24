@@ -771,6 +771,22 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get importUnreadableType =>
+      'só é possível importar arquivos .xlsx, .csv e .txt.';
+
+  @override
+  String get importUnreadableNotWorkbook =>
+      'não é uma pasta de trabalho .xlsx. Se for um arquivo .xls antigo ou tiver senha, salve-o antes como .xlsx sem senha.';
+
+  @override
+  String get importUnreadableDamaged =>
+      'a pasta de trabalho está danificada ou incompleta. Abra-a no seu programa de planilhas e salve-a de novo.';
+
+  @override
+  String get importUnreadableTooLarge =>
+      'a pasta de trabalho é grande demais. Salve uma cópia só com a planilha a importar.';
+
+  @override
   String get importEmpty =>
       'Esse arquivo não tem linhas abaixo de uma linha de cabeçalho.';
 

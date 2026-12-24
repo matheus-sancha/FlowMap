@@ -394,6 +394,10 @@
       }
     }
   },
+  "importUnreadableType": "só é possível importar arquivos .xlsx, .csv e .txt.",
+  "importUnreadableNotWorkbook": "não é uma pasta de trabalho .xlsx. Se for um arquivo .xls antigo ou tiver senha, salve-o antes como .xlsx sem senha.",
+  "importUnreadableDamaged": "a pasta de trabalho está danificada ou incompleta. Abra-a no seu programa de planilhas e salve-a de novo.",
+  "importUnreadableTooLarge": "a pasta de trabalho é grande demais. Salve uma cópia só com a planilha a importar.",
   "importEmpty": "Esse arquivo não tem linhas abaixo de uma linha de cabeçalho.",
   "importIssueMissingPart": "Sem número de peça",
   "importIssueDuplicatePart": "Esta peça aparece duas vezes no arquivo",

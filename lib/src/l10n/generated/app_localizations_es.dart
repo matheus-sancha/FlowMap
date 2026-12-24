@@ -770,6 +770,22 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get importUnreadableType =>
+      'solo se pueden importar archivos .xlsx, .csv y .txt.';
+
+  @override
+  String get importUnreadableNotWorkbook =>
+      'no es un libro .xlsx. Si es un archivo .xls antiguo o tiene contraseña, guárdelo primero como .xlsx sin contraseña.';
+
+  @override
+  String get importUnreadableDamaged =>
+      'el libro está dañado o incompleto. Ábralo en su programa de hojas de cálculo y guárdelo de nuevo.';
+
+  @override
+  String get importUnreadableTooLarge =>
+      'el libro es demasiado grande. Guarde una copia que tenga solo la hoja que quiere importar.';
+
+  @override
   String get importEmpty =>
       'Ese archivo no tiene filas debajo de una fila de encabezado.';
 

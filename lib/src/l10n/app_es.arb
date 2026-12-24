@@ -394,6 +394,10 @@
       }
     }
   },
+  "importUnreadableType": "solo se pueden importar archivos .xlsx, .csv y .txt.",
+  "importUnreadableNotWorkbook": "no es un libro .xlsx. Si es un archivo .xls antiguo o tiene contraseña, guárdelo primero como .xlsx sin contraseña.",
+  "importUnreadableDamaged": "el libro está dañado o incompleto. Ábralo en su programa de hojas de cálculo y guárdelo de nuevo.",
+  "importUnreadableTooLarge": "el libro es demasiado grande. Guarde una copia que tenga solo la hoja que quiere importar.",
   "importEmpty": "Ese archivo no tiene filas debajo de una fila de encabezado.",
   "importIssueMissingPart": "Sin número de pieza",
   "importIssueDuplicatePart": "Esta pieza aparece dos veces en el archivo",
