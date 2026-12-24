@@ -20,7 +20,9 @@ void main() {
   /// The token's value in [theme], `light` or `dark`.
   Color token(String name, String theme) {
     final colours = (tokens['color'] as Map)['tokens'] as List;
-    final found = colours.cast<Map>().singleWhere((t) => t['name'] == name);
+    final found = colours.cast<Map<String, dynamic>>().singleWhere(
+      (t) => t['name'] == name,
+    );
     final hex = (found['value'] as Map)[theme] as String;
     return Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
   }
@@ -170,7 +172,9 @@ void main() {
       test('the type scale is the design system\'s', () {
         final steps = {
           for (final group in (tokens['type'] as Map)['groups'] as List)
-            for (final style in ((group as Map)['styles'] as List).cast<Map>())
+            for (final style
+                in ((group as Map)['styles'] as List)
+                    .cast<Map<String, dynamic>>())
               style['name'] as String: style,
         };
         final text = theme.textTheme;
@@ -216,7 +220,8 @@ void main() {
       test('controls have 2 px corners, cards and dialogs 6', () {
         final radii = {
           for (final radius
-              in ((tokens['radius'] as Map)['tokens'] as List).cast<Map>())
+              in ((tokens['radius'] as Map)['tokens'] as List)
+                  .cast<Map<String, dynamic>>())
             radius['name'] as String: pixels(radius['value']),
         };
         expect(radii['radius-sm'], 2);
@@ -437,7 +442,7 @@ void main() {
     await tester.runAsync(() async {
       final manifest =
           jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
-      final inter = manifest.cast<Map>().singleWhere(
+      final inter = manifest.cast<Map<String, dynamic>>().singleWhere(
         (family) => family['family'] == appFontFamily,
       );
       final asset = ((inter['fonts'] as List).single as Map)['asset'] as String;
