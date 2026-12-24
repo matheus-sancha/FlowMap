@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
+import 'package:flowmap/src/common/pdf_document.dart';
+import 'package:flowmap/src/common/unit_labels.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dart';
@@ -9,6 +13,8 @@ import 'package:flowmap/src/features/flow/application/flow_view.dart';
 import 'package:flowmap/src/features/flow/presentation/flow_pdf.dart';
 import 'package:flowmap/src/features/schedules/application/takt_schedule.dart';
 import 'package:flowmap/src/features/schedules/application/workcenter_schedule.dart';
+import 'package:flowmap/src/l10n/generated/app_localizations.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -172,6 +178,55 @@ void main() {
     // failed render fails one of the two.
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
     expect(String.fromCharCodes(bytes.skip(bytes.length - 6)), contains('EOF'));
+  });
+
+  for (final (locale, processTime) in [
+    ('en', 'Process time'),
+    ('es', 'Tiempo de proceso'),
+    ('pt', 'Tempo de processo'),
+  ]) {
+    test('the background draws the same page as this isolate, in $locale',
+        () async {
+      final l10n = lookupAppLocalizations(Locale(locale));
+      expect(l10n.stepProcessTime, processTime);
+      // Durations against a working day, a queue with a rule and one end's
+      // stock, all worded over there; and an arrow only the second font has.
+      final view = viewWith(
+        [step(0, notes: 'Célula → Montagem'), step(1)],
+        queues: {
+          'WC': stocked['WC']!.copyWith(rule: const Value(DispatchRule.fifo)),
+        },
+        inbound: 2,
+      );
+
+      final there = await buildFlowPdfInBackground(
+        fonts: testPdfFonts(),
+        view: view,
+        strings: strings,
+        l10n: l10n,
+      );
+      final here = await buildFlowPdf(
+        theme: testPdfTheme(),
+        view: view,
+        strings: strings,
+        formatDuration: (duration, {workingDay}) =>
+            formatAdaptiveDuration(l10n, duration, workingDay: workingDay),
+        queueCaption: (queue) => flowQueueCaption(
+          queueTypeShortLabel(l10n, queue.rule),
+          queue.targetName,
+        ),
+      );
+      expect(withoutStamp(there), withoutStamp(here));
+    });
+  }
+
+  testWidgets('the app embeds the fonts these tests do', (tester) async {
+    final app = await loadPdfFonts();
+    final (:regular, :bold, :fallback) = testPdfFonts();
+    List<int> bytes(ByteData font) => Uint8List.sublistView(font);
+    expect(bytes(app.regular), bytes(regular));
+    expect(bytes(app.bold), bytes(bold));
+    expect(bytes(app.fallback), bytes(fallback));
   });
 
   test('a walk\'s findings reach the printed map', () async {

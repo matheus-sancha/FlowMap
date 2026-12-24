@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 
 /// One sheet. Rows are ragged: a short row is short, and null is a blank cell.
 class XlsxSheet {
@@ -72,10 +73,16 @@ const _spreadsheetType =
 /// in the styles part, where ids start at 164.
 const _standardFormatIds = {'General': 0, '0': 1, '0.00': 2};
 
-/// Packs [sheets] into the bytes of an `.xlsx`, in the order given.
+/// Packs [sheets] into the bytes of an `.xlsx`, in the order given, on a
+/// background isolate.
 ///
 /// Sheet names have to be ones a spreadsheet accepts and unique; the caller
 /// knows what to shorten them to, and this does not.
+Future<Uint8List> writeXlsxInBackground(List<XlsxSheet> sheets) =>
+    compute(writeXlsx, sheets);
+
+/// [writeXlsxInBackground] on the isolate that calls it. The app never does.
+@visibleForTesting
 Uint8List writeXlsx(List<XlsxSheet> sheets) {
   // Text goes in once and is pointed at, which is how every spreadsheet writes
   // it and what the least capable reader on the other side expects.

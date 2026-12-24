@@ -3870,11 +3870,29 @@ abstract class AppLocalizations {
   /// **'Opening {name}…'**
   String documentsOpening(String name);
 
+  /// Under the bar that covers the window while a file is exported or imported
+  ///
+  /// In en, this message translates to:
+  /// **'Working on the file…'**
+  String get workingOnFile;
+
   /// No description provided for @documentsCurrentUnsaved.
   ///
   /// In en, this message translates to:
   /// **'The project that is open could not be saved, so it was kept open and nothing else was opened. Check that its folder is reachable, then try again.'**
   String get documentsCurrentUnsaved;
+
+  /// Said after another project could not be opened, when the one that was open could not be shown again either
+  ///
+  /// In en, this message translates to:
+  /// **'{name} had to be closed as well. Your work in it is saved: open it again to go on.'**
+  String documentsClosedToo(String name);
+
+  /// As documentsClosedToo, when the project's file could not take the work and a copy did
+  ///
+  /// In en, this message translates to:
+  /// **'{name} had to be closed as well. Its file had been replaced while it was open, so your work was kept separately as {copy}: open that file to go on.'**
+  String documentsClosedTooCopy(String name, String copy);
 
   /// No description provided for @resourcesNeedDocument.
   ///

@@ -2205,8 +2205,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get workingOnFile => 'Working on the file…';
+
+  @override
   String get documentsCurrentUnsaved =>
       'The project that is open could not be saved, so it was kept open and nothing else was opened. Check that its folder is reachable, then try again.';
+
+  @override
+  String documentsClosedToo(String name) {
+    return '$name had to be closed as well. Your work in it is saved: open it again to go on.';
+  }
+
+  @override
+  String documentsClosedTooCopy(String name, String copy) {
+    return '$name had to be closed as well. Its file had been replaced while it was open, so your work was kept separately as $copy: open that file to go on.';
+  }
 
   @override
   String get resourcesNeedDocument => 'Open a project to see its plant';

@@ -18,21 +18,25 @@ import 'vector_pen.dart';
 /// triangles did not draw. Accented Latin happened to survive, which is why the
 /// trilingual text never showed the fault.
 ///
-/// [fallback] carries what Roboto lacks and the app prints — `⇄`, the balanced
+/// `fallback` carries what Roboto lacks and the app prints — `⇄`, the balanced
 /// mark on a process box, and `→` — found by checking every rune of all three
 /// ARB files against the font rather than by waiting for a page to lose one.
-pw.ThemeData pdfThemeFrom(ByteData regular, ByteData bold, ByteData fallback) =>
-    pw.ThemeData.withFont(
-      base: pw.Font.ttf(regular),
-      bold: pw.Font.ttf(bold),
-      fontFallback: [pw.Font.ttf(fallback)],
-    );
+pw.ThemeData pdfThemeFrom(PdfFonts fonts) => pw.ThemeData.withFont(
+  base: pw.Font.ttf(fonts.regular),
+  bold: pw.Font.ttf(fonts.bold),
+  fontFallback: [pw.Font.ttf(fonts.fallback)],
+);
+
+/// The bytes [pdfThemeFrom] takes, which can be sent to another isolate.
+typedef PdfFonts = ({ByteData regular, ByteData bold, ByteData fallback});
 
 /// The embedded type, from the app's own assets.
-Future<pw.ThemeData> loadPdfTheme() async => pdfThemeFrom(
-  await rootBundle.load('assets/fonts/Roboto-Regular.ttf'),
-  await rootBundle.load('assets/fonts/Roboto-Bold.ttf'),
-  await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
+///
+/// Loaded before a document goes to its isolate, which has no asset bundle.
+Future<PdfFonts> loadPdfFonts() async => (
+  regular: await rootBundle.load('assets/fonts/Roboto-Regular.ttf'),
+  bold: await rootBundle.load('assets/fonts/Roboto-Bold.ttf'),
+  fallback: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
 );
 
 /// The seed blue the mark's arrow is drawn in (#8).

@@ -92,6 +92,48 @@ never observed half-written. When a save has failed the indicator says that the 
 not in the file and that closing could lose them. It used to call them safe, which they are only
 until then: closing tries once more, and what it cannot write is lost.
 
+**A document is packed and unpacked on a background isolate** (#74). Every autosave used to turn all
+the tables into JSON and zip them where the app draws, and every opening did the reverse. Only
+reading the tables is still done there (40 ms for the 20,765 rows below, in a debug build), and
+handing the rows over. The longest single hold on the app, for that packing alone, measured compiled
+ahead of time as a release build is:
+
+| | before | now | the whole of it, before → now |
+|---|---|---|---|
+| packing the shipped example (765 rows) | 3.8 ms | 0.2 ms | 3.7 → 3.0 ms |
+| unpacking it | 1.3 ms | under 0.1 ms | 1.3 → 2.0 ms |
+| packing 20,765 rows | 108 ms | 22 ms | 108 → 118 ms |
+| unpacking them | 71 ms | 12 ms | 71 → 81 ms |
+
+So it pays at every size, and an isolate is started for each rather than kept waiting. Nothing about
+when a save counts as done has moved. The write waits for the packing as it does for the disk, so
+closing waits for both. The file is compared with the one this session knows after the packing, right
+before the rename. **An isolate that cannot start, fails or ends without an answer is a failed save**,
+like a full disk: the state says so, the file is left as it was, the next edit tries again and
+closing still ends.
+
+**A document that cannot be put back is closed, with its work in its file** (#74). What was to replace
+the open one can be in the tables before it is refused: somebody took its lock at the same moment, or
+*New project* had emptied them. The open one is then read back from what its last write left. It is
+unpacked on a background isolate, and where the app runs when that fails, because a held window is
+better than a project gone from it. Should the tables not take it either (a full disk), it is closed
+and its lock let go, and a message says that it was closed, and that its work is saved or in which
+`(conflict …)` copy. After *New project* saved over that very file, only a copy is told of: the work
+in the file was replaced, as the person agreed to.
+Before this it stayed on screen, reading `saved`, over tables that held the other project, and what
+was typed then reached no file. _Rejected: following the tables again regardless._ They may hold a
+copy of the same project, under the same id, and the next save would put that one over its file.
+
+**One project is opened at a time** (#74). Opening, *New project* and *Save a copy* each wait for what
+was asked for before them, because there is one set of tables. Two at once could end with one
+project's session following the other's tables and saving them over its own file. The opening screen
+covers the window, so nobody has been seen to do it; random sequences of openings did. Closing does
+not wait in that line: it calls off whatever has not begun, and a document that is being put back
+when it is asked to go stays put away.
+
+**The JSON carries no spaces.** Nobody reads it by eye, the indentation was a quarter of it, and
+2.2.0 opens it all the same.
+
 **The temporary file's name is used once** (#75): `<file>.<8 hex digits>.saving`. It was
 `<file>.saving` for everybody, so two saves into one folder could write into the same one and rename
 the mixture into place. A save that fails deletes its own. One that never ended is deleted by a later
@@ -3027,6 +3069,9 @@ judgeable against what it produces, and a preview with no way back to the mappin
 - **A file that cannot be read says which way**: the wrong type, not a workbook (an old `.xls` and a
   password look the same from here), damaged, or too large. The limits are 100 MB unpacked, checked
   before unpacking, and five million cells: past those a small file could take all the memory.
+- **It is read on a background isolate** (#74), with the window covered as an export covers it (§13).
+  Compiled ahead of time as a release build is (§2), two thousand rows of fifteen columns held the
+  app for 152 ms and now hold it for 2, and twenty thousand for 1.4 s and now 11 ms.
 
 ---
 
@@ -4229,6 +4274,24 @@ moves — which is the thing #49's walk already judged.
 
 All exports stamped with app version, project/study name and run timestamp.
 
+**Each is built on a background isolate** (#74), and three rules come with that:
+
+- **Every date is worded before anything is sent**, and so is the way round an Excel date goes, so a
+  workbook's cells are made first and only packed there. `intl` keeps its date names in a global, and
+  an isolate has globals of its own, where no language is loaded and any date is an error. _Rejected:
+  loading them there too._ Flutter replaces them with its own while the app runs, so the file could
+  spell a date in a way no screen does. Durations and words need no such names: the flow map's are
+  worded where they are drawn, from the same `AppLocalizations`.
+- **What is sent is named**, never whatever a closure happens to have around it: a `BuildContext`, a
+  provider or a database handle cannot cross. The fonts are loaded first and go along as bytes,
+  because an isolate has no asset bundle.
+- **The window is covered until the file is ready to be named.** The app stays awake, so a second
+  click would land and ask for a second file. Half a second in, a bar says that the first one did,
+  with words under it, because a bar alone tells a screen reader nothing.
+
+The simulation report of the shipped example held the app for 64 ms and now holds it for 4, its flow
+map for 9 and now 1, and a plan of 2,000 orders for 62 and now 15, all in a debug build.
+
 ### 13.1 The production plan, in Excel — as built
 
 `.xlsx`, one sheet per study, a header row, §8.5's fifteen columns, built from the same `StoredRun`
@@ -4323,7 +4386,8 @@ both there, and the copy is named), copy the details, try again. _Rejected: a Re
 
 Design target: one plant, ~50 workcenters, ≤10 studies of ~10 steps, ~500 parts, ~2000 orders over
 a 1–3 year horizon. A run is well under a second; grids need only ordinary lazy lists. The
-simulation still runs on a background isolate so the UI cannot freeze. Treat 4× these numbers as
+simulation still runs on a background isolate so the UI cannot freeze, as do saving, opening (§2),
+importing (§9.1) and exporting (§13). Treat 4× these numbers as
 the "must not fall over" ceiling.
 
 **Measured, on `tool/engine_bench.dart`** (#71, 2026-12-23): 2000 orders through 10 steps, each a pool

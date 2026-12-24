@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../common/date_input.dart';
 import '../../../common/date_style_scope.dart';
+import '../../../common/while_busy.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/database/database.dart';
@@ -35,11 +36,15 @@ Future<void> showDemandImport(
       ),
     ],
   );
-  if (file == null) return;
+  if (file == null || !context.mounted) return;
 
   final List<ImportSheet> sheets;
   try {
-    sheets = readImportFile(file.name, await file.readAsBytes());
+    sheets = await whileBusy(
+      context,
+      () async =>
+          readImportFileInBackground(file.name, await file.readAsBytes()),
+    );
   } on Object catch (error, stack) {
     Diag.error('demand.import', error, stack);
     if (context.mounted) {

@@ -2226,8 +2226,21 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get workingOnFile => 'Trabajando en el archivo…';
+
+  @override
   String get documentsCurrentUnsaved =>
       'No se pudo guardar el proyecto abierto, así que sigue abierto y no se abrió nada más. Comprueba que su carpeta esté accesible e inténtalo de nuevo.';
+
+  @override
+  String documentsClosedToo(String name) {
+    return 'También hubo que cerrar $name. Tu trabajo en él está guardado: ábrelo de nuevo para continuar.';
+  }
+
+  @override
+  String documentsClosedTooCopy(String name, String copy) {
+    return 'También hubo que cerrar $name. Su archivo se reemplazó mientras estaba abierto, así que tu trabajo se guardó aparte como $copy: abre ese archivo para continuar.';
+  }
 
   @override
   String get resourcesNeedDocument => 'Abre un proyecto para ver su planta';

@@ -16,6 +16,10 @@ class HeldWrites extends QueryInterceptor {
 
   /// Whether every read fails from now on.
   bool failing = false;
+
+  /// Read as the project's name in place of the real one, when there is one.
+  /// The isolate that packs the document asks it what to write.
+  Object? projectName;
   Completer<void>? _reached;
   Completer<void>? _release;
 
@@ -40,6 +44,11 @@ class HeldWrites extends QueryInterceptor {
     if (!statement.startsWith('SELECT * FROM "projects"')) return rows;
     begun++;
     _reading = executor;
+    if (projectName case final name?) {
+      return [
+        for (final row in rows) {...row, 'name': name},
+      ];
+    }
     return rows;
   }
 
@@ -55,6 +64,37 @@ class HeldWrites extends QueryInterceptor {
       reached.complete();
       await release!.future;
     }
+  }
+}
+
+/// A value that holds a save half way through packing its document, as a slow
+/// computer does.
+///
+/// It is copied to the isolate that does the packing, so only the file system
+/// can say from there that it was reached, and from here that it may go on.
+class HeldPacking {
+  HeldPacking(Directory dir)
+    : _reached = '${dir.path}/packing.reached',
+      _released = '${dir.path}/packing.released';
+
+  final String _reached;
+  final String _released;
+
+  Future<void> get reached async {
+    while (!File(_reached).existsSync()) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+  }
+
+  void release() => File(_released).createSync();
+
+  String toJson() {
+    File(_reached).createSync();
+    // Not for ever: packed on this isolate, nothing could release it.
+    for (var i = 0; i < 5000 && !File(_released).existsSync(); i++) {
+      sleep(const Duration(milliseconds: 1));
+    }
+    return 'Held';
   }
 }
 

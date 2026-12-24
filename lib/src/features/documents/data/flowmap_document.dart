@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:archive/archive.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 
 import '../../../app/build_info.dart';
 
@@ -114,11 +115,22 @@ class FlowmapDocument {
       plant.values.fold(0, (n, rows) => n + rows.length) +
       project.values.fold(0, (n, rows) => n + rows.length);
 
-  /// Packs the document into the bytes of a `.flowmap` file.
+  /// Packs the document into the bytes of a `.flowmap` file, on a background
+  /// isolate (DESIGN.md §2).
+  ///
+  /// What goes in is the document as it is now: it is copied on the way. An
+  /// isolate that cannot start, fails or ends early is an error here, so a save
+  /// waiting for this fails like any other.
+  Future<Uint8List> writeInBackground() => compute(_write, this);
+
+  static Uint8List _write(FlowmapDocument document) => document.write();
+
+  /// [writeInBackground] on the isolate that calls it. The app never does.
+  @visibleForTesting
   Uint8List write() {
     final archive = Archive();
     void add(String name, Object? content) {
-      final bytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(content));
+      final bytes = JsonUtf8Encoder().convert(content);
       archive.addFile(ArchiveFile(name, bytes.length, bytes));
     }
 
@@ -133,8 +145,10 @@ class FlowmapDocument {
   /// This is the whole reason the manifest is its own entry: a file from a
   /// build that writes a format this one does not understand is answered with a
   /// sentence, and a corrupt or enormous payload is never touched to find out.
-  static DocumentManifest readManifest(Uint8List bytes) {
-    final archive = ZipDecoder().decodeBytes(bytes);
+  static DocumentManifest readManifest(Uint8List bytes) =>
+      _manifestIn(ZipDecoder().decodeBytes(bytes));
+
+  static DocumentManifest _manifestIn(Archive archive) {
     final entry = archive.findFile(manifestEntry);
     if (entry == null) {
       throw const DocumentFormatException(
@@ -153,10 +167,38 @@ class FlowmapDocument {
     }
   }
 
-  /// Reads a whole document, manifest first.
+  /// Reads a whole document on a background isolate, manifest first.
+  ///
+  /// A [DocumentFormatException] arrives as one, its sentence with it.
+  static Future<FlowmapDocument> readInBackground(Uint8List bytes) =>
+      unpackOn(read, bytes);
+
+  /// Starts the isolate that [readInBackground] unpacks on. Only a test puts
+  /// something else here, because no document makes one fail to start.
+  @visibleForTesting
+  static Future<FlowmapDocument> Function(
+    FlowmapDocument Function(Uint8List) read,
+    Uint8List bytes,
+  )
+  unpackOn = compute;
+
+  /// [readInBackground], or on this isolate when that fails: for a document
+  /// that was open a moment ago, where holding the window a little is better
+  /// than not having it back.
+  static Future<FlowmapDocument> readBack(Uint8List bytes) async {
+    try {
+      return await readInBackground(bytes);
+    } catch (_) {
+      return read(bytes);
+    }
+  }
+
+  /// [readInBackground] on the isolate that calls it. The app does only for
+  /// [readBack].
+  @visibleForTesting
   static FlowmapDocument read(Uint8List bytes) {
-    final manifest = readManifest(bytes);
     final archive = ZipDecoder().decodeBytes(bytes);
+    final manifest = _manifestIn(archive);
 
     Map<String, List<Map<String, Object?>>> payload(String name) {
       final entry = archive.findFile(name);

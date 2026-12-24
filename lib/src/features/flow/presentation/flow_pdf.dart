@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +12,7 @@ import '../../../app/build_info.dart';
 import '../../../common/pdf_document.dart';
 import '../../../common/vector_pen.dart';
 import '../../../common/unit_labels.dart';
+import '../../../common/while_busy.dart';
 import '../../../data/database/staffing_codec.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../diagnostics/application/diagnostics.dart';
@@ -145,17 +147,13 @@ Future<void> exportFlowPdf(
     balancedMark: ' ${l10n.stepBalancedMark}',
   );
 
-  // The same rendering the screen uses, working day and all, so an exported map
-  // and the app never state the same duration two different ways.
-  final bytes = await buildFlowPdf(
-    theme: await loadPdfTheme(),
-    view: view,
-    strings: strings,
-    formatDuration: (duration, {workingDay}) =>
-        formatAdaptiveDuration(l10n, duration, workingDay: workingDay),
-    queueCaption: (queue) => flowQueueCaption(
-      queueTypeShortLabel(l10n, queue.rule),
-      queue.targetName,
+  final bytes = await whileBusy(
+    context,
+    () async => buildFlowPdfInBackground(
+      fonts: await loadPdfFonts(),
+      view: view,
+      strings: strings,
+      l10n: l10n,
     ),
   );
 
@@ -180,8 +178,48 @@ Future<void> exportFlowPdf(
   }
 }
 
-/// Builds the document. Separated from the file dialog so it can be rendered in
-/// a test without a widget tree or a file system.
+/// Builds the document on a background isolate (DESIGN.md §13).
+///
+/// [l10n] goes along because a duration is worded where it is drawn. It holds
+/// no more than a language's name. **A date is never worded there**: `intl`
+/// keeps its date names in a global that `main` fills, and each isolate has
+/// globals of its own. That is why every date is already in [strings].
+Future<Uint8List> buildFlowPdfInBackground({
+  required PdfFonts fonts,
+  required FlowView view,
+  required FlowPdfStrings strings,
+  required AppLocalizations l10n,
+}) => compute(_buildFlowPdf, (
+  fonts: fonts,
+  view: view,
+  strings: strings,
+  l10n: l10n,
+));
+
+Future<Uint8List> _buildFlowPdf(
+  ({
+    PdfFonts fonts,
+    FlowView view,
+    FlowPdfStrings strings,
+    AppLocalizations l10n,
+  })
+  job,
+) => buildFlowPdf(
+  theme: pdfThemeFrom(job.fonts),
+  view: job.view,
+  strings: job.strings,
+  // The same rendering the screen uses, working day and all, so an exported map
+  // and the app never state the same duration two different ways.
+  formatDuration: (duration, {workingDay}) =>
+      formatAdaptiveDuration(job.l10n, duration, workingDay: workingDay),
+  queueCaption: (queue) => flowQueueCaption(
+    queueTypeShortLabel(job.l10n, queue.rule),
+    queue.targetName,
+  ),
+);
+
+/// Builds the document on the isolate that calls it. The app never does.
+@visibleForTesting
 Future<Uint8List> buildFlowPdf({
   required pw.ThemeData theme,
   required FlowView view,

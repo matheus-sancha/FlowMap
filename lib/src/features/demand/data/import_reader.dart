@@ -8,6 +8,8 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
+
 import '../../../common/xlsx.dart';
 import '../../../common/xlsx_reader.dart';
 
@@ -39,7 +41,22 @@ class ImportReadException implements Exception {
 
 enum ImportReadProblem { unsupportedType, notAWorkbook, damaged, tooLarge }
 
-/// Reads [bytes] according to [fileName]'s extension.
+/// Reads [bytes] according to [fileName]'s extension, on a background isolate:
+/// a large workbook takes seconds (DESIGN.md §9.1).
+///
+/// An [ImportReadException] arrives as one, so the caller can say which way the
+/// file was wrong.
+Future<List<ImportSheet>> readImportFileInBackground(
+  String fileName,
+  Uint8List bytes,
+) => compute(_readImportFile, (fileName, bytes));
+
+List<ImportSheet> _readImportFile((String, Uint8List) file) =>
+    readImportFile(file.$1, file.$2);
+
+/// [readImportFileInBackground] on the isolate that calls it. The app never
+/// does.
+@visibleForTesting
 List<ImportSheet> readImportFile(String fileName, Uint8List bytes) {
   final lower = fileName.toLowerCase();
   if (lower.endsWith('.csv') || lower.endsWith('.txt')) {

@@ -14,8 +14,6 @@
 library;
 
 import '../../../data/database/enums.dart';
-import 'dart:typed_data';
-
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -24,6 +22,7 @@ import '../../../app/build_info.dart';
 import '../../../common/unit_labels.dart';
 import '../../../common/date_input.dart';
 import '../../../common/date_style_scope.dart';
+import '../../../common/while_busy.dart';
 import '../../../common/xlsx.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../diagnostics/application/diagnostics.dart';
@@ -78,14 +77,18 @@ class PlanExcelStrings {
   final String Function(double, TaktUnit) takt;
 }
 
-/// Builds the workbook.
+/// Builds the workbook's sheets, for [writeXlsxInBackground] to pack.
 ///
 /// Separated from the file dialog so it can be built — and read back — in a
 /// test without a widget tree or a file system, which is the arrangement
-/// `buildFlowPdf` already has. Unlike the PDF, what comes out here can be
-/// decoded again, so the tests assert the actual cell *types* rather than only
-/// that a document was produced.
-Uint8List buildPlanWorkbook({
+/// `buildFlowPdf` already has. Unlike a PDF, a workbook packed from these sheets
+/// can be decoded again, so the tests assert the actual cell *types* rather than
+/// only that a document was produced.
+///
+/// **Everything that depends on the language is settled here**, the way round a
+/// date goes included, and only cells go to the isolate that packs them: `intl`
+/// has no date names there (see `buildFlowPdfInBackground`).
+List<XlsxSheet> buildPlanWorkbook({
   required StoredRun run,
   required String projectName,
   required PlanExcelStrings strings,
@@ -117,6 +120,9 @@ Uint8List buildPlanWorkbook({
     for (final study in run.studies) study.studyId: study.name,
   };
 
+  // Asked for once: working it out takes longer than the rest of a row.
+  final datePattern = dateStyle.excelPattern;
+
   // Grouped in the order the plan presents them, which within a study is
   // sequence order — and §7.2 releases strictly from the head, so that is also
   // release order (§8.5).
@@ -138,12 +144,12 @@ Uint8List buildPlanWorkbook({
       XlsxSheet(sheetName, [
         [for (final header in strings.headers) XlsxText(header)],
         for (final row in entry.value)
-          _planRow(row, strings.emptySlotReason, strings.takt, dateStyle),
+          _planRow(row, strings.emptySlotReason, strings.takt, datePattern),
       ]),
     );
   }
 
-  return writeXlsx(sheets);
+  return sheets;
 }
 
 /// One order, typed.
@@ -157,7 +163,7 @@ List<XlsxValue?> _planRow(
   PlanEntry entry,
   String Function(EmptySlotReason) reasonOf,
   String Function(double, TaktUnit) taktOf,
-  DateStyle dateStyle,
+  String datePattern,
 ) {
   // A slot carries a moment and a reason and nothing else, so its row is mostly
   // blank — which is the honest shape: there is no order to describe.
@@ -171,7 +177,7 @@ List<XlsxValue?> _planRow(
       null,
       null,
       null,
-      _instant(entry.slotAt, dateStyle),
+      _instant(entry.slotAt, datePattern),
       null,
       null,
       null,
@@ -188,13 +194,13 @@ List<XlsxValue?> _planRow(
   _text(row.customerProject),
   _text(row.batchNumber),
   _whole(row.batchSize),
-  _date(row.outcome.needDate, dateStyle),
-  _date(row.materialDate, dateStyle),
+  _date(row.outcome.needDate, datePattern),
+  _date(row.materialDate, datePattern),
   // The instant, where the screen shows only the date: a fourteen-column table
   // has no room for a clock and a spreadsheet has no such constraint. They
   // agree about the moment; the file simply says more of it.
-  _instant(row.orderStart, dateStyle),
-  _instant(row.delivery, dateStyle),
+  _instant(row.orderStart, datePattern),
+  _instant(row.delivery, datePattern),
     // The takt it opened under, written as the words the screen shows rather
     // than as a number and a unit in two cells (§7.9). It is a label here — the
     // figures it explains are the arithmetic ones beside it.
@@ -230,19 +236,19 @@ XlsxNumber _decimal(double value) => XlsxNumber(value, format: '0.00');
 /// format says that it is a date and which way round. The pattern comes from
 /// the same [DateStyle] the screen renders with, so the exported file and the
 /// table it was exported from cannot disagree.
-XlsxDate? _date(DateTime? value, DateStyle dateStyle) => value == null
+XlsxDate? _date(DateTime? value, String datePattern) => value == null
     ? null
     : XlsxDate(
         DateTime(value.year, value.month, value.day),
-        format: dateStyle.excelPattern,
+        format: datePattern,
       );
 
 /// The two Order columns carry the instant, which is why the file says more
 /// than the screen does (§13.1). 24-hour, which is §12.4's split: dates follow
 /// the user, clock readings do not.
-XlsxDate? _instant(DateTime? value, DateStyle dateStyle) => value == null
+XlsxDate? _instant(DateTime? value, String datePattern) => value == null
     ? null
-    : XlsxDate(value, format: '${dateStyle.excelPattern} hh:mm');
+    : XlsxDate(value, format: '$datePattern hh:mm');
 
 /// A duration, in days.
 ///
@@ -298,7 +304,7 @@ Future<void> exportPlanExcel(
   final dates = DateFormat.yMd(locale);
   final timestamp = DateFormat.yMd(locale).add_Hm();
 
-  final bytes = buildPlanWorkbook(
+  final sheets = buildPlanWorkbook(
     run: run,
     plan: plan,
     projectName: projectName,
@@ -345,6 +351,10 @@ Future<void> exportPlanExcel(
         '${l10n.simAverageFloat} (${l10n.unitDaysShort})',
       ],
     ),
+  );
+  final bytes = await whileBusy(
+    context,
+    () => writeXlsxInBackground(sheets),
   );
 
   final location = await getSaveLocation(

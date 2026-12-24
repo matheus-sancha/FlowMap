@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show ApplyInterceptor, Value;
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, TableUpdate, TableUpdateQuery, Value;
 import 'package:drift/native.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/features/documents/application/document_session.dart';
@@ -32,10 +34,18 @@ void main() {
   late _HandClock clock;
   late HeldWrites writes;
 
+  /// How many are listening for edits, which is what a session does until it is
+  /// closed.
+  late int listeners;
+
   setUp(() async {
     clock = _HandClock();
     writes = HeldWrites();
-    db = AppDatabase(NativeDatabase.memory().interceptWith(writes));
+    listeners = 0;
+    db = _Listened(
+      NativeDatabase.memory().interceptWith(writes),
+      (change) => listeners += change,
+    );
     dir = Directory.systemTemp.createTempSync('flowmap_session');
     path = p.join(dir.path, 'Celula-11.flowmap');
 
@@ -288,6 +298,62 @@ void main() {
     expect(row.data['name'], 'Into the void');
   });
 
+  final port = RawReceivePort();
+  tearDownAll(port.close);
+  for (final (how, name) in [
+    ('cannot start', port),
+    ('fails', _Failing()),
+    ('ends without a word', _Ending()),
+  ]) {
+    test('a save whose isolate $how has failed, and the next one saves',
+        () async {
+      final session = await open();
+      final before = File(path).readAsBytesSync();
+      await rename('First');
+      writes.projectName = name;
+
+      await session.save();
+      expect(session.state, SaveState.failed);
+      expect(File(path).readAsBytesSync(), before);
+
+      writes.projectName = null;
+      await session.save();
+      expect(session.state, SaveState.saved);
+
+      // And when it is the last one, the document still closes, and the state
+      // says that the file is behind.
+      await rename('Second');
+      writes.projectName = name;
+      await session.close();
+      expect(session.state, SaveState.failed);
+      expect(DocumentLock.holderOf(path), isNull);
+      final kept = FlowmapDocument.read(File(path).readAsBytesSync());
+      expect(kept.project['projects']!.single['name'], 'First');
+    });
+  }
+
+  test('closing waits for a save that is still being packed', () async {
+    final session = await open();
+    await rename('First');
+    final held = writes.projectName = HeldPacking(dir);
+    final saved = session.save();
+    await held.reached;
+    writes.projectName = null;
+
+    var closed = false;
+    final closing = session.close().then((_) => closed = true);
+    await pumpEventQueue();
+    expect(closed, isFalse);
+    expect(DocumentLock.holderOf(path), isNotNull);
+
+    held.release();
+    await saved;
+    await closing;
+    final kept = FlowmapDocument.read(File(path).readAsBytesSync());
+    expect(kept.project['projects']!.single['name'], 'First');
+    expect(DocumentLock.holderOf(path), isNull);
+  });
+
   test('the state says saving before it says saved', () async {
     final session = await open();
     closeAtEnd(session);
@@ -390,6 +456,24 @@ void main() {
 
     expect(nameOnDisk(), 'Restored from elsewhere');
     expect(session.state, SaveState.conflict);
+  });
+
+  test('a file replaced while a save is being packed is not saved over',
+      () async {
+    final session = await open();
+    closeAtEnd(session);
+    await rename('Edited in the app');
+    final held = writes.projectName = HeldPacking(dir);
+    final saved = session.save();
+    await held.reached;
+    writes.projectName = null;
+
+    await replaceOnDisk('Restored from elsewhere');
+    held.release();
+    await saved;
+
+    expect(session.state, SaveState.conflict);
+    expect(nameOnDisk(), 'Restored from elsewhere');
   });
 
   test('a file replaced by one of the same length and time is seen', () async {
@@ -1305,6 +1389,173 @@ void main() {
     expect(nameOnDisk(), 'While nobody listened');
   });
 
+  test('a document put back does not land on one opened after it', () async {
+    final session = await open();
+    closeAtEnd(session);
+    expect(await session.detach(), isTrue);
+    await replaceOnDisk('Another');
+    final another = FlowmapDocument.read(File(path).readAsBytesSync());
+
+    // Unpacking takes a moment on another isolate, and this must not get ahead.
+    final back = resume(session, reload: true);
+    final opened = DocumentStore(db).load(another);
+    await back;
+    await opened;
+
+    final row = await db.customSelect('SELECT name FROM projects').getSingle();
+    expect(row.data['name'], 'Another');
+  });
+
+  /// What the project is called in the working tables.
+  Future<String> nameInTables() async =>
+      (await db.select(db.projects).getSingle()).name;
+
+  test('a document is put back even when no isolate can start to unpack it',
+      () async {
+    final session = await open();
+    closeAtEnd(session);
+    await rename('First');
+    expect(await session.detach(), isTrue);
+    await rename('Lost with the tables it was in');
+    final start = FlowmapDocument.unpackOn;
+    addTearDown(() => FlowmapDocument.unpackOn = start);
+    var asked = 0;
+    FlowmapDocument.unpackOn = (_, _) async {
+      asked++;
+      throw StateError('no isolate');
+    };
+
+    await resume(session, reload: true);
+
+    expect(asked, 1);
+    expect(await nameInTables(), 'First');
+    await expectQuiet(session);
+    await rename('Second');
+    await debounceRunsOut(session);
+    expect(nameOnDisk(), 'Second');
+  });
+
+  test('a document that cannot be put back says so, and saves nothing',
+      () async {
+    final session = await open();
+    closeAtEnd(session);
+    await rename('First');
+    expect(await session.detach(), isTrue);
+    expect(session.state, SaveState.saved);
+    writes.failing = true;
+
+    await expectLater(
+      resume(session, reload: true),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(session.state, SaveState.failed);
+    // The tables may be another's.
+    writes.failing = false;
+    await rename('In some other document');
+    await expectQuiet(session);
+    await session.save();
+    expect(nameOnDisk(), 'First');
+
+    // Nothing is lost by trying again.
+    await resume(session, reload: true);
+    expect(await nameInTables(), 'First');
+    await debounceRunsOut(session);
+    expect(session.state, SaveState.saved);
+  });
+
+  /// Puts [session] away, and away again while it is being put back, for a
+  /// copy of it whose project is called `Another`. That one is in the tables at
+  /// the end, unless it [fails] to load.
+  Future<void> overtakePuttingBack(
+    DocumentSession session, {
+    bool fails = false,
+  }) async {
+    expect(await session.detach(), isTrue);
+    final another = FlowmapDocument.read(File(path).readAsBytesSync());
+    another.project['projects']!.single['name'] = 'Another';
+
+    final back = resume(session, reload: true);
+    expect(await session.detach(), isTrue, reason: 'its file has it all');
+    if (!fails) await DocumentStore(db).load(another);
+    await back;
+    if (!fails) DocumentSession.announceLoad(db);
+  }
+
+  test('a document put away again while it is put back never saves the next '
+      'one over itself', () async {
+    final session = await open();
+    await rename('First');
+
+    await overtakePuttingBack(session);
+    await rename('Edited in the other');
+    await expectQuiet(session);
+    await session.close();
+
+    expect(nameOnDisk(), 'First');
+    expect(DocumentLock.holderOf(path), isNull);
+  });
+
+  test('a document put away again while it is put back still tells of its copy',
+      () async {
+    final session = await open();
+    await rename('First');
+    await heard();
+    await replaceOnDisk('Restored from elsewhere');
+
+    expect(await session.detach(), isTrue);
+    final copy = session.conflictCopy!;
+    final back = resume(session, reload: true);
+    expect(await session.detach(), isTrue);
+    await back;
+    await session.close();
+
+    expect(session.conflictCopy?.path, copy.path);
+    expect(conflictCopies(), hasLength(1));
+  });
+
+  test('a document put away again while it is put back goes on if the next one '
+      'fails to load', () async {
+    final session = await open();
+    closeAtEnd(session);
+    await rename('First');
+
+    await overtakePuttingBack(session, fails: true);
+    await rename('Typed in between');
+    await expectQuiet(session);
+    await resume(session);
+
+    await debounceRunsOut(session);
+    expect(nameOnDisk(), 'Typed in between');
+
+    // And the time after that, when nothing comes in between.
+    expect(await session.detach(), isTrue);
+    await resume(session, reload: true);
+    await rename('Later');
+    await debounceRunsOut(session);
+    expect(nameOnDisk(), 'Later');
+  });
+
+  test('what is on screen is read again when a document is put back', () async {
+    final session = await open();
+    closeAtEnd(session);
+    await rename('First');
+    expect(await session.detach(), isTrue);
+    await rename('In the tables of another');
+    final shown = <String>[];
+    final watching = db
+        .select(db.projects)
+        .watchSingle()
+        .listen((project) => shown.add(project.name));
+    addTearDown(watching.cancel);
+    await pumpEventQueue();
+
+    await resume(session, reload: true);
+    await pumpEventQueue();
+
+    expect(shown, ['In the tables of another', 'First']);
+  });
+
   for (final reload in [false, true]) {
     test('a document put back ${reload ? 'from its file ' : ''}is saved again '
         'when it is edited, not before', () async {
@@ -1372,13 +1623,17 @@ void main() {
     final session = await open();
     expect(await session.detach(), isTrue);
     writes.begun = 0;
+    expect(listeners, 1);
     final back = resume(session, reload: true);
     await session.close();
     await back;
 
     await rename('Later');
     await expectQuiet(session);
+    // Nor on asking: the lock is gone.
+    await session.save();
     expect(writes.begun, 0);
+    expect(listeners, 0);
     expect(DocumentLock.holderOf(path), isNull);
   });
 
@@ -1398,6 +1653,28 @@ void main() {
     );
     expect(DocumentLock.holderOf(path), isNotNull);
   });
+}
+
+/// The database, saying when somebody begins to listen for edits and stops.
+class _Listened extends AppDatabase {
+  _Listened(super.executor, this._changed);
+
+  final void Function(int change) _changed;
+
+  @override
+  Stream<Set<TableUpdate>> tableUpdates([
+    TableUpdateQuery query = const TableUpdateQuery.any(),
+  ]) {
+    final updates = super.tableUpdates(query);
+    return Stream.multi((listener) {
+      _changed(1);
+      final heard = updates.listen(listener.addSync);
+      listener.onCancel = () {
+        _changed(-1);
+        return heard.cancel();
+      };
+    });
+  }
 }
 
 /// A clock for the session's timers that moves only when a test winds it.
@@ -1475,4 +1752,14 @@ class _HandTimer implements Timer {
     isActive = false;
     _callback();
   }
+}
+
+/// A name the isolate that packs the document cannot write.
+class _Failing {
+  String toJson() => throw StateError('no');
+}
+
+/// A name that takes that isolate down before it can answer or complain.
+class _Ending {
+  Never toJson() => Isolate.exit();
 }

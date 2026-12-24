@@ -7,15 +7,24 @@ import 'package:flowmap/src/common/pdf_document.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 /// The theme the app embeds, read off disk rather than out of the bundle.
-pw.ThemeData testPdfTheme() {
+pw.ThemeData testPdfTheme() => pdfThemeFrom(testPdfFonts());
+
+PdfFonts testPdfFonts() {
   ByteData read(String name) =>
       ByteData.sublistView(File('assets/fonts/$name').readAsBytesSync());
-  return pdfThemeFrom(
-    read('Roboto-Regular.ttf'),
-    read('Roboto-Bold.ttf'),
-    read('DejaVuSans.ttf'),
+  return (
+    regular: read('Roboto-Regular.ttf'),
+    bold: read('Roboto-Bold.ttf'),
+    fallback: read('DejaVuSans.ttf'),
   );
 }
+
+/// [bytes] without the two things no two builds share: the document's random id
+/// and the second it was made in.
+String withoutStamp(Uint8List bytes) => latin1
+    .decode(bytes)
+    .replaceAll(RegExp(r'/ID\s*\[<\w+>\s*<\w+>\]'), '')
+    .replaceAll(RegExp(r'/CreationDate\(D:\d+Z\)'), '');
 
 /// Every Flate stream in [bytes], inflated.
 ///
