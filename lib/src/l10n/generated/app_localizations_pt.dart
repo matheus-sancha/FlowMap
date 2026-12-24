@@ -2234,6 +2234,16 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível guardar o projeto aberto, por isso continua aberto e nada mais foi aberto. Verifique se a pasta está acessível e tente novamente.';
 
   @override
+  String documentsClosedToo(String name) {
+    return 'Também foi preciso fechar $name. O seu trabalho nele está guardado: abra-o de novo para continuar.';
+  }
+
+  @override
+  String documentsClosedTooCopy(String name, String copy) {
+    return 'Também foi preciso fechar $name. O seu ficheiro foi substituído enquanto estava aberto, por isso o seu trabalho foi guardado à parte como $copy: abra esse ficheiro para continuar.';
+  }
+
+  @override
   String get resourcesNeedDocument => 'Abra um projeto para ver a sua fábrica';
 
   @override

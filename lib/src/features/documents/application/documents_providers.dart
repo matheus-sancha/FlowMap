@@ -6,6 +6,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../data/database/database_providers.dart';
+import '../../diagnostics/application/diagnostics.dart';
 import '../data/document_migration.dart';
 import '../data/documents_directory.dart';
 import '../data/document_store.dart';
@@ -72,6 +73,9 @@ class OpenDocument extends _$OpenDocument {
   /// its lock from before that, and until then nothing here can let go of it.
   Future<void> _loading = Future.value();
 
+  /// Done once the last opening, creation or copy asked for is over.
+  Future<void> _turn = Future.value();
+
   @override
   DocumentSession? build() {
     ref.onDispose(() => _held?.close());
@@ -80,9 +84,9 @@ class OpenDocument extends _$OpenDocument {
 
   /// Opens [path], replacing whatever was open.
   ///
-  /// Returns the holder when someone else has it, in which case nothing
-  /// changed and the caller offers a read-only copy rather than a way to force
-  /// it.
+  /// Returns `taken` when someone else has it. What was open is then open still,
+  /// unless it could not be put back ([_putBack]) and was closed: a caller looks
+  /// at [state] to know. The same goes for when this throws.
   ///
   /// `opened` is also the answer when [close] was asked for while this waited
   /// for the document before it, or loaded this one: nothing is open then, and
@@ -92,7 +96,29 @@ class OpenDocument extends _$OpenDocument {
     String path, {
     required String user,
     required String machine,
-  }) => _open(path, user: user, machine: machine, emptied: false);
+  }) => _inTurn(
+    () => _open(path, user: user, machine: machine, emptied: false),
+  );
+
+  /// Runs [act] once whatever was asked for before it is over, unless [close]
+  /// was asked for while it waited.
+  ///
+  /// **There is one set of tables**, and each of these reads them, empties them
+  /// or fills them. Two at once had one project's session following another's
+  /// tables, and saving them over its own file.
+  Future<OpenOutcome> _inTurn(Future<OpenOutcome> Function() act) async {
+    final closes = _closes;
+    final before = _turn;
+    final over = Completer<void>();
+    _turn = over.future;
+    try {
+      await before;
+      if (_closes != closes) return const OpenOutcome.opened();
+      return await act();
+    } finally {
+      over.complete();
+    }
+  }
 
   /// [open], told whether the working tables are already [emptied] of the
   /// document that is open, as [create] leaves them.
@@ -115,8 +141,13 @@ class OpenDocument extends _$OpenDocument {
       // The work is kept beside the file, the lock on this path is let go, and
       // what is on disk now is opened like any other document.
       if (await _putAway(previous) case final outcome?) return outcome;
-      final kept = await close();
-      final outcome = await open(path, user: user, machine: machine);
+      final kept = await _leave();
+      final outcome = await _open(
+        path,
+        user: user,
+        machine: machine,
+        emptied: false,
+      );
       return outcome.taken || outcome.unsaved
           ? outcome
           : OpenOutcome.opened(
@@ -150,7 +181,7 @@ class OpenDocument extends _$OpenDocument {
       // Nothing was loaded, so what the tables held they still hold, an edit
       // made since [_putAway] included. Filling them again would lose that one,
       // and could fail for the reason the load did.
-      await previous?.resume(reload: emptied);
+      await _putBack(previous, reload: emptied);
       rethrow;
     } finally {
       loaded.complete();
@@ -159,7 +190,7 @@ class OpenDocument extends _$OpenDocument {
       // Refused before this load touched anything, or only once it was over,
       // when somebody took the lock at the same moment — and [create] empties
       // the tables before it gets here. So they are refilled either way.
-      await previous?.resume(reload: true);
+      await _putBack(previous, reload: true);
       return const OpenOutcome.taken();
     }
     ref.read(documentDatabaseProvider.notifier).replaced();
@@ -201,6 +232,22 @@ class OpenDocument extends _$OpenDocument {
     return const OpenOutcome.unsaved();
   }
 
+  /// Goes on with [session] after what was to replace it could not be opened, or
+  /// closes it when that fails.
+  ///
+  /// **Never left open over tables that are not its own**: what is on screen
+  /// would be another project's, or nothing, and what is typed would reach no
+  /// file. Its work is in one, which is why it was let go of, and [state] is
+  /// null for the caller to see.
+  Future<void> _putBack(DocumentSession? session, {required bool reload}) async {
+    try {
+      await session?.resume(reload: reload);
+    } catch (error, stack) {
+      Diag.error('document.putBack', error, stack);
+      await _leave();
+    }
+  }
+
   /// Writes a new document at [path] and opens it.
   ///
   /// **Creating and opening are the same act after the first line.** A new
@@ -213,7 +260,7 @@ class OpenDocument extends _$OpenDocument {
     required String plantName,
     required String user,
     required String machine,
-  }) async {
+  }) => _inTurn(() async {
     // `NewDocument` empties the working tables itself, so the open document
     // has to be out of the way before that rather than before the load.
     final previous = state;
@@ -223,11 +270,11 @@ class OpenDocument extends _$OpenDocument {
         ref.read(appDatabaseProvider),
       ).create(path, projectName: projectName, plantName: plantName);
     } catch (_) {
-      await previous?.resume(reload: true);
+      await _putBack(previous, reload: true);
       rethrow;
     }
     return _open(path, user: user, machine: machine, emptied: true);
-  }
+  });
 
   /// Writes the open document to [path] as a **separate project**, and opens it.
   ///
@@ -240,7 +287,7 @@ class OpenDocument extends _$OpenDocument {
     String path, {
     required String user,
     required String machine,
-  }) async {
+  }) => _inTurn(() async {
     final session = state;
     if (session == null) return const OpenOutcome.opened();
 
@@ -268,8 +315,8 @@ class OpenDocument extends _$OpenDocument {
       await copy.writeInBackground(),
     );
 
-    return open(path, user: user, machine: machine);
-  }
+    return _open(path, user: user, machine: machine, emptied: false);
+  });
 
   /// Flushes and releases, leaving the app on the start screen.
   ///
@@ -280,10 +327,16 @@ class OpenDocument extends _$OpenDocument {
   /// a load, which would leave that document locked for five minutes (#76).
   Future<File?> close() async {
     _closes++;
+    final kept = await _leave();
+    await _loading;
+    return kept;
+  }
+
+  /// [close], for one of the others to use on its way.
+  Future<File?> _leave() async {
     final session = _held;
     state = null;
     await session?.close();
-    await _loading;
     // Unless another document was opened meanwhile, which is now the one held.
     if (identical(_held, session)) _held = null;
     return session?.conflictCopy;
