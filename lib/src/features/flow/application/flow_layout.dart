@@ -188,7 +188,7 @@ class PlacedEndStock {
 
 /// An insertion point between two nodes: a link, as the place of a new step.
 class InsertionPoint {
-  const InsertionPoint({required this.position, required this.center});
+  const InsertionPoint({required this.position});
 
   /// The position a new node would take (DESIGN.md §5.3).
   ///
@@ -197,9 +197,6 @@ class InsertionPoint {
   /// and still counted, so a step put in at the third link by its number lands
   /// before whatever row happens to be third.
   final int position;
-
-  /// Centre of the gap, in canvas coordinates.
-  final ({double x, double y}) center;
 }
 
 /// Where a step dragged from [from] lands when it is dropped in the gap
@@ -301,9 +298,6 @@ class FlowLayout {
 
   final List<LadderSegment> ladder;
   final Size size;
-
-  /// The vertical centre line the connecting arrows run along.
-  double get spineY => FlowMetrics.marginTop + FlowMetrics.nodeHeight / 2;
 }
 
 /// Where everything on the map goes, and none of the figures standing there.
@@ -338,8 +332,7 @@ class FlowShape {
       ],
       insertionPoints = layout.insertionPoints,
       ladder = [for (final rung in layout.ladder) rung.rect],
-      size = layout.size,
-      spineY = layout.spineY;
+      size = layout.size;
 
   final Rect supplier;
   final Rect customer;
@@ -351,7 +344,6 @@ class FlowShape {
   final List<InsertionPoint> insertionPoints;
   final List<Rect> ladder;
   final Size size;
-  final double spineY;
 
   /// Everything else follows from these: the boxes and links run from one end to
   /// the other, and the ladder has a rung for each and for the two end piles.
@@ -538,10 +530,8 @@ FlowLayout layoutFlow(FlowView view) {
     );
   }
 
-  // Where a step can be added, one per link — centred on **the arrow it is on**,
-  // not on the gap. Derived from the connection so there is one place the arrow's
-  // extent is decided and this reads it; the two used to be able to drift apart
-  // when a buffer inset one end of a segment.
+  // Where a step can be added, one per link. The control is placed by the link
+  // itself, so this says only where the step is stored.
   for (var i = 0; i < connections.length; i++) {
     insertions.add(
       InsertionPoint(
@@ -551,10 +541,6 @@ FlowLayout layoutFlow(FlowView view) {
             : nodes.isEmpty
             ? 0
             : nodes.last.view.position + 1,
-        center: (
-          x: (connections[i].from.dx + connections[i].to.dx) / 2,
-          y: spine,
-        ),
       ),
     );
   }

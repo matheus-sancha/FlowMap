@@ -1335,9 +1335,7 @@ void main() {
       expect(waiting.rect.top, lessThan(processing.rect.top));
     });
 
-    test('every + sits on the middle of its own arrow', () {
-      // Derived from the connection rather than from the gap, so there is one
-      // place the arrow's extent is decided and this reads it.
+    test('every link takes a step, and only the last is narrow', () {
       final layout = layoutFlow(
         build(
           nodes: [
@@ -1349,15 +1347,6 @@ void main() {
       );
 
       expect(layout.insertionPoints, hasLength(layout.connections.length));
-      for (var i = 0; i < layout.connections.length; i++) {
-        final connection = layout.connections[i];
-        expect(
-          layout.insertionPoints[i].center.x,
-          (connection.from.dx + connection.to.dx) / 2,
-        );
-        // And on the spine, which is where the arrow is drawn.
-        expect(layout.insertionPoints[i].center.y, connection.from.dy);
-      }
 
       // A link into a box is a queue's slot. The last link runs into the
       // customer, which is not a workcenter and has no queue to make room for.

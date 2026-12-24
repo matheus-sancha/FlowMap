@@ -604,9 +604,11 @@ first look at it.
 Its stroke is 1.2 px, the same weight as the factory, the inventory triangle and the pool badge,
 for the reason §1.7 gave the badge: a symbol drawn in a different weight reads as pasted onto the
 map rather than part of it. **The channel, its word and the arrows grow with the text of the map**
-(§5.4), all by one factor, so each is the figure it was and only its size follows. The channel drops its
-label rather than overrunning its own rails when a gap is narrower than the word. No link of the map is.
-Nothing is drawn over it either: the control that adds a step stands above it (§5.3).
+(§5.4), all by one factor, so the shapes are the ones they were and only their size follows. The word is
+the exception: it is set at 14 between rails that are still 18 apart, where it was 8, because at 8 it
+would be the one text on an opened map under 11 px. The channel drops its label rather than overrunning
+its own rails when a gap is narrower than the word. No link of the map is. Nothing is drawn over it
+either: the control that adds a step stands above it (§5.3).
 
 - **The kind belongs to the arrow's destination.** A queue forms in front of a workcenter, so it is that
   workcenter's discipline the channel describes. The last link runs into the customer, which is not a
@@ -3219,9 +3221,10 @@ The header is 56 px: the path (project, then study or *Results*), the tabs of th
 where it governs what is on screen, and **Simulate, the one filled button**. A study's tabs are
 **Flow · Capacity · Demand · Summary · Study settings**, a run's **Overview · Production plan · Gantt ·
 Occupation · Delivery float**. When the three do not fit in one row the tabs take a second one; the
-path and Simulate never move. **The Flow view's own row gives way too**: *Showing*, the batch and the
-takt caption take a second line, and a third, when the sidebar has left them too little, which is a
-small window at 150 % and sooner in Spanish or Portuguese. Resources uses a hierarchical tree (Plant → Cells → Lines → Workcenters,
+path and Simulate never move. **The Flow view's own row gives way too**: it has the figures with the
+takt caption, then *Showing*, the batch, *Add step* and *Export PDF* (§12.2), and takes a second line, and
+a third, when the sidebar has left it too little, which is a small window at 150 % and sooner in Spanish
+or Portuguese. Resources uses a hierarchical tree (Plant → Cells → Lines → Workcenters,
 plus Pools and Shift Patterns). All routes deep-linkable via go_router.
 
 **Why it replaced the rail, the studies pane, the switch and the strip of tabs.** They were four
