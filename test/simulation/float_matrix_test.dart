@@ -158,6 +158,42 @@ void main() {
     expect(matrixOf(orders, green: 5).rows.first.single!.band, FloatBand.green);
   });
 
+  test('a cell counts dates: 0 all through the need date, then below it', () {
+    // At the 10th's ten in the morning the order is on time with no days left,
+    // and an hour after the 10th is over it is late. Float in whole days read 0
+    // for both, so a threshold of 0 or below could not tell them apart (#70).
+    final need = DateTime(2026, 3, 10);
+    final matrix = matrixOf([
+      order('before', need: need, delivered: DateTime(2026, 3, 9, 23)),
+      order('first', need: need, delivered: need),
+      order('morning', need: need, delivered: DateTime(2026, 3, 10, 10)),
+      order('midnight', need: need, delivered: DateTime(2026, 3, 11)),
+      order('hour', need: need, delivered: DateTime(2026, 3, 11, 1)),
+      order('month', need: need, delivered: DateTime(2026, 4, 10, 9)),
+    ], red: -1);
+
+    final cells = {
+      for (final row in matrix.rows) row.single!.orderId: row.single!,
+    };
+    expect(cells.map((id, cell) => MapEntry(id, cell.days)), {
+      'before': 1,
+      'first': 0,
+      'morning': 0,
+      'midnight': -1,
+      'hour': -1,
+      'month': -31,
+    });
+    // So a plant that wants red to mean late can say so.
+    expect(cells.map((id, cell) => MapEntry(id, cell.band)), {
+      'before': FloatBand.amber,
+      'first': FloatBand.amber,
+      'morning': FloatBand.amber,
+      'midnight': FloatBand.red,
+      'hour': FloatBand.red,
+      'month': FloatBand.red,
+    });
+  });
+
   test('an order that never delivered is its own band, not red', () {
     // Late by a month and never finished are different findings; colouring them
     // alike would hide a run that aborted on the guard inside one that is
@@ -222,8 +258,9 @@ void main() {
         ),
       ]);
 
-      // 10 days of float and 10 days of float.
-      expect(matrix.averageIn(0), const Duration(days: 10));
+      // Delivered as the tenth day before began, so each had that day too: 11
+      // days of float and 11 days of float.
+      expect(matrix.averageIn(0), const Duration(days: 11));
     });
 
     test('a month nothing finished in has no average, rather than zero', () {
@@ -268,9 +305,8 @@ void main() {
         seconds: (march.inSeconds + april.inSeconds) ~/ 2,
       );
 
-      // Four orders: 0, 10, 10, 10 days -> 7.5 days, floored to 7 by the
-      // integer division the cells use.
-      expect(matrix.averageFloat, const Duration(days: 7, hours: 12));
+      // Four orders: 1, 11, 11, 11 days -> 8.5 days.
+      expect(matrix.averageFloat, const Duration(days: 8, hours: 12));
       expect(matrix.averageFloat, isNot(meanOfMeans));
     });
 

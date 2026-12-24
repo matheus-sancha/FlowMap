@@ -1163,17 +1163,18 @@ class _Engine {
     // start is set up for nothing.
     final repeated = server.lastPartId == waiting.order.partId;
 
-    final changeover =
-        (server.teardownOwed?.teardownAt(productiveDay, repeated: repeated) ??
-            Duration.zero) +
-        waiting.step.setupAt(productiveDay, repeated: repeated);
+    // **Availability is charged on it as it is on the work** (§4.4): both spend
+    // the hours this server can be used. That is once in every unit, because
+    // `days` above only says how many usable hours were typed. Rework attaches to
+    // the part's work only.
+    final changeover = effectiveChangeover(
+      changeover:
+          (server.teardownOwed?.teardownAt(productiveDay, repeated: repeated) ??
+              Duration.zero) +
+          waiting.step.setupAt(productiveDay, repeated: repeated),
+      availability: availability,
+    );
 
-    // **Availability no longer derates the changeover.** It is applied exactly
-    // once (§6.1), and since v17 it is applied inside `days` — a setup typed in
-    // productive days has already had the loss taken out of the day it is
-    // measured in, so derating the result as well would count it twice, which is
-    // the trap §6.1 warns about from the capacity side. Rework attaches to the
-    // part's work only.
     // Kept apart from the changeover rather than only summed, because the work
     // is what §7.4's balance moves between workcenters and a run had no way to
     // state it: the step rows bracket the work on the calendar, so a bigger
@@ -1246,10 +1247,10 @@ class _Engine {
         // new rule can be checked against what it did.
         //
         // **For the whole crew** at an operator-paced workcenter (§7.5): the
-        // setup holds the workcenter for as long as it was typed, and nobody on
-        // the crew can start the next order until it is over. So it spends that
-        // time once per person, which is the unit `processSeconds` and the
-        // capacity are both in. `occupancy` above keeps the typed time.
+        // setup holds the workcenter, and nobody on the crew can start the next
+        // order until it is over. So it spends that time once per person, which
+        // is the unit `processSeconds` and the capacity are both in. `occupancy`
+        // above counts it once.
         changeoverSeconds: (changeover * operators).inSeconds,
         processSecondsBeforeRework: labourBeforeRework.inSeconds,
         // And what the work itself cost, which is the half §7.4 moves and the

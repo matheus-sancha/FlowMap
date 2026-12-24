@@ -2,6 +2,25 @@ import 'package:flowmap/src/features/calendar/application/effective_time.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a setup is usable hours too, so it holds longer than it says', () {
+    // 80 % of 1:15 is the hour that was typed (§4.4, #70).
+    expect(
+      effectiveChangeover(
+        changeover: const Duration(hours: 1),
+        availability: 0.8,
+      ),
+      const Duration(hours: 1, minutes: 15),
+    );
+    // And a workcenter that loses nothing is held for what was typed.
+    expect(
+      effectiveChangeover(
+        changeover: const Duration(hours: 13),
+        availability: 1,
+      ),
+      const Duration(hours: 13),
+    );
+  });
+
   group('effectiveProcessTime', () {
     test('the worked example from the design: 10 h at 74 % / 3.7 %', () {
       // 10 × 1.037 ÷ 0.74 = 14.0135… h = 14 h 00 m 48.6 s

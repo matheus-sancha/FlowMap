@@ -40,6 +40,7 @@ class FloatCell {
     required this.partNumber,
     required this.needDate,
     required this.float,
+    required this.days,
     required this.band,
   });
 
@@ -51,10 +52,13 @@ class FloatCell {
   /// never delivered.
   final Duration? float;
 
-  final FloatBand band;
+  /// What the cell says and is coloured by: [SimOrderOutcome.daysEarly].
+  ///
+  /// **Not [float] in whole days**, which reads 0 for an order an hour late as it
+  /// does for one an hour early.
+  final int? days;
 
-  /// Whole days, rounded toward zero, which is how the plan's column reads it.
-  int? get days => float?.inDays;
+  final FloatBand band;
 }
 
 /// Orders down, months across.
@@ -164,9 +168,8 @@ FloatMatrix buildFloatMatrix({
     });
   }
 
-  FloatBand band(Duration? float) {
-    if (float == null) return FloatBand.undelivered;
-    final days = float.inDays;
+  FloatBand band(int? days) {
+    if (days == null) return FloatBand.undelivered;
     if (days <= redDays) return FloatBand.red;
     if (days >= greenDays) return FloatBand.green;
     return FloatBand.amber;
@@ -193,7 +196,8 @@ FloatMatrix buildFloatMatrix({
                   partNumber: partNumbers[outcome.partId] ?? outcome.partId,
                   needDate: outcome.needDate,
                   float: outcome.float,
-                  band: band(outcome.float),
+                  days: outcome.daysEarly,
+                  band: band(outcome.daysEarly),
                 );
               }()
             else

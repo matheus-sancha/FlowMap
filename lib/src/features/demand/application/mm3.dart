@@ -8,6 +8,7 @@
 library;
 
 import '../../../data/database/database.dart';
+import '../../flow/application/flow_view.dart';
 import 'demand_table.dart';
 
 /// What the measure is taken over: the whole flow, or one step of it.
@@ -134,6 +135,50 @@ class Mm3Step {
   final double rework;
 }
 
+/// [flow]'s steps, reduced to what [partEquivalence] needs from each.
+///
+/// Reads the flow view rather than recomputing capacity: the yardstick is the
+/// same figure the map's boxes are drawn from, so the two can never disagree
+/// about what one takt of a workcenter is worth.
+List<Mm3Step> mm3StepsOf(FlowView flow) => [
+  for (final step in flow.steps)
+    if (demandTargetOf(step.node) case final targetId?)
+      Mm3Step(
+        nodeId: step.node.id,
+        targetId: targetId,
+        equivalentProcessTime: step.equivalentProcessTime,
+        rework: step.rework ?? 0,
+      ),
+];
+
+/// `eq(part, scope) = Σ part_pt ÷ Σ FE_pt` over [steps], for **one piece** whose
+/// stored [times] are by node (DESIGN.md §6.2), rework charged.
+///
+/// **The one definition**, for the sequence's smoothness here and for the
+/// Summary's demand takt (§8.2). They were two, and the Summary's left the
+/// rework out.
+///
+/// A step that cannot be costed contributes nothing to either side. Null where
+/// the part has no time at any step, or no step can be costed.
+double? partEquivalence(
+  Map<String, Duration>? times,
+  Iterable<Mm3Step> steps,
+) {
+  var yardstick = 0;
+  var work = 0.0;
+  var visited = false;
+  for (final step in steps) {
+    final oneTakt = step.equivalentProcessTime;
+    if (oneTakt == null) continue;
+    yardstick += oneTakt.inSeconds;
+    final stored = times?[step.nodeId];
+    if (stored == null) continue;
+    visited = true;
+    work += stored.inSeconds * (1 + step.rework);
+  }
+  return visited && yardstick > 0 ? work / yardstick : null;
+}
+
 /// Measures [orders] against [scope].
 ///
 /// **A blank cell is a skip, not a hole.** §5.1 says a part that does not visit
@@ -158,33 +203,13 @@ Mm3Series computeMm3({
 
   final partsById = {for (final part in table.parts) part.id: part};
 
-  // The yardstick is the same for every order: Σ FE_pt over the steps in
-  // scope. A step that cannot be costed contributes nothing to either side.
-  var yardstick = 0;
-  for (final step in inScope) {
-    yardstick += step.equivalentProcessTime?.inSeconds ?? 0;
-  }
-
-  double? equivalenceOf(String partId) {
-    if (yardstick == 0) return null;
-
-    var work = 0.0;
-    var visited = false;
-    for (final step in inScope) {
-      if (step.equivalentProcessTime == null) continue;
-      final stored = table.times[partId]?[step.nodeId];
-      if (stored == null) continue;
-      visited = true;
-      work += stored.inSeconds * (1 + step.rework);
-    }
-    return visited ? work / yardstick : null;
-  }
-
   final perPart = <double?>[];
   final perSlot = <double?>[];
   for (final order in orders) {
     final part = partsById[order.partId];
-    final each = part == null ? null : equivalenceOf(part.id);
+    final each = part == null
+        ? null
+        : partEquivalence(table.times[part.id], inScope);
     perPart.add(each);
     perSlot.add(each == null ? null : each * order.batchSize);
   }

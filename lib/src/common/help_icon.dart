@@ -13,7 +13,7 @@
 /// only hides the fact that it was never earning the space. Help that carries a
 /// *definition a wrong answer depends on* keeps an affordance and comes here:
 /// what `days` means on a step, that a project's plant cannot be changed later,
-/// that availability is applied once and to process time only.
+/// that a setup is typed in the same usable hours as a process time.
 ///
 /// _Rejected: every `helperText` to a bare `Tooltip` on the field, matching the
 /// footer._ One convention everywhere and maximum quiet — but with no affordance

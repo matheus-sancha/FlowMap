@@ -281,6 +281,7 @@
     }
   },
   "summaryPaceSetterClock": "Es tiempo de reloj, no las horas-operario de su fila de abajo, porque un takt es el tiempo entre dos pedidos.",
+  "summaryPaceSetterOneMachine": "Es el tiempo de una sola máquina: su fila de abajo suma varias, y el takt configurado también es el de una.",
   "summaryTaktConfigured": "Takt configurado",
   "summaryTaktConfiguredHelp": "El takt al que está configurada esta línea, resuelto en el centro de trabajo que marca el ritmo.",
   "summaryTaktRaw": "Takt de demanda bruto",
@@ -491,6 +492,7 @@
   "stepProcessTime": "Tiempo de proceso",
   "stepSetup": "Preparación",
   "stepTeardown": "Desmontaje",
+  "stepSetupHelp": "Preparar el centro de trabajo para una orden, en horas en que se puede usar, como los tiempos de proceso. Con un 80% de disponibilidad, 1 hora ocupa 1 hora y 15 minutos de reloj.",
   "stepTeardownHelp": "Desmontar el centro de trabajo después de una orden. Se cobra junto con la preparación de la orden siguiente, porque si hace falta depende de lo que venga después.",
   "stepSamePart": "Misma pieza",
   "stepSamePartHelp": "Qué parte de la preparación y el desmontaje se sigue cobrando cuando la orden anterior era de la misma pieza. 0% hace gratis una repetición; 100% significa que agrupar no ahorra nada.",
@@ -596,7 +598,7 @@
       }
     }
   },
-  "simOnTimeHelp": "Se cuenta sobre todas las órdenes, no solo las entregadas: una orden que nunca salió no está a tiempo, diga lo que diga su fecha de necesidad.",
+  "simOnTimeHelp": "Una orden está a tiempo cuando termina en su fecha de necesidad o antes, a cualquier hora de ese día. Se cuenta sobre todas las órdenes, no solo las entregadas: una orden que nunca salió no está a tiempo, diga lo que diga su fecha de necesidad.",
   "simDelivered": "Entregadas",
   "simDeliveredOf": "{delivered} de {orders}",
   "@simDeliveredOf": {
@@ -610,7 +612,7 @@
     }
   },
   "simAverageFloat": "Holgura media",
-  "simAverageFloatHelp": "Fecha de necesidad menos fin de la orden, promediado sobre las órdenes que terminaron. Positivo es adelanto, con ese margen a favor; negativo es ese retraso. Una orden que nunca terminó no tiene holgura y queda fuera de aquí; arriba sigue contando como tarde.",
+  "simAverageFloatHelp": "Del fin de la orden al final de su fecha de necesidad, promediado sobre las órdenes que terminaron. Positivo es adelanto, con ese margen a favor; negativo es ese retraso. Una orden que nunca terminó no tiene holgura y queda fuera de aquí; arriba sigue contando como tarde.",
   "simAverageLeadTime": "Lead time medio",
   "simAverageLeadTimeHelp": "Tiempo de reloj dentro del flujo, desde el lanzamiento hasta el último paso.",
   "simTheoreticalLeadTime": "Lead time teórico",
@@ -915,10 +917,10 @@
   "projectSettingsFloatHelp": "Dónde la matriz de holgura se pone roja y verde. Entre las dos, ámbar.",
   "projectFloatRed": "Rojo en o por debajo de (días)",
   "projectFloatGreen": "Verde en o por encima de (días)",
-  "projectFloatRedHelp": "Un pedido con esta holgura o menos se dibuja en rojo. Cero significa que un pedido entregado justo en su fecha no tiene ninguna.",
+  "projectFloatRedHelp": "Un pedido con esta holgura o menos se dibuja en rojo. 0 es un pedido entregado en su fecha, a tiempo y sin ninguna; por debajo de 0 es tarde.",
   "projectFloatGreenHelp": "Un pedido con al menos esta holgura se dibuja en verde.",
   "floatMatrixTitle": "Holgura de entrega",
-  "floatMatrixHelp": "Las columnas son el mes de la fecha de necesidad del pedido; las filas, su orden dentro de ese mes por fecha. Las celdas son holgura en días: positivo es adelantado.",
+  "floatMatrixHelp": "Las columnas son el mes de la fecha de necesidad del pedido; las filas, su orden dentro de ese mes por fecha. Las celdas son holgura en días: 0 es entregado en la fecha, positivo es adelantado y negativo es tarde.",
   "floatMatrixUndelivered": "Nunca entregado",
   "floatMatrixEmpty": "Ningún pedido de este corte tiene fecha de necesidad que situar.",
   "floatLegendRed": "{days} d o menos",

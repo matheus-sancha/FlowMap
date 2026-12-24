@@ -1427,38 +1427,141 @@ void main() {
       expect(charged, hasLength(3));
     });
 
-    test('availability no longer derates the setup (§6.1)', () {
-      SimRunResult at(double availability) => runSimulation(
+    test('a setup and the work share the hours the machine can be used', () {
+      // The case Matheus was shown (#70). Down 20 % of the time, a ten-hour day
+      // is eight usable hours. An hour of setup and eight of work are nine of
+      // them: all of Monday and one of Tuesday's, and a usable hour takes an
+      // hour and a quarter of the clock.
+      final tenFromEight = ShiftPatternSpec(
+        name: 'Ten from eight',
+        cycleType: ShiftCycleType.fixedWeekly,
+        workingWeekdays: ShiftPatternSpec.weekdayMask([1, 2, 3, 4, 5]),
+        shifts: const [
+          ShiftWindow(
+            label: 'Day',
+            position: 0,
+            startMinute: 8 * 60,
+            endMinute: 18 * 60,
+            breakSeconds: 0,
+          ),
+        ],
+      );
+      final result = runSimulation(
         studies: [
           study(
             nodes: [
               step(0, ['W'], changeover: const Duration(hours: 1)),
             ],
             parts: {
-              'p1': part('p1', {'W': const Duration(hours: 1)}),
+              'p1': part('p1', {'W': const Duration(hours: 8)}),
             },
             orders: [order(0, 'p1')],
           ),
         ],
-        workcenters: {'W': workcenter('W', availability: availability)},
+        workcenters: {
+          'W': workcenter('W', pattern: tenFromEight, availability: 0.8),
+        },
+        // A Monday.
+        start: DateTime(2026, 8, 3, 8),
+      );
+
+      expect(result.steps.single.processEnd, DateTime(2026, 8, 4, 9, 15));
+      expect(
+        result.busyByWorkcenter['W'],
+        const Duration(hours: 11, minutes: 15),
+      );
+      // Stored on the open clock, as the work beside it is, so the two add up to
+      // the time the machine was held.
+      expect(result.steps.single.changeoverSeconds, 75 * 60);
+      expect(result.steps.single.processSeconds, 10 * 3600);
+    });
+
+    test('a teardown and a repeat are usable hours too', () {
+      final result = runSimulation(
+        studies: [
+          study(
+            nodes: [
+              step(
+                0,
+                ['W'],
+                changeover: const Duration(hours: 1),
+                teardown: const Duration(hours: 2),
+                samePartFraction: 0.5,
+              ),
+            ],
+            parts: {
+              'p1': part('p1', {'W': const Duration(hours: 1)}),
+              'p2': part('p2', {'W': const Duration(hours: 1)}),
+            },
+            orders: [order(0, 'p1'), order(1, 'p2'), order(2, 'p2')],
+          ),
+        ],
+        workcenters: {'W': workcenter('W', availability: 0.5)},
         start: aug1,
       );
 
-      // A setup typed in literal time is exactly that long however bad the
-      // workcenter's uptime. Before v17 this was `changeover ÷ availability`, so
-      // the same hour occupied 2 h at 50 % — the loss counted twice once `days`
-      // started meaning a productive day, which has availability already taken
-      // out of it.
-      expect(at(1).steps.single.changeoverSeconds, 3600);
-      expect(at(0.5).steps.single.changeoverSeconds, 3600);
+      // One hour, then three, then half of three, each twice as long on the
+      // clock of a machine that is down half the time.
+      expect(
+        [for (final s in result.steps) s.changeoverSeconds! / 3600],
+        [2, 6, 3],
+      );
+    });
 
-      // The part's own work is still derated, which is the half §4.4 owns: one
-      // hour of work at 50 % occupies two, and the setup adds its literal hour.
-      expect(at(0.5).steps.single.occupied, const Duration(hours: 3));
+    test('it costs the availability of the day it starts', () {
+      final schedule = WorkcenterScheduleSpec([
+        for (final (from, to, availability) in [
+          (1, 9, 1.0),
+          (10, 31, 0.5),
+        ])
+          WorkcenterSchedulePeriodSpec(
+            startDate: DateTime(2026, 8, from),
+            endDate: DateTime(2026, 8, to),
+            operatorsPerShift: const [1],
+            availability: availability,
+          ),
+      ]);
+      final result = runSimulation(
+        studies: [
+          study(
+            nodes: [
+              step(0, ['W'], changeover: const Duration(hours: 1)),
+            ],
+            parts: {
+              'p1': part('p1', {'W': const Duration(hours: 2)}),
+              'p2': part('p2', {'W': const Duration(hours: 2)}),
+            },
+            orders: [
+              // Begun an hour before the 10th and held to the rate of the 9th.
+              order(0, 'p1', material: DateTime(2026, 8, 9, 23)),
+              order(1, 'p2'),
+            ],
+            release: const Duration(hours: 1),
+          ),
+        ],
+        workcenters: {
+          'W': SimWorkcenter(
+            id: 'W',
+            name: 'W',
+            calendar: WorkingCalendar.scheduled(
+              pattern: always,
+              staffing: schedule,
+            ),
+            schedule: schedule,
+          ),
+        },
+        start: DateTime(2026, 8, 9, 23),
+      );
+
+      expect(result.steps.first.processEnd, DateTime(2026, 8, 10, 2));
+      expect(result.steps.first.changeoverSeconds, 3600);
+      expect(result.steps.last.changeoverSeconds, 2 * 3600);
+      expect(result.steps.last.processEnd, DateTime(2026, 8, 10, 8));
     });
 
     test('it holds the whole crew where the operators set the pace (§7.5)', () {
-      SimOrderStep at({required bool labourPaced}) => runSimulation(
+      SimOrderStep at({required bool labourPaced, double availability = 1}) =>
+          runSimulation(
         studies: [
           study(
             nodes: [
@@ -1471,7 +1574,12 @@ void main() {
           ),
         ],
         workcenters: {
-          'W': workcenter('W', crew: 3, labourPaced: labourPaced),
+          'W': workcenter(
+            'W',
+            crew: 3,
+            labourPaced: labourPaced,
+            availability: availability,
+          ),
         },
         start: aug1,
       ).steps.single;
@@ -1485,10 +1593,61 @@ void main() {
       expect(bench.changeoverSeconds, 3 * 3600);
       expect(bench.changeoverSeconds! + bench.processSeconds!, 9 * 3600);
 
+      // Usable half the time, it is held twice as long, all three of them.
+      final half = at(labourPaced: true, availability: 0.5);
+      expect(half.occupied, const Duration(hours: 6));
+      expect(half.changeoverSeconds, 6 * 3600);
+      expect(half.processSeconds, 12 * 3600);
+
       // A machine's crew only opens the shift, so there is nothing to multiply.
       final machine = at(labourPaced: false);
       expect(machine.occupied, const Duration(hours: 7));
       expect(machine.changeoverSeconds, 3600);
+    });
+
+    test('a setup of one day is one day of the calendar, whatever is lost', () {
+      // **Counted once.** `1 day` is this workcenter's productive day, eight
+      // usable hours of ten, and eight usable hours are what a day of this
+      // calendar gives. Charged against the open day as well it would read a day
+      // and a quarter.
+      for (final availability in [1.0, 0.8, 0.74, 0.4]) {
+        final result = runSimulation(
+          studies: [
+            study(
+              nodes: [
+                SimStep(
+                  id: 'node-0',
+                  position: 0,
+                  title: 'W',
+                  candidates: const ['W'],
+                  demandKey: 'W',
+                  queue: const SimQueue(targetId: 'W'),
+                  setupValue: 1,
+                  setupUnit: TaktUnit.days,
+                ),
+              ],
+              parts: {
+                'p1': part('p1', {'W': const Duration(hours: 1)}),
+              },
+              orders: [order(0, 'p1')],
+            ),
+          ],
+          workcenters: {
+            'W': workcenter(
+              'W',
+              pattern: weekdayTen,
+              availability: availability,
+            ),
+          },
+          start: DateTime(2026, 8, 3, 6),
+        );
+
+        expect(
+          result.steps.single.changeoverSeconds,
+          closeTo(10 * 3600, 1),
+          reason: '$availability',
+        );
+      }
     });
 
     test('a setup in days is that server’s productive day', () {

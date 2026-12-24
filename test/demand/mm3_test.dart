@@ -245,6 +245,32 @@ void main() {
     });
   });
 
+  test('a step that cannot be costed counts on neither side', () {
+    // No takt says what the second step's hours are worth, so its forty are left
+    // out rather than read against the first one's hundred.
+    const steps = [
+      ...oneStep,
+      Mm3Step(
+        nodeId: 'node-2',
+        targetId: 'wc-2',
+        equivalentProcessTime: null,
+        rework: 0,
+      ),
+    ];
+
+    expect(
+      partEquivalence({
+        'node-1': const Duration(hours: 50),
+        'node-2': const Duration(hours: 40),
+      }, steps),
+      0.5,
+    );
+    expect(
+      partEquivalence({'node-2': const Duration(hours: 40)}, steps),
+      isNull,
+    );
+  });
+
   test('the headline is the mean distance from 1.0', () {
     final series = computeMm3(
       scope: const Mm3Scope(targetId: 'wc-1', title: 'CLAD04'),

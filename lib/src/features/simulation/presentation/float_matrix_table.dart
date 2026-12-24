@@ -234,7 +234,9 @@ PeriodMatrixCell? _averageCell(
   if (average == null) return null;
 
   final status = FlowStatus.of(context);
-  final days = average.inDays;
+  // Down, never toward zero: an average an hour late is -1 as an order an hour
+  // late is, and 0 stays the need date's own day.
+  final days = (average.inSeconds / Duration.secondsPerDay).floor();
   final (Color background, Color foreground) = switch (days) {
     _ when days < 0 => (status.critical.fill, status.critical.ink),
     _ when days == 0 => (status.warning.fill, status.warning.ink),

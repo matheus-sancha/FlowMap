@@ -1,7 +1,7 @@
 /// What an order would take with the plant to itself (DESIGN.md §7.9).
 ///
 /// ```
-/// theoretical_LT = Σ_steps (part_pt × batch ÷ availability × (1 + rework))
+/// theoretical_LT = Σ_steps (part_pt × batch × (1 + rework) + changeover) ÷ availability
 /// ```
 ///
 /// **One walk, two answers**, because two questions are asked of it and they
@@ -148,8 +148,12 @@ List<_Visit> _visits(
     work: work,
     held:
         work +
-        visit.step.setupAt(productiveDay, repeated: false) +
-        visit.step.teardownAt(productiveDay, repeated: false),
+        effectiveChangeover(
+          changeover:
+              visit.step.setupAt(productiveDay, repeated: false) +
+              visit.step.teardownAt(productiveDay, repeated: false),
+          availability: availability,
+        ),
   );
 }
 
@@ -492,6 +496,10 @@ Duration _longestHold(_Visit visit, SimWorkcenter workcenter) {
         availability: availability,
         rework: rework,
       ) +
-      visit.step.setupAt(wholeDay, repeated: false) +
-      visit.step.teardownAt(wholeDay, repeated: false);
+      effectiveChangeover(
+        changeover:
+            visit.step.setupAt(wholeDay, repeated: false) +
+            visit.step.teardownAt(wholeDay, repeated: false),
+        availability: availability,
+      );
 }
