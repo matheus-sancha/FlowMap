@@ -57,7 +57,7 @@ abstract final class GanttMetrics {
   /// The deepest a lane band is drawn, however deep the lane is.
   ///
   /// An uncapped lane takes its depth from how full it actually got (§5.5), and
-  /// CEU27's held **8 orders at once** on the 2026-08-09 run — 80 px of band
+  /// HBM-06's held **8 orders at once** on the 2026-08-09 run — 80 px of band
   /// above a 30 px workcenter, for a lane whose depth is an observation rather
   /// than a rule. Past this the stack is drawn full and the count is in the
   /// label, which is the same bargain [minBarWidth] makes: legible beats
@@ -199,7 +199,7 @@ class GanttBar {
   /// every workcenter was one server, so two bars could not overlap and one
   /// sub-row was enough; a workcenter given parallel units genuinely runs two
   /// orders at once, and drawing both at one height puts one on top of the
-  /// other. Found by looking at it — TTAT is set to two units on célula 11B.
+  /// other. Found by looking at it — HTR-02 is set to two units on cell 2B.
   ///
   /// **Derived, not stored.** `simulation_run_workcenters` keeps no unit count,
   /// and §7.10 forbids joining back to the plant to ask — but the overlap is in
@@ -299,7 +299,7 @@ class GanttRow extends GanttBand {
   /// The pool the run says this workcenter was dispatched through (§3.1), or null
   /// where it ran on its own name — or was reached through more than one pool,
   /// or the run predates v18. A non-null [poolId] is what keeps it adjacent to
-  /// its siblings and puts `CLAD Pool · ` in front of every one of their labels.
+  /// its siblings and puts `Cladding pool · ` in front of every one of their labels.
   ///
   /// [poolName] can outlive [poolId]: a workcenter reached two ways names them
   /// both and groups under neither.
@@ -342,13 +342,13 @@ class GanttLaneRow extends GanttBand {
 
   final String laneNodeId;
 
-  /// `FIFO · CEU27` — derived from the lane's rule and the workcenter it feeds
+  /// `FIFO · HBM-06` — derived from the lane's rule and the workcenter it feeds
   /// since v27, or, on a run stored before then, the name that was typed.
   @override
   final String name;
 
   /// The pool this lane feeds, where it feeds one — so the label can read
-  /// `CLAD Pool · FIFO CLAD` and say which machines are behind it (§3.1).
+  /// `Cladding pool · FIFO CLD` and say which machines are behind it (§3.1).
   final String? poolName;
 
   /// What the lane could hold, or null for unlimited (§5.5).
@@ -636,7 +636,7 @@ GanttChart buildGanttChart({
     // machines, and it read as a lane rather than as a label — a band with
     // nothing in it, between the axis and the first thing that had bars. The
     // pool travels on the rows instead: every member and every lane feeding it
-    // is labelled `CLAD Pool · CLAD07`, so what belongs together says so without
+    // is labelled `Cladding pool · CLD-05`, so what belongs together says so without
     // a band that belongs to nothing.
     //
     // The lanes come first: an order stands in the lane and is then taken by
@@ -678,7 +678,7 @@ const _noGroup = '';
 /// a lane of their own in front (§7.7). This was a `Map<String, GanttLaneRow>`
 /// keyed by workcenter, so the second lane silently overwrote the first and one
 /// FIFO band vanished from the chart with nothing on screen saying so — the
-/// defect the field reported as *"CLAD07 out of the CAL pool with two FIFOs"*.
+/// defect the field reported as *"CLD-05 out of the CLD pool with two FIFOs"*.
 Map<String, List<GanttLaneRow>> _laneRows({
   required SimRunResult result,
   required Map<String, GanttPart> partsById,
@@ -854,8 +854,8 @@ const _unrouted = 1 << 30;
 /// *index* a workcenter reached in any order's step list. That works only while
 /// every routing is the same length: a part that skips two steps reaches its
 /// fourth workcenter at index 1, so a workcenter deep in one flow ties with a workcenter
-/// early in another. On the real plant it tied TCN20 with CEU30 and BAN11 with
-/// CEU32, and the tie fell through to the Queue table's busiest-first
+/// early in another. On the real plant it tied TRN-08 with HBM-09 and DBR-02 with
+/// HBM-12, and the tie fell through to the Queue table's busiest-first
 /// ranking — which is a statement about load standing in for a statement about
 /// sequence. §8.1 had just removed one such tie by deleting the phantom steps
 /// that caused it; the drive of `0.1.0-2026-08-29a` found the next two the same
@@ -866,18 +866,18 @@ const _unrouted = 1 << 30;
 ///
 /// **Cycles are removed before levelling, not tolerated during it** (§9.6).
 /// Since §8.6 a routing may visit one workcenter twice, and that is a genuine
-/// cycle: on the real plant 11D runs `CEU30 → TCN20 → CEU30`, so each of the
+/// cycle: on the real plant 2D runs `HBM-09 → TRN-08 → HBM-09`, so each of the
 /// two comes before the other. Relaxing over a cyclic graph does not settle —
 /// it climbs until the pass cap and drags everything the cycle reaches up with
-/// it. Driven, that read as `END:36 TCN20:36 BAN11:37`, which is not an order
+/// it. Driven, that read as `INS-03:36 TRN-08:36 DBR-02:37`, which is not an order
 /// at all; five routings came out wrong where the acyclic version had none.
 ///
 /// So a depth-first walk drops the edges that close a cycle, and the levels are
-/// computed on what is left. One edge was dropped on the live plant, and 11B
-/// and 11C came out exactly right.
+/// computed on what is left. One edge was dropped on the live plant, and 2B
+/// and 2C came out exactly right.
 ///
 /// **Which visit a revisited workcenter is drawn at is not decided here, and
-/// cannot be.** It gets one row; `CEU30 → TCN20 → CEU30` says it belongs both
+/// cannot be.** It gets one row; `HBM-09 → TRN-08 → HBM-09` says it belongs both
 /// above and below, and no single position honours both. The walk settles it
 /// deterministically and the answer is stable for a given run, but it is a
 /// choice rather than a fact — listed in §11 so the field can say which visit
@@ -890,7 +890,7 @@ const _unrouted = 1 << 30;
 /// topological *sequence* would have numbered them all distinctly and taken
 /// that decision away without anyone asking; on the live plant the ties that
 /// survive are exactly the four cladding machines of one pool and the two
-/// pairs of CEU workcenters that sit in parallel across studies.
+/// pairs of HBM workcenters that sit in parallel across studies.
 ///
 /// Deterministic, as §4.4 requires: relaxation over a fixed graph reaches one
 /// fixed point regardless of iteration order.

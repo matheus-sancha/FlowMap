@@ -28,12 +28,12 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// - the newest run goes from **17 workcenters × 15 months = 255 rows** to the
 ///   whole of what the plant has scheduled;
-/// - `CLAD09` appears **with capacity and no demand**;
+/// - `CLD-07` appears **with capacity and no demand**;
 /// - its columns **stop at 2026-12** while the busy workcenters run to 2027-12;
 /// - and `scheduleHorizon` **still reads 2027-12-31** — the trap.
 ///
 /// **The row count is 636, not the 648 #19 predicted.** 648 was 18 × 36, the
-/// unragged arithmetic; `CLAD09` is scheduled for 24 months rather than 36, so
+/// unragged arithmetic; `CLD-07` is scheduled for 24 months rather than 36, so
 /// the ragged answer the phase actually asked for is 17 × 36 + 24. The two
 /// halves of the ticket's own evidence — "648 rows" and "its columns stop at
 /// 2026-12" — could not both be true, and this is which one held.
@@ -81,7 +81,7 @@ void main() {
     };
     // ignore: avoid_print
     print('scheduled but unrouted: ${idle.values.map((w) => w.name).toList()}');
-    expect(idle, isNotEmpty, reason: 'CLAD09 is why this phase exists');
+    expect(idle, isNotEmpty, reason: 'CLD-07 is why this phase exists');
 
     // --- the horizon is over the workcenters the run USES ------------------------
 

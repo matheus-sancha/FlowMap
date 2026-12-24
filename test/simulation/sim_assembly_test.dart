@@ -124,10 +124,10 @@ void main() {
   }) => SimResourceContext(
     workcenterTypeNames: types,
     workcenterNames: const {
-      'W': 'CLAD04',
-      'X': 'TTAT',
-      'L1': 'LAT01',
-      'L2': 'LAT02',
+      'W': 'CLD-01',
+      'X': 'HTR-02',
+      'L1': 'TRN-11',
+      'L2': 'TRN-12',
     },
     poolNames: const {'pool-1': 'CNC Lathes'},
     poolMembers: pools,
@@ -155,7 +155,7 @@ void main() {
     );
 
     expect(built, isNotNull);
-    expect(built!.steps.map((s) => s.title), ['CLAD04', 'TTAT']);
+    expect(built!.steps.map((s) => s.title), ['CLD-01', 'HTR-02']);
     // The setup travels as a value and a unit rather than a duration, because
     // `days` would mean a different thing at each member of a pool (§7.6).
     expect(built.steps.first.setupValue, 1800);
@@ -201,7 +201,7 @@ void main() {
       // consumes open time, so a takt resolved against the productive day comes
       // round *early* by exactly the availability.
       //
-      // That is the defect this pins. On célula 11D a 4-day takt at 83.2 %
+      // That is the defect this pins. On cell 2D a 4-day takt at 83.2 %
       // released every 3.33 working days rather than 4 — an order every 15 h
       // 13 min sooner than any workcenter filled to one takt could take one, which
       // stacked into a 55-day queue at the first cladding workcenter.
@@ -462,8 +462,8 @@ void main() {
         'p2': {'W': const Duration(hours: 1)},
       },
       orders: [
-        order(0, 'p1', project: 'Wing 7'),
-        order(1, 'p1', project: 'Wing 9'),
+        order(0, 'p1', project: 'Project C'),
+        order(1, 'p1', project: 'Project D'),
         order(2, 'p2'),
       ],
       taktSchedule: taktOf(3, TaktUnit.hours),
@@ -482,8 +482,8 @@ void main() {
     // and each says which project it is for.
     expect(built.orders.map((o) => o.partId), ['p1', 'p1', 'p2']);
     expect(built.orders.map((o) => o.customerProject), [
-      'Wing 7',
-      'Wing 9',
+      'Project C',
+      'Project D',
       null,
     ]);
   });

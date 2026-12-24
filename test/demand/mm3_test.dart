@@ -39,7 +39,7 @@ void main() {
   ];
 
   const oneColumn = [
-    DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLAD04'),
+    DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLD-01'),
   ];
 
   test('the worked example in §6.3: 1.11, 1.01, 0.97', () {
@@ -51,7 +51,7 @@ void main() {
     final hours = [120, 113, 100, 90, 101];
 
     final series = computeMm3(
-      scope: const Mm3Scope(targetId: 'wc-1', title: 'CLAD04'),
+      scope: const Mm3Scope(targetId: 'wc-1', title: 'CLD-01'),
       orders: [
         for (var i = 0; i < 5; i++) order('o$i', i, 'p$i'),
       ],
@@ -80,7 +80,7 @@ void main() {
 
   test('the ends are blank, not averaged over two', () {
     final series = computeMm3(
-      scope: const Mm3Scope(targetId: 'wc-1', title: 'CLAD04'),
+      scope: const Mm3Scope(targetId: 'wc-1', title: 'CLD-01'),
       orders: [order('o0', 0, 'p1'), order('o1', 1, 'p1')],
       table: DemandTable(
         parts: [part('p1', 'PN1')],
@@ -100,7 +100,7 @@ void main() {
 
   test('a batch of ten loads the slot ten times as hard', () {
     final series = computeMm3(
-      scope: const Mm3Scope(targetId: 'wc-1', title: 'CLAD04'),
+      scope: const Mm3Scope(targetId: 'wc-1', title: 'CLD-01'),
       orders: [order('o0', 0, 'p1', batch: 10)],
       table: DemandTable(
         parts: [part('p1', 'PN1')],
@@ -122,7 +122,7 @@ void main() {
 
   test('rework is charged against the part, not against the yardstick', () {
     final series = computeMm3(
-      scope: const Mm3Scope(targetId: 'wc-1', title: 'CLAD04'),
+      scope: const Mm3Scope(targetId: 'wc-1', title: 'CLD-01'),
       orders: [order('o0', 0, 'p1')],
       table: DemandTable(
         parts: [part('p1', 'PN1')],
@@ -148,15 +148,15 @@ void main() {
     final table = DemandTable(
       parts: [part('p1', 'PN1'), part('p2', 'PN2')],
       columns: const [
-        DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLAD04'),
-        DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'TTAT'),
+        DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLD-01'),
+        DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'HTR-02'),
       ],
       times: {
         'p1': {
           'node-1': const Duration(hours: 120),
           'node-2': const Duration(hours: 40),
         },
-        // PN2 never visits TTAT.
+        // PN2 never visits HTR-02.
         'p2': {'node-1': const Duration(hours: 80)},
       },
     );
@@ -188,7 +188,7 @@ void main() {
 
       // PN1: (120 + 40) ÷ (100 + 50) = 1.0667.
       expect(series.points.first.slotLoad, closeTo(160 / 150, 0.0001));
-      // PN2 skips TTAT, so it contributes nothing there — but the yardstick is
+      // PN2 skips HTR-02, so it contributes nothing there — but the yardstick is
       // the flow's, because that is the capacity a slot of the flow is worth
       // (§5.1).
       expect(series.points.last.slotLoad, closeTo(80 / 150, 0.0001));
@@ -196,7 +196,7 @@ void main() {
 
     test('one step measures only that step', () {
       final series = computeMm3(
-        scope: const Mm3Scope(targetId: 'wc-2', title: 'TTAT'),
+        scope: const Mm3Scope(targetId: 'wc-2', title: 'HTR-02'),
         orders: orders,
         table: table,
         steps: steps,
@@ -225,11 +225,11 @@ void main() {
 
     test('a missing neighbour blanks the moving average', () {
       final series = computeMm3(
-        scope: const Mm3Scope(targetId: 'wc-2', title: 'TTAT'),
+        scope: const Mm3Scope(targetId: 'wc-2', title: 'HTR-02'),
         orders: [
           order('o0', 0, 'p1'),
           order('o1', 1, 'p1'),
-          // PN2 does not visit TTAT, so the window around it is incomplete.
+          // PN2 does not visit HTR-02, so the window around it is incomplete.
           order('o2', 2, 'p2'),
           order('o3', 3, 'p1'),
           order('o4', 4, 'p1'),
@@ -273,7 +273,7 @@ void main() {
 
   test('the headline is the mean distance from 1.0', () {
     final series = computeMm3(
-      scope: const Mm3Scope(targetId: 'wc-1', title: 'CLAD04'),
+      scope: const Mm3Scope(targetId: 'wc-1', title: 'CLD-01'),
       orders: [
         for (var i = 0; i < 5; i++) order('o$i', i, 'p$i'),
       ],
@@ -297,8 +297,8 @@ void main() {
       final table = DemandTable(
         parts: [part('p1', 'PN1')],
         columns: const [
-          DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLAD04'),
-          DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'TTAT'),
+          DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLD-01'),
+          DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'HTR-02'),
         ],
         times: {
           'p1': {

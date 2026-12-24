@@ -64,13 +64,13 @@ void main() {
       await tester.pumpWidget(
         matrix(
           rows: const [
-            PeriodMatrixRow(label: 'Fluxo 11B', qualifier: 'Célula 11'),
-            PeriodMatrixRow(label: 'Fluxo 11C', qualifier: 'Célula 11'),
+            PeriodMatrixRow(label: 'Line 2B', qualifier: 'Cell 2'),
+            PeriodMatrixRow(label: 'Line 2C', qualifier: 'Cell 2'),
           ],
         ),
       );
 
-      expect(heightOfRowCarrying(tester, 'Fluxo 11B'), 60);
+      expect(heightOfRowCarrying(tester, 'Line 2B'), 60);
     });
 
     testWidgets('rows with nothing to qualify stay compact', (tester) async {
@@ -98,14 +98,14 @@ void main() {
       await tester.pumpWidget(
         matrix(
           rows: const [
-            PeriodMatrixRow(label: 'CEU27'),
-            PeriodMatrixRow(label: 'CLAD07', qualifier: 'CLAD Pool'),
+            PeriodMatrixRow(label: 'HBM-06'),
+            PeriodMatrixRow(label: 'CLD-05', qualifier: 'Cladding pool'),
           ],
         ),
       );
 
-      expect(heightOfRowCarrying(tester, 'CEU27'), 60);
-      expect(heightOfRowCarrying(tester, 'CLAD07'), 60);
+      expect(heightOfRowCarrying(tester, 'HBM-06'), 60);
+      expect(heightOfRowCarrying(tester, 'CLD-05'), 60);
     });
   });
 
@@ -121,7 +121,7 @@ void main() {
       // Two would also mean two scrollbars, which is §12.6's recorded fault.
       await tester.pumpWidget(
         matrix(
-          rows: const [PeriodMatrixRow(label: 'CEU27', qualifier: 'Pool')],
+          rows: const [PeriodMatrixRow(label: 'HBM-06', qualifier: 'Pool')],
           width: narrow,
         ),
       );
@@ -134,7 +134,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         matrix(
-          rows: const [PeriodMatrixRow(label: 'CEU27')],
+          rows: const [PeriodMatrixRow(label: 'HBM-06')],
           width: narrow,
         ),
       );
@@ -142,7 +142,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(HorizontalScroll),
-          matching: find.text('CEU27'),
+          matching: find.text('HBM-06'),
         ),
         findsNothing,
         reason: 'the frozen label must not scroll with the months',
@@ -170,7 +170,7 @@ void main() {
           PeriodMatrix(
             months: months,
             headerLabel: 'LINE',
-            rows: const [PeriodMatrixRow(label: 'Fluxo 11B')],
+            rows: const [PeriodMatrixRow(label: 'Line 2B')],
             cellAt: (row, month) => cell(month == 0 ? '9%' : '7331/4992 wider'),
           ),
         ),
@@ -193,7 +193,7 @@ void main() {
       // A scrollbar under content that cannot move says the table is cut off
       // when it is not.
       await tester.pumpWidget(
-        matrix(rows: const [PeriodMatrixRow(label: 'CEU27')]),
+        matrix(rows: const [PeriodMatrixRow(label: 'HBM-06')]),
       );
 
       expect(find.byType(HorizontalScroll), findsNothing);
@@ -212,7 +212,7 @@ void main() {
       // not at 900 - 84.
       await tester.pumpWidget(
         matrix(
-          rows: const [PeriodMatrixRow(label: 'CEU27')],
+          rows: const [PeriodMatrixRow(label: 'HBM-06')],
           trailingLabel: 'TOTAL',
         ),
       );
@@ -227,7 +227,7 @@ void main() {
       // to stay put or it becomes the one column a reader must hunt for.
       await tester.pumpWidget(
         matrix(
-          rows: const [PeriodMatrixRow(label: 'CEU27')],
+          rows: const [PeriodMatrixRow(label: 'HBM-06')],
           trailingLabel: 'TOTAL',
           width: 300,
         ),
@@ -256,7 +256,7 @@ void main() {
           PeriodMatrix(
             months: months,
             headerLabel: 'LINE',
-            rows: const [PeriodMatrixRow(label: 'Fluxo 11B')],
+            rows: const [PeriodMatrixRow(label: 'Line 2B')],
             cellAt: (row, month) => const PeriodMatrixCell(
               text: '733',
               subtext: '499',
@@ -289,7 +289,7 @@ void main() {
           PeriodMatrix(
             months: months,
             headerLabel: 'WORKCENTER',
-            rows: const [PeriodMatrixRow(label: 'CEU27')],
+            rows: const [PeriodMatrixRow(label: 'HBM-06')],
             cellAt: (row, month) => const PeriodMatrixCell(
               text: '733',
               subtext: '499',
@@ -300,7 +300,7 @@ void main() {
         ),
       );
 
-      expect(heightOfRowCarrying(tester, 'CEU27'), 60);
+      expect(heightOfRowCarrying(tester, 'HBM-06'), 60);
     });
   });
 
@@ -398,7 +398,7 @@ void main() {
       // — so the chart handed the same number sits over its own cells.
       const width = 96.0;
       await tester.pumpWidget(
-        matrix(rows: const [PeriodMatrixRow(label: 'CEU27')], monthWidth: width),
+        matrix(rows: const [PeriodMatrixRow(label: 'HBM-06')], monthWidth: width),
       );
 
       final heading = find
@@ -418,7 +418,7 @@ void main() {
       // The float matrix declines sorting (#10), so it reserves no arrow and
       // its headings are centred with nothing to offset them.
       await tester.pumpWidget(
-        matrix(rows: const [PeriodMatrixRow(label: 'CEU27')]),
+        matrix(rows: const [PeriodMatrixRow(label: 'HBM-06')]),
       );
 
       final label = find.text(DateFormat('MMM/yy').format(months.first));
@@ -447,7 +447,7 @@ void main() {
           PeriodMatrix(
             months: months,
             headerLabel: 'WORKCENTER',
-            rows: const [PeriodMatrixRow(label: 'CEU27')],
+            rows: const [PeriodMatrixRow(label: 'HBM-06')],
             cellAt: (row, month) => cell('x'),
             onSortMonth: (_) {},
           ),

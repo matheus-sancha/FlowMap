@@ -60,7 +60,7 @@ class RunFilter {
   final Set<String> cellIds;
   final Set<String> lineIds;
 
-  /// The customer project the order is for — `MANIFOLD`, `Project B` (§7.5).
+  /// The customer project the order is for — `Project A`, `Project B` (§7.5).
   ///
   /// **The order's, not the part's** (§16.15), and therefore read off the run's
   /// plan rather than off its metrics: the plan is the only projection that
@@ -94,7 +94,7 @@ class RunFilter {
   /// and a cell still reads *everyone's* demand at that workcenter over that
   /// workcenter's full capacity.
   ///
-  /// So filtering to one line leaves CLAD04 at 99 % rather than dropping it to
+  /// So filtering to one line leaves CLD-01 at 99 % rather than dropping it to
   /// that line's own share: **a filter chooses what you look at; it never
   /// shrinks what a machine was asked for.** *Rejected: narrowing demand to the
   /// filtered line's orders* — no single line is ever over 100 %, so the view
@@ -428,7 +428,7 @@ class RunFilterOptions {
 /// pane below says nothing has been run, and there is nothing to filter.
 ///
 /// **Each picker ignores its own selection and honours every other.** That is
-/// what keeps a multi-select usable — ticking `MANIFOLD` must not make
+/// what keeps a multi-select usable — ticking `Project A` must not make
 /// `Project B` vanish from the menu it was ticked in — while still letting a
 /// study narrow the parts beside it. It is the standard faceted-search rule, and
 /// the alternative was tried in the head and discarded: options narrowed by
@@ -440,14 +440,14 @@ class RunFilterOptions {
 /// How a study is named wherever it stands beside a cell or a line (#29).
 ///
 /// **A study's name is not a study's identity, and on the live plant it looks
-/// exactly like a cell's.** Study `Célula 11B` belongs to cell `Célula 11` and
-/// is scoped to line `Fluxo 11B` — it takes the word from one and the suffix
+/// exactly like a cell's.** Study `Cell 2B` belongs to cell `Cell 2` and
+/// is scoped to line `Line 2B` — it takes the word from one and the suffix
 /// from the other and matches neither. In one filter bar the Studies menu
-/// offers `Célula 11B` and the Cells menu offers `Célula 11`, and telling them
+/// offers `Cell 2B` and the Cells menu offers `Cell 2`, and telling them
 /// apart requires knowing which menu you opened.
 ///
 /// That is not hypothetical: on 2026-09-08 a drive check written for *line*
-/// `Fluxo 11B` (7 workcenters) was walked against *study* `Célula 11B` (9), so
+/// `Line 2B` (7 workcenters) was walked against *study* `Cell 2B` (9), so
 /// it could not do what it was written to do and the grid read as broken when
 /// it was correct. The same conflation had already been written into the v2.0
 /// map as one sentence merging a line's name with a study's workcenter count.
@@ -706,9 +706,9 @@ FilteredRun filterRun(StoredRun run, RunFilter filter) {
   // untouched, exactly as §12.1's whole-run caveat already handles figures a
   // filter cannot reach.
   //
-  // **A workcenter filter drops steps, never orders.** An order that visits CLAD06
-  // and CEU27 keeps both its outcome and its float when the view narrows to
-  // CLAD06; only its CEU27 bar leaves. Dropping the order instead would make a
+  // **A workcenter filter drops steps, never orders.** An order that visits CLD-04
+  // and HBM-06 keeps both its outcome and its float when the view narrows to
+  // CLD-04; only its HBM-06 bar leaves. Dropping the order instead would make a
   // workcenter filter silently an order filter, which is the mistake #9 rejected
   // one level up.
   final workcenterTypeOf = {
@@ -732,7 +732,7 @@ FilteredRun filterRun(StoredRun run, RunFilter filter) {
   // (§7.3). One row is written per *target* now, and the study on it is only one
   // of those that share it — so on the real run eight of ten lanes carry one
   // study's id and two carry the other's, and filtering to either
-  // study dropped most of the queues. The `CLAD Pool` band vanishing on a
+  // study dropped most of the queues. The `Cladding pool` band vanishing on a
   // one-study view is what the field reported; it was never the pool's problem.
   //
   // A step is the honest source: it records the lane the order actually waited

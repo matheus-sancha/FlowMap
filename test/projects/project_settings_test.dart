@@ -25,7 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final now = DateTime(2026, 8, 1);
 
-  Project project({String name = 'Fábrica 11', String? notes}) => Project(
+  Project project({String name = 'Plan A', String? notes}) => Project(
     id: 'project-1',
     name: name,
     plantId: 'plant-1',
@@ -40,7 +40,7 @@ void main() {
     );
 
   final plants = [
-    Plant(id: 'plant-1', name: 'Taubaté', createdAt: now, updatedAt: now),
+    Plant(id: 'plant-1', name: 'Demo Plant', createdAt: now, updatedAt: now),
     Plant(id: 'plant-2', name: 'Elsewhere', createdAt: now, updatedAt: now),
   ];
 
@@ -144,7 +144,7 @@ void main() {
   });
 
   Future<AppLocalizations> choosePlant(WidgetTester tester, String name) async {
-    await tester.tap(find.text('Taubaté'));
+    await tester.tap(find.text('Demo Plant'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(name).last);
     await tester.pumpAndSettle();
@@ -159,16 +159,16 @@ void main() {
     await pump(tester);
     final l10n = await choosePlant(tester, 'Elsewhere');
 
-    expect(find.text(l10n.plantMoveTitle('Fábrica 11', 'Elsewhere')), findsOne);
-    expect(find.textContaining('CLAD07'), findsOne);
-    expect(find.textContaining('FORN02'), findsOne);
+    expect(find.text(l10n.plantMoveTitle('Plan A', 'Elsewhere')), findsOne);
+    expect(find.textContaining('CLD-05'), findsOne);
+    expect(find.textContaining('HTR-03'), findsOne);
     expect(moves, isEmpty, reason: 'nothing runs before the confirmation');
 
     await tester.tap(find.text(l10n.actionCancel));
     await tester.pumpAndSettle();
 
     expect(moves, isEmpty);
-    expect(find.text('Taubaté'), findsOne, reason: 'a cancel puts it back');
+    expect(find.text('Demo Plant'), findsOne, reason: 'a cancel puts it back');
   });
 
   testWidgets('confirming moves the project', (tester) async {
@@ -195,7 +195,7 @@ void main() {
     expect(writes.single.patternId, 'pattern-abcd');
     // And it carried the other two fields through untouched, which is what
     // one write path into a whole-row update has to do.
-    expect(writes.single.name, 'Fábrica 11');
+    expect(writes.single.name, 'Plan A');
     expect(writes.single.notes, isNull);
   });
 
@@ -228,7 +228,7 @@ void main() {
       others: [
         Project(
           id: 'project-2',
-          name: 'Fábrica 12',
+          name: 'Plan B',
           plantId: 'plant-1',
           shiftPatternId: 'pattern-abc',
           createdAt: now,
@@ -243,7 +243,7 @@ void main() {
 
     await tester.enterText(
       find.byKey(const Key('projectName')),
-      'fábrica 12',
+      'plan b',
     );
     await tester.tap(find.byKey(const Key('projectNotes')));
     await tester.pumpAndSettle();
@@ -253,7 +253,7 @@ void main() {
     expect(find.text(l10n.validationNameTaken), findsOne);
     // And the field is put back rather than left disagreeing with what is
     // stored.
-    expect(_nameText(tester), 'Fábrica 11');
+    expect(_nameText(tester), 'Plan A');
   });
 
   testWidgets('a float threshold is written, and read back in days', (
@@ -311,7 +311,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(writes, isEmpty);
-    expect(_nameText(tester), 'Fábrica 11');
+    expect(_nameText(tester), 'Plan A');
   });
 }
 
@@ -357,8 +357,8 @@ class _SpyPlantMove implements PlantMove {
   final List<String?> moves;
 
   static const _report = PlantMoveReport(
-    matched: ['CLAD07'],
-    created: ['FORN02'],
+    matched: ['CLD-05'],
+    created: ['HTR-03'],
     studies: 3,
   );
 

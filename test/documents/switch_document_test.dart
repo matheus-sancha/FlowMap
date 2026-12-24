@@ -39,7 +39,7 @@ void main() {
   late String pathA;
   late String pathB;
 
-  const user = 'mathe';
+  const user = 'alice';
   const machine = 'Desktop';
 
   setUp(() async {
@@ -146,7 +146,7 @@ void main() {
       () async {
     await notifier().open(pathA, user: user, machine: machine);
     final session = container.read(openDocumentProvider);
-    await DocumentLock.acquire(pathB, user: 'ana', machine: 'Laptop');
+    await DocumentLock.acquire(pathB, user: 'bob', machine: 'Laptop');
 
     final outcome = await notifier().open(pathB, user: user, machine: machine);
 

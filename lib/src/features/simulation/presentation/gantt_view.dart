@@ -46,7 +46,7 @@ import '../data/simulation_runs_repository.dart';
 ///
 /// **It is measured, not fixed.** A row's label is `pool · name` since the
 /// heading band went away, and a pool name is free text: the real plant's is
-/// `CLAD Pool - Célula 11B/C`, which at 168 px filled the column by itself and
+/// `Cladding pool - Cell 2B/C`, which at 168 px filled the column by itself and
 /// ellipsised away the machine name on every row of the pool. Five rows then
 /// read identically and the one word distinguishing them was the one that had
 /// been cut. So the column takes the width its widest label actually needs,
@@ -119,7 +119,7 @@ const ganttLabelsKey = ValueKey('gantt-labels');
 class _OrderFacts {
   const _OrderFacts({this.project, this.description, this.takt});
 
-  /// The customer project this batch is for — `MANIFOLD`, `Project B`.
+  /// The customer project this batch is for — `Project A`, `Project B`.
   ///
   /// **The order's, not the part's.** §16.15 moved it off `demand_parts` on the
   /// field's own correction: a part is a part, and the project is what a given
@@ -331,7 +331,7 @@ class _GanttViewState extends State<GanttView> {
     // **The lane caption is composed here, where the locale is** (#5, v27). A
     // run stored since v27 keeps no lane name: `<type> · <target>` is derived
     // from the rule and the workcenter the run already copied in, so one stored run
-    // reads `Queue · CEU27` in English and `Fila · CEU27` in Portuguese. A run
+    // reads `Queue · HBM-06` in English and `Fila · HBM-06` in Portuguese. A run
     // stored before v27 carries the name someone typed, and that is drawn as it
     // always was — it is what the map said when the run happened (§7.10).
     final l10n = AppLocalizations.of(context);
@@ -873,7 +873,7 @@ TextStyle _bandNameStyle(GanttBand band, ThemeData theme) {
   };
 }
 
-/// How the `CLAD Pool · ` prefix in front of that name is set.
+/// How the `Cladding pool · ` prefix in front of that name is set.
 ///
 /// Dimmer and a size smaller than the name it qualifies, because it repeats
 /// down every member of the pool and the machine is what the reader is looking
@@ -976,7 +976,7 @@ class _Labels extends StatelessWidget {
   }
 }
 
-/// One band's label: `CLAD Pool · CLAD07`, or just `CLAD07`.
+/// One band's label: `Cladding pool · CLD-05`, or just `CLD-05`.
 ///
 /// **The pool travels on the row**, rather than on a heading band above the
 /// rows it named. That band read as a lane — an empty strip between the axis
@@ -986,7 +986,7 @@ class _Labels extends StatelessWidget {
 ///
 /// **When it still does not fit, the pool is what gets cut, never the name.**
 /// This was one `Text.rich` with a trailing ellipsis, which drops from the end
-/// — so `CLAD Pool - Célula 11B/C · CLAD07` lost `CLAD07`, the only word on the
+/// — so `Cladding pool - Cell 2B/C · CLD-05` lost `CLD-05`, the only word on the
 /// row that was not on the four rows around it. The name is laid out first at
 /// the size it needs and the prefix flexes into what is left, which is the
 /// ordering `Row` already gives an inflexible child.

@@ -84,9 +84,9 @@ void main() {
       // 25 hours of work from Wednesday 06:00: 10 Wed, 10 Thu, 5 Fri, landing
       // Friday at 11:00.
       final result = theoreticalLeadTime(
-        nodes: [step(0, 'CLAD04')],
-        workcenters: {'CLAD04': workcenter('CLAD04')},
-        part: part({'CLAD04': const Duration(hours: 25)}),
+        nodes: [step(0, 'CLD-01')],
+        workcenters: {'CLD-01': workcenter('CLD-01')},
+        part: part({'CLD-01': const Duration(hours: 25)}),
         batchSize: 1,
         from: wednesday,
       );
@@ -100,9 +100,9 @@ void main() {
 
     test('batch size multiplies the work', () {
       final result = theoreticalLeadTime(
-        nodes: [step(0, 'CLAD04')],
-        workcenters: {'CLAD04': workcenter('CLAD04')},
-        part: part({'CLAD04': const Duration(hours: 1)}),
+        nodes: [step(0, 'CLD-01')],
+        workcenters: {'CLD-01': workcenter('CLD-01')},
+        part: part({'CLD-01': const Duration(hours: 1)}),
         batchSize: 10,
         from: wednesday,
       );
@@ -125,11 +125,11 @@ void main() {
 
     test('availability and rework inflate the occupancy exactly once', () {
       final result = theoreticalLeadTime(
-        nodes: [step(0, 'CLAD04')],
+        nodes: [step(0, 'CLD-01')],
         workcenters: {
-          'CLAD04': workcenter('CLAD04', availability: 0.5, rework: 0.1),
+          'CLD-01': workcenter('CLD-01', availability: 0.5, rework: 0.1),
         },
-        part: part({'CLAD04': const Duration(hours: 10)}),
+        part: part({'CLD-01': const Duration(hours: 10)}),
         batchSize: 1,
         from: wednesday,
       );
@@ -141,9 +141,9 @@ void main() {
 
     test('changeover is excluded — it belongs to what ran before', () {
       final withSetup = theoreticalLeadTime(
-        nodes: [step(0, 'CLAD04', changeover: const Duration(hours: 3))],
-        workcenters: {'CLAD04': workcenter('CLAD04')},
-        part: part({'CLAD04': const Duration(hours: 5)}),
+        nodes: [step(0, 'CLD-01', changeover: const Duration(hours: 3))],
+        workcenters: {'CLD-01': workcenter('CLD-01')},
+        part: part({'CLD-01': const Duration(hours: 5)}),
         batchSize: 1,
         from: wednesday,
       );
@@ -161,9 +161,9 @@ void main() {
       // either side of it any more — a queue belongs to the step now — and the
       // point stands unchanged: what an order waits is not in this figure.
       final result = theoreticalLeadTime(
-        nodes: [step(1, 'CLAD04')],
-        workcenters: {'CLAD04': workcenter('CLAD04')},
-        part: part({'CLAD04': const Duration(hours: 2)}),
+        nodes: [step(1, 'CLD-01')],
+        workcenters: {'CLD-01': workcenter('CLD-01')},
+        part: part({'CLD-01': const Duration(hours: 2)}),
         batchSize: 1,
         from: DateTime(2026, 8, 7, 6),
       );
@@ -221,14 +221,14 @@ void main() {
 
   group('coldStartDate', () {
     test('is the walk run backwards, and lands where it started', () {
-      final nodes = [step(0, 'CLAD04'), step(2, 'TTAT')];
+      final nodes = [step(0, 'CLD-01'), step(2, 'HTR-02')];
       final workcenters = {
-        'CLAD04': workcenter('CLAD04'),
-        'TTAT': workcenter('TTAT'),
+        'CLD-01': workcenter('CLD-01'),
+        'HTR-02': workcenter('HTR-02'),
       };
       final pn1 = part({
-        'CLAD04': const Duration(hours: 14),
-        'TTAT': const Duration(hours: 6),
+        'CLD-01': const Duration(hours: 14),
+        'HTR-02': const Duration(hours: 6),
       });
 
       final forward = theoreticalLeadTime(
@@ -257,9 +257,9 @@ void main() {
       // the walk begins Friday at 06:00 — not on the Saturday a wall-clock
       // subtraction would give.
       final start = coldStartDate(
-        nodes: [step(0, 'CLAD04')],
-        workcenters: {'CLAD04': workcenter('CLAD04')},
-        part: part({'CLAD04': const Duration(hours: 15)}),
+        nodes: [step(0, 'CLD-01')],
+        workcenters: {'CLD-01': workcenter('CLD-01')},
+        part: part({'CLD-01': const Duration(hours: 15)}),
         batchSize: 1,
         needDate: DateTime(2026, 8, 10, 11),
       );
@@ -270,9 +270,9 @@ void main() {
     test('an order that cannot be costed has no start date', () {
       final problems = <TheoreticalLeadTimeProblem>[];
       final start = coldStartDate(
-        nodes: [step(0, 'CLAD04')],
+        nodes: [step(0, 'CLD-01')],
         workcenters: const {},
-        part: part({'CLAD04': const Duration(hours: 1)}),
+        part: part({'CLD-01': const Duration(hours: 1)}),
         batchSize: 1,
         needDate: wednesday,
         problems: problems,

@@ -20,13 +20,13 @@ void main() {
     await run("INSERT INTO plants (id,name,created_at,updated_at) "
         "VALUES ('plant-1','Planta',0,0)");
     await run("INSERT INTO production_cells (id,plant_id,name,created_at,updated_at) "
-        "VALUES ('cell-1','plant-1','Célula 11',0,0)");
+        "VALUES ('cell-1','plant-1','Cell 2',0,0)");
     await run("INSERT INTO production_lines (id,cell_id,name,created_at,updated_at) "
-        "VALUES ('line-1','cell-1','Fluxo 11B',0,0)");
+        "VALUES ('line-1','cell-1','Line 2B',0,0)");
     await run("INSERT INTO workcenter_types (id,name,is_built_in,created_at) "
         "VALUES ('type-1','Fixture Type',0,0)");
     await run("INSERT INTO workcenters (id,plant_id,type_id,name,parallel_capacity,"
-        "created_at,updated_at) VALUES ('wc-1','plant-1','type-1','CLAD07',1,0,0)");
+        "created_at,updated_at) VALUES ('wc-1','plant-1','type-1','CLD-05',1,0,0)");
     await run("INSERT INTO shift_patterns (id,name,cycle_type,working_weekdays,"
         "created_at,updated_at) VALUES ('sp-1','Fixture','fixedWeekly',62,0,0)");
     await run("INSERT INTO projects (id,name,plant_id,shift_pattern_id,float_red_days,"
@@ -34,7 +34,7 @@ void main() {
         "VALUES ('proj-A','Reference','plant-1','sp-1',0,30,85,100,0,0)");
     await run("INSERT INTO studies (id,project_id,production_cell_id,production_line_id,"
         "name,include_in_simulation,start_buffer_days,created_at,updated_at) "
-        "VALUES ('study-1','proj-A','cell-1','line-1','Célula 11B',1,0,0,0)");
+        "VALUES ('study-1','proj-A','cell-1','line-1','Cell 2B',1,0,0,0)");
     await run("INSERT INTO project_queues (project_id,target_id,created_at,updated_at) "
         "VALUES ('proj-A','wc-1',0,0)");
     await run("INSERT INTO takt_periods (id,project_id,production_line_id,start_date,"
@@ -54,7 +54,7 @@ void main() {
   FlowmapDocument copyOf(FlowmapDocument doc) => SaveAs.rename(
     doc,
     newProjectId: 'proj-B',
-    newProjectName: 'Célula 12',
+    newProjectName: 'Cell 3 (março)',
     appVersion: 'test',
   );
 
@@ -62,9 +62,9 @@ void main() {
     final copy = copyOf(await reference());
 
     expect(copy.manifest.projectId, 'proj-B');
-    expect(copy.manifest.projectName, 'Célula 12');
+    expect(copy.manifest.projectName, 'Cell 3 (março)');
     expect(copy.project['projects']!.single['id'], 'proj-B');
-    expect(copy.project['projects']!.single['name'], 'Célula 12');
+    expect(copy.project['projects']!.single['name'], 'Cell 3 (março)');
   });
 
   test('every reference to the old project follows it', () async {
@@ -96,7 +96,7 @@ void main() {
 
     expect(copy.plant, original.plant);
     expect(copy.plant['workcenters']!.single['id'], 'wc-1');
-    expect(copy.plant['workcenters']!.single['name'], 'CLAD07');
+    expect(copy.plant['workcenters']!.single['name'], 'CLD-05');
   });
 
   test('the original is untouched', () async {
@@ -132,7 +132,7 @@ void main() {
   });
 
   test('the file name suggests the project name', () {
-    expect(SaveAs.projectNameFor('Célula 12.flowmap'), 'Célula 12');
+    expect(SaveAs.projectNameFor('Cell 3.flowmap'), 'Cell 3');
     expect(SaveAs.projectNameFor('.flowmap'), 'Project');
   });
 }

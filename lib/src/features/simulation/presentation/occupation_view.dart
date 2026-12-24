@@ -214,7 +214,7 @@ class _OccupationViewState extends State<OccupationView> {
           hours: hoursFormat,
         ),
         // The fill along the base is the filtered orders' share. It is what
-        // tells "CEU27 is at 100 % and 80 of it is yours" from "CEU32 is at
+        // tells "HBM-06 is at 100 % and 80 of it is yours" from "HBM-12 is at
         // 147 % and none of it is" — same colour, opposite action.
         share: cell.share,
       );

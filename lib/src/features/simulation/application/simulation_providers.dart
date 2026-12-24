@@ -73,7 +73,7 @@ final simRunInputProvider = FutureProvider.family<SimRunInput, String>((
   //
   // **The plant itself, which this watched nothing of until §7.4 made it
   // load-bearing.** A workcenter's *type* is the identity a balance group is
-  // formed on, so typing CLAD06 `Cladding` changes what every order costs at it
+  // formed on, so typing CLD-04 `Cladding` changes what every order costs at it
   // — and with none of these watched, the assembled input stayed cached and
   // Simulate silently re-ran the plant as it was before the edit. The map got it
   // right the whole time, because `flowViewProvider` has always watched these

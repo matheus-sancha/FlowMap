@@ -38,7 +38,7 @@ void main() {
   });
 
   test('every lock is one length on disk, whatever letters the name has', () async {
-    for (final user in ['bob', 'José', '山田太郎']) {
+    for (final user in ['bob', 'Àlice', 'アリス']) {
       final lock = await DocumentLock.acquire(doc, user: user, machine: 'PC-1');
       expect(lock!.file.lengthSync(), 1024, reason: user);
       expect(DocumentLock.holderOf(doc)!.user, user);
@@ -342,7 +342,8 @@ void main() {
             case 'stale':
               file.writeAsStringSync(
                 jsonEncode({
-                  'user': 'christina',
+                  // Longer than both, so an unemptied file would keep its tail.
+                  'user': 'carol-on-nights',
                   'machine': 'PC-3',
                   'touched': left.toIso8601String(),
                 }),

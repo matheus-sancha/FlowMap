@@ -29,7 +29,7 @@ import 'vsm_symbols.dart';
 typedef FlowDurationFormat =
     String Function(Duration duration, {Duration? workingDay});
 
-/// What the queue in front of a step is called — `FIFO · CLAD07` (#5, v27).
+/// What the queue in front of a step is called — `FIFO · CLD-05` (#5, v27).
 ///
 /// **A callback, like [FlowDurationFormat] beside it**, for the same reason:
 /// the caption is derived from a localized type name, and `FlowQueueView` lives

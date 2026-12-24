@@ -191,14 +191,14 @@ void main() {
   /// (§7.7.1). Giving one a share puts work on a machine the part never visits.
   group('a workcenter this part does not run on', () {
     test('a zero keeps its zero and is not a member', () {
-      // The defect, as data. `PN-1043` stores 0 h at CEU30 and 146 h at
-      // CEU32; §7.4 gave CEU30 94.3 h of CEU32's work.
+      // The defect, as data. `PN-1043` stores 0 h at HBM-09 and 146 h at
+      // HBM-12; §7.4 gave HBM-09 94.3 h of HBM-12's work.
       final groups = groupsOf([
         step('Machining', measured: 0),
         step('Machining', measured: 146),
       ]);
 
-      // One member is not a group, so CEU32 keeps every minute of it.
+      // One member is not a group, so HBM-12 keeps every minute of it.
       expect(groups, isEmpty);
       expect(sharesOf([
         step('Machining', measured: 0),
@@ -333,7 +333,7 @@ void main() {
     test('only the last member of a group holds the remainder', () {
       // Three that all take a share: two fill to their own takt and the third
       // takes what is left. The caption written for a fill is false of the
-      // third — on CEU32 it claimed 165.2 h of content used one takt of
+      // third — on HBM-12 it claimed 165.2 h of content used one takt of
       // 90.7 h — so the standing has to tell them apart (§9.5).
       final standings = balanceStandings([
         step('Cladding', measured: 30),
@@ -371,7 +371,7 @@ void main() {
     });
 
     test('an untyped workcenter says that first, before anything else', () {
-      // CLAD06 on the real plant: it sits beside CLAD25 and would be a group,
+      // CLD-04 on the real plant: it sits beside CLD-13 and would be a group,
       // and the reason it is not is the missing type rather than the
       // neighbour.
       final standings = balanceStandings([
@@ -429,7 +429,7 @@ void main() {
         );
 
     test('a workcenter filled to the cap is charged exactly one takt', () {
-      // CLAD06 as it stands: 22.78 h open a day, availability 1.00, rework
+      // CLD-04 as it stands: 22.78 h open a day, availability 1.00, rework
       // 3.7 %, a four-day takt.
       const openPerDay = Duration(minutes: 1367); // 22.78 h
       const taktDays = 4;
@@ -446,7 +446,7 @@ void main() {
     });
 
     test('and it holds at an availability that is not 1', () {
-      // CEU27 and CEU26 run at 0.83. If availability did not cancel, this
+      // HBM-06 and HBM-05 run at 0.83. If availability did not cancel, this
       // would come out somewhere else entirely — which is why the fix divides
       // by rework alone.
       const openPerDay = Duration(minutes: 1367);

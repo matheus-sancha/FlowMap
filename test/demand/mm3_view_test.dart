@@ -43,7 +43,7 @@ void main() {
         overrides: [
           mm3SeriesProvider(study.id).overrideWithValue(series),
           mm3ScopesProvider(study.id).overrideWithValue(const [
-            DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLAD04'),
+            DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLD-01'),
           ]),
         ],
         child: MaterialApp(
@@ -60,7 +60,7 @@ void main() {
     await pump(
       tester,
       Mm3Series(
-        scope: const Mm3Scope(targetId: 'wc-1', title: 'CLAD04'),
+        scope: const Mm3Scope(targetId: 'wc-1', title: 'CLD-01'),
         points: [
           point(0, null, equivalence: 1.20),
           point(1, 1.11, equivalence: 1.13),
@@ -75,7 +75,7 @@ void main() {
     // |0.11| + |0.01| + |0.03| over three = 0.05.
     expect(find.text('±5.0%'), findsOneWidget);
     expect(find.text('1.11'), findsOneWidget);
-    expect(find.text('CLAD04'), findsWidgets);
+    expect(find.text('CLD-01'), findsWidgets);
   });
 
   testWidgets('an empty sequence says so rather than drawing an empty chart', (
@@ -98,7 +98,7 @@ void main() {
     await pump(
       tester,
       Mm3Series(
-        scope: const Mm3Scope(targetId: 'wc-1', title: 'CLAD04'),
+        scope: const Mm3Scope(targetId: 'wc-1', title: 'CLD-01'),
         points: [point(0, null), point(1, null), point(2, null)],
       ),
     );

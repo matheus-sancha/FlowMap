@@ -56,8 +56,8 @@ void main() {
   );
 
   const columns = [
-    DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLAD04'),
-    DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'TTAT'),
+    DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLD-01'),
+    DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'HTR-02'),
   ];
 
   Future<void> pumpTab(
@@ -98,8 +98,8 @@ void main() {
       ),
     );
 
-    expect(find.text('CLAD04'), findsOneWidget);
-    expect(find.text('TTAT'), findsOneWidget);
+    expect(find.text('CLD-01'), findsOneWidget);
+    expect(find.text('HTR-02'), findsOneWidget);
     expect(find.text('PN1'), findsOneWidget);
     expect(find.text('55:00:00'), findsOneWidget);
     // The Total column, derived rather than typed.

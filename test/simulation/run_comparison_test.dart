@@ -13,7 +13,7 @@ void main() {
 
   SimulationRunStudy snapshot({
     String id = 's',
-    String name = 'Célula 11B',
+    String name = 'Cell 2B',
     int releaseSeconds = 86400,
     double? takt = 1,
     String? taktUnit = 'days',
@@ -28,8 +28,8 @@ void main() {
     taktUnit: taktUnit,
     startBufferDays: startBuffer,
     wipCap: wipCap,
-    productionCellName: 'Célula 11',
-    productionLineName: 'Fluxo 11B',
+    productionCellName: 'Cell 2',
+    productionLineName: 'Line 2B',
   );
 
   ComparedSide side({
@@ -115,12 +115,12 @@ void main() {
       side(
         delivered: 1,
         onTime: 1,
-        study: snapshot(id: 'a', name: 'Célula 11B', startBuffer: 30),
+        study: snapshot(id: 'a', name: 'Cell 2B', startBuffer: 30),
       ),
       side(
         delivered: 1,
         onTime: 1,
-        study: snapshot(id: 'b', name: 'Célula 11B (copy)', startBuffer: 0),
+        study: snapshot(id: 'b', name: 'Cell 2B (copy)', startBuffer: 0),
       ),
     ).differences;
     expect(differences, hasLength(1));
@@ -207,18 +207,18 @@ void main() {
       side(
         delivered: 1,
         onTime: 1,
-        queues: const RunQueues([(name: 'CLAD04', rule: DispatchRule.fifo)]),
+        queues: const RunQueues([(name: 'CLD-01', rule: DispatchRule.fifo)]),
       ),
       side(
         delivered: 1,
         onTime: 1,
         queues: const RunQueues([
-          (name: 'CLAD04', rule: DispatchRule.earliestDueDate),
+          (name: 'CLD-01', rule: DispatchRule.earliestDueDate),
         ]),
       ),
     ).differences.single;
     expect(difference.field, InputField.dispatch);
-    expect(difference.workcenter, 'CLAD04');
+    expect(difference.workcenter, 'CLD-01');
   });
 
   group('warnings', () {
@@ -244,7 +244,7 @@ void main() {
   });
 
   group('which lines Compare can offer', () {
-    Study study(String id, {String line = 'line-b', String cell = 'cell-11'}) =>
+    Study study(String id, {String line = 'line-b', String cell = 'cell-2'}) =>
         Study(
           id: id,
           projectId: 'doc',
@@ -270,7 +270,7 @@ void main() {
       queues: const RunQueues([]),
       studies: [
         for (final s in studyIds)
-          (id: s, name: s, cellName: 'Célula 11', lineName: 'Fluxo 11B'),
+          (id: s, name: s, cellName: 'Cell 2', lineName: 'Line 2B'),
       ],
     );
 
@@ -279,12 +279,12 @@ void main() {
       // and has to say how to make a pair.
       final lines = comparableLines(
         [
-          study('11B', line: 'b'),
-          study('11C', line: 'c'),
-          study('11D', line: 'd'),
+          study('2B', line: 'b'),
+          study('2C', line: 'c'),
+          study('2D', line: 'd'),
         ],
         [
-          run('r1', now, ['11B', '11C', '11D']),
+          run('r1', now, ['2B', '2C', '2D']),
         ],
       );
       expect(lines, isEmpty);
@@ -296,18 +296,18 @@ void main() {
         // Runs newest first, as watchRuns lists them. At most one study per line
         // is flagged in a run, so the pair is always two runs.
         final lines = comparableLines(
-          [study('11B'), study('11B copy')],
+          [study('2B'), study('2B copy')],
           [
-            run('r3', now, ['11B copy']),
-            run('r2', now.subtract(const Duration(hours: 1)), ['11B']),
-            run('r1', now.subtract(const Duration(days: 1)), ['11B']),
+            run('r3', now, ['2B copy']),
+            run('r2', now.subtract(const Duration(hours: 1)), ['2B']),
+            run('r1', now.subtract(const Duration(days: 1)), ['2B']),
           ],
         );
         expect(lines, hasLength(1));
-        expect(lines.single.label, 'Célula 11 · Fluxo 11B');
+        expect(lines.single.label, 'Cell 2 · Line 2B');
         expect(lines.single.studies.map((s) => (s.studyId, s.runId)), [
-          ('11B copy', 'r3'),
-          ('11B', 'r2'),
+          ('2B copy', 'r3'),
+          ('2B', 'r2'),
         ]);
       },
     );
@@ -315,9 +315,9 @@ void main() {
     test('a study never simulated is not offered', () {
       expect(
         comparableLines(
-          [study('11B'), study('11B copy')],
+          [study('2B'), study('2B copy')],
           [
-            run('r1', now, ['11B']),
+            run('r1', now, ['2B']),
           ],
         ),
         isEmpty,

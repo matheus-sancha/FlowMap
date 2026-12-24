@@ -20,26 +20,26 @@ void main() {
     await run("INSERT INTO plants (id,name,created_at,updated_at) "
         "VALUES ('p1','Plant 1',0,0)");
     await run("INSERT INTO production_cells (id,plant_id,name,created_at,"
-        "updated_at) VALUES ('c1','p1','Célula 11',0,0)");
+        "updated_at) VALUES ('c1','p1','Cell 2',0,0)");
     await run("INSERT INTO production_lines (id,cell_id,name,created_at,"
-        "updated_at) VALUES ('l1','c1','Fluxo 11B',0,0)");
+        "updated_at) VALUES ('l1','c1','Line 2B',0,0)");
     await run("INSERT INTO production_lines (id,cell_id,name,created_at,"
-        "updated_at) VALUES ('l1t','c1','Fluxo 11C',0,0)");
+        "updated_at) VALUES ('l1t','c1','Line 2C',0,0)");
     await run("INSERT INTO workcenter_types (id,name,is_built_in,created_at) "
         "VALUES ('t1','Cladding X',0,0)");
     await run("INSERT INTO workcenters (id,plant_id,type_id,name,"
         "parallel_capacity,created_at,updated_at) "
-        "VALUES ('w1','p1','t1','CLAD07',1,0,0)");
+        "VALUES ('w1','p1','t1','CLD-05',1,0,0)");
     await run("INSERT INTO workcenters (id,plant_id,type_id,name,"
         "parallel_capacity,created_at,updated_at) "
-        "VALUES ('w2','p1','t1','CLAD08',3,0,0)");
+        "VALUES ('w2','p1','t1','CLD-06',3,0,0)");
     await run("INSERT INTO workcenters (id,plant_id,type_id,name,"
         "parallel_capacity,created_at,updated_at) "
-        "VALUES ('w3','p1','t1','FORN02',1,0,0)");
+        "VALUES ('w3','p1','t1','HTR-03',1,0,0)");
     await run("INSERT INTO workcenter_lines (workcenter_id,line_id,created_at) "
         "VALUES ('w2','l1',0)");
     await run("INSERT INTO workcenter_pools (id,plant_id,name,created_at,"
-        "updated_at) VALUES ('pool1','p1','CLAD Pool',0,0)");
+        "updated_at) VALUES ('pool1','p1','Cladding pool',0,0)");
     await run("INSERT INTO workcenter_pool_members (pool_id,workcenter_id,"
         "created_at) VALUES ('pool1','w1',0)");
     await run("INSERT INTO workcenter_pool_members (pool_id,workcenter_id,"
@@ -49,10 +49,10 @@ void main() {
     await run("INSERT INTO plants (id,name,created_at,updated_at) "
         "VALUES ('p2','Plant 2',0,0)");
     await run("INSERT INTO production_cells (id,plant_id,name,created_at,"
-        "updated_at) VALUES ('c2','p2','Célula 11',0,0)");
+        "updated_at) VALUES ('c2','p2','Cell 2',0,0)");
     await run("INSERT INTO workcenters (id,plant_id,type_id,name,"
         "parallel_capacity,created_at,updated_at) "
-        "VALUES ('x1','p2','t1','CLAD07',1,0,0)");
+        "VALUES ('x1','p2','t1','CLD-05',1,0,0)");
 
     // --- the project, pointing at Plant 1 in every way it can ---------------
     await run("INSERT INTO shift_patterns (id,name,cycle_type,working_weekdays,"
@@ -64,7 +64,7 @@ void main() {
     await run("INSERT INTO studies (id,project_id,production_cell_id,"
         "production_line_id,name,include_in_simulation,start_buffer_days,"
         "pace_setter_target_id,created_at,updated_at) "
-        "VALUES ('s1','prj1','c1','l1','Célula 11B',1,0,'pool1',0,0)");
+        "VALUES ('s1','prj1','c1','l1','Cell 2B',1,0,'pool1',0,0)");
     await run("INSERT INTO flow_nodes (id,study_id,position,kind,workcenter_id,"
         "changeover_seconds,inventory_uses_working_time,created_at,updated_at) "
         "VALUES ('n1','s1',0,'step','w1',0,0,0,0)");
@@ -101,9 +101,9 @@ void main() {
       toPlantId: 'p2',
     );
 
-    expect(report.matched, containsAll(['CLAD07', 'Célula 11']));
+    expect(report.matched, containsAll(['CLD-05', 'Cell 2']));
     expect(await one("SELECT workcenter_id FROM flow_nodes WHERE id = 'n1'"),
-        'x1', reason: 'the CLAD07 already on Plant 2, not a copy of it');
+        'x1', reason: 'the CLD-05 already on Plant 2, not a copy of it');
     expect(await one("SELECT production_cell_id FROM studies"), 'c2');
     expect(await one("SELECT plant_id FROM projects"), 'p2');
   });
@@ -115,14 +115,14 @@ void main() {
     );
 
     expect(report.created,
-        containsAll(['CLAD08', 'FORN02', 'CLAD Pool', 'Fluxo 11B', 'Fluxo 11C']));
-    final clad08 = await db
-        .customSelect("SELECT * FROM workcenters WHERE name = 'CLAD08' "
+        containsAll(['CLD-06', 'HTR-03', 'Cladding pool', 'Line 2B', 'Line 2C']));
+    final cld06 = await db
+        .customSelect("SELECT * FROM workcenters WHERE name = 'CLD-06' "
             "AND plant_id = 'p2'")
         .getSingle();
-    expect(clad08.data['parallel_capacity'], 3,
+    expect(cld06.data['parallel_capacity'], 3,
         reason: 'a copy, not a stub with a capacity of one');
-    expect(clad08.data['type_id'], 't1');
+    expect(cld06.data['type_id'], 't1');
 
     // The pool over its members on Plant 2, never a subset (#23).
     final poolId = await one("SELECT pool_id FROM flow_nodes WHERE id = 'n2'");
@@ -131,7 +131,7 @@ void main() {
             "JOIN workcenters w ON w.id = m.workcenter_id "
             "WHERE m.pool_id = '$poolId'")
         .get();
-    expect(members.map((r) => r.data['name']), unorderedEquals(['CLAD07', 'CLAD08']));
+    expect(members.map((r) => r.data['name']), unorderedEquals(['CLD-05', 'CLD-06']));
     expect(members.map((r) => r.data['plant_id']), everyElement('p2'));
 
     // A line lands under the cell its old one sat in.
@@ -141,7 +141,7 @@ void main() {
     // And a made workcenter is filed under the lines its original was.
     expect(
       await one("SELECT line_id FROM workcenter_lines "
-          "WHERE workcenter_id = '${clad08.data['id']}'"),
+          "WHERE workcenter_id = '${cld06.data['id']}'"),
       lineId,
     );
   });
@@ -252,7 +252,7 @@ void main() {
 
     final plantId = await one("SELECT plant_id FROM projects");
     expect(await one("SELECT name FROM plants WHERE id = '$plantId'"), '4003');
-    expect(report.created, containsAll(['CLAD07', 'CLAD08', 'Célula 11']));
+    expect(report.created, containsAll(['CLD-05', 'CLD-06', 'Cell 2']));
     expect(await plantOfWorkcenter(
         await one("SELECT workcenter_id FROM flow_nodes WHERE id = 'n1'")),
         plantId);

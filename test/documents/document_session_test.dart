@@ -47,7 +47,7 @@ void main() {
       (change) => listeners += change,
     );
     dir = Directory.systemTemp.createTempSync('flowmap_session');
-    path = p.join(dir.path, 'Celula-11.flowmap');
+    path = p.join(dir.path, 'Cell-2.flowmap');
 
     await db.customStatement('PRAGMA foreign_keys = OFF');
     Future<void> run(String sql) => db.customStatement(sql);
@@ -59,7 +59,7 @@ void main() {
         "VALUES ('type-1','Fixture Type',0,0)");
     await run("INSERT INTO workcenters (id,plant_id,type_id,name,"
         "parallel_capacity,created_at,updated_at) "
-        "VALUES ('wc-1','plant-1','type-1','CLAD07',1,0,0)");
+        "VALUES ('wc-1','plant-1','type-1','CLD-05',1,0,0)");
     await run("INSERT INTO projects (id,name,plant_id,shift_pattern_id,"
         "float_red_days,float_green_days,occupation_amber_pct,"
         "occupation_red_pct,created_at,updated_at) "
@@ -84,8 +84,8 @@ void main() {
       () => DocumentSession.open(
         path,
         db: db,
-        user: 'matheus',
-        machine: 'ENG-04',
+        user: 'alice',
+        machine: 'PC-1',
         debounce: d,
       ),
     );
@@ -273,8 +273,8 @@ void main() {
     final second = await DocumentSession.open(
       path,
       db: db,
-      user: 'ana',
-      machine: 'ENG-09',
+      user: 'bob',
+      machine: 'PC-2',
     );
     expect(second, isNull);
   });
@@ -391,7 +391,7 @@ void main() {
     await DocumentStore.writeAtomically(File(path), ahead.write());
 
     await expectLater(
-      DocumentSession.open(path, db: db, user: 'm', machine: 'ENG-04'),
+      DocumentSession.open(path, db: db, user: 'alice', machine: 'PC-1'),
       throwsA(
         isA<DocumentFormatException>().having(
           (e) => e.message,
@@ -1168,14 +1168,14 @@ void main() {
     await session.close();
     final other = await DocumentLock.acquire(
       path,
-      user: 'ana',
-      machine: 'ENG-09',
+      user: 'bob',
+      machine: 'PC-2',
     );
     addTearDown(other!.release);
 
     await session.close();
 
-    expect(DocumentLock.holderOf(path)?.user, 'ana');
+    expect(DocumentLock.holderOf(path)?.user, 'bob');
   });
 
   test('an edit made during the last write is in the file', () async {

@@ -69,18 +69,18 @@ void main() {
         ordersInPeriod: 20,
         targets: [
           target(
-            'CLAD04',
+            'CLD-01',
             work: const Duration(hours: 349),
             available: const Duration(hours: 310),
           ),
           target(
-            'TTAT',
+            'HTR-02',
             work: const Duration(hours: 99),
             available: const Duration(hours: 310),
           ),
         ],
         demandTakt: DemandTaktView(
-          paceSetterTitle: 'CLAD04',
+          paceSetterTitle: 'CLD-01',
           paceSetterWorkingDay: const Duration(hours: 10),
           paceSetterLabourPaced: false,
           paceSetterIsOneOfSeveral: false,
@@ -94,9 +94,9 @@ void main() {
 
     expect(tester.takeException(), isNull);
     // 350 required over 310 available = 113 %.
-    expect(find.text('Bottleneck: CLAD04 at 113%'), findsOneWidget);
+    expect(find.text('Bottleneck: CLD-01 at 113%'), findsOneWidget);
     expect(find.textContaining('Above 100 %'), findsOneWidget);
-    expect(find.text('TTAT'), findsOneWidget);
+    expect(find.text('HTR-02'), findsOneWidget);
     expect(find.text('20 orders due'), findsOneWidget);
     expect(find.text('Raw demand takt'), findsOneWidget);
     // Its row and the takt are both on the clock, so there is nothing to tell
@@ -259,7 +259,7 @@ void main() {
         ordersInPeriod: 5,
         targets: [
           target(
-            'CLAD04',
+            'CLD-01',
             work: const Duration(hours: 10),
             available: const Duration(hours: 310),
             missing: 3,

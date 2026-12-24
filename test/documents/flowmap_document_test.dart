@@ -31,17 +31,17 @@ void main() {
     await run("INSERT INTO plants (id,name,created_at,updated_at) "
         "VALUES ('plant-1','Planta 1',$now,$now)");
     await run("INSERT INTO production_cells (id,plant_id,name,created_at,updated_at) "
-        "VALUES ('cell-1','plant-1','Célula 11',$now,$now)");
+        "VALUES ('cell-1','plant-1','Cell 2',$now,$now)");
     await run("INSERT INTO production_lines (id,cell_id,name,created_at,updated_at) "
-        "VALUES ('line-1','cell-1','Fluxo 11B',$now,$now)");
+        "VALUES ('line-1','cell-1','Line 2B',$now,$now)");
     await run("INSERT INTO workcenter_types (id,name,is_built_in,created_at) "
         "VALUES ('type-1','Fixture Type',0,$now)");
     await run("INSERT INTO workcenters (id,plant_id,type_id,name,parallel_capacity,created_at,updated_at) "
-        "VALUES ('wc-1','plant-1','type-1','CLAD07',1,$now,$now)");
+        "VALUES ('wc-1','plant-1','type-1','CLD-05',1,$now,$now)");
     await run("INSERT INTO workcenter_lines (workcenter_id,line_id,created_at) "
         "VALUES ('wc-1','line-1',$now)");
     await run("INSERT INTO workcenter_pools (id,plant_id,name,created_at,updated_at) "
-        "VALUES ('pool-1','plant-1','CLAD Pool',$now,$now)");
+        "VALUES ('pool-1','plant-1','Cladding pool',$now,$now)");
     await run("INSERT INTO workcenter_pool_members (pool_id,workcenter_id,created_at) "
         "VALUES ('pool-1','wc-1',$now)");
     await run("INSERT INTO shift_patterns (id,name,cycle_type,working_weekdays,created_at,updated_at) "
@@ -54,7 +54,7 @@ void main() {
         "VALUES ('$projectId','Plan Q1','plant-1','sp-1',0,30,85,100,$now,$now)");
     await run("INSERT INTO studies (id,project_id,production_cell_id,production_line_id,name,"
         "include_in_simulation,start_buffer_days,created_at,updated_at) "
-        "VALUES ('study-1','$projectId','cell-1','line-1','Célula 11B',1,0,$now,$now)");
+        "VALUES ('study-1','$projectId','cell-1','line-1','Cell 2B (março)',1,0,$now,$now)");
     await run("INSERT INTO flow_nodes (id,study_id,position,kind,workcenter_id,changeover_seconds,"
         "inventory_uses_working_time,created_at,updated_at) "
         "VALUES ('node-1','study-1',0,'step','wc-1',1800,0,$now,$now)");
@@ -198,7 +198,7 @@ void main() {
     expect(doc.project['projects'], hasLength(1));
     expect(doc.project['projects']!.single['id'], 'proj-1');
     expect(doc.project['studies'], hasLength(1));
-    expect(doc.project['studies']!.single['name'], 'Célula 11B');
+    expect(doc.project['studies']!.single['name'], 'Cell 2B (março)');
     // The plant is shared, so it is *not* filtered — both projects reference it.
     expect(doc.plant['workcenters'], hasLength(1));
   });

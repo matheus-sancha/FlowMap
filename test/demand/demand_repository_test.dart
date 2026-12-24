@@ -40,11 +40,11 @@ void main() {
     lineId = await resources.createLine(cellId: cellId, name: 'Line 1');
     workcenterA = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'CLAD04',
+      name: 'CLD-01',
     );
     workcenterB = await resources.createWorkcenter(
       plantId: plantId,
-      name: 'TTAT',
+      name: 'HTR-02',
     );
 
     final patterns = await resources.watchShiftPatterns().first;
@@ -340,19 +340,19 @@ void main() {
         studyId: studyId,
         partId: partId,
         needDate: DateTime(2026, 8, 10),
-        customerProject: 'Wing 7',
+        customerProject: 'Project C',
       );
       await demand.createOrder(
         studyId: studyId,
         partId: partId,
         needDate: DateTime(2026, 8, 11),
-        customerProject: 'Wing 9',
+        customerProject: 'Project D',
       );
 
       expect((await demand.loadParts(studyId)), hasLength(1));
       expect(
         (await demand.loadOrders(studyId)).map((o) => o.customerProject),
-        ['Wing 7', 'Wing 9'],
+        ['Project C', 'Project D'],
       );
     });
 
@@ -365,7 +365,7 @@ void main() {
         studyId: studyId,
         partId: partId,
         needDate: DateTime(2026, 8, 10),
-        customerProject: 'Wing 7',
+        customerProject: 'Project C',
       );
 
       // Cleared by an update that does not name it, exactly as the batch
@@ -391,7 +391,7 @@ void main() {
         studyId: studyId,
         partId: partId,
         needDate: DateTime(2026, 8, 10),
-        customerProject: 'Wing 7',
+        customerProject: 'Project C',
         batchNumber: 'B-0012',
       );
       final copyId = await studies.duplicateStudy(studyId, newName: 'Copy');
@@ -402,7 +402,7 @@ void main() {
       // against their own paperwork (§9.1, §9.3).
       final copied = (await demand.loadOrders(copyId)).single;
       expect((await demand.loadParts(copyId)).single.partNumber, 'PN1');
-      expect(copied.customerProject, 'Wing 7');
+      expect(copied.customerProject, 'Project C');
       expect(copied.batchNumber, 'B-0012');
       expect(copied.needDate, DateTime(2026, 8, 10));
     });

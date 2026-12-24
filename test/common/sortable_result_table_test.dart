@@ -17,9 +17,9 @@ void main() {
   /// Three workcenters, deliberately not in any column's order, so no assertion
   /// below can pass by accident on the order they were handed in.
   const rows = [
-    (name: 'CEU27', queue: 30, visits: 1),
-    (name: 'BAN11', queue: 10, visits: 3),
-    (name: 'TTAT', queue: 20, visits: 2),
+    (name: 'HBM-06', queue: 30, visits: 1),
+    (name: 'DBR-02', queue: 10, visits: 3),
+    (name: 'HTR-02', queue: 20, visits: 2),
   ];
 
   List<String> namesOn(WidgetTester tester) => tester
@@ -60,7 +60,7 @@ void main() {
     await tester.pumpWidget(
       host(table(initialColumn: 1, initialAscending: false)),
     );
-    expect(namesOn(tester), ['CEU27', 'TTAT', 'BAN11']);
+    expect(namesOn(tester), ['HBM-06', 'HTR-02', 'DBR-02']);
   });
 
   testWidgets('rows that tie keep the order they arrived in', (tester) async {
@@ -100,11 +100,11 @@ void main() {
 
   testWidgets('pressing the same heading twice reverses it', (tester) async {
     await tester.pumpWidget(host(table()));
-    expect(namesOn(tester), ['BAN11', 'CEU27', 'TTAT']);
+    expect(namesOn(tester), ['DBR-02', 'HBM-06', 'HTR-02']);
 
     await tester.tap(find.text('Workcenter'));
     await tester.pumpAndSettle();
-    expect(namesOn(tester), ['TTAT', 'CEU27', 'BAN11']);
+    expect(namesOn(tester), ['HTR-02', 'HBM-06', 'DBR-02']);
   });
 
   testWidgets('a new column starts ascending rather than inheriting', (
@@ -117,13 +117,13 @@ void main() {
     await tester.pumpWidget(host(table()));
     await tester.tap(find.text('Workcenter'));
     await tester.pumpAndSettle();
-    expect(namesOn(tester), ['TTAT', 'CEU27', 'BAN11'], reason: 'descending');
+    expect(namesOn(tester), ['HTR-02', 'HBM-06', 'DBR-02'], reason: 'descending');
 
     await tester.tap(find.text('Queue'));
     await tester.pumpAndSettle();
     expect(
       namesOn(tester),
-      ['BAN11', 'TTAT', 'CEU27'],
+      ['DBR-02', 'HTR-02', 'HBM-06'],
       reason: 'Queue ascending, not descending inherited from Workcenter',
     );
   });

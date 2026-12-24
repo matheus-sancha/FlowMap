@@ -92,7 +92,7 @@ void main() {
     final plant = {
       'wc-1': SimWorkcenter(
         id: 'wc-1',
-        name: 'CLAD04',
+        name: 'CLD-01',
         calendar: WorkingCalendar.scheduled(pattern: always, staffing: schedule),
         schedule: schedule,
       ),
@@ -100,11 +100,11 @@ void main() {
     final studies = [
       SimStudy(
         id: 'study-a',
-        name: 'Célula 11B',
+        name: 'Cell 2B',
         productionCellId: 'cell-1',
-        productionCellName: 'Célula 11',
+        productionCellName: 'Cell 2',
         productionLineId: 'line-b',
-        productionLineName: 'Fluxo 11B',
+        productionLineName: 'Line 2B',
         nodes: [
           SimStep(
             id: 'node-0',
@@ -197,7 +197,7 @@ void main() {
 
     expect(report.late, hasLength(lateOrders(slice.plan).length));
     expect(report.chart, isNotNull);
-    expect(report.inputs.join(), contains('Célula 11B (Célula 11 · Fluxo 11B)'));
+    expect(report.inputs.join(), contains('Cell 2B (Cell 2 · Line 2B)'));
 
     final bytes = await buildRunReportPdf(
       theme: testPdfTheme(),

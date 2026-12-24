@@ -20,18 +20,18 @@ void main() {
     await run("INSERT INTO plants (id,name,created_at,updated_at) "
         "VALUES ('p1','Planta A',0,0)");
     await run("INSERT INTO production_cells (id,plant_id,name,created_at,updated_at) "
-        "VALUES ('c1','p1','Célula 11',0,0)");
+        "VALUES ('c1','p1','Cell 2',0,0)");
     await run("INSERT INTO production_lines (id,cell_id,name,created_at,updated_at) "
-        "VALUES ('l1','c1','Fluxo 11B',0,0)");
+        "VALUES ('l1','c1','Line 2B',0,0)");
     await run("INSERT INTO workcenter_types (id,name,is_built_in,created_at) "
         "VALUES ('t1','Cladding X',0,0)");
     await run("INSERT INTO workcenters (id,plant_id,type_id,name,parallel_capacity,"
-        "created_at,updated_at) VALUES ('w1','p1','t1','CLAD07',1,0,0)");
+        "created_at,updated_at) VALUES ('w1','p1','t1','CLD-05',1,0,0)");
     await run("INSERT INTO workcenters (id,plant_id,type_id,name,parallel_capacity,"
-        "created_at,updated_at) VALUES ('w2','p1','t1','CLAD08',1,0,0)");
+        "created_at,updated_at) VALUES ('w2','p1','t1','CLD-06',1,0,0)");
     if (withPool) {
       await run("INSERT INTO workcenter_pools (id,plant_id,name,created_at,updated_at) "
-          "VALUES ('pool1','p1','CLAD Pool',0,0)");
+          "VALUES ('pool1','p1','Cladding pool',0,0)");
       await run("INSERT INTO workcenter_pool_members (pool_id,workcenter_id,created_at) "
           "VALUES ('pool1','w1',0)");
       await run("INSERT INTO workcenter_pool_members (pool_id,workcenter_id,created_at) "
@@ -45,7 +45,7 @@ void main() {
     await run("INSERT INTO studies (id,project_id,production_cell_id,production_line_id,"
         "name,include_in_simulation,start_buffer_days,pace_setter_target_id,"
         "created_at,updated_at) "
-        "VALUES ('s1','prj1','c1','l1','Célula 11B',1,0,'w1',0,0)");
+        "VALUES ('s1','prj1','c1','l1','Cell 2B',1,0,'w1',0,0)");
     await run("INSERT INTO flow_nodes (id,study_id,position,kind,workcenter_id,"
         "changeover_seconds,inventory_uses_working_time,created_at,updated_at) "
         "VALUES ('n1','s1',0,'step','w1',1800,0,0,0)");
@@ -89,13 +89,13 @@ void main() {
 
   test('a target already on the plant is matched by name', () async {
     final template = await sourceTemplate();
-    final other = await destination(workcenters: ['CLAD07']);
+    final other = await destination(workcenters: ['CLD-05']);
 
     final result = await TemplateBinding(other)
         .apply(template, projectId: 'prj2', plantId: 'p2');
 
-    expect(result.matched, contains('CLAD07'));
-    expect(result.created, isNot(contains('CLAD07')));
+    expect(result.matched, contains('CLD-05'));
+    expect(result.created, isNot(contains('CLD-05')));
     // The step points at the workcenter that was already here, not a copy.
     final nodes = await other.select(other.flowNodes).get();
     expect(nodes.single.workcenterId, 'dw0');
@@ -108,9 +108,9 @@ void main() {
     final result = await TemplateBinding(other)
         .apply(template, projectId: 'prj2', plantId: 'p2');
 
-    expect(result.created, contains('CLAD07'));
+    expect(result.created, contains('CLD-05'));
     final workcenters = await other.select(other.workcenters).get();
-    final made = workcenters.firstWhere((w) => w.name == 'CLAD07');
+    final made = workcenters.firstWhere((w) => w.name == 'CLD-05');
     final types = await other.select(other.workcenterTypes).get();
     expect(
       types.firstWhere((t) => t.id == made.typeId).name,
@@ -123,13 +123,13 @@ void main() {
     // #23: a pool of three landing as a pool of one changes dispatch without
     // saying so. One member already exists here; the other must be made.
     final template = await sourceTemplate(withPool: true);
-    final other = await destination(workcenters: ['CLAD07']);
+    final other = await destination(workcenters: ['CLD-05']);
 
     await TemplateBinding(other)
         .apply(template, projectId: 'prj2', plantId: 'p2');
 
     final pools = await other.select(other.workcenterPools).get();
-    expect(pools.single.name, 'CLAD Pool');
+    expect(pools.single.name, 'Cladding pool');
     final members = await other.select(other.workcenterPoolMembers).get();
     expect(members, hasLength(2));
   });
@@ -148,8 +148,8 @@ void main() {
     expect(study.projectId, 'prj2');
     final cells = await other.select(other.productionCells).get();
     final lines = await other.select(other.productionLines).get();
-    expect(cells.single.name, 'Célula 11');
-    expect(lines.single.name, 'Fluxo 11B');
+    expect(cells.single.name, 'Cell 2');
+    expect(lines.single.name, 'Line 2B');
     expect(study.productionCellId, cells.single.id);
     expect(study.productionLineId, lines.single.id);
   });
@@ -157,7 +157,7 @@ void main() {
   test('the pace setter binds too', () async {
     // The third reference on the study's own row, which #23 did not name.
     final template = await sourceTemplate();
-    final other = await destination(workcenters: ['CLAD07']);
+    final other = await destination(workcenters: ['CLD-05']);
 
     await TemplateBinding(other)
         .apply(template, projectId: 'prj2', plantId: 'p2');
@@ -208,13 +208,13 @@ void main() {
 
     expect(await other.select(other.studies).get(), hasLength(2));
     expect(await other.select(other.workcenters).get(), hasLength(1));
-    expect(second.matched, contains('CLAD07'));
+    expect(second.matched, contains('CLD-05'));
     expect(second.created, isEmpty);
     // `studies` is unique on (project, name), so the second one is renamed
     // rather than refused.
     final names = (await other.select(other.studies).get()).map((s) => s.name);
-    expect(names, containsAll(['Célula 11B', 'Célula 11B (2)']));
-    expect(second.studyName, 'Célula 11B (2)');
+    expect(names, containsAll(['Cell 2B', 'Cell 2B (2)']));
+    expect(second.studyName, 'Cell 2B (2)');
   });
 
   test('a queue setting never travels', () async {
@@ -242,11 +242,11 @@ void main() {
     await x("INSERT INTO plants (id,name,created_at,updated_at) "
         "VALUES ('p3','Planta C',0,0)");
     await x("INSERT INTO production_cells (id,plant_id,name,created_at,"
-        "updated_at) VALUES ('c3','p3','Célula 11',0,0)");
+        "updated_at) VALUES ('c3','p3','Cell 2',0,0)");
     await x("INSERT INTO production_lines (id,cell_id,name,created_at,"
-        "updated_at) VALUES ('l3','c3','Fluxo 11B',0,0)");
+        "updated_at) VALUES ('l3','c3','Line 2B',0,0)");
     await x("INSERT INTO workcenters (id,plant_id,name,parallel_capacity,"
-        "created_at,updated_at) VALUES ('w3','p3','CLAD07',1,0,0)");
+        "created_at,updated_at) VALUES ('w3','p3','CLD-05',1,0,0)");
   }
 
   test('a name on another plant of the document is not a match', () async {
@@ -257,7 +257,7 @@ void main() {
     final result = await TemplateBinding(other)
         .apply(template, projectId: 'prj2', plantId: 'p2');
 
-    expect(result.created, containsAll(['CLAD07', 'Célula 11', 'Fluxo 11B']));
+    expect(result.created, containsAll(['CLD-05', 'Cell 2', 'Line 2B']));
     final node = (await other.select(other.flowNodes).get()).single;
     final workcenter = await (other.select(other.workcenters)
           ..where((w) => w.id.equals(node.workcenterId!)))
@@ -273,9 +273,9 @@ void main() {
     final other = await destination();
     // The same line name, under a different cell of the right plant.
     await other.customStatement("INSERT INTO production_cells (id,plant_id,"
-        "name,created_at,updated_at) VALUES ('c2','p2','Célula 12',0,0)");
+        "name,created_at,updated_at) VALUES ('c2','p2','Cell 3',0,0)");
     await other.customStatement("INSERT INTO production_lines (id,cell_id,name,"
-        "created_at,updated_at) VALUES ('l2','c2','Fluxo 11B',0,0)");
+        "created_at,updated_at) VALUES ('l2','c2','Line 2B',0,0)");
 
     await TemplateBinding(other)
         .apply(template, projectId: 'prj2', plantId: 'p2');

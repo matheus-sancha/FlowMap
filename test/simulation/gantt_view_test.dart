@@ -99,7 +99,7 @@ void main() {
       projectId: 'project-1',
       createdAt: jan1,
       queues: const RunQueues([
-        (name: 'CLAD04', rule: DispatchRule.fifo),
+        (name: 'TRN-01', rule: DispatchRule.fifo),
       ]),
       studies: studies,
       result: result,
@@ -107,18 +107,18 @@ void main() {
       metrics: summariseRun(
         result: result,
         partNumbers: partNumbers,
-        workcenterNames: const {'W1': 'CLAD04', 'W2': 'CEU27'},
+        workcenterNames: const {'W1': 'TRN-01', 'W2': 'HBM-06'},
         theoreticalByOrder: const {},
       ),
     );
   }
 
-  /// Two orders through a two-workcenter routing, CLAD04 then CEU27, plus a
+  /// Two orders through a two-workcenter routing, TRN-01 then HBM-06, plus a
   /// twenty-second step that is under the floor at whole-run scale and over it
   /// near the ceiling.
   ///
-  /// **The queue is all at the second workcenter**, so the Queue table ranks CEU27
-  /// first and the chart has to put CLAD04 there anyway — which is what makes
+  /// **The queue is all at the second workcenter**, so the Queue table ranks HBM-06
+  /// first and the chart has to put TRN-01 there anyway — which is what makes
   /// the row order a real assertion rather than one alphabetical order would
   /// satisfy by accident. The tests below still reach for a row by name, so
   /// only the one test about the order depends on it.
@@ -136,7 +136,7 @@ void main() {
         processStart: jan1,
         processEnd: at(10),
       ),
-      // Reached CEU27 at 10:00 and waited two hours for it.
+      // Reached HBM-06 at 10:00 and waited two hours for it.
       stepOf(
         orderId: 'o1',
         workcenterId: 'W2',
@@ -168,7 +168,7 @@ void main() {
     ],
   );
 
-  /// The same run with a lane in front of CEU27, so a chart under test has
+  /// The same run with a lane in front of HBM-06, so a chart under test has
   /// one band of each kind in it.
   StoredRun laned() => runOf(
     id: 'run-laned',
@@ -195,7 +195,7 @@ void main() {
         studyId: 'study-1',
         nodeId: 'lane-1',
         position: 1,
-        name: 'FIFO CEU27',
+        name: 'FIFO HBM-06',
       ),
     ],
   );
@@ -253,17 +253,17 @@ void main() {
     await pump(tester, twoDayRun());
 
     // The names the workcenters had when the run was made (§7.10).
-    expect(find.text('CLAD04'), findsOne);
-    expect(find.text('CEU27'), findsOne);
+    expect(find.text('TRN-01'), findsOne);
+    expect(find.text('HBM-06'), findsOne);
 
     // Down the page in the order the work flows, so an order is read
     // diagonally down the chart the way it is read left to right along the map.
-    // CEU27 holds all the queue in this run and would be first under the Queue
+    // HBM-06 holds all the queue in this run and would be first under the Queue
     // table's ranking, which is what the rows followed until the chart was
     // driven against a real plant.
     expect(
-      tester.getTopLeft(find.text('CLAD04')).dy,
-      lessThan(tester.getTopLeft(find.text('CEU27')).dy),
+      tester.getTopLeft(find.text('TRN-01')).dy,
+      lessThan(tester.getTopLeft(find.text('HBM-06')).dy),
     );
   });
 
@@ -321,14 +321,14 @@ void main() {
           SimulationRunStudy(
             runId: 'run-1',
             studyId: 'study-1',
-            name: 'Célula 11B',
+            name: 'Cell 2B',
             releaseSeconds: 3600,
             startBufferDays: 0,
           ),
           SimulationRunStudy(
             runId: 'run-1',
             studyId: 'study-2',
-            name: 'Célula 12A',
+            name: 'Cell 3A',
             releaseSeconds: 3600,
             startBufferDays: 0,
           ),
@@ -356,8 +356,8 @@ void main() {
       ),
     );
 
-    expect(find.text('PN2 · Célula 11B'), findsOne);
-    expect(find.text('PN2 · Célula 12A'), findsOne);
+    expect(find.text('PN2 · Cell 2B'), findsOne);
+    expect(find.text('PN2 · Cell 3A'), findsOne);
   });
 
   testWidgets('hovering a bar names the order, the part and the workcenter', (
@@ -375,12 +375,12 @@ void main() {
     addTearDown(gesture.removePointer);
     await tester.pump();
 
-    await gesture.moveTo(onBar(tester, rowNamed(layout, "CLAD04").bars.first));
+    await gesture.moveTo(onBar(tester, rowNamed(layout, "TRN-01").bars.first));
     await tester.pumpAndSettle();
 
     expect(find.text('Order 1  ·  PN1'), findsOne);
     // Once on the frozen label and once in the card.
-    expect(find.text('CLAD04'), findsExactly(2));
+    expect(find.text('TRN-01'), findsExactly(2));
     expect(find.text('Committed'), findsOne);
     expect(find.text('Waited before starting'), findsOne);
   });
@@ -388,7 +388,7 @@ void main() {
   testWidgets('hovering an order waiting in a lane names it and the lane', (
     tester,
   ) async {
-    // The same run, with the buffer CEU27 pulls from carried on it. Both orders
+    // The same run, with the buffer HBM-06 pulls from carried on it. Both orders
     // waited there — o1 from 10:00 and o2 from 20:00 — so the band has stays in
     // it to pick.
     final run = runOf(
@@ -416,7 +416,7 @@ void main() {
           studyId: 'study-1',
           nodeId: 'lane-1',
           position: 1,
-          name: 'FIFO CEU27',
+          name: 'FIFO HBM-06',
           capacity: 2,
         ),
       ],
@@ -424,7 +424,7 @@ void main() {
     await pump(tester, run);
 
     final layout = shownLayout(tester, run);
-    final lane = rowNamed(layout, 'FIFO CEU27');
+    final lane = rowNamed(layout, 'FIFO HBM-06');
     expect(lane.band, isA<GanttLaneRow>());
 
     final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -458,9 +458,9 @@ void main() {
     addTearDown(gesture.removePointer);
     await tester.pump();
 
-    // CEU27 runs o1 and then o2, and only o2 paid a changeover — the two parts
+    // HBM-06 runs o1 and then o2, and only o2 paid a changeover — the two parts
     // are different, which is what §7.6's batching rule charges for.
-    await gesture.moveTo(onBar(tester, rowNamed(layout, 'CEU27').bars.last));
+    await gesture.moveTo(onBar(tester, rowNamed(layout, 'HBM-06').bars.last));
     await tester.pumpAndSettle();
 
     expect(find.text('Order 2  ·  PN2'), findsOne);
@@ -477,7 +477,7 @@ void main() {
     addTearDown(gesture.removePointer);
     await tester.pump();
 
-    await gesture.moveTo(onBar(tester, rowNamed(layout, "CLAD04").bars.first));
+    await gesture.moveTo(onBar(tester, rowNamed(layout, "TRN-01").bars.first));
     await tester.pumpAndSettle();
     expect(find.text('Order 1  ·  PN1'), findsOne);
 
@@ -594,7 +594,7 @@ void main() {
       final run = twoDayRun();
       await pump(tester, run);
 
-      final bar = rowNamed(shownLayout(tester, run), 'CLAD04').bars.first;
+      final bar = rowNamed(shownLayout(tester, run), 'TRN-01').bars.first;
       final at = Offset(bar.rect.left + 2, bar.rect.center.dy);
 
       await tapAt(tester, at);
@@ -610,7 +610,7 @@ void main() {
       final run = twoDayRun();
       await pump(tester, run);
 
-      final bars = rowNamed(shownLayout(tester, run), 'CLAD04').bars;
+      final bars = rowNamed(shownLayout(tester, run), 'TRN-01').bars;
       final first = bars.first;
       final other = bars.firstWhere(
         (placed) => placed.bar.orderId != first.bar.orderId,
@@ -629,7 +629,7 @@ void main() {
       final run = twoDayRun();
       await pump(tester, run);
 
-      final bar = rowNamed(shownLayout(tester, run), 'CLAD04').bars.first;
+      final bar = rowNamed(shownLayout(tester, run), 'TRN-01').bars.first;
       await tapAt(tester, Offset(bar.rect.left + 2, bar.rect.center.dy));
       expect(selectedIn(tester), isNotNull);
 
@@ -647,7 +647,7 @@ void main() {
       final run = laned();
       await pump(tester, run);
 
-      final visit = rowNamed(shownLayout(tester, run), 'FIFO CEU27')
+      final visit = rowNamed(shownLayout(tester, run), 'FIFO HBM-06')
           .visits
           .first;
       await tapAt(
@@ -664,7 +664,7 @@ void main() {
       final run = twoDayRun();
       await pump(tester, run);
 
-      final bar = rowNamed(shownLayout(tester, run), 'CLAD04').bars.first;
+      final bar = rowNamed(shownLayout(tester, run), 'TRN-01').bars.first;
       await tapAt(tester, Offset(bar.rect.left + 2, bar.rect.center.dy));
       expect(selectedIn(tester), isNotNull);
 
@@ -706,7 +706,7 @@ void main() {
     );
 
     /// The two-day run with the plan the real database would have beside it.
-    StoredRun described({String? project = 'MANIFOLD', String? description = 'Body D S 1.0'}) {
+    StoredRun described({String? project = 'Project A', String? description = 'Body D S 1.0'}) {
       final base = twoDayRun();
       return runOf(
         id: 'run-described',
@@ -726,7 +726,7 @@ void main() {
 
     Future<void> hoverFirstBar(WidgetTester tester, StoredRun run) async {
       final layout = shownLayout(tester, run);
-      final bar = rowNamed(layout, 'CLAD04').bars.first;
+      final bar = rowNamed(layout, 'TRN-01').bars.first;
       final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await gesture.addPointer(location: Offset.zero);
       addTearDown(gesture.removePointer);
@@ -743,7 +743,7 @@ void main() {
       await hoverFirstBar(tester, run);
 
       expect(find.text('Project'), findsOne);
-      expect(find.text('MANIFOLD'), findsOne);
+      expect(find.text('Project A'), findsOne);
       expect(find.text('Body D S 1.0'), findsOne);
       // And it still says everything it said before.
       expect(find.text('Order 1  ·  PN1'), findsOne);
@@ -808,7 +808,7 @@ void main() {
             studyId: 'study-1',
             nodeId: 'lane-1',
             position: 1,
-            name: 'FIFO CEU27',
+            name: 'FIFO HBM-06',
             capacity: 2,
           ),
         ],
@@ -817,7 +817,7 @@ void main() {
             planRow(
               outcome,
               partNumber: outcome.partId == 'p1' ? 'PN1' : 'PN2',
-              project: 'MANIFOLD',
+              project: 'Project A',
               description: 'Body D S 1.0',
             ),
         ],
@@ -825,7 +825,7 @@ void main() {
 
       await pump(tester, run);
       final layout = shownLayout(tester, run);
-      final lane = rowNamed(layout, 'FIFO CEU27');
+      final lane = rowNamed(layout, 'FIFO HBM-06');
       final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await gesture.addPointer(location: Offset.zero);
       addTearDown(gesture.removePointer);
@@ -834,7 +834,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Waited before starting'), findsOne);
-      expect(find.text('MANIFOLD'), findsOne);
+      expect(find.text('Project A'), findsOne);
       expect(find.text('Body D S 1.0'), findsOne);
     });
   });
@@ -842,7 +842,7 @@ void main() {
   /// The frozen label column, once the pool started travelling on the rows.
   ///
   /// The field's report was a picture of five rows all reading
-  /// `CLAD Pool - Célula 11B/…`: the pool name on the real plant is 24
+  /// `Cladding pool - Cell 2B/…`: the pool name on the real plant is 25
   /// characters, it filled a 168 px column by itself, and the trailing ellipsis
   /// dropped the machine name — the one word that told the five rows apart.
   group('the label column (§8.6)', () {
@@ -860,7 +860,7 @@ void main() {
         metrics: summariseRun(
           result: run.result,
           partNumbers: const {'p1': 'PN1', 'p2': 'PN2'},
-          workcenterNames: const {'W1': 'CLAD04', 'W2': 'CEU27'},
+          workcenterNames: const {'W1': 'TRN-01', 'W2': 'HBM-06'},
           theoreticalByOrder: const {},
           pools: {
             'W1': SimWorkcenterPool(id: 'pool-1', name: pool),
@@ -892,15 +892,15 @@ void main() {
 
     testWidgets('a long pool name widens the column rather than cutting the '
         'name it qualifies', (tester) async {
-      await pump(tester, pooledRun('CLAD Pool - Célula 11B/C'));
+      await pump(tester, pooledRun('Cladding pool - Cell 2B/C'));
 
       // The defect, stated as its absence: the workcenter name is a `Text` of its
       // own, laid out at the size it needs before the prefix gets any of the
-      // column. An ellipsised `CLAD04` is a different string and would not be
+      // column. An ellipsised `TRN-01` is a different string and would not be
       // found at all.
-      expect(find.text('CLAD04'), findsOne);
-      expect(find.text('CEU27'), findsOne);
-      expect(find.text('CLAD Pool - Célula 11B/C · '), findsNWidgets(2));
+      expect(find.text('TRN-01'), findsOne);
+      expect(find.text('HBM-06'), findsOne);
+      expect(find.text('Cladding pool - Cell 2B/C · '), findsNWidgets(2));
 
       // And the column grew past its minimum to hold them.
       expect(columnWidth(tester), greaterThan(168.0));
@@ -914,8 +914,8 @@ void main() {
 
       // Clamped, or one long name would leave no chart beside it.
       expect(columnWidth(tester), 260.0);
-      expect(find.text('CLAD04'), findsOne);
-      expect(find.text('CEU27'), findsOne);
+      expect(find.text('TRN-01'), findsOne);
+      expect(find.text('HBM-06'), findsOne);
     });
 
     testWidgets('a run with no pools leaves the column where it was', (
@@ -931,8 +931,8 @@ void main() {
     ) async {
       await pump(tester, laned());
 
-      final workcenter = styleOf(tester, 'CEU27');
-      final lane = styleOf(tester, 'FIFO CEU27');
+      final workcenter = styleOf(tester, 'HBM-06');
+      final lane = styleOf(tester, 'FIFO HBM-06');
 
       expect(workcenter.fontStyle, FontStyle.normal);
       expect(lane.fontStyle, FontStyle.italic);
@@ -943,10 +943,10 @@ void main() {
 
     testWidgets('the pool prefix is dimmer and a size smaller than the name, '
         'and keeps its row own slant', (tester) async {
-      await pump(tester, pooledRun('CAL Pool'));
+      await pump(tester, pooledRun('CLD Pool'));
 
-      final name = styleOf(tester, 'CLAD04');
-      final prefix = styleOf(tester, 'CAL Pool · ');
+      final name = styleOf(tester, 'TRN-01');
+      final prefix = styleOf(tester, 'CLD Pool · ');
 
       expect(prefix.fontSize, lessThan(name.fontSize!));
       expect(prefix.color, isNot(name.color));

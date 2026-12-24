@@ -168,7 +168,7 @@ void main() {
       ..execute(
         'INSERT INTO workcenters '
         '(id, plant_id, home_line_id, name, code, created_at, updated_at) '
-        "VALUES ('wc-1', 'plant-1', 'line-1', 'CLAD04', 'CLAD04', $now, $now)",
+        "VALUES ('wc-1', 'plant-1', 'line-1', 'CLD-01', 'CLD-01', $now, $now)",
       );
   }
 
@@ -188,7 +188,7 @@ void main() {
     expect(plants.single.name, 'Werk Nord');
 
     final workcenters = await db.select(db.workcenters).get();
-    expect(workcenters.single.name, 'CLAD04');
+    expect(workcenters.single.name, 'CLD-01');
     expect(workcenters.single.plantId, 'plant-1');
     // v7 moved the single home line into `workcenter_lines`; a v1 row that
     // named one keeps it, now as a set of one.
@@ -256,7 +256,7 @@ void main() {
     addTearDown(db.close);
 
     final workcenters = await db.select(db.workcenters).get();
-    expect(workcenters.single.name, 'CLAD04');
+    expect(workcenters.single.name, 'CLD-01');
     final membership = await db.select(db.workcenterLines).get();
     expect(membership.single.lineId, 'line-1');
 
@@ -361,7 +361,7 @@ void main() {
       ..execute(
         'INSERT INTO workcenters '
         '(id, plant_id, home_line_id, name, created_at, updated_at) '
-        "VALUES ('wc-1', 'plant-1', 'line-1', 'CLAD04', $now, $now)",
+        "VALUES ('wc-1', 'plant-1', 'line-1', 'CLD-01', $now, $now)",
       )
       ..execute(
         'INSERT INTO workcenters '
@@ -376,7 +376,7 @@ void main() {
     final workcenters = await db.select(db.workcenters).get();
     expect(
       workcenters.map((w) => w.name),
-      containsAll(['CLAD04', 'Shared oven']),
+      containsAll(['CLD-01', 'Shared oven']),
     );
 
     // The one that had a home line keeps it, now as a set of one — nobody's
@@ -561,7 +561,7 @@ void main() {
       ..execute(
         'INSERT INTO demand_parts (id, study_id, part_number, '
         'customer_project, created_at, updated_at) '
-        "VALUES ('part-1', 'study-1', 'PN2', 'Wing 7', $now, $now)",
+        "VALUES ('part-1', 'study-1', 'PN2', 'Project C', $now, $now)",
       )
       ..execute(
         'INSERT INTO demand_orders (id, study_id, part_id, sequence, '
@@ -592,7 +592,7 @@ void main() {
     final orders = await db.select(db.demandOrders).get();
     expect(orders.single.sequence, 0);
     expect(orders.single.batchSize, 6);
-    expect(orders.single.customerProject, 'Wing 7');
+    expect(orders.single.customerProject, 'Project C');
   });
 
   test(
@@ -723,7 +723,7 @@ void main() {
         ..execute(
           'INSERT INTO demand_parts (id, study_id, part_number, '
           'customer_project, created_at, updated_at) '
-          "VALUES ('part-1', 'study-1', 'PN2', 'Wing 7', $now, $now)",
+          "VALUES ('part-1', 'study-1', 'PN2', 'Project C', $now, $now)",
         )
         ..execute(
           'INSERT INTO demand_orders (id, study_id, part_id, sequence, '
@@ -917,7 +917,7 @@ void main() {
         ..execute(
           'INSERT INTO demand_parts (id, study_id, part_number, '
           'customer_project, description, created_at, updated_at) '
-          "VALUES ('part-1', 'study-1', 'PN2', 'Wing 7', 'Body B S 1.0', "
+          "VALUES ('part-1', 'study-1', 'PN2', 'Project C', 'Body B S 1.0', "
           '$now, $now)',
         )
         ..execute(
@@ -937,7 +937,7 @@ void main() {
           'sequence, part_id, part_number, customer_project, batch_number, '
           'batch_size, material_date, need_date, released, delivered) '
           "VALUES ('run-1', 'study-1', 'order-1', 0, 'part-1', 'PN2', "
-          "'Wing 7', 'B-001', 6, $now, $now, $now, $now)",
+          "'Project C', 'B-001', 6, $now, $now, $now, $now)",
         )
         ..close();
 
@@ -949,7 +949,7 @@ void main() {
       // v12's four columns still hold what they held. This step adds a column
       // and rebuilds nothing, and that is the assertion which would fail if it
       // ever started rebuilding.
-      expect(runOrders.single.customerProject, 'Wing 7');
+      expect(runOrders.single.customerProject, 'Project C');
       expect(runOrders.single.batchNumber, 'B-001');
       expect(runOrders.single.batchSize, 6);
       expect(runOrders.single.materialDate, isNotNull);
@@ -1062,12 +1062,12 @@ void main() {
         ..execute(
           'INSERT INTO demand_parts (id, study_id, part_number, '
           'customer_project, created_at, updated_at) '
-          "VALUES ('part-a', 'study-1', 'PN2', 'Wing 7', $now, $now)",
+          "VALUES ('part-a', 'study-1', 'PN2', 'Project C', $now, $now)",
         )
         ..execute(
           'INSERT INTO demand_parts (id, study_id, part_number, '
           'customer_project, created_at, updated_at) '
-          "VALUES ('part-b', 'study-1', 'PN2', 'Wing 9', ${now + 1}, ${now + 1})",
+          "VALUES ('part-b', 'study-1', 'PN2', 'Project D', ${now + 1}, ${now + 1})",
         )
         // And an ordinary part, to show the common case is left alone.
         ..execute(
@@ -1117,7 +1117,7 @@ void main() {
       // on the part the blank existed only to keep SQLite's UNIQUE honest.
       final orders = await db.select(db.demandOrders).get()
         ..sort((a, b) => a.sequence.compareTo(b.sequence));
-      expect(orders.map((o) => o.customerProject), ['Wing 7', 'Wing 9', null]);
+      expect(orders.map((o) => o.customerProject), ['Project C', 'Project D', null]);
       expect(orders.map((o) => o.batchSize), [4, 6, 1]);
 
       // **Both twins survive, and neither lost its times.** Merging them would
@@ -1128,7 +1128,7 @@ void main() {
       final parts = await db.select(db.demandParts).get()
         ..sort((a, b) => a.id.compareTo(b.id));
       expect(parts.map((p) => p.id), ['part-a', 'part-b', 'part-c']);
-      expect(parts.map((p) => p.partNumber), ['PN2', 'PN2 (Wing 9)', 'PN5']);
+      expect(parts.map((p) => p.partNumber), ['PN2', 'PN2 (Project D)', 'PN5']);
 
       final times = await db.select(db.partProcessTimes).get()
         ..sort((a, b) => a.partId.compareTo(b.partId));
@@ -1278,15 +1278,15 @@ void main() {
       )
       ..execute(
         'INSERT INTO workcenters (id, plant_id, name, created_at, updated_at) '
-        "VALUES ('wc-1', 'plant-1', 'CLAD04', $now, $now)",
+        "VALUES ('wc-1', 'plant-1', 'CLD-01', $now, $now)",
       )
       ..execute(
         'INSERT INTO workcenters (id, plant_id, name, created_at, updated_at) '
-        "VALUES ('wc-2', 'plant-1', 'TTAT', $now, $now)",
+        "VALUES ('wc-2', 'plant-1', 'HTR-02', $now, $now)",
       )
       ..execute(
         'INSERT INTO workcenter_pools (id, plant_id, name, created_at, updated_at) '
-        "VALUES ('pool-1', 'plant-1', 'CLAD Pool', $now, $now)",
+        "VALUES ('pool-1', 'plant-1', 'Cladding pool', $now, $now)",
       )
       ..execute(
         'INSERT INTO projects '
@@ -1362,7 +1362,7 @@ void main() {
       ..execute(
         'INSERT INTO simulation_run_workcenters '
         '(run_id, workcenter_id, name, busy_seconds, open_seconds) '
-        "VALUES ('run-1', 'wc-1', 'CLAD04', 3600, 7200)",
+        "VALUES ('run-1', 'wc-1', 'CLD-01', 3600, 7200)",
       )
       ..close();
 
@@ -1566,7 +1566,7 @@ void main() {
       )
       ..execute(
         'INSERT INTO workcenters (id, plant_id, name, created_at, updated_at) '
-        "VALUES ('wc-1', 'plant-1', 'CLAD04', $now, $now)",
+        "VALUES ('wc-1', 'plant-1', 'CLD-01', $now, $now)",
       )
       ..execute(
         'INSERT INTO projects '
@@ -1749,11 +1749,11 @@ void main() {
       )
       ..execute(
         'INSERT INTO workcenters (id, plant_id, name, created_at, updated_at) '
-        "VALUES ('wc-1', 'plant-1', 'CLAD07', $now, $now)",
+        "VALUES ('wc-1', 'plant-1', 'CLD-05', $now, $now)",
       )
       ..execute(
         'INSERT INTO workcenter_pools (id, plant_id, name, created_at, updated_at) '
-        "VALUES ('pool-1', 'plant-1', 'CAL Pool', $now, $now)",
+        "VALUES ('pool-1', 'plant-1', 'CLD Pool', $now, $now)",
       )
       // **The membership exists in the plant and must not reach the run.** This
       // is the whole point of the step: a v17 run observed no pool, and reading
@@ -1781,7 +1781,7 @@ void main() {
       ..execute(
         'INSERT INTO simulation_run_workcenters (run_id, workcenter_id, name, '
         'busy_seconds, open_seconds) '
-        "VALUES ('run-1', 'wc-1', 'CLAD07', 3600, 7200)",
+        "VALUES ('run-1', 'wc-1', 'CLD-05', 3600, 7200)",
       )
       ..close();
 
@@ -1791,7 +1791,7 @@ void main() {
     final workcenter = await db.select(db.simulationRunWorkcenters).getSingle();
 
     // **Both null, and the pool in the plant is why that matters.** `wc-1` is a
-    // member of `CAL Pool` today; this run predates the columns that would have
+    // member of `CLD Pool` today; this run predates the columns that would have
     // said so, and a backfill from current membership would have it group under
     // a heading it never dispatched through. Null means ungrouped, never
     // "every pool" (§12.1).
@@ -1800,7 +1800,7 @@ void main() {
 
     // What the run did record is untouched — the step is additive and rebuilds
     // no table, which is the fourth migration running that can say so (§16.11).
-    expect(workcenter.name, 'CLAD07');
+    expect(workcenter.name, 'CLD-05');
     expect(workcenter.busySeconds, 3600);
     expect(workcenter.openSeconds, 7200);
 
@@ -1878,11 +1878,11 @@ void main() {
       )
       ..execute(
         'INSERT INTO workcenters (id, plant_id, name, created_at, updated_at) '
-        "VALUES ('wc-ban', 'plant-1', 'BAN11', $now, $now)",
+        "VALUES ('wc-dbr', 'plant-1', 'DBR-02', $now, $now)",
       )
       ..execute(
         'INSERT INTO workcenters (id, plant_id, name, created_at, updated_at) '
-        "VALUES ('wc-solo', 'plant-1', 'TCN20', $now, $now)",
+        "VALUES ('wc-solo', 'plant-1', 'TRN-08', $now, $now)",
       )
       ..execute(
         'INSERT INTO projects '
@@ -1890,7 +1890,7 @@ void main() {
         "VALUES ('proj-1', 'H2 2026', 'plant-1', 'pattern-1', $now, $now)",
       );
 
-    // Two studies, both reaching BAN11 — the shape the real database has, and
+    // Two studies, both reaching DBR-02 — the shape the real database has, and
     // the reason this is a fold rather than a rename. Study `a` sorts first.
     for (final id in ['a-study', 'b-study']) {
       v18.execute(
@@ -1904,12 +1904,12 @@ void main() {
     // `b-study`: the same target, a different name, and a rule and capacity
     // `a` left blank.
     for (final (study, pos, kind, label, rule, cap, target) in [
-      ('a-study', 0, 'inventory', 'FIFO BAN', null, null, null),
-      ('a-study', 1, 'step', null, null, null, 'wc-ban'),
-      ('b-study', 0, 'inventory', 'FIFO BAN11', 'shortestProcessing', 3, null),
-      ('b-study', 1, 'step', null, null, null, 'wc-ban'),
+      ('a-study', 0, 'inventory', 'FIFO DBR', null, null, null),
+      ('a-study', 1, 'step', null, null, null, 'wc-dbr'),
+      ('b-study', 0, 'inventory', 'FIFO DBR-02', 'shortestProcessing', 3, null),
+      ('b-study', 1, 'step', null, null, null, 'wc-dbr'),
       // A queue nothing shares, so the ordinary case is covered too.
-      ('b-study', 2, 'inventory', 'FIFO TCN', null, null, null),
+      ('b-study', 2, 'inventory', 'FIFO TRN', null, null, null),
       ('b-study', 3, 'step', null, null, null, 'wc-solo'),
       // And an inventory with no step after it: a queue in front of nothing.
       ('b-study', 4, 'inventory', 'FIFO NOWHERE', null, null, null),
@@ -1936,23 +1936,23 @@ void main() {
 
     // Three inventory nodes across two studies land on **two** queues, and the
     // fourth — the one feeding no step — lands on none.
-    expect(queues.map((q) => q.targetId), ['wc-ban', 'wc-solo']);
+    expect(queues.map((q) => q.targetId), ['wc-dbr', 'wc-solo']);
 
     // **A later node fills what the first left blank.** `a` set no rule and no
     // capacity, so `b`'s survive.
     //
     // *The name half of this rule is no longer observable*: v27 dropped
     // `project_queues.name`, and this database is opened at the current
-    // version, so the fold's "first study wins the name" — `FIFO BAN` over
-    // `FIFO BAN11` — is gone by the time the row can be read. The fold still
+    // version, so the fold's "first study wins the name" — `FIFO DBR` over
+    // `FIFO DBR-02` — is gone by the time the row can be read. The fold still
     // does it, and still logs what it discarded; what is asserted here is the
     // half that survives into the schema.
-    final ban = queues.first;
-    expect(ban.rule, DispatchRule.shortestProcessing);
-    expect(ban.capacity, 3);
+    final dbr = queues.first;
+    expect(dbr.rule, DispatchRule.shortestProcessing);
+    expect(dbr.capacity, 3);
 
     // **The inventory rows are still there.** They stop being read; they are
-    // not deleted, because they are the recovery path for `FIFO BAN11`.
+    // not deleted, because they are the recovery path for `FIFO DBR-02`.
     final nodes = await db.select(db.flowNodes).get();
     expect(
       nodes.where((n) => n.kind == FlowNodeKind.inventory),
@@ -2065,7 +2065,7 @@ void main() {
           )
           ..execute(
             'INSERT INTO workcenters (id, plant_id, name, created_at, updated_at) '
-            "VALUES ('wc-1', 'plant-1', 'CLAD07', $now, $now)",
+            "VALUES ('wc-1', 'plant-1', 'CLD-05', $now, $now)",
           )
           ..execute(
             'INSERT INTO projects '
@@ -2088,7 +2088,7 @@ void main() {
           ..execute(
             'INSERT INTO flow_nodes (id, study_id, position, kind, label, '
             'changeover_seconds, created_at, updated_at) '
-            "VALUES ('n0', 'study-1', 0, 'inventory', 'FIFO CLAD', 0, $now, $now)",
+            "VALUES ('n0', 'study-1', 0, 'inventory', 'FIFO CLD', 0, $now, $now)",
           )
           ..execute(
             'INSERT INTO flow_nodes (id, study_id, position, kind, '
@@ -2186,7 +2186,7 @@ void main() {
       )
       ..execute(
         'INSERT INTO workcenters (id, plant_id, name, created_at, updated_at) '
-        "VALUES ('wc-1', 'plant-1', 'CLAD04', $now, $now)",
+        "VALUES ('wc-1', 'plant-1', 'CLD-01', $now, $now)",
       )
       ..execute(
         "INSERT INTO workcenter_lines VALUES ('wc-1', 'line-1', $now)",
@@ -2223,7 +2223,7 @@ void main() {
 
     // It opens at all, which is the whole point.
     final workcenters = await db.select(db.workcenters).get();
-    expect(workcenters.single.name, 'CLAD04');
+    expect(workcenters.single.name, 'CLD-01');
 
     // The half that had already run is not run again and not undone.
     final membership = await db.select(db.workcenterLines).get();
@@ -2543,7 +2543,7 @@ void main() {
       await fresh.customStatement(
         "INSERT INTO simulation_run_workcenters (run_id, workcenter_id, name, "
         "busy_seconds, open_seconds) VALUES "
-        "('run-1', 'wc-1', 'CLAD06', 100, 200)",
+        "('run-1', 'wc-1', 'CLD-04', 100, 200)",
       );
       await fresh.close();
 
@@ -2675,12 +2675,12 @@ void main() {
         ..execute(
           'INSERT INTO project_queues (project_id, target_id, name, rule, '
           'capacity, created_at, updated_at) VALUES '
-          "('proj-1', 'wc-1', 'FIFO CEU 21', 'fifo', 3, $now, $now)",
+          "('proj-1', 'wc-1', 'FIFO HBM 02', 'fifo', 3, $now, $now)",
         )
         ..execute(
           'INSERT INTO flow_nodes (id, study_id, position, kind, '
           'workcenter_id, label, changeover_seconds, created_at, updated_at) '
-          "VALUES ('n1', 'study-1', 0, 'step', 'wc-1', 'CLAD Pool', 0, "
+          "VALUES ('n1', 'study-1', 0, 'step', 'wc-1', 'Cladding pool', 0, "
           '$now, $now)',
         )
         ..execute('PRAGMA user_version = 26')

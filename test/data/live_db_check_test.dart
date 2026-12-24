@@ -153,7 +153,7 @@ void main() {
     // a zero buffer and no pacemaker — which is only true for the instant
     // between the migration and the first hand-driven check, and §4 asks for
     // exactly those three to be changed. It failed on 2026-08-11 against a
-    // TTAT the field had set to two units, which is the check working
+    // HTR-02 the field had set to two units, which is the check working
     // correctly and the assertion being wrong.
     final workcenters = await db.select(db.workcenters).get();
     expect(workcenters.every((w) => w.parallelCapacity >= 1), isTrue);

@@ -37,7 +37,7 @@ import 'period_granularity.dart';
 class PeriodMatrixRow {
   const PeriodMatrixRow({required this.label, this.qualifier, this.emphasis});
 
-  /// `CEU27`, or the rank `1` on the float matrix.
+  /// `HBM-06`, or the rank `1` on the float matrix.
   final String label;
 
   /// A second line under it — the pool a workcenter ran in, or the cell a line

@@ -62,7 +62,7 @@ void main() {
     });
 
     test('matches inside a longer name, and ignores case', () {
-      expect(guessWorkcenterIcon('CNC LATHE 04'), WorkcenterIcon.lathe);
+      expect(guessWorkcenterIcon('CNC LATHE 4'), WorkcenterIcon.lathe);
       expect(guessWorkcenterIcon('Robotic welding cell'), isNotNull);
     });
 

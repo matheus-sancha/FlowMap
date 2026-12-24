@@ -66,7 +66,7 @@ class Projects extends Table {
   /// spelling of the default — and the two surfaces reading the same shape is
   /// what lets one settings section serve both.
   ///
-  /// *Rejected: a third `idle below` threshold.* CLAD17 sat at 0–67 % for a
+  /// *Rejected: a third `idle below` threshold.* CLD-11 sat at 0–67 % for a
   /// whole year and owning a machine nobody loads is a real finding — but it is
   /// a fourth colour and a third setting for a question this view was not asked.
   IntColumn get occupationAmberPct =>
@@ -383,7 +383,7 @@ class FlowNodes extends Table {
   ///
   /// **Per step, not per workcenter**, for §7.6's reason — it is this line's
   /// use of the workcenter, and a duplicated study must be re-tunable without
-  /// disturbing the original. Célula 11B, 11C and 11D share four workcenters
+  /// disturbing the original. Cell 2B, 2C and 2D share four workcenters
   /// between them, so a flag on the machine would change three studies from a
   /// screen showing one.
   ///
@@ -464,7 +464,7 @@ class FlowNodes extends Table {
   // box, the demand grid's column headings and the Gantt's step title — so a
   // box could be captioned something its workcenter was not called. Only 2 of the
   // live database's 25 steps carried one, and both were the *same* step in two
-  // studies spelling one pool two ways (`Clad Pool`, `CLAD Pool`): it was not
+  // studies spelling one pool two ways (`Cladding Pool`, `Cladding pool`): it was not
   // naming a visit, it was working around a target name too long for the box.
   // A box is its workcenter. See `flowStepTitle`.
   TextColumn get notes => text().nullable()();
@@ -599,7 +599,7 @@ class DemandOrders extends Table {
   ///
   /// **On the order since v14, and a label like [batchNumber].** It sat on the
   /// part until then, as half of what identified one, on the argument that
-  /// `PN2 on Wing 7` and `PN2 on Wing 9` were two parts with their own process
+  /// `PN2 on Project C` and `PN2 on Project D` were two parts with their own process
   /// times. In the field a part number means one part: the times are the
   /// part's, and the project is what a given batch of it is *for*. So it is
   /// nullable and unkeyed — two orders may name the same project or none, and
@@ -675,7 +675,7 @@ class FlowAnnotations extends Table {
 ///
 /// **A queue belongs to what a step targets, not to a study's flow.** It used
 /// to be a node on one study's spine, so two studies whose flows both reached
-/// CLAD07 each had their own — with their own name, discipline and capacity —
+/// CLD-05 each had their own — with their own name, discipline and capacity —
 /// and the engine simulated two floor spaces where the plant has one. The field
 /// reported it as the Gantt doubling its inventories; the drawing was only
 /// repeating what the model said.
@@ -689,7 +689,7 @@ class FlowAnnotations extends Table {
 /// **Project-scoped, like [WorkcenterSchedulePeriods].** §3's seam puts identity
 /// in Resources and period-scoped numbers in the Project — and capping a lane is
 /// an *experiment*, which is exactly what §0's confounder run did to
-/// `FIFO CEU27`. Putting it in Resources would make that experiment edit every
+/// `FIFO HBM-06`. Putting it in Resources would make that experiment edit every
 /// project at once.
 ///
 /// Unreferenced by foreign key for the reason `part_process_times` is: no one

@@ -65,7 +65,7 @@ void main() {
     // These files live on shared drives and in synced folders, so "not there"
     // usually means the VPN dropped — a fact about the machine, never a reason
     // to forget the work.
-    await recents.remember(r'\\fileserver\flowmap\Celula-11.flowmap', name: 'C');
+    await recents.remember(r'\\fileserver\flowmap\Cell-2.flowmap', name: 'C');
 
     final list = await recents.load();
     expect(list, hasLength(1));
@@ -109,10 +109,10 @@ void main() {
     await settings.set(
       RecentDocuments.settingKey,
       jsonEncode([
-        {'path': r'C:\Celula-11.flowmap'},
+        {'path': r'C:\Cell-2.flowmap'},
       ]),
     );
-    expect((await recents.load()).single.name, 'Celula-11');
+    expect((await recents.load()).single.name, 'Cell-2');
     // Windows only: elsewhere `\` is not a separator, so the name that comes back
     // is the whole path.
   }, skip: !Platform.isWindows);

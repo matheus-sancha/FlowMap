@@ -135,7 +135,7 @@ List<ImportColumn> sequenceImportColumns({
 /// Guesses which source column feeds each of ours, by heading.
 ///
 /// Case- and punctuation-insensitive, exact match first and then the synonyms,
-/// so `PART_NO` finds Part number and `CLAD04` finds the CLAD04 step. A column
+/// so `PART_NO` finds Part number and `CLD-01` finds the CLD-01 step. A column
 /// it cannot place is left unmapped and listed for the user rather than
 /// guessed at by position — a file whose columns happen to be in our order is
 /// not evidence that they mean what we think.

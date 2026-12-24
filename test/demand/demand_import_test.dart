@@ -24,8 +24,8 @@ void main() {
   );
 
   const columns = [
-    DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLAD04'),
-    DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'TTAT'),
+    DemandColumn(nodeId: 'node-0', targetId: 'wc-1', title: 'CLD-01'),
+    DemandColumn(nodeId: 'node-1', targetId: 'wc-2', title: 'HTR-02'),
   ];
 
   DemandTable tableWith(List<DemandPart> parts) =>
@@ -51,19 +51,19 @@ void main() {
   group('guessMapping', () {
     test('matches a heading however it is punctuated', () {
       final mapping = guessMapping(
-        headers: ['PART_NO', 'Description', 'CLAD 04'],
+        headers: ['PART_NO', 'Description', 'CLD 01'],
         columns: partsColumns(tableWith([])),
       );
 
       expect(mapping[partNumberColumn], 0);
       expect(mapping[partDescriptionColumn], 1);
-      // Spaces are punctuation too, so `CLAD 04` finds the CLAD04 step.
+      // Spaces are punctuation too, so `CLD 01` finds the CLD-01 step.
       expect(mapping[firstStepColumn], 2);
     });
 
     test('matches a workcenter column by the step\'s own name', () {
       final mapping = guessMapping(
-        headers: ['Part number', 'TTAT', 'CLAD04'],
+        headers: ['Part number', 'HTR-02', 'CLD-01'],
         columns: partsColumns(tableWith([])),
       );
 
@@ -338,7 +338,7 @@ void main() {
       // No PartWrite at all: the description was not mentioned, so it stands.
       expect(plan.parts, isEmpty);
       expect(plan.times.single.nodeId, 'node-0');
-      // And nothing asks TTAT to be cleared.
+      // And nothing asks HTR-02 to be cleared.
       expect(plan.times.map((t) => t.nodeId), isNot(contains('node-1')));
     });
 

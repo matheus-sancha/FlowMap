@@ -104,8 +104,8 @@ void main() {
   /// every table below gets rows and the two rankings have something to rank.
   ({List<SimStudy> studies, Map<String, SimWorkcenter> plant}) model() {
     final plant = {
-      'wc-1': workcenter('wc-1', 'CLAD04'),
-      'wc-2': workcenter('wc-2', 'MILL02'),
+      'wc-1': workcenter('wc-1', 'CLD-01'),
+      'wc-2': workcenter('wc-2', 'MIL-02'),
     };
     final study = SimStudy(
       id: 'study-1',
@@ -159,7 +159,7 @@ void main() {
           needDate: DateTime(2026, 8, 10),
           batchSize: 4,
           batchNumber: 'B-0012',
-          customerProject: 'Wing 7',
+          customerProject: 'Project C',
           materialDate: DateTime(2026, 8, 1),
         ),
         SimOrder(
@@ -208,12 +208,12 @@ void main() {
     /// `wc-2`** — a part going back to a machine for a second operation.
     ({List<SimStudy> studies, Map<String, SimWorkcenter> plant}) revisiting() {
       final plant = {
-        'wc-1': workcenter('wc-1', 'CLAD04'),
-        'wc-2': workcenter('wc-2', 'CEU32'),
+        'wc-1': workcenter('wc-1', 'CLD-01'),
+        'wc-2': workcenter('wc-2', 'HBM-12'),
       };
       final study = SimStudy(
         id: 'study-1',
-        name: 'Revisits CEU32',
+        name: 'Revisits HBM-12',
         nodes: [
           SimStep(
             id: 'node-0',
@@ -226,7 +226,7 @@ void main() {
           SimStep(
             id: 'node-1',
             position: 1,
-            title: 'CEU32 first op',
+            title: 'HBM-12 first op',
             candidates: const ['wc-2'],
             demandKey: 'wc-2',
             // **The same queue as node-2**, because §7.3 gives the queue to
@@ -237,7 +237,7 @@ void main() {
           SimStep(
             id: 'node-2',
             position: 2,
-            title: 'CEU32 second op',
+            title: 'HBM-12 second op',
             candidates: const ['wc-2'],
             demandKey: 'wc-2',
             queue: SimQueue(targetId: 'wc-2'),
@@ -303,19 +303,19 @@ void main() {
       );
 
       final steps = (await runs.loadRun(runId))!.result.steps;
-      final atCeu = steps.where((s) => s.laneNodeId == 'wc-2').toList();
+      final atQueue = steps.where((s) => s.laneNodeId == 'wc-2').toList();
       // Two orders, two visits each to the one workcenter's queue.
-      expect(atCeu.length, 4);
+      expect(atQueue.length, 4);
       expect(
-        atCeu.map((s) => s.nodeId).toSet(),
+        atQueue.map((s) => s.nodeId).toSet(),
         {'node-1', 'node-2'},
         reason: 'the two stays name the two steps, not the one workcenter',
       );
       for (final order in ['o0', 'o1']) {
         expect(
-          atCeu.where((s) => s.orderId == order).length,
+          atQueue.where((s) => s.orderId == order).length,
           2,
-          reason: '$order queued at CEU32 twice and both are recorded',
+          reason: '$order queued at HBM-12 twice and both are recorded',
         );
       }
     });
@@ -578,8 +578,8 @@ void main() {
     // The first step of `model()` carries a 1-hour setup, so its work and its
     // occupancy are not the same number — which is what makes the two columns
     // worth keeping apart (§7.6).
-    final clad = steps.firstWhere((s) => s.workcenterId == 'wc-1');
-    expect(clad.changeoverSeconds, greaterThan(0));
+    final cladding = steps.firstWhere((s) => s.workcenterId == 'wc-1');
+    expect(cladding.changeoverSeconds, greaterThan(0));
   });
 
   group('what a run carries so it can be graphed (§10.2, v25)', () {
@@ -646,7 +646,7 @@ void main() {
           entry.key: workcenter(
             entry.key,
             entry.value.name,
-            typeId: 'type-clad',
+            typeId: 'type-cladding',
             typeName: 'Cladding',
           ),
       };
@@ -662,7 +662,7 @@ void main() {
         db.simulationRunWorkcenters,
       )..where((w) => w.runId.equals(runId))).get();
       expect(rows, isNotEmpty);
-      expect(rows.every((r) => r.typeId == 'type-clad'), isTrue);
+      expect(rows.every((r) => r.typeId == 'type-cladding'), isTrue);
       expect(rows.every((r) => r.typeName == 'Cladding'), isTrue);
     });
 
@@ -765,8 +765,8 @@ void main() {
   test('the lanes survive storage, so the chart can draw them', () async {
     final projectId = await seedProject();
     final plant = {
-      'wc-1': workcenter('wc-1', 'CLAD04'),
-      'wc-2': workcenter('wc-2', 'CEU27'),
+      'wc-1': workcenter('wc-1', 'CLD-01'),
+      'wc-2': workcenter('wc-2', 'HBM-06'),
     };
     final study = SimStudy(
       id: 'study-1',
@@ -785,7 +785,7 @@ void main() {
         SimStep(
           id: 'node-2',
           position: 2,
-          title: 'CEU27',
+          title: 'HBM-06',
           candidates: ['wc-2'],
           demandKey: 'wc-2',
           queue: SimQueue(
@@ -851,8 +851,8 @@ void main() {
     // that, and the run has to keep the difference or the caption cannot.
     // Phase 1's drive is what found this: the default was applied when the
     // project was loaded, so run `e0d93a45` stored `fifo` on all 15 lanes while
-    // the project held 8 and 7, and the seven untyped ones drew `FIFO · CEU27`
-    // on a Gantt whose map said `Queue · CEU27`. This assertion is the one that
+    // the project held 8 and 7, and the seven untyped ones drew `FIFO · HBM-06`
+    // on a Gantt whose map said `Queue · HBM-06`. This assertion is the one that
     // fails if the default moves back.
     expect(
       stored.result.lanes.firstWhere((l) => l.nodeId == 'wc-1').rule,
@@ -1004,7 +1004,7 @@ void main() {
     final stored = await runs.loadRun(runId);
     expect(
       stored!.metrics.workcenters.map((w) => w.name),
-      containsAll(['CLAD04', 'MILL02']),
+      containsAll(['CLD-01', 'MIL-02']),
     );
     expect(
       stored.metrics.parts.map((p) => p.partNumber),
@@ -1070,7 +1070,7 @@ void main() {
 
       final stored = await runs.loadRun(runId);
       expect(stored, isNotNull);
-      expect(stored!.queues.workcenters.map((s) => s.name), ['MILL02']);
+      expect(stored!.queues.workcenters.map((s) => s.name), ['MIL-02']);
     },
   );
 
@@ -1101,8 +1101,8 @@ void main() {
     expect(stored!.queues.uniform, DispatchRule.earliestDueDate);
     expect(stored.queues.isMixed, isFalse);
     expect(stored.queues.workcenters.map((s) => (s.name, s.rule)), [
-      ('CLAD04', DispatchRule.earliestDueDate),
-      ('MILL02', DispatchRule.earliestDueDate),
+      ('CLD-01', DispatchRule.earliestDueDate),
+      ('MIL-02', DispatchRule.earliestDueDate),
     ]);
   });
 
@@ -1129,8 +1129,8 @@ void main() {
     expect(stored!.queues.uniform, isNull);
     expect(stored.queues.isMixed, isTrue);
     expect(stored.queues.workcenters.map((s) => (s.name, s.rule)), [
-      ('CLAD04', DispatchRule.fifo),
-      ('MILL02', DispatchRule.lifo),
+      ('CLD-01', DispatchRule.fifo),
+      ('MIL-02', DispatchRule.lifo),
     ]);
   });
 
@@ -1500,7 +1500,7 @@ void main() {
     expect(first.partNumber, 'PN1');
     // Copied in, not joined: nothing here reads demand_parts or demand_orders,
     // which is what keeps the plan readable after either is edited (§7.10).
-    expect(first.customerProject, 'Wing 7');
+    expect(first.customerProject, 'Project C');
     expect(first.partDescription, 'Body D S');
     expect(first.batchNumber, 'B-0012');
     expect(first.batchSize, 4);

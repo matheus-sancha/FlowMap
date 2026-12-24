@@ -26,11 +26,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final now = DateTime(2026, 8, 1);
 
-  final clad = Workcenter(
+  final cladding = Workcenter(
     id: 'wc-1',
     plantId: 'plant-1',
     parallelCapacity: 1,
-    name: 'CLAD04',
+    name: 'CLD-01',
     createdAt: now,
     updatedAt: now,
   );
@@ -99,7 +99,7 @@ void main() {
   }
 
   group('the queue, in the step dialog (§7.3)', () {
-    /// A step bound to CLAD04, so it has a target and therefore a queue.
+    /// A step bound to CLD-01, so it has a target and therefore a queue.
     FlowStepView boundStep() => FlowStepView(
       FlowNode(
         id: 'node-1',
@@ -112,7 +112,7 @@ void main() {
         createdAt: now,
         updatedAt: now,
       ),
-      title: 'CLAD04',
+      title: 'CLD-01',
       typeName: null,
       poolMemberCount: null,
       dataSource: FlowDataSource.flowEquivalent,
@@ -159,7 +159,7 @@ void main() {
       overrides: [
         flowTargetsProvider('study-1').overrideWith(
           (ref) async => (
-            workcenters: workcenters.isEmpty ? [clad] : workcenters,
+            workcenters: workcenters.isEmpty ? [cladding] : workcenters,
             pools: <WorkcenterPool>[],
           ),
         ),
@@ -186,7 +186,7 @@ void main() {
         createdAt: now,
         updatedAt: now,
       ),
-      title: 'CEU32',
+      title: 'HBM-12',
       typeName: 'Machining - HBM',
       poolMemberCount: null,
       dataSource: dataSource,
@@ -213,7 +213,7 @@ void main() {
       testWidgets('the last member of a group is not told it filled to a takt', (
         tester,
       ) async {
-        // **The §9.5 finding, on the figures it was found with.** CEU32 took
+        // **The §9.5 finding, on the figures it was found with.** HBM-12 took
         // 165.2 h of remainder against a takt of 90.7 h and the caption written
         // for a fill said that much content *"uses one whole takt"*. It is two
         // takts and a bit, and the group is over capacity — which is the thing
@@ -348,10 +348,10 @@ void main() {
       // **The heading is the caption the map will draw** (#5, v27), so the
       // dialog and the process box cannot disagree about what this queue is
       // called — and choosing a type visibly renames it.
-      expect(find.text('LIFO · CLAD04'), findsOneWidget);
+      expect(find.text('LIFO · CLD-01'), findsOneWidget);
       // Said out loud, because a planner editing this from inside one study has
       // to know the other study's orders stand in the same line.
-      expect(find.text(l10n.flowQueueShared('CLAD04')), findsOneWidget);
+      expect(find.text(l10n.flowQueueShared('CLD-01')), findsOneWidget);
 
       // Selected rather than merely offered: a control that opened on the
       // default would silently reset the queue on the next save.
@@ -394,11 +394,11 @@ void main() {
 
       await tester.tap(find.text(l10n.valueNone));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('CLAD04').last);
+      await tester.tap(find.text('CLD-01').last);
       await tester.pumpAndSettle();
 
       // An untyped lane captions as `Queue`, not FIFO (§5.5).
-      expect(find.text('Queue · CLAD04'), findsOneWidget);
+      expect(find.text('Queue · CLD-01'), findsOneWidget);
       expect(find.widgetWithText(TextField, '4'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -520,7 +520,7 @@ void main() {
         ),
         overrides: [
           flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [clad], pools: <WorkcenterPool>[]),
+            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
           ),
           flowQueuesRepositoryProvider.overrideWithValue(writes),
           // Save writes the step before it writes the queue, and the step's
@@ -552,7 +552,7 @@ void main() {
     testWidgets('typing a lane capacity writes it', (tester) async {
       // **Reported from the field:** "I'm trying to input the lane capacity to
       // 2, but it's not saving." The queue this opens on is untyped and
-      // uncapped, which is what the live plant's Coating lane is.
+      // uncapped, which is what the live plant's CTG-01 lane is.
       final writes = _RecordingQueues();
 
       await pumpHost(
@@ -566,7 +566,7 @@ void main() {
         ),
         overrides: [
           flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [clad], pools: <WorkcenterPool>[]),
+            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
           ),
           flowQueuesRepositoryProvider.overrideWithValue(writes),
           studiesRepositoryProvider.overrideWithValue(_SilentSteps()),
@@ -613,7 +613,7 @@ void main() {
         ),
         overrides: [
           flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [clad], pools: <WorkcenterPool>[]),
+            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
           ),
           flowQueuesRepositoryProvider.overrideWithValue(writes),
           studiesRepositoryProvider.overrideWithValue(_SlowSteps()),
@@ -659,7 +659,7 @@ void main() {
         ),
         overrides: [
           flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [clad], pools: <WorkcenterPool>[]),
+            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
           ),
           flowQueuesRepositoryProvider.overrideWithValue(writes),
           // Save writes the step before it writes the queue, and the step's
@@ -719,7 +719,7 @@ void main() {
           createdAt: now,
           updatedAt: now,
         ),
-        title: 'CLAD04',
+        title: 'CLD-01',
         typeName: 'Cladding',
         poolMemberCount: null,
         dataSource: FlowDataSource.flowEquivalent,
@@ -751,7 +751,7 @@ void main() {
         ),
         overrides: [
           flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [clad], pools: <WorkcenterPool>[]),
+            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
           ),
         ],
       );

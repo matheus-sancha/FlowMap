@@ -183,7 +183,7 @@ void main() {
 
       expect(saveButton(tester), isNull);
 
-      await tester.enterText(nameField, 'CLAD04');
+      await tester.enterText(nameField, 'CLD-01');
       await tester.pumpAndSettle();
 
       expect(saveButton(tester), isNotNull);
@@ -196,7 +196,7 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
 
-      await tester.enterText(nameField, 'CLAD04');
+      await tester.enterText(nameField, 'CLD-01');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
@@ -204,11 +204,11 @@ void main() {
     });
 
     testWidgets('a name the plant already carries is refused', (tester) async {
-      await open(tester, taken: {'clad04'});
+      await open(tester, taken: {'cld-01'});
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
 
-      await tester.enterText(nameField, 'CLAD04');
+      await tester.enterText(nameField, 'CLD-01');
       await tester.pumpAndSettle();
 
       expect(saveButton(tester), isNull);

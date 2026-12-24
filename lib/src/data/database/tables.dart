@@ -172,7 +172,7 @@ class WorkcenterTypes extends Table {
   /// a spray booth, a bench, an inspection table and a weld workcenter are
   /// *labour-paced*: the crew is the constraint, and adding to it is how the
   /// work goes faster. §7.5 asserted the first for every workcenter in the plant
-  /// until the field crewed Coating from 1/1/1 to 3/2/2 and watched nothing
+  /// until the field crewed CTG-01 from 1/1/1 to 3/2/2 and watched nothing
   /// move.
   ///
   /// **On the type rather than on the workcenter**, because the pacing is a
@@ -212,7 +212,7 @@ class Workcenters extends Table {
   )();
 
   /// What the shop floor calls it, and what the VSM process box is labelled —
-  /// `CLAD04`, `BAN11`.
+  /// `CLD-01`, `DBR-02`.
   ///
   /// _Rejected: a separate `code` alongside this._ It shipped in v1 and every
   /// user filled both fields with the same value, then had to read two
@@ -226,7 +226,7 @@ class Workcenters extends Table {
   /// genuinely runs that many orders side by side, each with its own process
   /// time — which is what distinguishes this from a batch process, where one
   /// window holds several orders and the time does not double. The observed
-  /// data is what decided it: TTAT's process times scale with batch size, and
+  /// data is what decided it: HTR-02's process times scale with batch size, and
   /// an oven curing a load would not.
   ///
   /// **It means the same thing everywhere.** §8.4's occupation, §8.3's
@@ -257,7 +257,7 @@ class Workcenters extends Table {
 
 /// Which production lines a workcenter is drawn under (DESIGN.md §3).
 ///
-/// **A set, not a parent.** `CLAD04` genuinely serves two lines in a real
+/// **A set, not a parent.** `CLD-01` genuinely serves two lines in a real
 /// plant, and the single `home_line_id` this replaces meant filing it under the
 /// second one silently took it out of the first — the tree fought the very
 /// arrangement the app exists to analyse.

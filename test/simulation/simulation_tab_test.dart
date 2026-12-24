@@ -73,7 +73,7 @@ void main() {
     int onTime = 3,
     int undelivered = 0,
     RunQueues queues = const RunQueues([
-      (name: 'CLAD04', rule: DispatchRule.earliestDueDate),
+      (name: 'CLD-01', rule: DispatchRule.earliestDueDate),
     ]),
   }) {
     final result = SimRunResult(
@@ -117,7 +117,7 @@ void main() {
             outcome: outcome,
             partNumber: 'PN1',
             partDescription: 'Body D S',
-            customerProject: 'Wing 7',
+            customerProject: 'Project C',
             batchNumber: 'B-00${outcome.sequence}',
             batchSize: 4,
             materialDate: DateTime(2026, 8, 1),
@@ -127,7 +127,7 @@ void main() {
       metrics: summariseRun(
         result: result,
         partNumbers: const {'part-1': 'PN1'},
-        workcenterNames: const {'wc-1': 'CLAD04'},
+        workcenterNames: const {'wc-1': 'CLD-01'},
         theoreticalByOrder: const {},
       ),
     );
@@ -181,14 +181,14 @@ void main() {
       id: 'run-1',
       projectId: project.id,
       createdAt: now,
-      queues: const RunQueues([(name: 'CLAD04', rule: DispatchRule.fifo)]),
-      studies: [study('study-1', 'Célula 11B'), study('study-2', 'Célula 12A')],
+      queues: const RunQueues([(name: 'CLD-01', rule: DispatchRule.fifo)]),
+      studies: [study('study-1', 'Cell 2B'), study('study-2', 'Cell 3A')],
       result: result,
       plan: const [],
       metrics: summariseRun(
         result: result,
         partNumbers: const {'part-1': 'PN2', 'part-2': 'PN2'},
-        workcenterNames: const {'wc-1': 'CLAD04'},
+        workcenterNames: const {'wc-1': 'CLD-01'},
         theoreticalByOrder: const {},
       ),
     );
@@ -535,8 +535,8 @@ void main() {
       ),
       run: storedRun(
         queues: const RunQueues([
-          (name: 'CLAD04', rule: DispatchRule.fifo),
-          (name: 'MILL02', rule: DispatchRule.fifo),
+          (name: 'CLD-01', rule: DispatchRule.fifo),
+          (name: 'MIL-02', rule: DispatchRule.fifo),
         ]),
       ),
     );
@@ -545,7 +545,7 @@ void main() {
     // And nothing beneath it. Repeating one shared rule per workcenter is the
     // same word twice, and the header used to carry a count of overrides of a
     // rule the run no longer has (§7.3).
-    expect(find.textContaining('CLAD04:'), findsNothing);
+    expect(find.textContaining('CLD-01:'), findsNothing);
   });
 
   testWidgets('a run whose workcenters differ says mixed, and says which', (
@@ -564,8 +564,8 @@ void main() {
       ),
       run: storedRun(
         queues: const RunQueues([
-          (name: 'CLAD04', rule: DispatchRule.earliestDueDate),
-          (name: 'MILL02', rule: DispatchRule.fifo),
+          (name: 'CLD-01', rule: DispatchRule.earliestDueDate),
+          (name: 'MIL-02', rule: DispatchRule.fifo),
         ]),
       ),
     );
@@ -573,8 +573,8 @@ void main() {
     // `mixed` alone would say the run is not one thing without saying what it
     // is, which is the complaint the old override count answered badly.
     expect(find.textContaining('mixed'), findsOne);
-    expect(find.textContaining('CLAD04: Earliest need date'), findsOne);
-    expect(find.textContaining('MILL02: FIFO'), findsOne);
+    expect(find.textContaining('CLD-01: Earliest need date'), findsOne);
+    expect(find.textContaining('MIL-02: FIFO'), findsOne);
   });
 
   testWidgets('one study means no Study column on the per-part table', (
@@ -662,8 +662,8 @@ void main() {
     // narrowed to the table, because the chip carrying the same name is the
     // point of the row — a study in the run and a study in the table must be
     // the same study.
-    expect(find.text('Célula 11B'), findsExactly(2));
-    expect(find.text('Célula 12A'), findsExactly(2));
+    expect(find.text('Cell 2B'), findsExactly(2));
+    expect(find.text('Cell 3A'), findsExactly(2));
   });
 
   group('the parts table sorts by a column, not by a position (#98)', () {
@@ -871,7 +871,7 @@ void main() {
     // readable after the sequence beneath it is edited (§7.10).
     expect(find.text('B-000'), findsOne);
     expect(find.text('B-003'), findsOne);
-    expect(find.text('Wing 7'), findsWidgets);
+    expect(find.text('Project C'), findsWidgets);
 
     // The description rides in on the same snapshot, and is read from the run
     // rather than from the part it names (§16.14).
@@ -1014,7 +1014,7 @@ void main() {
   testWidgets('a run stored before v12 shows dashes, not invented data', (
     tester,
   ) async {
-    // The Célula 11B run: its order rows predate the four columns the plan
+    // The Cell 2B run: its order rows predate the four columns the plan
     // reads, and §16.13 chose a blank over a backfill from today's demand.
     final run = storedRun();
     await pump(
@@ -1059,7 +1059,7 @@ void main() {
     // strip above rather than a line of text over the table.
     expect(find.text('Production Plan'), findsOne);
     expect(find.text('—'), findsWidgets);
-    expect(find.text('Wing 7'), findsNothing);
+    expect(find.text('Project C'), findsNothing);
   });
 
   testWidgets('each of the five tabs is mounted by its own location (#7)', (
@@ -1220,7 +1220,7 @@ void main() {
               readiness: const [
                 StudyReadiness(
                   studyId: 'study-1',
-                  name: 'Celula 11B',
+                  name: 'Cell-2B',
                   problems: [],
                 ),
               ],
@@ -1260,7 +1260,7 @@ void main() {
     // Two orders in the run, one in the study. Every figure on the page is
     // supposed to be about the slice, so the other study's section heading must
     // not be on it — and the headline must count one order, not two.
-    expect(find.text('Celula 12A'), findsNothing);
+    expect(find.text('Cell 3A'), findsNothing);
     expect(find.textContaining('1 of 1'), findsWidgets);
   });
 
@@ -1280,7 +1280,7 @@ void main() {
               readiness: const [
                 StudyReadiness(
                   studyId: 'study-1',
-                  name: 'Celula 11B',
+                  name: 'Cell-2B',
                   problems: [],
                 ),
               ],
@@ -1329,8 +1329,8 @@ void main() {
     //
     // **The names come off the run, not off `studiesProvider`** (§7.6). The
     // overrides below are what the screen around the bar needs; the picker
-    // itself reads `run.studies`, which is why this taps the accented `Célula
-    // 11B` the run recorded rather than the plain one the project has today.
+    // itself reads `run.studies`, which is why this taps the `Cell 2B` the run
+    // recorded rather than the `Cell-2B` the project has today.
     // That is §7.10 working as intended: a run says what it was made of.
     final run = twoStudyPlanRun();
     await tester.pumpWidget(
@@ -1341,7 +1341,7 @@ void main() {
               readiness: const [
                 StudyReadiness(
                   studyId: 'study-1',
-                  name: 'Celula 11B',
+                  name: 'Cell-2B',
                   problems: [],
                 ),
               ],
@@ -1362,7 +1362,7 @@ void main() {
                 projectId: project.id,
                 productionCellId: 'cell-1',
                 productionLineId: 'line-1',
-                name: 'Celula 11B',
+                name: 'Cell-2B',
                 includeInSimulation: true,
                 startBufferDays: 0,
                 createdAt: now,
@@ -1373,7 +1373,7 @@ void main() {
                 projectId: project.id,
                 productionCellId: 'cell-1',
                 productionLineId: 'line-2',
-                name: 'Celula 12A',
+                name: 'Cell-3A',
                 includeInSimulation: true,
                 startBufferDays: 0,
                 createdAt: now,
@@ -1408,7 +1408,7 @@ void main() {
     // Open the Studies picker and check the first study.
     await tester.tap(find.textContaining('Studies'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(CheckboxMenuButton, 'Célula 11B'));
+    await tester.tap(find.widgetWithText(CheckboxMenuButton, 'Cell 2B'));
     await tester.pumpAndSettle();
 
     expect(find.text('KEPT-1'), findsWidgets);
@@ -1443,7 +1443,7 @@ void main() {
         metrics: summariseRun(
           result: base.result,
           partNumbers: numbers,
-          workcenterNames: const {'wc-1': 'CLAD04'},
+          workcenterNames: const {'wc-1': 'CLD-01'},
           theoreticalByOrder: const {},
         ),
         plan: [
@@ -1453,7 +1453,7 @@ void main() {
               partNumber: numbers[row.outcome.partId]!,
               partDescription: row.partDescription,
               customerProject: row.outcome.studyId == 'study-1'
-                  ? 'MANIFOLD'
+                  ? 'Project A'
                   : 'Project B',
               batchNumber: row.batchNumber,
               batchSize: row.batchSize,
@@ -1504,7 +1504,7 @@ void main() {
         metrics: summariseRun(
           result: result,
           partNumbers: const {'part-1': 'KEPT-1', 'part-2': 'DROPPED-2'},
-          workcenterNames: const {'wc-1': 'CLAD04'},
+          workcenterNames: const {'wc-1': 'CLD-01'},
           theoreticalByOrder: const {},
         ),
       );
@@ -1517,7 +1517,7 @@ void main() {
       tester,
       assembled: input(
         readiness: const [
-          StudyReadiness(studyId: 'study-1', name: 'Celula 11B', problems: []),
+          StudyReadiness(studyId: 'study-1', name: 'Cell-2B', problems: []),
         ],
       ),
       run: bookedPlanRun(),
@@ -1536,10 +1536,10 @@ void main() {
 
       await openPicker(tester, 'Projects');
       // **Through the menu item, not through the text.** The plan table has a
-      // Project column, so `MANIFOLD` is on screen twice and the plain finder
+      // Project column, so `Project A` is on screen twice and the plain finder
       // was tapping a table cell — a filter that never applied, failing as
       // though the wiring were wrong.
-      await tester.tap(find.widgetWithText(CheckboxMenuButton, 'MANIFOLD'));
+      await tester.tap(find.widgetWithText(CheckboxMenuButton, 'Project A'));
       await tester.pumpAndSettle();
 
       expect(find.text('KEPT-1'), findsWidgets);
@@ -1555,7 +1555,7 @@ void main() {
 
       // Both, and nothing else — in particular no `(no project)`, because every
       // order in this run is booked to one.
-      expect(find.widgetWithText(CheckboxMenuButton, 'MANIFOLD'), findsOne);
+      expect(find.widgetWithText(CheckboxMenuButton, 'Project A'), findsOne);
       expect(find.widgetWithText(CheckboxMenuButton, 'Project B'), findsOne);
       expect(
         find.widgetWithText(CheckboxMenuButton, '(no project)'),
@@ -1625,7 +1625,7 @@ void main() {
       expect(shownTab(), SimulationTab.gantt.index);
 
       await openPicker(tester, 'Projects');
-      await tester.tap(find.widgetWithText(CheckboxMenuButton, 'MANIFOLD'));
+      await tester.tap(find.widgetWithText(CheckboxMenuButton, 'Project A'));
       await tester.pumpAndSettle();
 
       expect(shownTab(), SimulationTab.gantt.index);
@@ -1647,7 +1647,7 @@ void main() {
           readiness: const [
             StudyReadiness(
               studyId: 'study-1',
-              name: 'Celula 11B',
+              name: 'Cell-2B',
               problems: [],
             ),
           ],
@@ -1669,7 +1669,7 @@ void main() {
 
       // No study touched — only a project.
       await openPicker(tester, 'Projects');
-      await tester.tap(find.widgetWithText(CheckboxMenuButton, 'MANIFOLD'));
+      await tester.tap(find.widgetWithText(CheckboxMenuButton, 'Project A'));
       await tester.pumpAndSettle();
 
       expect(partsDrawn(), {'KEPT-1'});

@@ -13,7 +13,7 @@ import 'package:path/path.dart' as p;
 /// Opening the document that is already open (drive, 2026-09-13).
 ///
 /// The field report: a recent entry clicked once loaded the project without
-/// going to it, and clicked again said *"mathe has this project open"*. The
+/// going to it, and clicked again said *"alice has this project open"*. The
 /// second click had asked the lock again and found this session's own
 /// heartbeat.
 void main() {
@@ -41,7 +41,7 @@ void main() {
     ).create(path, projectName: 'Plan Q1', plantName: 'Planta');
 
     final notifier = container.read(openDocumentProvider.notifier);
-    final first = await notifier.open(path, user: 'mathe', machine: 'Desktop');
+    final first = await notifier.open(path, user: 'alice', machine: 'Desktop');
     expect(first.taken, isFalse);
     final session = container.read(openDocumentProvider);
     expect(DocumentLock.holderOf(path), isNotNull, reason: 'the lock is held');
@@ -49,7 +49,7 @@ void main() {
     // The same file, spelled the way Windows might hand it back.
     final again = await notifier.open(
       path.toUpperCase(),
-      user: 'mathe',
+      user: 'alice',
       machine: 'Desktop',
     );
     expect(again.taken, isFalse);
@@ -62,11 +62,11 @@ void main() {
   test('a different document still meets its own lock', () async {
     final path = p.join(dir.path, 'Other.flowmap');
     await NewDocument(db).create(path, projectName: 'Other', plantName: 'P');
-    await DocumentLock.acquire(path, user: 'colleague', machine: 'Laptop');
+    await DocumentLock.acquire(path, user: 'bob', machine: 'Laptop');
 
     final outcome = await container
         .read(openDocumentProvider.notifier)
-        .open(path, user: 'mathe', machine: 'Desktop');
+        .open(path, user: 'alice', machine: 'Desktop');
     expect(outcome.taken, isTrue);
   });
 }

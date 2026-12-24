@@ -26,7 +26,7 @@ class FlowQueuesRepository {
   /// Every queue the project has, by target.
   ///
   /// Whole-project rather than per study, which is what makes two studies
-  /// through CLAD07 draw the same row: the map asks for the plant's queues and
+  /// through CLD-05 draw the same row: the map asks for the plant's queues and
   /// each step picks out its own.
   Stream<Map<String, ProjectQueue>> watchQueues(String projectId) =>
       (_db.select(_db.projectQueues)

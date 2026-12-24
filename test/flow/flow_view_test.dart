@@ -97,7 +97,7 @@ void main() {
   /// The queue in front of one dispatch target (§7.3).
   ///
   /// Keyed by target rather than carried on a node, which is the whole
-  /// re-model: two steps feeding CLAD04 read this one row.
+  /// re-model: two steps feeding CLD-01 read this one row.
   ProjectQueue queue(
     String targetId, {
     DispatchRule? rule,
@@ -192,8 +192,8 @@ void main() {
   group('the flow equivalent', () {
     test('a step costs one takt of its own capacity', () {
       final view = build(
-        nodes: [step(0, workcenterId: 'CLAD04')],
-        contexts: {'CLAD04': context('CLAD04')},
+        nodes: [step(0, workcenterId: 'CLD-01')],
+        contexts: {'CLD-01': context('CLD-01')},
       );
 
       // Three shifts of ABC = 22:40 a day; a 3-day takt is 68 hours of it.
@@ -530,7 +530,7 @@ void main() {
       final view = build(
         nodes: [step(0, poolId: 'pool-1')],
         contexts: {
-          'LAT01': context('LAT01', operators: [1, 1, 0]),
+          'TRN-11': context('TRN-11', operators: [1, 1, 0]),
         },
         pools: {
           'pool-1': WorkcenterPool(
@@ -542,7 +542,7 @@ void main() {
           ),
         },
         members: {
-          'pool-1': ['LAT01'],
+          'pool-1': ['TRN-11'],
         },
       );
       final step0 = view.steps.single;
@@ -560,19 +560,19 @@ void main() {
   group('what a box says about its target', () {
     test('a workcenter step carries its type, not its name twice', () {
       final view = build(
-        nodes: [step(0, workcenterId: 'CLAD04')],
-        contexts: {'CLAD04': context('CLAD04', typeName: 'Cladding')},
+        nodes: [step(0, workcenterId: 'CLD-01')],
+        contexts: {'CLD-01': context('CLD-01', typeName: 'Cladding')},
       );
       final step0 = view.steps.single;
-      expect(step0.title, 'CLAD04');
+      expect(step0.title, 'CLD-01');
       expect(step0.typeName, 'Cladding');
       expect(step0.poolMemberCount, isNull);
     });
 
     test('an untyped workcenter says nothing rather than repeating itself', () {
       final view = build(
-        nodes: [step(0, workcenterId: 'CLAD04')],
-        contexts: {'CLAD04': context('CLAD04')},
+        nodes: [step(0, workcenterId: 'CLD-01')],
+        contexts: {'CLD-01': context('CLD-01')},
       );
       expect(view.steps.single.typeName, isNull);
     });
@@ -682,7 +682,7 @@ void main() {
 
     test('two steps on one workcenter share one queue, counted once', () {
       // The doubling the field reported, as arithmetic: the plant has one floor
-      // space in front of CLAD04 and the ladder must not charge for two.
+      // space in front of CLD-01 and the ladder must not charge for two.
       final view = build(
         nodes: [
           step(0, workcenterId: 'WC'),
@@ -714,7 +714,7 @@ void main() {
           'POOL': WorkcenterPool(
             id: 'POOL',
             plantId: 'plant-1',
-            name: 'CAL Pool',
+            name: 'CLD Pool',
             createdAt: now,
             updatedAt: now,
           ),
@@ -727,9 +727,9 @@ void main() {
 
       expect(view.queues.single.targetId, 'POOL');
       // **The pool's own name, which the caption is derived from** (#5, v27).
-      // The queue used to carry `FIFO CAL`, typed by hand and free to disagree
+      // The queue used to carry `FIFO CLD`, typed by hand and free to disagree
       // with the pool it stood in front of; there is now one name in play.
-      expect(view.queues.single.targetName, 'CAL Pool');
+      expect(view.queues.single.targetName, 'CLD Pool');
       expect(view.queues.single.rule, DispatchRule.fifo);
     });
 
@@ -1334,10 +1334,10 @@ void main() {
       final layout = layoutFlow(
         build(
           nodes: [
-            step(0, workcenterId: 'CLAD04'),
-            step(1, workcenterId: 'CEU27'),
+            step(0, workcenterId: 'CLD-01'),
+            step(1, workcenterId: 'HBM-06'),
           ],
-          contexts: {'CLAD04': context('CLAD04'), 'CEU27': context('CEU27')},
+          contexts: {'CLD-01': context('CLD-01'), 'HBM-06': context('HBM-06')},
         ),
       );
 
@@ -1377,14 +1377,14 @@ void main() {
         layoutFlow(
           build(
             nodes: [
-              step(0, workcenterId: 'CLAD04'),
-              step(1, workcenterId: 'CEU27'),
+              step(0, workcenterId: 'CLD-01'),
+              step(1, workcenterId: 'HBM-06'),
             ],
             contexts: {
-              'CLAD04': context('CLAD04'),
-              'CEU27': context('CEU27'),
+              'CLD-01': context('CLD-01'),
+              'HBM-06': context('HBM-06'),
             },
-            queues: [queue('CEU27', rule: rule)],
+            queues: [queue('HBM-06', rule: rule)],
             wipCap: wipCap,
           ),
         ).connections.map((c) => c.kind).toList();
@@ -1403,7 +1403,7 @@ void main() {
     });
 
     test('each rule draws its own channel, labelled', () {
-      // Supplier -> CLAD04 -> CEU27 -> customer. Only the link into the workcenter
+      // Supplier -> CLD-01 -> HBM-06 -> customer. Only the link into the workcenter
       // whose queue carries the rule is a channel, because that is the one the
       // rule describes.
       for (final (rule, expected, label) in [
@@ -1543,20 +1543,20 @@ void main() {
   /// and one takt of each workcenter's capacity — and that the totals follow.
   group('the takt rebalances a group of like machines', () {
     /// Three cladding workcenters in a row, each measured at [each] hours.
-    FlowView threeClads({
+    FlowView threeAlike({
       required List<int> measured,
       String type = 'Cladding',
       String lastType = 'Cladding',
     }) => build(
       nodes: [
-        step(0, workcenterId: 'CLAD07'),
-        step(1, workcenterId: 'CLAD08'),
-        step(2, workcenterId: 'CLAD09'),
+        step(0, workcenterId: 'CLD-05'),
+        step(1, workcenterId: 'CLD-06'),
+        step(2, workcenterId: 'CLD-07'),
       ],
       contexts: {
-        'CLAD07': context('CLAD07', typeName: type),
-        'CLAD08': context('CLAD08', typeName: type),
-        'CLAD09': context('CLAD09', typeName: lastType),
+        'CLD-05': context('CLD-05', typeName: type),
+        'CLD-06': context('CLD-06', typeName: type),
+        'CLD-07': context('CLD-07', typeName: lastType),
       },
       dataSource: FlowDataSource.singlePart,
       demand: FlowDemandInput(
@@ -1573,7 +1573,7 @@ void main() {
     test('each fills to takt and the last takes the remainder', () {
       // A 3-day takt at ABC three shifts is 68 hours, and there are 180 hours
       // of cladding to place: 68, 68, and 44 left on the last.
-      final view = threeClads(measured: [60, 60, 60]);
+      final view = threeAlike(measured: [60, 60, 60]);
 
       expect(view.steps.map((s) => s.processTime), [
         const Duration(hours: 68),
@@ -1585,7 +1585,7 @@ void main() {
     test('the measurement is kept beside the derived share', () {
       // §5.5's rule applied a third time: the rule never overwrites the
       // observation, so the demand grid still has something to show.
-      final view = threeClads(measured: [60, 60, 60]);
+      final view = threeAlike(measured: [60, 60, 60]);
 
       expect(
         view.steps.map((s) => s.measuredProcessTime),
@@ -1597,7 +1597,7 @@ void main() {
     test('no work is created or lost', () {
       // The whole point is a redistribution. `Process time` is the sum of the
       // rungs, so if the split invented work the footer would say so.
-      final view = threeClads(measured: [60, 60, 60]);
+      final view = threeAlike(measured: [60, 60, 60]);
 
       expect(view.processTime, const Duration(hours: 180));
     });
@@ -1605,7 +1605,7 @@ void main() {
     test('a different type at the end leaves it out of the group', () {
       // Two claddings and a furnace: only the first two share the work, so the
       // furnace keeps exactly what was measured at it.
-      final view = threeClads(measured: [60, 60, 60], lastType: 'Heat treat');
+      final view = threeAlike(measured: [60, 60, 60], lastType: 'Heat treat');
 
       expect(view.steps.map((s) => s.processTime), [
         const Duration(hours: 68),
@@ -1619,12 +1619,12 @@ void main() {
       // The ask, on the map: the same measurements read at two takts.
       FlowView at(double days) => build(
         nodes: [
-          step(0, workcenterId: 'CLAD07'),
-          step(1, workcenterId: 'CLAD08'),
+          step(0, workcenterId: 'CLD-05'),
+          step(1, workcenterId: 'CLD-06'),
         ],
         contexts: {
-          'CLAD07': context('CLAD07', typeName: 'Cladding'),
-          'CLAD08': context('CLAD08', typeName: 'Cladding'),
+          'CLD-05': context('CLD-05', typeName: 'Cladding'),
+          'CLD-06': context('CLD-06', typeName: 'Cladding'),
         },
         takt: taktOf(days, TaktUnit.days),
         dataSource: FlowDataSource.singlePart,
@@ -1662,12 +1662,12 @@ void main() {
       // existed.
       final view = build(
         nodes: [
-          step(0, workcenterId: 'CLAD07'),
-          step(1, workcenterId: 'CLAD08'),
+          step(0, workcenterId: 'CLD-05'),
+          step(1, workcenterId: 'CLD-06'),
         ],
         contexts: {
-          'CLAD07': context('CLAD07', typeName: 'Cladding'),
-          'CLAD08': context('CLAD08', typeName: 'Cladding'),
+          'CLD-05': context('CLD-05', typeName: 'Cladding'),
+          'CLD-06': context('CLD-06', typeName: 'Cladding'),
         },
       );
 
@@ -1810,9 +1810,9 @@ void main() {
       // the plant says a part does not route through a workcenter, and this test
       // used to assert the opposite — that the takt could put work there.
       //
-      // Against the real database, `PN-1043` stores 0 h at CEU30 and 146 h
-      // at CEU32, and the map showed CEU30 94.3 h.
-      final view = threeClads(measured: [60, 60, 0]);
+      // Against the real database, `PN-1043` stores 0 h at HBM-09 and 146 h
+      // at HBM-12, and the map showed HBM-09 94.3 h.
+      final view = threeAlike(measured: [60, 60, 0]);
 
       expect(view.steps.last.processTime, Duration.zero);
       expect(view.steps.last.isBalanced, isFalse);
@@ -1825,12 +1825,12 @@ void main() {
       // The live case, exactly: one member is not a group, so nothing moves.
       final view = build(
         nodes: [
-          step(0, workcenterId: 'CEU30'),
-          step(1, workcenterId: 'CEU32'),
+          step(0, workcenterId: 'HBM-09'),
+          step(1, workcenterId: 'HBM-12'),
         ],
         contexts: {
-          'CEU30': context('CEU30', typeName: 'Machining - HBM'),
-          'CEU32': context('CEU32', typeName: 'Machining - HBM'),
+          'HBM-09': context('HBM-09', typeName: 'Machining - HBM'),
+          'HBM-12': context('HBM-12', typeName: 'Machining - HBM'),
         },
         dataSource: FlowDataSource.singlePart,
         demand: const FlowDemandInput(
@@ -1852,12 +1852,12 @@ void main() {
       // exactly two workcenters.
       final view = build(
         nodes: [
-          step(0, workcenterId: 'CEU30', balanceDisabled: true),
-          step(1, workcenterId: 'CEU32'),
+          step(0, workcenterId: 'HBM-09', balanceDisabled: true),
+          step(1, workcenterId: 'HBM-12'),
         ],
         contexts: {
-          'CEU30': context('CEU30', typeName: 'Machining - HBM'),
-          'CEU32': context('CEU32', typeName: 'Machining - HBM'),
+          'HBM-09': context('HBM-09', typeName: 'Machining - HBM'),
+          'HBM-12': context('HBM-12', typeName: 'Machining - HBM'),
         },
         dataSource: FlowDataSource.singlePart,
         demand: const FlowDemandInput(
@@ -1880,7 +1880,7 @@ void main() {
     test('the map carries why a step is not sharing work', () {
       // The caption the step dialog reads. Computed from the same walk as the
       // split, so it cannot disagree with the figure on the box.
-      final view = threeClads(measured: [60, 60, 60], lastType: 'Heat treat');
+      final view = threeAlike(measured: [60, 60, 60], lastType: 'Heat treat');
 
       expect(view.steps.first.standing, BalanceStanding.balanced);
       expect(view.steps.last.standing, BalanceStanding.noLikeNeighbour);
@@ -1892,12 +1892,12 @@ void main() {
       // the workcenter — the two were collapsed and that is what caused the bug.
       final view = build(
         nodes: [
-          step(0, workcenterId: 'CEU30'),
-          step(1, workcenterId: 'CEU32'),
+          step(0, workcenterId: 'HBM-09'),
+          step(1, workcenterId: 'HBM-12'),
         ],
         contexts: {
-          'CEU30': context('CEU30', typeName: 'Machining - HBM'),
-          'CEU32': context('CEU32', typeName: 'Machining - HBM'),
+          'HBM-09': context('HBM-09', typeName: 'Machining - HBM'),
+          'HBM-12': context('HBM-12', typeName: 'Machining - HBM'),
         },
         dataSource: FlowDataSource.singlePart,
         demand: const FlowDemandInput(
@@ -1918,14 +1918,14 @@ void main() {
       // other and both keep what was measured.
       final view = build(
         nodes: [
-          step(0, workcenterId: 'CLAD07'),
-          step(1, workcenterId: 'TTAT'),
-          step(2, workcenterId: 'CLAD08'),
+          step(0, workcenterId: 'CLD-05'),
+          step(1, workcenterId: 'HTR-02'),
+          step(2, workcenterId: 'CLD-06'),
         ],
         contexts: {
-          'CLAD07': context('CLAD07', typeName: 'Cladding'),
-          'TTAT': context('TTAT', typeName: 'Heat treat'),
-          'CLAD08': context('CLAD08', typeName: 'Cladding'),
+          'CLD-05': context('CLD-05', typeName: 'Cladding'),
+          'HTR-02': context('HTR-02', typeName: 'Heat treat'),
+          'CLD-06': context('CLD-06', typeName: 'Cladding'),
         },
         dataSource: FlowDataSource.singlePart,
         demand: const FlowDemandInput(
@@ -1954,8 +1954,8 @@ void main() {
       Value<int?> inbound = const Value.absent(),
       Value<int?> outbound = const Value.absent(),
     }) => build(
-      nodes: [step(0, workcenterId: 'CLAD04')],
-      contexts: {'CLAD04': context('CLAD04')},
+      nodes: [step(0, workcenterId: 'CLD-01')],
+      contexts: {'CLD-01': context('CLD-01')},
       inbound: inbound,
       outbound: outbound,
     );

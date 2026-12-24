@@ -18,7 +18,7 @@
 ///
 /// **The two must not be confused, and the reason is on the record.** A run
 /// charges nothing for stock (§5.5), so a span that counts it is not a floor
-/// under that run: counting it in the floor once gave célula 11B 35.1
+/// under that run: counting it in the floor once gave cell 2B 35.1
 /// theoretical days against 25.8 actual — an efficiency above 1.0 that §8 says
 /// cannot happen. Keeping both out of one traversal is what stops them drifting
 /// while keeping each honest about its own question.

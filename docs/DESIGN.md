@@ -338,8 +338,8 @@ pool instead), and *Machine Pace* / *Operator Pace* is the pacing mode of a work
 Those uses stay.
 
 **Studies, cells and lines are three concepts that look alike in the live plant**, which is the
-other half of the same ticket. Study `Célula 11B` belongs to cell `Célula 11` and is scoped to line
-`Fluxo 11B`: it takes the word from one and the suffix from the other and is neither. The app cannot
+other half of the same ticket. Study `Cell 2B` belongs to cell `Cell 2` and is scoped to line
+`Line 2B`: it takes the word from one and the suffix from the other and is neither. The app cannot
 rename a customer's data, so wherever a study is named beside a cell or a line it is written
 **`name (cell · line)`** — the studies sidebar, the run filter's Studies menu, and the *Run covers*
 chips. This is not tidiness: the conflation produced a false drive finding on 2026-09-08 and had
@@ -350,7 +350,7 @@ workcenter count.
 |---|---|
 | Plant, Production Cell, Production Line, Workcenter (name, type), Workcenter Pool, Shift Pattern | Which shift pattern the plant uses, takt schedule per line, workcenter schedule periods, calendar exceptions |
 
-**A workcenter is drawn under a set of production lines, not one.** `CLAD04` genuinely serves two
+**A workcenter is drawn under a set of production lines, not one.** `CLD-01` genuinely serves two
 lines in a real plant, and membership is **organisational only** — it constrains nothing. Any study
 of any line may target any workcenter of the plant whether it is filed under that line or not,
 which is exactly what cross-line contention needs (§7.7). What membership affects is where the
@@ -380,7 +380,7 @@ and cross-study contention (§7.7) requires one identity per physical workcenter
 ### 3.1 Workcenter Pool
 
 A named group of real workcenters in one plant, normally of the same type (`CNC Lathes` =
-LAT01..LAT04). A flow step targets **either** a specific workcenter **or** a pool. An order sent to
+TRN-11..TRN-14). A flow step targets **either** a specific workcenter **or** a pool. An order sent to
 a pool is dispatched to whichever member frees first; ties break by lowest utilization, then name
 (deterministic). Capacity, operators, availability and rework come from each member's own schedule.
 
@@ -390,7 +390,7 @@ _Rejected: pool as an N-slot capacity bucket._ Loses per-machine availability/op
 say which machine ran an order.
 
 **A run keeps the members and gains the name.** Field feedback, 2026-08-15, from the first run driven
-with two studies in it: `CLAD07` read as a loose machine, because a run's workcenters are workcenters
+with two studies in it: `CLD-05` read as a loose machine, because a run's workcenters are workcenters
 and nothing recorded what the reader had actually typed on the map. The members stay individual —
 that is what says which machine ran an order, and it is the per-machine yardstick this section
 protects — and the pool is stored beside them (§7.10) so the surfaces can put the word back.
@@ -430,7 +430,7 @@ machines that do not exist into the plant, the Summary, the Queue table and ever
 _Rejected: treating it as a batch process._ An oven or autoclave holds several orders in one window
 and does not take twice as long for the second, which is a different model: it needs a loading policy
 and a process time belonging to the load rather than to the batch size, contradicting §7.6. The
-observed data decided it — TTAT's process times scale with batch size, so it is two units.
+observed data decided it — HTR-02's process times scale with batch size, so it is two units.
 
 ---
 
@@ -483,7 +483,7 @@ A project owns a list of exceptions: date or range, type `NON_WORKING` (holiday,
 production line | one workcenter or pool. Base days come from the pattern; exceptions override,
 most-specific scope wins.
 
-Covers "plant closed 24–27 Dec" and "Saturday extra hours on CLAD04 only" — the latter being the
+Covers "plant closed 24–27 Dec" and "Saturday extra hours on CLD-01 only" — the latter being the
 most common capacity lever there is. Rotating 24/7 patterns need no exceptions at all.
 
 ### 4.4 Losses: Availability and Rework
@@ -577,7 +577,7 @@ genuinely are variants of one shaft remain variants of one shaft.
 
 **A link that carries a queue is drawn as wide as a process box.** The lead-time ladder puts one rung
 over each link and one under each box, so equal slots make equal rungs — and a 64 px gap truncated
-`FIFO COATING` to `FIFO COA…` the first time this was driven. The one link that stays narrow is the
+`FIFO CTG-01` to `FIFO CTG…` the first time this was driven. The one link that stays narrow is the
 last, into the customer: not a workcenter, no queue, nothing to make room for. _Rejected: sizing the
 ladder independently of the map._ Rungs would be equal at any gap width, but a rung that does not sit
 under the box or link it measures reads as the wrong one's time.
@@ -691,7 +691,7 @@ redraws the map.
 ### 5.5 The queue in front of a step
 
 **It is not a node.** An inventory used to be a second kind on the spine, between two boxes, with its
-own name, discipline and capacity — so two studies whose flows both reached CLAD07 had one each, and
+own name, discipline and capacity — so two studies whose flows both reached CLD-05 had one each, and
 the engine simulated two floor spaces where the plant has one. §7.3 is the correction: a queue
 belongs to what a step *targets*, is keyed `{projectId, targetId}`, and is drawn on the link into the
 box rather than in a slot of its own. `FlowNodeKind.inventory` stays parseable because the rows stay
@@ -741,7 +741,7 @@ VSM exists to state. Both are unchanged.
 
 **§7.9's theoretical lead time counts it, and the engine's not counting it is the point of the
 pair.** This paragraph once said the opposite — that theoretical had to exclude stock so it could
-stay a floor under a run, citing célula 11B's 35.1 theoretical days against 25.8 actual as proof of
+stay a floor under a run, citing cell 2B's 35.1 theoretical days against 25.8 actual as proof of
 a defect. §7.9 overturns that: theoretical is a **standard** describing the plant as it stands,
 including the pile in front of the machine, and a run beating it is a finding rather than an error.
 What the engine must not do is *delay* an order for that stock, which is what this section is about
@@ -800,7 +800,7 @@ unconditionally, so each of its six callers reads the whole study back and passe
 nulled the opposite endpoint. A seventh field on that method would be a seventh chance to repeat it.
 
 _This replaced "an order simply waits that long between steps."_ It survived until the model was
-driven against a real plant, where six buffers named `FIFO CLAD09`, `FIFO TTAT`, `FIFO CEU27` and so
+driven against a real plant, where six buffers named `FIFO CLD-07`, `FIFO HTR-02`, `FIFO HBM-06` and so
 on held every order for a fixed 14 days of a 39.8-day lead time whether or not the next workcenter was
 free. The names are the tell: what was being modelled was the queue between workcenters, and a queue is
 an outcome.
@@ -812,7 +812,7 @@ plant has one is the day to add it.
 
 **The queue carries a discipline** (§7.4) **and a capacity in orders**; when it is full the workcenter
 behind it has finished an order it cannot put down, and stops. That is what the names on a real map
-mean — `FIFO CEU27` is not a three-day delay, it is a channel with a rule and a floor space.
+mean — `FIFO HBM-06` is not a three-day delay, it is a channel with a rule and a floor space.
 
 **Where it is edited: in the process step dialog**, under the workcenter the step targets. Choosing
 the queue type is part of putting a workcenter on the map — *"when a workcenter is added the user must
@@ -829,8 +829,8 @@ queue is not an afterthought to a step, it is part of describing one.
 - **Push is a type, and the default.** The picker always shows a value, so adding a workcenter is
   always a conscious choice, and `rule` stays null for a push — no schema change, and §5.2 keeps its
   rule that a channel means somebody decided something. Supermarket is listed and disabled (§7.3).
-- **The section follows the target picker.** Repointing a step from CLAD17 to CLAD09 reloads the
-  fields from CLAD09's row — including one another study wrote, which is then *shown* rather than
+- **The section follows the target picker.** Repointing a step from CLD-11 to CLD-07 reloads the
+  fields from CLD-07's row — including one another study wrote, which is then *shown* rather than
   overwritten. What the heading names is what Save writes. On insert the section is absent until a
   workcenter is chosen, because a step that names no workcenter has no floor space in front of it.
 - **The row is written only when a queue field changed.** A step dialog is opened to change a label
@@ -1040,7 +1040,7 @@ is in no group **and breaks the run**, for the same reason a furnace does: nothi
 its neighbours.
 
 **And the run has to be told when a type is edited.** `simRunInputProvider` watched the schedules,
-the flow and the demand and nothing of the plant, so typing `Cladding` onto CLAD06 left the
+the flow and the demand and nothing of the plant, so typing `Cladding` onto CLD-04 left the
 assembled input cached and Simulate re-ran the plant as it stood *before* the edit. Harmless while a
 type was an icon on a box; load-bearing the moment a balance group is formed on one. The map was
 right the whole time — `flowViewProvider` has always watched the workcenters, the pools, the
@@ -1096,15 +1096,15 @@ across it where nobody would see it.
 **So the last member reports a standing of its own, and reads a sentence of its own.** It holds a
 remainder rather than a fill, and the caption written for a fill says the content shown *"uses one
 whole takt"* — true of every workcenter that filled, false of the one that did not. Driving §9.5 read it
-on CEU32 at `Filled to 165.2 h of 90.7 h`, which is two takts and a bit. The split is untouched;
+on HBM-12 at `Filled to 165.2 h of 90.7 h`, which is two takts and a bit. The split is untouched;
 what changed is that `balanceStandings` now says which of the two a workcenter earned, and the over case
 says the thing worth telling a planner: **the group needs more than its workcenters have.** Over is
 judged on the *charged* content against one takt, because rework is what the workcenter pays on top. The
 box holds it already, so the caption compares the box and charges nothing again (#69).
 
 **Levelling the group instead was put to the field on 2026-08-29 and declined.** Filling the first
-member pins it at 100 % occupation by construction, which on célula 11D left CLAD06 at 100 % across
-its whole active window while CLAD17 ran at 33 %; levelling would have read 89 % and 43 %. **The rule
+member pins it at 100 % occupation by construction, which on cell 2D left CLD-04 at 100 % across
+its whole active window while CLD-11 ran at 33 %; levelling would have read 89 % and 43 %. **The rule
 is a description of how the cell runs**, not a simplification of it, and the field's words above
 stand. `TODO.md` §11 carries the numbers it was judged on.
 
@@ -1165,8 +1165,8 @@ is the same operation, so the members either side of it still balance with each 
 
 _This was got wrong and shipped._ The first version read a zero as an unmeasured member of the group
 and gave it a share, on the reading that inside a group the work belongs to the group. Against
-célula 11D, `PN-1043` stores 0 h at CEU30 and 146 h at CEU32, and the map showed **94.3 h at
-CEU30** — ninety-four hours of work on a machine the part never visits, and eighty-nine taken off the
+cell 2D, `PN-1043` stores 0 h at HBM-09 and 146 h at HBM-12, and the map showed **94.3 h at
+HBM-09** — ninety-four hours of work on a machine the part never visits, and eighty-nine taken off the
 one that does it. That reasoning is right for a *blank* and wrong for a *zero*, and nothing
 distinguished them.
 
@@ -1176,16 +1176,16 @@ are different statements — a blank is an unanswered question and a zero is an 
 correction is that the balance now takes only positive times, so the per-step rule never had to be
 weakened at all.
 
-**A group is therefore two or more workcenters that each have work.** `CEU30 = 0, CEU32 = 146` is one
-member, so it is no group and CEU32 keeps every minute of it.
+**A group is therefore two or more workcenters that each have work.** `HBM-09 = 0, HBM-12 = 146` is one
+member, so it is no group and HBM-12 keeps every minute of it.
 
 **A workcenter can be pinned out of its group** (§7.7.4). `flow_nodes.balance_disabled`, nullable, and
 **null is off — rebalancing is on by default**, so no study already in the tree changes and no
 backfill is needed.
 
 **Per step, not per workcenter**, and the argument is §7.6's own: it is this line's use of the
-workcenter, and a duplicated study must be re-tunable without disturbing the original. Célula 11B, 11C
-and 11D share four workcenters between them, so a flag on the machine would change three studies from a
+workcenter, and a duplicated study must be re-tunable without disturbing the original. Cell 2B, 2C
+and 2D share four workcenters between them, so a flag on the machine would change three studies from a
 screen showing one. Group membership is a *flow* fact anyway — whether a workcenter's work can move
 depends on what is beside it, which differs per study by construction.
 
@@ -1210,12 +1210,12 @@ protects the height of a dialog that already scrolls at 700 px, and it leaves al
 silent — which is exactly where the round started.
 
 **A workcenter that is not participating gets no mark on the map.** Marking every non-participant would
-put a glyph on seven of célula 11D's nine boxes and say nothing. The user has told the app to leave
+put a glyph on seven of cell 2D's nine boxes and say nothing. The user has told the app to leave
 the workcenter alone and the map obeys quietly.
 
 _Worth knowing, and it follows from the rule rather than qualifying it:_ **the split can empty a
 workcenter out of a part's routing.** Where a group's whole work content fits inside one takt, the first
-workcenter takes all of it and the rest derive zero — on 11D, `PN-1106-2` has 15 h stored at CEU32
+workcenter takes all of it and the rest derive zero — on 2D, `PN-1106-2` has 15 h stored at HBM-12
 and the map shows 0 h there. That is "top the first workcenter at the takt" working as specified,
 and it means a derived zero and a stored zero look alike on the map while meaning different things.
 
@@ -1227,7 +1227,7 @@ cannot be resolved there is no cap to fill to at any of them, so the
 split would be an invention and the group is not balanced at all.
 
 _The cost, stated plainly:_ a workcenter's process time inside a group stops being what the map shows
-for it. The formula owns that, and a planner who wants CLAD07 at forty minutes because that is what
+for it. The formula owns that, and a planner who wants CLD-05 at forty minutes because that is what
 fits has nowhere to say so. The day that is wanted is the day a per-workcenter override arrives, and it
 will need a "measured beside chosen" pair on the grid — which is exactly the shape this section
 rejected for the map, and would be right there for a different reason.
@@ -1302,7 +1302,7 @@ reordering.
 **Why the pacemaker's lane and not just the first.** Lean injects the schedule at the pacemaker, so
 "may another order start" is really "can the pacemaker take one" — and gating there makes the
 constraint govern the line directly rather than through a chain of blocked workcenters propagating
-backwards, which on célula 11B is four workcenters deep. The entry lane is checked as well because
+backwards, which on cell 2B is four workcenters deep. The entry lane is checked as well because
 nothing upstream of it can be blocked on its behalf. Both are no-ops until someone types a capacity.
 
 The user's sequence is the thing under study — the app must not silently repair a bad one.
@@ -1315,11 +1315,11 @@ calendar, so a 3-day takt is three *working* days apart rather than 72 hours.
 productive days of a workcenter" is about *work content* — what fits in a takt, which availability
 derates. When the next slot opens is a question about the clock, and the clock the engine walks is
 the open one. Resolving the cadence against the productive day made the two disagree by exactly the
-availability: on célula 11D a 4-day takt at 83.2 % came round every 3.33 working days instead of 4,
+availability: on cell 2D a 4-day takt at 83.2 % came round every 3.33 working days instead of 4,
 releasing an order **15 h 13 min sooner than any workcenter filled to that takt could take one**. Since
 §7.4 fills the first workcenter of a like-machine group to exactly one takt, that workcenter is critically
 loaded by construction and the deficit had nowhere to go — sixty orders stacked it into a 55-day
-queue at CLAD06 while the last workcenter of its own group ran at 22 %. The two days are carried
+queue at CLD-04 while the last workcenter of its own group ran at 22 %. The two days are carried
 separately on the resource context so neither can stand in for the other.
 
 **Which workcenter that is, as built.** The study may name its pacemaker; the default is the step whose
@@ -1436,7 +1436,7 @@ This is the third position this section has held, and the two moves were not the
 first build put the rule on the *workcenter*, which governed a queue the reader could not see it on. The
 second moved it onto the **lane** — the inventory node in front of the step — which was right about
 where a discipline belongs and wrong about what a queue is: a node on one study's spine, so two
-studies through CLAD07 had one each. §7.3's re-model keeps the argument and fixes the key.
+studies through CLD-05 had one each. §7.3's re-model keeps the argument and fixes the key.
 
 - **A queue has exactly one comparator**, because there is exactly one queue per target and every
   step feeding that target reads it. The ambiguity a workcenter-level rule could not resolve — a machine
@@ -1525,7 +1525,7 @@ capacity because *"two operators on one CNC do not double its output"*. The seco
 true and the first does not follow from it: a CNC is **machine-paced** and its crew only opens the
 shift, but a spray booth, a bench, an inspection table and a weld workcenter are **labour-paced** —
 the crew is the constraint, and adding to it is how the work goes faster. On the live plant that is
-about half the types. The claim was corrected by the field, which crewed Coating from 1/1/1 to
+about half the types. The claim was corrected by the field, which crewed CTG-01 from 1/1/1 to
 3/2/2 and watched nothing move.
 
 **The two levers, which this section had let run together.** *Orders at once*
@@ -1582,7 +1582,7 @@ at such a workcenter shorter by the crew, and move the dates of every run.
 and for the reason §4.4 gives for availability: a rate that changes mid-process is a different
 engine. A job beginning at 22:00 under a two-operator night shift is costed at two even if it runs
 into a three-operator morning. The capacity side is weighted the same way and by the same walk, so
-the two agree: on the live plant Coating at `3/3/2` reads **17,742 h → 48,992 h** of capacity, a
+the two agree: on the live plant CTG-01 at `3/3/2` reads **17,742 h → 48,992 h** of capacity, a
 factor of 2.76 rather than 3, because the shifts are 8:48, 8:34 and 5:25 and the smallest carries
 the smallest crew.
 
@@ -1894,10 +1894,10 @@ and then overturned is worth more than a clean page. What it says that is **no l
 The original argument, unedited: *"**Excludes inventory**, which it counted until §5.5's buffers
 stopped delaying a run. This figure is only meaningful as a **floor** under what a run observes — the
 gap between the two* is *the queueing — so it can count only what the engine can also charge.
-Counted here and not there, célula 11B reported 35.1 theoretical days against 25.8 actual ones, an
+Counted here and not there, cell 2B reported 35.1 theoretical days against 25.8 actual ones, an
 efficiency of 0.73× where §8 says 1.0 is the queue-free minimum."*
 
-The 11B numbers are real and the arithmetic is right; what was wrong was calling 0.73 a defect. Read
+The 2B numbers are real and the arithmetic is right; what was wrong was calling 0.73 a defect. Read
 the current way round it is **137 %** — that cell ran better than a standard which charged it for a
 queue it did not have to stand in. That is a finding, not a bug.
 
@@ -1931,8 +1931,8 @@ something could not be answered without them:
   the day a machine moves pools, which is the drift this whole section exists to prevent.
 
   **A workcenter may sit in several pools**, so there is not always one answer: `{poolId,
-  workcenterId}` is the membership key, and with two studies in one run line A can reach CLAD07
-  through `CAL Pool` while line B reaches it through `All Lathes`. **Exactly one pool is a grouping;
+  workcenterId}` is the membership key, and with two studies in one run line A can reach CLD-05
+  through `CLD Pool` while line B reaches it through `All Lathes`. **Exactly one pool is a grouping;
   none or several is a label** — the id is null in both the other cases and the name survives
   carrying what it served, so a workcenter standing on its own says why rather than merely standing
   there. Null is *ungrouped*, never *every pool*, which is the rule below applied a third time.
@@ -2223,7 +2223,7 @@ besides, at 3 % and 2 %.
 *Structural* — studies, cells, lines, workcenter type, workcenter — **choose the
 workcenter set, so demand and capacity move together.** A cell always reads
 *everyone's* demand at that workcenter over that workcenter's **full** capacity.
-Filtered to one line, CLAD04 still reads 99 % because another line is also on
+Filtered to one line, CLD-01 still reads 99 % because another line is also on
 it. **A filter chooses what you look at; it never shrinks what a machine was
 asked for.** *Rejected: narrowing demand to the filtered line's own orders* — no
 single line is ever over 100 %, so the view would stop finding overloads the
@@ -2234,7 +2234,7 @@ selects, there is no "outside the filter" left to draw.
 *Order-level* — projects, parts, order numbers — **cannot choose workcenters, so
 capacity is untouched.** They highlight and dim: the cell keeps the plant's
 number and its band, and a fill along the base is the filtered orders' share of
-it. *"CEU27 is at 100 % and 80 of it is yours"* — reschedule. *"CEU32 is at
+it. *"HBM-06 is at 100 % and 80 of it is yours"* — reschedule. *"HBM-12 is at
 147 % and none of it is yours"* — escalate. Same colour, opposite action, and
 the chart had nothing that told them apart.
 
@@ -2511,7 +2511,7 @@ order, which is the one thing §7.7 exists to model.
   _This sentence used to read "bars tile without overlapping: every workcenter is its own server."_
   That was true when it was written and **§3.2 made it false**, by letting a workcenter hold more than
   one order at a time — and nothing came back to the chart, so two concurrent orders were drawn on
-  top of each other. Found by looking at it, on a TTAT set to two units. It is worth keeping as an
+  top of each other. Found by looking at it, on an HTR-02 set to two units. It is worth keeping as an
   instance of the hazard §2.5 names from the other direction: a premise recorded as a principle
   outlives the implementation that made it true.
 
@@ -2525,7 +2525,7 @@ order, which is the one thing §7.7 exists to model.
   and nothing finer. How much of a gap was even available is answered by the workcenter's utilization
   and open time in the Queue table, which is where that question belongs.
 - **Queue spans are not drawn on a workcenter's own row.** One workcenter can hold dozens of orders at
-  once — the real run has 4487 days of queue at CEU27 — and drawing those there would smear the row
+  once — the real run has 4487 days of queue at HBM-06 — and drawing those there would smear the row
   solid over the bars underneath. Queue is reported per workcenter in the Queue table, per order by
   §8.5's two lead-time columns, and per step in the hover card.
 - **A lane gets a band of its own, immediately above the workcenter it feeds**, so the chart reads down
@@ -2602,15 +2602,15 @@ order, which is the one thing §7.7 exists to model.
   **The pool travels on the rows it names, rather than on a heading above them.** A `GanttPoolGroup`
   band carried no bars, answered no hover and took no band fill, and that is exactly how it read: an
   empty lane between the axis and the first thing with bars. *"It looks like there is a pool lane,
-  then a fifo, then the clads."* A band that belongs to nothing looks like a band with nothing in it,
-  so it is gone and every member and every lane feeding the pool is labelled `CLAD Pool · CLAD07`
+  then a fifo, then the cladding."* A band that belongs to nothing looks like a band with nothing in it,
+  so it is gone and every member and every lane feeding the pool is labelled `Cladding pool · CLD-05`
   instead. The band union is a workcenter or a lane, which is what this section said it was before the
   heading was added.
 
   **The label column is measured, not fixed**, and the pool is what gets cut when it must be. The two
   halves are separate `Text`s in a `Row`: the name is inflexible and is laid out first at the size it
   needs, the prefix flexes into what is left. A pool name is free text — the real plant's is
-  `CLAD Pool - Célula 11B/C` — and against a fixed 168 px with one trailing ellipsis it consumed the
+  `Cladding pool - Cell 2B/C` — and against a fixed 168 px with one trailing ellipsis it consumed the
   column and dropped the machine name, so five rows of a pool read identically and the one word
   telling them apart was the one that had been cut. `ganttLabelWidth` measures the widest label the
   chart actually has and clamps it between 168 and 260 px: below that a short-named plant keeps the
@@ -3014,7 +3014,7 @@ project describes is what a batch is *for*, not what the part is.
 
 _Rejected, and reversed in v14: project **and** number together identifying a part._ The argument
 was that a part number is the id of a part and different clients' projects legitimately order the
-same one, so `PN2 on Wing 7` and `PN2 on Wing 9` were two parts with their own process times and
+same one, so `PN2 on Project C` and `PN2 on Project D` were two parts with their own process times and
 their own places in the sequence. The field disagreed. A part number means one part: the process
 times are a property of the part, not of who ordered it, and making the project part of the identity
 forced a planner to type `PN2` twice — and to maintain two sets of times — to say that one part goes
@@ -3080,7 +3080,7 @@ judgeable against what it produces, and a preview with no way back to the mappin
 ### 10.1 Cardinality
 
 A study is scoped to exactly one (cell, line) pair; a project may hold **several per line as
-scenarios** ("current state", "with 3rd shift on CLAD04"). Each carries an include-in-simulation
+scenarios** ("current state", "with 3rd shift on CLD-01"). Each carries an include-in-simulation
 flag; the project enforces at most one flagged per line before a run. This is what makes
 duplication meaningful and gives run comparison something to compare.
 
@@ -3228,11 +3228,11 @@ order in time that two versions of a line do not have.
 by type and narrowed to the workcenters its study used, so a machine still carries *everyone's*
 demand in that run over its capacity (§10.3): it answers *how loaded was the plant this version ran
 in*. Both sides are measured from the earlier first release to the later last delivery of the two
-studies, so neither is diluted by months only the other worked. On the live plant, 11B against its
+studies, so neither is diluted by months only the other worked. On the live plant, 2B against its
 copy reads 58.4 % → 58.5 % in total: one line's change is small against three lines' load, which is
 the true answer rather than a quiet table.
 
-**A run is named by its studies and when it was made**, `Célula 11B · 13/09/2026 15:30`, in the runs
+**A run is named by its studies and when it was made**, `Cell 2B · 13/09/2026 15:30`, in the runs
 menu and in Compare alike. It was the date, the dispatch rule and the takt, so every live run read
 `FIFO — by arrival`: a caption naming nothing anyone had chosen, missing the one fact that tells runs
 apart at a glance.
@@ -3403,7 +3403,7 @@ they narrow the same set of orders the period already did.
 stands in front of since v19 (§7.3), so `simulation_run_lanes` writes one row per *target* and stamps
 it with only one of the studies that share it — on the real run eight of ten lanes carry one
 study's id and two carry the other's. Filtering by study therefore took most of the queues away, which the field
-reported as *"when filtering one study, I can't see the CLAD pool queue"*. A step records the lane
+reported as *"when filtering one study, I can't see the cladding pool queue"*. A step records the lane
 the order actually waited in and is the same thing the band is placed by, so a lane is in the slice
 exactly when an order in the slice queued there. Open stays follow their order, since an order the
 guard caught leaves no step to be kept by.
@@ -3426,7 +3426,7 @@ under it.
 - **Before a run exists every menu is empty**, which is honest: the pane below says nothing has been
   run, and a menu of things that cannot narrow it would be describing the plant.
 - **Each picker ignores its own selection and honours every other.** That is what keeps a
-  multi-select usable — ticking `MANIFOLD` must not make `Project B` vanish from the menu it was
+  multi-select usable — ticking `Project A` must not make `Project B` vanish from the menu it was
   ticked in — while still letting a study narrow the parts beside it. The standard faceted-search
   rule; narrowing by *all* filters instead leaves every menu holding exactly what is already ticked.
 - **One pass over the orders, not one `filterRun` per picker.** This runs on every keystroke of the
@@ -4227,7 +4227,7 @@ knowingly so the caption bar stayed reachable. That machine now opens at 80 %, w
 decides what the default may be fitted into.
 
 **Driven at both extremes in a 1280x720 window** (#52,
-`docs/DRIVE-2026-09-17.md`): seventeen checks over every screen produced **one** layout failure —
+`HISTORY.md` §12): seventeen checks over every screen produced **one** layout failure —
 Occupation's header squeezes its grid at 150 % (#54). **Fixed without unpinning anything that
 fits**: below a pane height of 360 the controls stop being pinned and the pane scrolls as one, so they
 leave with the grid but stay directly over the rows they reorder, and the legend moved into the
@@ -4240,7 +4240,7 @@ they were made scrollable long before there was a zoom.
 
 **Windows' own Text size is divided out, at every scale** (#58). The embedder reads
 `TextScaleFactor` from the registry and follows it live, and passed through it multiplied with the
-app scale, so 150 % at 150 % drew text at 225 % (#57, `docs/DRIVE-2026-09-27.md`). It is the
+app scale, so 150 % at 150 % drew text at 225 % (#57, `HISTORY.md` §12). It is the
 opposite of the app scale: it grows the text and not the box the text sits in. So the Flow footer lost
 every value, the canvas's step boxes lost rows, and every Delivery Float cell overflowed, with
 the same pixel counts at every app scale. Capacity, Demand, the Plan and the Gantt clipped part
@@ -4535,7 +4535,7 @@ Decisions taken while building it:
   value in practice, and every picker showed it twice. `workcenters.code` is dropped by a table
   rebuild; the name is what the process box is labelled with.
 - **"Add existing" puts a workcenter under a line in the tree.** A plant-unique name meant the
-  only way to show `CLAD04` under a second line was to invent a second name for it — which read
+  only way to show `CLD-01` under a second line was to invent a second name for it — which read
   as "I can't use the same workcenter in two flows". The workcenter still belongs to the plant and
   any study could always target it; this makes that visible instead of implied.
 - **Never call an extension getter through `dynamic`.** The footer read `takt.unit.name` off a
@@ -4963,7 +4963,7 @@ needs a constant in its `columnTransformer`; removing one can invalidate the ste
 
 _Rejected: merging twins onto one part._ Tidier, and the part numbers stay untouched — but the
 second part's process times vanish without the user being told, and every order that took 3 h at
-CLAD04 silently starts taking 4 h.
+CLD-01 silently starts taking 4 h.
 
 _Rejected: refusing to migrate and naming the collisions._ Safest of all, and §16.11 is the record
 of what a database that cannot be opened costs.
@@ -5110,9 +5110,9 @@ apply and which do not.
 | `simulation_run_workcenters` | `queue_type`, `queue_capacity` | what each workcenter of a run dispatched by, copied in per §7.10 |
 
 **The key is `{project, target}`, which is the seam the workcenter schedule already uses.** A target
-is a workcenter or a pool as a whole, so `CAL Pool` has one queue and its three machines pull from
+is a workcenter or a pool as a whole, so `CLD Pool` has one queue and its three machines pull from
 it. Project-scoped rather than study-scoped, so capping a lane stays the per-project experiment §0
-actually ran on `FIFO CEU27`.
+actually ran on `FIFO HBM-06`.
 
 **The two `studies` columns are the honest exception on this table.** They landed with the migration
 because a schema step is cheaper taken once, and the surface that fills them was not built. A reader
@@ -5124,8 +5124,8 @@ Each `inventory` node becomes part of the queue in front of the step **after** i
 that step's target is what the node was really describing. Several nodes therefore land on one row:
 on the database this was written against, **15 nodes fold onto 10 targets**, because the two studies
 share five workcenters and disagree about two of the names. That count *is* the field's complaint seen
-as data — there is one floor space in front of BAN11 and the map was carrying `FIFO BAN` and
-`FIFO BAN11` for it.
+as data — there is one floor space in front of DBR-02 and the map was carrying `FIFO DBR` and
+`FIFO DBR-02` for it.
 
 **First study wins, by study then position.** The first node to reach a target sets the name; a later
 node's non-null rule, capacity or stock fills a **blank** rather than being lost, so nothing that was
@@ -5133,7 +5133,7 @@ actually configured is dropped in favour of something unset. `study_id` is a uui
 arbitrary — but it is stable, which is all determinism needs.
 
 **Every value not taken is named in the diagnostics log**, as `v19.discarded` against its target, and
-`v19.fold` states the two counts. So `FIFO BAN11` is recoverable by reading the log — and, better, by
+`v19.fold` states the two counts. So `FIFO DBR-02` is recoverable by reading the log — and, better, by
 reading the row it came from.
 
 **An inventory node with no step after it is dropped and said out loud** (`v19.orphan`). It describes
@@ -5331,7 +5331,7 @@ an EDD lane, where the need date is already the first key, and on every pair tha
 arrival. The cost, stated plainly: a FIFO lane is no longer purely FIFO in its residue — accepted,
 because that residue was a UUID, which is not FIFO either, and §4.4 wants a run's output explicable
 rather than merely repeatable. *Rejected: the study name*, which is editable, so fixing a typo in
-`Célula 11C` could silently reorder a run.
+`Cell 2C` could silently reorder a run.
 
 **How much of a run this actually moves was then measured, and it is very little.** Re-running the
 real database's newest run under the new fall-through gives **1,871 steps, zero drift, zero moved**.
@@ -5354,8 +5354,8 @@ nullable, with the FIFO default moved from where the project is *loaded* to wher
 FIFO, but the default was applied before a run copied the lane in, so a stored run could not tell the
 two apart — run `e0d93a45` stored `fifo` on all 15 lanes while the project held 8 typed and 7
 untyped. That was invisible while the column was write-only; v27 made it the Gantt's caption, so
-seven lanes drew `FIFO · CEU27` on a run whose map drew `Queue · CEU27`. **Found by driving, not by
-the suite**, and recorded in `DRIVE-queue.md`.
+seven lanes drew `FIFO · HBM-06` on a run whose map drew `Queue · HBM-06`. **Found by driving, not by
+the suite**, on 2026-08-30 (`HISTORY.md` §6.1).
 
 ### 16.25 One edit, one box (#73)
 
