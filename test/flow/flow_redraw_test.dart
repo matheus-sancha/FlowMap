@@ -19,7 +19,7 @@ void main() {
     studyId: 'study-1',
     position: position,
     kind: FlowNodeKind.step,
-    workcenterId: 'CLAD04',
+    workcenterId: 'CLD-01',
     changeoverSeconds: 0,
     inventoryUsesWorkingTime: false,
     notes: notes,
@@ -39,8 +39,8 @@ void main() {
   String nameOf(Symbol symbol) => '$symbol'.split('"')[1];
 
   final queue = <Symbol, Object?>{
-    #targetId: 'CLAD04',
-    #targetName: 'CLAD04',
+    #targetId: 'CLD-01',
+    #targetName: 'CLD-01',
     #wait: const Duration(hours: 4),
     #rule: DispatchRule.fifo,
     #capacity: 3,
@@ -50,8 +50,8 @@ void main() {
     #referenceWorkingDay: const Duration(hours: 15),
   };
   final otherQueue = <Symbol, Object?>{
-    #targetId: 'CLAD05',
-    #targetName: 'CLAD05',
+    #targetId: 'CLD-02',
+    #targetName: 'CLD-02',
     #wait: const Duration(hours: 5),
     #rule: DispatchRule.lifo,
     #capacity: 4,
@@ -66,7 +66,7 @@ void main() {
 
   // Lists made afresh each time, as every map computed has its own.
   Map<Symbol, Object?> step() => {
-    #title: 'CLAD04',
+    #title: 'CLD-01',
     #typeName: 'Cladding',
     #poolMemberCount: null,
     #dataSource: FlowDataSource.flowEquivalent,
@@ -92,8 +92,8 @@ void main() {
     #queue: queueWith(),
   };
   final otherStep = <Symbol, Object?>{
-    #title: 'CLAD05',
-    #typeName: 'Milling',
+    #title: 'CLD-02',
+    #typeName: 'Machining - HBM',
     #poolMemberCount: 2,
     #dataSource: FlowDataSource.singlePart,
     #processTime: const Duration(hours: 7),
@@ -182,7 +182,7 @@ void main() {
             projectId: 'project-1',
             productionCellId: 'cell-1',
             productionLineId: 'line-1',
-            name: 'Current state',
+            name: 'Cell 2B',
             includeInSimulation: false,
             startBufferDays: 0,
             createdAt: now,
@@ -242,7 +242,7 @@ void main() {
 
     test('is another when a link gains or loses its queue', () {
       // One nobody has set a rule for, whose link is drawn as an arrow is.
-      final unruled = queueWith({#targetId: 'CLAD05', #rule: null});
+      final unruled = queueWith({#targetId: 'CLD-02', #rule: null});
       expect(
         shape([
           stepWith(),

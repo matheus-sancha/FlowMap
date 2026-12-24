@@ -38,8 +38,8 @@ class Selects extends QueryInterceptor {
   );
 }
 
-/// A small plant with one study, in a real database: CLAD04, then MILL01, then
-/// a pool of CLAD05 and CLAD06. The first period is August 2026.
+/// A small plant with one study, in a real database: CLD-01, then HBM-01, then
+/// a pool of CLD-02 and CLD-03. The first period is August 2026.
 class StoredPlant {
   StoredPlant._(this.db, this.selects);
 
@@ -57,10 +57,10 @@ class StoredPlant {
   late final String cellId;
   late final String line1;
   late final String line2;
-  late final String clad04;
-  late final String mill01;
-  late final String clad05;
-  late final String clad06;
+  late final String cld01;
+  late final String hbm01;
+  late final String cld02;
+  late final String cld03;
   late final String poolId;
   late final String claddingId;
 
@@ -74,7 +74,7 @@ class StoredPlant {
   late final List<String> steps;
   late final String partId;
   late final String taktId;
-  late final String clad04Schedule;
+  late final String cld01Schedule;
 
   static Future<StoredPlant> create() async {
     final selects = Selects();
@@ -87,17 +87,17 @@ class StoredPlant {
   }
 
   Future<void> _fill() async {
-    plantId = await resources.createPlant(name: 'Werk Nord');
-    cellId = await resources.createCell(plantId: plantId, name: 'Cell A');
-    line1 = await resources.createLine(cellId: cellId, name: 'Line 1');
-    line2 = await resources.createLine(cellId: cellId, name: 'Line 2');
+    plantId = await resources.createPlant(name: 'Demo Plant');
+    cellId = await resources.createCell(plantId: plantId, name: 'Cell 1');
+    line1 = await resources.createLine(cellId: cellId, name: 'Line 1A');
+    line2 = await resources.createLine(cellId: cellId, name: 'Line 1B');
     final types = await resources.watchWorkcenterTypes().first;
     claddingId = types.firstWhere((t) => t.name == 'Cladding').id;
     final patterns = await resources.watchShiftPatterns().first;
     abc = patterns.firstWhere((p) => p.name == 'ABC').id;
     abcd = patterns.firstWhere((p) => p.name == 'ABCD').id;
     projectId = await projects.createProject(
-      name: 'H2 2026',
+      name: 'FlowMap example',
       plantId: plantId,
       shiftPatternId: abc,
     );
@@ -109,15 +109,18 @@ class StoredPlant {
           typeId: typeId,
           lineIds: {line1},
         );
-    clad04 = await workcenter('CLAD04', typeId: claddingId);
-    mill01 = await workcenter('MILL01');
-    clad05 = await workcenter('CLAD05');
-    clad06 = await workcenter('CLAD06');
-    poolId = await resources.createPool(plantId: plantId, name: 'Cladding');
-    await resources.setPoolMembers(poolId, {clad05, clad06});
+    cld01 = await workcenter('CLD-01', typeId: claddingId);
+    hbm01 = await workcenter('HBM-01');
+    cld02 = await workcenter('CLD-02');
+    cld03 = await workcenter('CLD-03');
+    poolId = await resources.createPool(
+      plantId: plantId,
+      name: 'Cladding pool',
+    );
+    await resources.setPoolMembers(poolId, {cld02, cld03});
 
-    clad04Schedule = await staff(clad04);
-    for (final id in [mill01, clad05, clad06]) {
+    cld01Schedule = await staff(cld01);
+    for (final id in [hbm01, cld02, cld03]) {
       await staff(id);
     }
     taktId = await schedules.createTaktPeriod(
@@ -129,7 +132,7 @@ class StoredPlant {
       unit: TaktUnit.days,
     );
 
-    final study = await addStudy(projectId, name: 'Current state');
+    final study = await addStudy(projectId, name: 'Cell 2B');
     studyId = study.id;
     steps = study.steps;
     partId = await demand.createPart(studyId: studyId, partNumber: 'PN-1001');
@@ -150,7 +153,7 @@ class StoredPlant {
     // process time.
     await studies.updateStep(
       steps.first,
-      workcenterId: clad04,
+      workcenterId: cld01,
       setupValue: 2,
       setupUnit: TaktUnit.hours,
     );
@@ -186,12 +189,12 @@ class StoredPlant {
         await studies.insertStep(
           studyId: id,
           atPosition: 0,
-          workcenterId: clad04,
+          workcenterId: cld01,
         ),
         await studies.insertStep(
           studyId: id,
           atPosition: 1,
-          workcenterId: mill01,
+          workcenterId: hbm01,
         ),
         await studies.insertStep(studyId: id, atPosition: 2, poolId: poolId),
       ],

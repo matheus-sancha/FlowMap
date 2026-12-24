@@ -46,10 +46,8 @@ void main() {
     return assembled.last;
   }
 
-  /// How long CLAD04 is open in August.
-  Duration openAt(SimRunInput input) => input
-      .workcenters[plant.clad04]!
-      .calendar
+  /// How long CLD-01 is open in August.
+  Duration openAt(SimRunInput input) => input.workcenters[plant.cld01]!.calendar
       .openTimeBetween(DateTime(2026, 8), DateTime(2026, 9));
 
   void reaches(String input, Future<void> Function() edit) =>
@@ -79,7 +77,7 @@ void main() {
   reaches(
     'a shift nobody staffs',
     () => plant.schedules.updateWorkcenterSchedulePeriod(
-      plant.clad04Schedule,
+      plant.cld01Schedule,
       startDate: DateTime(2026),
       endDate: DateTime(2026, 12, 31),
       operatorsPerShift: const [1, 1, 0],
@@ -102,7 +100,7 @@ void main() {
     'another pattern',
     () => plant.projects.updateProject(
       plant.projectId,
-      name: 'H2 2026',
+      name: 'FlowMap example',
       shiftPatternId: plant.abcd,
     ),
   );
@@ -111,7 +109,7 @@ void main() {
     await settled();
     await plant.queues.saveQueue(
       projectId: plant.projectId,
-      targetId: plant.clad04,
+      targetId: plant.cld01,
       rule: DispatchRule.lifo,
       capacity: 3,
     );
@@ -124,7 +122,7 @@ void main() {
     // Of two studies, because the run watches both and one edit is one edit.
     final other = await plant.addStudy(
       plant.projectId,
-      name: 'Other line',
+      name: 'Cell 2D',
       line: plant.line2,
     );
     await plant.studies.setIncludedInSimulation(other.id, true);
@@ -134,7 +132,7 @@ void main() {
 
     await plant.studies.updateStep(
       plant.steps.first,
-      workcenterId: plant.clad04,
+      workcenterId: plant.cld01,
       setupValue: 3,
       setupUnit: TaktUnit.hours,
     );

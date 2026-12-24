@@ -95,7 +95,7 @@ void main() {
     double availability = 0.8,
     double rework = 0.1,
   }) => plant.schedules.updateWorkcenterSchedulePeriod(
-    plant.clad04Schedule,
+    plant.cld01Schedule,
     startDate: DateTime(2026),
     endDate: DateTime(2026, 12, 31),
     operatorsPerShift: operators,
@@ -130,7 +130,7 @@ void main() {
       'the project moved to another pattern',
       () => plant.projects.updateProject(
         plant.projectId,
-        name: 'H2 2026',
+        name: 'FlowMap example',
         shiftPatternId: plant.abcd,
       ),
       (view) => view.nodes.first.openPerWorkingDay,
@@ -147,7 +147,7 @@ void main() {
     );
     reaches(
       'a day closed for one workcenter',
-      () => close(CalendarExceptionScope.workcenter, plant.clad04),
+      () => close(CalendarExceptionScope.workcenter, plant.cld01),
       (view) => view.nodes.first.openInPeriod,
     );
 
@@ -155,7 +155,7 @@ void main() {
       await close(CalendarExceptionScope.productionLine, plant.line1);
       final closed = await map.settled(plant.selects);
 
-      await plant.resources.setWorkcenterLines(plant.clad04, {plant.line2});
+      await plant.resources.setWorkcenterLines(plant.cld01, {plant.line2});
       final after = await map.settled(plant.selects);
 
       expect(
@@ -197,8 +197,7 @@ void main() {
     );
     reaches(
       'a schedule deleted',
-      () =>
-          plant.schedules.deleteWorkcenterSchedulePeriod(plant.clad04Schedule),
+      () => plant.schedules.deleteWorkcenterSchedulePeriod(plant.cld01Schedule),
       (view) => view.nodes.first.problems,
     );
     reaches(
@@ -216,11 +215,11 @@ void main() {
 
   group('the plant reaches the map:', () {
     Future<void> edit({
-      String name = 'CLAD04',
+      String name = 'CLD-01',
       String? typeId,
       int units = 1,
     }) => plant.resources.updateWorkcenter(
-      plant.clad04,
+      plant.cld01,
       name: name,
       typeId: typeId ?? plant.claddingId,
       parallelCapacity: units,
@@ -233,12 +232,12 @@ void main() {
     );
     reaches(
       'what a workcenter is called',
-      () => edit(name: 'CLAD14'),
+      () => edit(name: 'CLD-08'),
       (view) => view.nodes.first.title,
     );
     reaches(
       'a workcenter archived',
-      () => plant.resources.setWorkcenterArchived(plant.clad04, true),
+      () => plant.resources.setWorkcenterArchived(plant.cld01, true),
       (view) => view.nodes.first.problems,
     );
     reaches(
@@ -252,20 +251,24 @@ void main() {
     );
     reaches(
       'what a type is called',
-      () => plant.resources.renameWorkcenterType(plant.claddingId, 'Overlay'),
+      () =>
+          plant.resources.renameWorkcenterType(plant.claddingId, 'Cladding 2'),
       (view) => view.nodes.first.typeName,
     );
     reaches(
       'what a pool is called',
-      () => plant.resources.renamePool(plant.poolId, 'Any cladder'),
+      () => plant.resources.renamePool(
+        plant.poolId,
+        'Cladding pool · Cell 2B/2C',
+      ),
       (view) => view.nodes.last.title,
     );
     reaches(
       'who is in a pool',
       () => plant.resources.setPoolMembers(plant.poolId, {
-        plant.clad05,
-        plant.clad06,
-        plant.mill01,
+        plant.cld02,
+        plant.cld03,
+        plant.hbm01,
       }),
       (view) => view.nodes.last.capacityInPeriod,
     );
@@ -273,7 +276,7 @@ void main() {
       'the queue in front of a workcenter',
       () => plant.queues.saveQueue(
         projectId: plant.projectId,
-        targetId: plant.clad04,
+        targetId: plant.cld01,
         rule: DispatchRule.lifo,
         capacity: 3,
         stockMode: InventoryMode.quantity,
@@ -294,7 +297,7 @@ void main() {
       'what a step asks for',
       () => plant.studies.updateStep(
         plant.steps.first,
-        workcenterId: plant.clad04,
+        workcenterId: plant.cld01,
         equivalentValue: 1,
         equivalentUnit: TaktUnit.days,
       ),
@@ -302,8 +305,7 @@ void main() {
     );
     reaches(
       'a step sent to a workcenter the map had not needed',
-      () =>
-          plant.studies.updateStep(plant.steps[1], workcenterId: plant.clad05),
+      () => plant.studies.updateStep(plant.steps[1], workcenterId: plant.cld02),
       (view) => view.nodes[1].title,
     );
     reaches(
@@ -316,7 +318,7 @@ void main() {
       () => plant.studies.insertStep(
         studyId: plant.studyId,
         atPosition: 1,
-        workcenterId: plant.clad06,
+        workcenterId: plant.cld03,
       ),
       (view) => view.nodes.length,
     );
@@ -450,7 +452,7 @@ void main() {
         plantId: plant.plantId,
         shiftPatternId: plant.abcd,
       );
-      await plant.staff(plant.clad04, project: weekend);
+      await plant.staff(plant.cld01, project: weekend);
       final other = await plant.addStudy(weekend, name: 'Weekend');
       await close(CalendarExceptionScope.plant);
       final here = await map.settled(plant.selects);
@@ -497,7 +499,7 @@ void main() {
       await restaff(availability: 0.5);
       final saved = await store.capture(
         projectId: plant.projectId,
-        projectName: 'H2 2026',
+        projectName: 'FlowMap example',
       );
       for (final day
           in await plant.db.select(plant.db.calendarExceptions).get()) {
@@ -642,7 +644,7 @@ void main() {
         for (var i = 0; i < 12; i++) {
           final id = await plant.resources.createWorkcenter(
             plantId: plant.plantId,
-            name: 'CLAD2$i',
+            name: 'CLD-${'${i + 4}'.padLeft(2, '0')}',
             lineIds: {plant.line1, plant.line2},
           );
           await plant.staff(id);
@@ -688,7 +690,7 @@ void main() {
 
       await plant.studies.updateStep(
         plant.steps.first,
-        workcenterId: plant.clad04,
+        workcenterId: plant.cld01,
         setupValue: 3,
         setupUnit: TaktUnit.hours,
       );
@@ -703,8 +705,8 @@ void main() {
       final kept = container.read(projectCalendarsProvider(plant.projectId));
       // The days a calendar has walked are in the calendar.
       expect(
-        kept.requireValue!.of(plant.clad04).calendar,
-        same(kept.requireValue!.of(plant.clad04).calendar),
+        kept.requireValue!.of(plant.cld01).calendar,
+        same(kept.requireValue!.of(plant.cld01).calendar),
       );
       await plant.studies.updateStep(plant.steps.first, setupValue: 3);
       await map.settled(plant.selects);
@@ -721,7 +723,7 @@ void main() {
         ready();
         await plant.projects.updateProject(
           plant.projectId,
-          name: 'H1 2027',
+          name: 'FlowMap example 2',
           shiftPatternId: plant.abc,
         );
         await map.settled(plant.selects);
@@ -734,13 +736,13 @@ void main() {
     );
 
     test('an edit in another study leaves this map alone', () async {
-      final other = await plant.addStudy(plant.projectId, name: 'Future state');
+      final other = await plant.addStudy(plant.projectId, name: 'Cell 2C');
       await map.settled(plant.selects);
       ready();
 
       await plant.studies.updateStep(
         other.steps.first,
-        workcenterId: plant.clad04,
+        workcenterId: plant.cld01,
         setupValue: 3,
         setupUnit: TaktUnit.hours,
       );

@@ -440,18 +440,18 @@ void main() {
       projectId: projectId,
       productionCellId: cellId,
       productionLineId: lineId,
-      name: 'Future state',
+      name: 'Cell 2C',
     );
     final otherStep = await studies.insertStep(
       studyId: otherStudy,
       atPosition: 0,
       workcenterId: workcenterA,
     );
-    final part = await demand.createPart(studyId: studyId, partNumber: 'PN1');
-    final second = await demand.createPart(studyId: studyId, partNumber: 'PN2');
+    final part = await demand.createPart(studyId: studyId, partNumber: 'PN-1001');
+    final second = await demand.createPart(studyId: studyId, partNumber: 'PN-1002');
     final otherPart = await demand.createPart(
       studyId: otherStudy,
-      partNumber: 'PN1',
+      partNumber: 'PN-1001',
     );
     await demand.setProcessTime(
       partId: part,

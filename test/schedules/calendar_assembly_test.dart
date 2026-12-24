@@ -288,7 +288,7 @@ void main() {
     test('another project\'s exceptions and staffing stay its own', () async {
       final patterns = await resources.watchShiftPatterns().first;
       final other = await projects.createProject(
-        name: 'H1 2027',
+        name: 'FlowMap example 2',
         plantId: plantId,
         shiftPatternId: patterns.firstWhere((p) => p.name == 'ABC').id,
       );
@@ -319,7 +319,7 @@ void main() {
     test('a workcenter nobody has scheduled can still be opened for a day', () async {
       final spare = await resources.createWorkcenter(
         plantId: plantId,
-        name: 'CLAD05',
+        name: 'CLD-02',
         lineIds: {lineId},
       );
       await schedules.addExceptionRange(

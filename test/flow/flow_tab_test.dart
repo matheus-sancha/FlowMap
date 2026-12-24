@@ -60,7 +60,7 @@ void main() {
     final plant = await StoredPlant.create();
     await plant.queues.saveQueue(
       projectId: plant.projectId,
-      targetId: plant.clad04,
+      targetId: plant.cld01,
       rule: DispatchRule.fifo,
       stockMode: InventoryMode.quantity,
       stockQuantity: 6,
@@ -68,7 +68,7 @@ void main() {
     await plant.studies.setFlowEnd(
       plant.studyId,
       inbound: true,
-      name: 'Forge',
+      name: 'Supplier 2',
       stock: 31,
     );
     final open = plant.open();
@@ -262,15 +262,15 @@ void main() {
 
     testWidgets('what the two ends are called', (tester) async {
       await pump(tester);
-      expect(find.text('Forge'), findsOneWidget);
+      expect(find.text('Supplier 2'), findsOneWidget);
       await redrawnBy(
         tester,
         () => studyRow.value = study.copyWith(
-          supplierName: const Value('Foundry'),
+          supplierName: const Value('Supplier 1'),
           customerName: const Value('Assembly'),
         ),
       );
-      expect(find.text('Foundry'), findsOneWidget);
+      expect(find.text('Supplier 1'), findsOneWidget);
       expect(find.text('Assembly'), findsOneWidget);
     });
 
@@ -294,12 +294,12 @@ void main() {
       final target = nodes.value[1].workcenterId;
       editStep(1, (step) => step.copyWith(workcenterId: const Value(null)));
       await pump(tester);
-      expect(find.textContaining('· MILL01'), findsNothing);
+      expect(find.textContaining('· HBM-01'), findsNothing);
       await redrawnBy(
         tester,
         () => editStep(1, (step) => step.copyWith(workcenterId: Value(target))),
       );
-      expect(find.textContaining('· MILL01'), findsOneWidget);
+      expect(find.textContaining('· HBM-01'), findsOneWidget);
     });
 
     testWidgets('how busy a workcenter is', (tester) async {
@@ -347,8 +347,8 @@ void main() {
         tester.getCenter(box(0)).dx,
         greaterThan(tester.getCenter(box(1)).dx),
       );
-      expect(within(box(0), 'CLAD04'), findsWidgets);
-      expect(within(box(1), 'MILL01'), findsWidgets);
+      expect(within(box(0), 'CLD-01'), findsWidgets);
+      expect(within(box(1), 'HBM-01'), findsWidgets);
     });
 
     testWidgets('a step gone', (tester) async {
@@ -382,8 +382,8 @@ void main() {
   });
 
   for (final (from, target) in [
-    ('a box', () => within(box(0), 'CLAD04')),
-    ('its queue', () => find.text('FIFO · CLAD04')),
+    ('a box', () => within(box(0), 'CLD-01')),
+    ('its queue', () => find.text('FIFO · CLD-01')),
   ]) {
     testWidgets('the dialog of $from opens on the queue as it is now', (
       tester,

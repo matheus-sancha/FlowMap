@@ -571,7 +571,7 @@ void main() {
         projectId: projectId,
         productionCellId: cellId,
         productionLineId: otherLineId,
-        name: 'Other line',
+        name: 'Line 2C',
       );
       for (final id in [studyId, otherId]) {
         await studies.setIncludedInSimulation(id, true);
@@ -635,7 +635,7 @@ void main() {
 
     test('so is one study more, or one fewer', () async {
       expect(
-        await heard(studies.watchStudies(projectId), () => newStudy('Zeta')),
+        await heard(studies.watchStudies(projectId), () => newStudy('Cell 2D')),
         1,
       );
       expect(

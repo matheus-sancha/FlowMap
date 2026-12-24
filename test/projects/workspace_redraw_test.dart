@@ -29,7 +29,7 @@ void main() {
             (ref) => Stream.value(
               Project(
                 id: 'project-1',
-                name: 'H2 2026',
+                name: 'FlowMap example',
                 plantId: 'plant-1',
                 shiftPatternId: 'abc',
                 floatRedDays: 0,
@@ -62,7 +62,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Line 4 today'), findsNothing);
+    expect(find.textContaining('Cell 2D'), findsNothing);
 
     var redrawn = 0;
     debugOnRebuildDirtyWidget = (element, _) {
@@ -70,23 +70,25 @@ void main() {
     };
     addTearDown(() => debugOnRebuildDirtyWidget = null);
     ProviderScope.containerOf(
-      tester.element(find.byType(ProjectWorkspaceScreen)),
-    ).read(assembled.notifier).set(
-      const SimRunInput(
-        studies: [],
-        workcenters: {},
-        readiness: [
-          StudyReadiness(
-            studyId: 'study-1',
-            name: 'Line 4 today',
-            problems: [SimAssemblyProblem.unboundStep],
+          tester.element(find.byType(ProjectWorkspaceScreen)),
+        )
+        .read(assembled.notifier)
+        .set(
+          const SimRunInput(
+            studies: [],
+            workcenters: {},
+            readiness: [
+              StudyReadiness(
+                studyId: 'study-1',
+                name: 'Cell 2D',
+                problems: [SimAssemblyProblem.unboundStep],
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Line 4 today'), findsOneWidget);
+    expect(find.textContaining('Cell 2D'), findsOneWidget);
     expect(redrawn, 0);
   });
 }
