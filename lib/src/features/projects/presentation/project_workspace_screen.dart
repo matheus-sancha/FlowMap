@@ -118,6 +118,9 @@ class _ProjectWorkspaceScreenState
     final studies = ref.watch(studiesProvider(projectId));
 
     return project.when(
+      // Read again when another document is opened (§16.25), which the menu in
+      // this bar can do and has to outlive.
+      skipLoadingOnReload: true,
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (error, _) => Scaffold(

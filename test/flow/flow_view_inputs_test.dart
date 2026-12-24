@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:flowmap/src/data/database/database_providers.dart';
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dart';
 import 'package:flowmap/src/features/demand/application/demand_providers.dart';
 import 'package:flowmap/src/features/documents/application/document_session.dart';
+import 'package:flowmap/src/features/documents/application/documents_providers.dart';
 import 'package:flowmap/src/features/documents/application/templates_providers.dart';
 import 'package:flowmap/src/features/documents/data/document_store.dart';
 import 'package:flowmap/src/features/documents/data/flow_template.dart';
@@ -493,34 +495,152 @@ void main() {
       expect(drawn(view), await afresh(result.studyId));
     });
 
-    test('another document opened over this one', () async {
-      final store = DocumentStore(plant.db);
-      await close(CalendarExceptionScope.plant);
-      await restaff(availability: 0.5);
-      final saved = await store.capture(
-        projectId: plant.projectId,
-        projectName: 'FlowMap example',
-      );
-      for (final day
-          in await plant.db.select(plant.db.calendarExceptions).get()) {
-        await plant.schedules.deleteException(day.id);
+    group('another version of the document opened', () {
+      late File file;
+
+      /// Every table the map is drawn from says something else in [file] than in
+      /// the plant that is open.
+      setUp(() async {
+        final folder = Directory.systemTemp.createTempSync('flowmap');
+        file = File('${folder.path}/line.flowmap');
+        addTearDown(() => folder.deleteSync(recursive: true));
+        final original = await DocumentStore(
+          plant.db,
+        ).capture(projectId: plant.projectId, projectName: 'FlowMap example');
+
+        await close(CalendarExceptionScope.plant);
+        await restaff(availability: 0.5);
+        await plant.resources.updateWorkcenter(
+          plant.cld01,
+          name: 'CLD-08',
+          typeId: plant.claddingId,
+          parallelCapacity: 2,
+        );
+        await plant.schedules.updateTaktPeriod(
+          plant.taktId,
+          startDate: DateTime(2026),
+          endDate: DateTime(2026, 12, 31),
+          takt: 3,
+          unit: TaktUnit.days,
+        );
+        await plant.queues.saveQueue(
+          projectId: plant.projectId,
+          targetId: plant.cld01,
+          rule: DispatchRule.lifo,
+          capacity: 3,
+          stockMode: InventoryMode.quantity,
+          stockQuantity: 12,
+        );
+        final order = (await plant.demand.loadOrders(plant.studyId)).single;
+        await plant.demand.updateOrder(
+          order.id,
+          partId: plant.partId,
+          needDate: order.needDate,
+          batchSize: 4,
+        );
+        await plant.demand.setProcessTime(
+          partId: plant.partId,
+          nodeId: plant.steps.first,
+          time: const Duration(hours: 9),
+        );
+        final version = await DocumentStore(
+          plant.db,
+        ).capture(projectId: plant.projectId, projectName: 'FlowMap example');
+        file.writeAsBytesSync(version.write());
+
+        await DocumentStore(plant.db).load(original);
+        DocumentSession.announceLoad(plant.db);
+        await map.settled(plant.selects);
+        addTearDown(
+          () => container.read(openDocumentProvider.notifier).close(),
+        );
+      });
+
+      Future<void> open() => container
+          .read(openDocumentProvider.notifier)
+          .open(file.path, user: 'alice', machine: 'Desktop');
+
+      for (final source in FlowDataSource.values) {
+        test('is drawn whole or not at all: ${source.name}', () async {
+          container
+              .read(flowDataSourceSelectionProvider(plant.studyId).notifier)
+              .select(source);
+          final before = drawn(await map.settled(plant.selects));
+          map.states.clear();
+
+          await open();
+          final after = await map.settled(plant.selects);
+
+          expect(after.nodes.first.availability, 0.5);
+          final shown = [
+            for (final state in map.states)
+              if (state.value case final view?) drawn(view),
+          ];
+          expect(shown, everyElement(drawn(after)));
+          expect(drawn(after), isNot(before));
+        });
       }
-      await restaff();
-      final before = await map.settled(plant.selects);
-      expect(before.nodes.first.availability, 0.8);
 
-      // As `DocumentSession` opens one: the tables change without telling
-      // anybody, and are announced together at the end.
-      await store.load(saved);
-      DocumentSession.announceLoad(plant.db);
-      final after = await map.settled(plant.selects);
+      test('while the map was closed', () async {
+        map.close();
+        await open();
+        final reopened = OpenMap(container, plant.studyId);
+        final after = await reopened.settled(plant.selects);
 
-      expect(after.nodes.first.availability, 0.5);
-      expect(
-        after.nodes.first.openInPeriod,
-        lessThan(before.nodes.first.openInPeriod),
+        expect(after.nodes.first.availability, 0.5);
+        for (final state in reopened.states) {
+          if (state.value case final view?) expect(drawn(view), drawn(after));
+        }
+      });
+    });
+
+    for (final table in const [
+      'studies',
+      'projects',
+      'flow_nodes',
+      'shift_patterns',
+      'workcenter_schedule_periods',
+      'workcenters',
+      'workcenter_types',
+      'workcenter_pools',
+      'workcenter_pool_members',
+      'takt_periods',
+      'project_queues',
+      'demand_orders',
+      'demand_parts',
+      'part_process_times',
+    ]) {
+      test('no map until $table is read from the document opened', () async {
+        final before = map.view!;
+        plant.selects.hold(table);
+
+        DocumentSession.announceLoad(plant.db);
+        container.read(documentDatabaseProvider.notifier).replaced();
+        for (var i = 0; i < 40; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+        }
+        expect(map.view, isNull);
+
+        plant.selects.release();
+        expect(drawn(await map.settled(plant.selects)), drawn(before));
+      });
+    }
+
+    test('no hours until the project says which pattern it works', () async {
+      // As the run does, which watches them without a map open.
+      final hours = container.listen(
+        projectCalendarsProvider(plant.projectId),
+        (_, _) {},
       );
-      expect(drawn(after), await afresh(plant.studyId));
+      plant.selects.hold('projects');
+      DocumentSession.announceLoad(plant.db);
+      container.read(documentDatabaseProvider.notifier).replaced();
+      for (var i = 0; i < 40; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(hours.read().isLoading, isTrue);
+      plant.selects.release();
+      await map.settled(plant.selects);
     });
 
     test('a study deleted leaves no map', () async {
@@ -579,6 +699,12 @@ void main() {
       )).overrideWith((ref) => never()),
       'its queues': () =>
           projectQueuesProvider(plant.projectId).overrideWith((ref) => never()),
+      'its orders': () =>
+          demandOrdersProvider(plant.studyId).overrideWith((ref) => never()),
+      'its parts': () =>
+          demandPartsProvider(plant.studyId).overrideWith((ref) => never()),
+      'its process times': () =>
+          processTimesProvider(plant.studyId).overrideWith((ref) => never()),
     };
     for (final MapEntry(key: input, value: without) in missing.entries) {
       test('the map is loading, not drawn without $input', () async {

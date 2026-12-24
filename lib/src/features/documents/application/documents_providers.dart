@@ -131,6 +131,7 @@ class OpenDocument extends _$OpenDocument {
       await previous?.resume(reload: true);
       return const OpenOutcome.taken();
     }
+    ref.read(documentDatabaseProvider.notifier).replaced();
 
     // Released only now: closing — rather than detaching — first would leave
     // the app with nothing if the open had failed.

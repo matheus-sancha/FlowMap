@@ -13,7 +13,7 @@ part 'demand_providers.g.dart';
 
 @riverpod
 DemandRepository demandRepository(Ref ref) =>
-    DemandRepository(ref.watch(appDatabaseProvider));
+    DemandRepository(ref.watch(documentDatabaseProvider));
 
 // Hand-written, not generated: riverpod_generator cannot emit a provider whose
 // return type is a Drift class from the same build pass.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart'
     show ApplyInterceptor, QueryExecutor, QueryInterceptor;
 import 'package:drift/native.dart';
@@ -19,13 +21,25 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 class Selects extends QueryInterceptor {
   final List<String> seen = [];
 
+  String? _held;
+  Completer<void>? _release;
+
+  /// Keeps every SELECT from [table] waiting until [release].
+  void hold(String table) {
+    _held = table;
+    _release = Completer();
+  }
+
+  void release() => _release!.complete();
+
   @override
   Future<List<Map<String, Object?>>> runSelect(
     QueryExecutor executor,
     String statement,
     List<Object?> args,
-  ) {
+  ) async {
     seen.add(statement);
+    if (statement.contains('FROM "$_held"')) await _release!.future;
     return super.runSelect(executor, statement, args);
   }
 
@@ -216,12 +230,15 @@ class StoredPlant {
 /// been in.
 class OpenMap {
   OpenMap(this.container, this.studyId) {
+    // Kept alive as the toolbar keeps them.
     container
-      // Kept alive as the toolbar keeps them.
       ..listen(viewedPeriodProvider(studyId), (_, _) {})
       ..listen(flowDataSourceSelectionProvider(studyId), (_, _) {})
-      ..listen(flowBatchOverrideProvider(studyId), (_, _) {})
-      ..listen(flowViewProvider(studyId), (_, next) => states.add(next));
+      ..listen(flowBatchOverrideProvider(studyId), (_, _) {});
+    _map = container.listen(
+      flowViewProvider(studyId),
+      (_, next) => states.add(next),
+    );
     final period = container.read(viewedPeriodProvider(studyId).notifier);
     while (_shown.isAfter(DateTime(2026, 8))) {
       period.previous();
@@ -234,6 +251,10 @@ class OpenMap {
   final ProviderContainer container;
   final String studyId;
   final List<AsyncValue<FlowView?>> states = [];
+  late final ProviderSubscription<AsyncValue<FlowView?>> _map;
+
+  /// Leaves the map, as another tab does: nothing listens to it any more.
+  void close() => _map.close();
 
   DateTime get _shown => container.read(viewedPeriodProvider(studyId)).anchor;
 

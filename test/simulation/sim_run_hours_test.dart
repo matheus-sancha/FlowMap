@@ -1,5 +1,6 @@
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dart';
+import 'package:flowmap/src/features/flow/application/flow_providers.dart';
 import 'package:flowmap/src/features/simulation/application/sim_assembly.dart';
 import 'package:flowmap/src/features/simulation/application/simulation_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -104,6 +105,45 @@ void main() {
       shiftPatternId: plant.abcd,
     ),
   );
+
+  test('opening a project reads its hours in two queries', () async {
+    await settled();
+    open.dispose();
+    plant.selects.seen.clear();
+    assembled.clear();
+
+    open = plant.open()
+      ..listen(flowViewProvider(plant.studyId), (_, _) {})
+      ..listen(simRunInputProvider(plant.projectId), (_, next) {
+        if (next.value case final input? when !next.isLoading) {
+          assembled.add(input);
+        }
+      });
+
+    expect((await settled()).studies, hasLength(1));
+    expect(plant.selects.ofCalendars, hasLength(2));
+  });
+
+  test('the run before stays while other hours load', () async {
+    await settled();
+    final shown = <int?>[];
+    open.listen(
+      simRunInputProvider(plant.projectId),
+      (_, next) => shown.add(next.value?.studies.length),
+    );
+    assembled.clear();
+
+    await plant.projects.updateProject(
+      plant.projectId,
+      name: 'FlowMap example',
+      shiftPatternId: plant.abcd,
+    );
+    await settled();
+
+    expect(shown.toSet(), {1});
+    // Once, with its own hours, and not before them as well.
+    expect(assembled, hasLength(1));
+  });
 
   test('the rule a queue is worked by reaches the run too', () async {
     await settled();

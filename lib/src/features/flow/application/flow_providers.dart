@@ -19,7 +19,7 @@ part 'flow_providers.g.dart';
 
 /// The queue in front of each dispatch target, for one project (§7.3).
 final flowQueuesRepositoryProvider = Provider(
-  (ref) => FlowQueuesRepository(ref.watch(appDatabaseProvider)),
+  (ref) => FlowQueuesRepository(ref.watch(documentDatabaseProvider)),
 );
 
 /// Every queue the project has, by target — a workcenter id or a pool id.
@@ -206,18 +206,19 @@ final flowDemandProvider = Provider.family<FlowDemandInput, String>((
 /// not changed costs nothing: an edit to a step leaves the calendars standing.
 ///
 /// Null once loaded when the study or its project is gone. An input still
-/// loading is a map still loading, never a map drawn without it.
+/// loading, or being read again because another document was opened, is a map
+/// still loading: never one drawn without it, nor from two documents at once.
 final flowViewProvider = Provider.family<AsyncValue<FlowView?>, String>((
   ref,
   studyId,
 ) {
   final study = ref.watch(studyProvider(studyId));
-  if (!study.hasValue) return study.whenData((_) => null);
+  if (_unready(study) case final waiting?) return waiting;
   final studyRow = study.value;
   if (studyRow == null) return const AsyncData(null);
 
   final project = ref.watch(projectProvider(studyRow.projectId));
-  if (!project.hasValue) return project.whenData((_) => null);
+  if (_unready(project) case final waiting?) return waiting;
   final projectRow = project.value;
   if (projectRow == null) return const AsyncData(null);
 
@@ -246,8 +247,18 @@ final flowViewProvider = Provider.family<AsyncValue<FlowView?>, String>((
     taktPeriods,
     queues,
   ]) {
-    if (!input.hasValue) return input.whenData((_) => null);
+    if (_unready(input) case final waiting?) return waiting;
   }
+
+  // Whether the demand has arrived and nothing more of it: an edit to it reaches
+  // the map as the figures [flowDemandProvider] makes of it. Asked under every
+  // source, so that choosing another one does not load the map again.
+  final demandLoading = [
+    ref.watch(demandOrdersProvider(studyId).select((rows) => rows.isLoading)),
+    ref.watch(demandPartsProvider(studyId).select((rows) => rows.isLoading)),
+    ref.watch(processTimesProvider(studyId).select((rows) => rows.isLoading)),
+  ];
+  if (demandLoading.contains(true)) return const AsyncLoading();
 
   final period = ref.watch(viewedPeriodProvider(studyId));
 
@@ -295,6 +306,14 @@ final flowViewProvider = Provider.family<AsyncValue<FlowView?>, String>((
     ),
   );
 });
+
+/// What the map is while [input] is loading or has failed, or null once there is
+/// something to draw from it.
+AsyncValue<FlowView?>? _unready(AsyncValue<Object?> input) => switch (input) {
+  AsyncValue(hasValue: false) => input.whenData((_) => null),
+  AsyncValue(isLoading: true) => const AsyncLoading(),
+  _ => null,
+};
 
 /// The map laid out, once for everything drawn from it. Null while there is no
 /// map to draw.

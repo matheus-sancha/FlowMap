@@ -5096,7 +5096,20 @@ the exceptions and the lines those reach workcenters through, and one for the sc
 single join so that the four change together: read apart, a new pattern would for a moment be drawn
 with the old one's shifts. `ProjectCalendars` is kept until an hour changes, and the run is handed the
 same one. It is keyed by the project **and** its pattern, so a project moved to another pattern waits
-for it rather than showing the old hours.
+for it rather than showing the old hours. The run waits for the same hours when a project opens, keeping
+what it last showed, so the whole workspace opens on those two queries.
+
+**A map is never drawn from two documents.** Opening another version of a document fills every table and
+announces them all at once, but each provider then reads its own and answers in its own time. While they
+did, for some 50 ms on the example, the map was drawn with the new takt beside the old machines. So
+everything that reads the open document reads it through `documentDatabaseProvider`, which says when it
+holds another one: each of them is then loading until it has read it, and a map with an input still
+loading is a map still loading. An edit goes nowhere near this. A load in one transaction would not have
+been enough, because the reads come after it. Showing or hiding archived resources reads the plant again
+in the same way, so the map loads again after it too.
+
+What one edit does to two tables can still show for a moment, because each table's provider speaks for
+itself: a workcenter deleted from a pool draws the pool once at no process time before it is right.
 
 This closed a hole. Nothing watched which lines a workcenter is under, so moving one off a line that was
 shut for a week left it shut on the map until something else was edited.

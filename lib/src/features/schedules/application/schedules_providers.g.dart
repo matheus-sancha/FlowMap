@@ -55,4 +55,4 @@ final class SchedulesRepositoryProvider
 }
 
 String _$schedulesRepositoryHash() =>
-    r'4fd76ed9692817b477e1697ac75da9f6e58c47a0';
+    r'56fbba416ed5396d8f7ba6a00309f623c28119a1';

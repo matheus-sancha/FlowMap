@@ -10,7 +10,7 @@ part 'resources_providers.g.dart';
 
 @riverpod
 ResourcesRepository resourcesRepository(Ref ref) =>
-    ResourcesRepository(ref.watch(appDatabaseProvider));
+    ResourcesRepository(ref.watch(documentDatabaseProvider));
 
 // The stream providers below are hand-written rather than generated. Both
 // riverpod_generator and drift_dev run in the same build_runner pass, and the

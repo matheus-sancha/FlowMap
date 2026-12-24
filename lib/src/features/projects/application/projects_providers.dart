@@ -10,7 +10,7 @@ part 'projects_providers.g.dart';
 
 @riverpod
 ProjectsRepository projectsRepository(Ref ref) =>
-    ProjectsRepository(ref.watch(appDatabaseProvider));
+    ProjectsRepository(ref.watch(documentDatabaseProvider));
 
 @riverpod
 PlantMove plantMove(Ref ref) => PlantMove(ref.watch(appDatabaseProvider));

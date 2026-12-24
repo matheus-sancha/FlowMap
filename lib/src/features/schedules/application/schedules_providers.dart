@@ -12,7 +12,7 @@ part 'schedules_providers.g.dart';
 
 @riverpod
 SchedulesRepository schedulesRepository(Ref ref) => SchedulesRepository(
-  ref.watch(appDatabaseProvider),
+  ref.watch(documentDatabaseProvider),
   ref.watch(resourcesRepositoryProvider),
 );
 
@@ -83,7 +83,7 @@ final projectCalendarsProvider =
       final (:loaded, :patternId) = ref.watch(
         projectProvider(projectId).select(
           (project) => (
-            loaded: project.hasValue,
+            loaded: !project.isLoading,
             patternId: project.value?.shiftPatternId,
           ),
         ),
@@ -98,6 +98,7 @@ final projectCalendarsProvider =
         )),
       );
       final schedules = ref.watch(projectSchedulesProvider(projectId));
+      if (rules.isLoading || schedules.isLoading) return const AsyncLoading();
       if (!rules.hasValue) return rules.whenData((_) => null);
       if (!schedules.hasValue) return schedules.whenData((_) => null);
 

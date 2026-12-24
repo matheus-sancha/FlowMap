@@ -9,7 +9,7 @@ part 'studies_providers.g.dart';
 
 @riverpod
 StudiesRepository studiesRepository(Ref ref) =>
-    StudiesRepository(ref.watch(appDatabaseProvider));
+    StudiesRepository(ref.watch(documentDatabaseProvider));
 
 // Hand-written, not generated: riverpod_generator cannot emit a provider whose
 // return type is a Drift class from the same build pass.

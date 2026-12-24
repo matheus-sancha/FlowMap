@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -63,9 +65,8 @@ final simRunInputProvider = FutureProvider.family<SimRunInput, String>((
   if (flagged == null) return const SimRunInput.empty();
 
   // The hours, handed on as they are, so that an edit to a step or to demand
-  // reads no calendar again (§16.25). While they are still loading the assembly
-  // reads its own: waiting here would blank the readiness panel.
-  final calendars = ref.watch(projectCalendarsProvider(projectId)).value;
+  // reads no calendar again (§16.25).
+  final calendars = ref.watch(projectCalendarsProvider(projectId));
 
   // Everything below is watched purely so an edit to it reassembles: the values
   // are re-read through the repositories.
@@ -104,9 +105,13 @@ final simRunInputProvider = FutureProvider.family<SimRunInput, String>((
     );
   }
 
+  // Until the hours are here this is still loading, and says so by not answering:
+  // the panel keeps what it shows, and this is asked again when they arrive.
+  if (calendars.isLoading) return Completer<SimRunInput>().future;
+
   return ref
       .watch(simulationRepositoryProvider)
-      .assembleRun(projectId, calendars: calendars);
+      .assembleRun(projectId, calendars: calendars.value);
 });
 
 /// The run being looked at, and the button that makes a new one.
