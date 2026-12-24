@@ -649,6 +649,11 @@ working, and that is what carries a jam backwards up the line. The held time is 
 and per workcenter and kept **out of `busySeconds`**: a blocked workcenter is occupied and producing
 nothing, and folding the two would make utilization report the jam as output (§8.3).
 
+**When a full lane gives up an order, the room goes to whoever has been blocked longest** (#71), then by
+workcenter id. It used to go to whichever workcenter had been loaded first, so an order finished on
+Tuesday could pass one finished on Monday and nothing on screen could say why (§4.4). It is by the wait
+and not by the lane's rule: the rule says who is served from the lane, and these orders are not in it yet.
+
 **A full lane at the head of the flow sends a release slot out empty**, with its own reason. There
 is no workcenter behind it to block, so the only thing that can be held back is the release itself —
 and §7.2's slots are strict, so the slot is spent rather than deferred. Kept distinct from the WIP
@@ -1174,6 +1179,22 @@ studies through CLAD07 had one each. §7.3's re-model keeps the argument and fix
   step feeding that target reads it. The ambiguity a workcenter-level rule could not resolve — a machine
   that is a candidate for its own step and for a pool's — does not arise: the pool is a target in its
   own right and carries its own queue.
+- **A machine that faces two queues takes the head of each by that queue's own rule, then chooses between
+  the heads** (#71). When every queue it serves is on one rule, that rule chooses: between two EDD queues
+  it takes the earliest due, and two SPT queues run as one. Unset counts as FIFO. When the rules differ,
+  neither may speak for the other's order, so the heads go by arrival, need date, sequence, id. The engine
+  used to compare every order in both by the rule of whichever it was looking at. Under one rule that was
+  right, and it is unchanged. Under two, the answer could turn on the order they had queued in, and a
+  shortest-first queue could see its 2 h job run before its 1 h one.
+  **An empty queue counts too**: "every queue it serves" is every one a flow in the run gives it, whoever
+  is standing there. So the answer is read off the settings before the run and holds all through it, and
+  which of two orders goes first never turns on a third. _Rejected: only the queues with an order waiting._
+  Beside two EDD queues, a FIFO one would switch the machine between due date and arrival each time it
+  filled or emptied. The cost: one FIFO queue among them is enough to end due date between the other two.
+- **Every lane is kept in its own order as orders come and go**, and an event looks only at the
+  workcenters it could have given something to do: one that finished, one whose shift opened, and those
+  a lane of theirs gained an order. Any other idle workcenter had nothing waiting when it was last looked
+  at, or is shut with its wake booked. §14 has what that is worth.
 - **The run records what each workcenter dispatched by**, in `simulation_run_workcenters.queue_type`
   and `queue_capacity`, copied in for §7.10's reason. A run read back next month still says what each
   workcenter did after the queues have been retuned, and M5's comparison can say *which* queues differed
@@ -4005,12 +4026,29 @@ a 1–3 year horizon. A run is well under a second; grids need only ordinary laz
 simulation still runs on a background isolate so the UI cannot freeze. Treat 4× these numbers as
 the "must not fall over" ceiling.
 
+**Measured, on `tool/engine_bench.dart`** (#71, 2026-12-23): 2000 orders through 10 steps, each a pool
+of 5 workcenters, released faster than one of the pools can take them, so about 600 stand waiting on
+average. Compiled, on Linux; medians, except that the 129 s was run once:
+
+| | before #71 | after |
+|---|---|---|
+| 2000 orders | 10.0 s | 0.34 s |
+| 8000 orders, the ceiling | 129 s | 0.75 s |
+
+Nearly all of it was looking for work: every free workcenter was held against every waiting order after
+every event. Each lane now keeps its own order (§7.4), so the cost follows the events again (§7.1).
+
+**About 0.25 s of what is left is not the simulation.** It is the monthly capacity written at the end of
+a run (§10.2), which follows the workcenters and the years they are scheduled for, not the orders. It is
+all local `DateTime`, so it is dearer where those are (§16.9): with the machine's zone left for Linux to
+look up each time it is 0.9 s, and the whole run 1.1 s. Windows has not been measured.
+
 **The result tables are the exception to "ordinary lazy lists", and knowingly so.** A `DataTable`
 builds every row, so a 2000-order production plan constructs 2000 rows to show the seven that fit
 §12.6's pane. That was true before the pane existed; what the pane changes is that it now *looks*
-lazy. Left alone deliberately: real runs are tens of orders, and the run that would produce 2000 of
-them does not yet meet the run-time target stated above — so optimising the table before the engine
-that feeds it would be the cheaper half done first.
+lazy. Left alone deliberately: real runs are tens of orders. It was also left because the run that
+would produce 2000 of them missed the target above, so the engine that feeds the table came first; that
+half is done.
 
 ---
 
@@ -4324,11 +4362,16 @@ not in the engine at all:
   the previous-day lookup lands in a different cache slot and thrashes it. Reverted.
 
 2.8 s is measured under `dart run`'s JIT; the shipped build is AOT and the run happens on a
-background isolate (§7.1), so nothing freezes. It is still short of §14, and the remaining cost is
+background isolate (§7.1), so nothing freezes. It was short of §14, and the remaining cost was
 the same one: local `DateTime` arithmetic throughout the calendar. Closing it properly means working
 in epoch integers inside `WorkingCalendar` and converting only at its edges — a real refactor of the
 most heavily tested code in the app, worth doing deliberately rather than in the margins of building
 the engine. Recorded here so the next person starts from the measurement rather than from the guess.
+Those runs barely queue. One that does spent its time in dispatch instead, until #71.
+
+**§14 has the later figure, and it meets the target**: 0.34 s for 2000 orders, compiled, on Linux with
+`TZ=UTC`. The 2.8 s here is the JIT on Windows, where local dates are dear, and Windows has not been
+measured since.
 
 ### 16.10 M4, as built: storage, assembly and the tab
 
