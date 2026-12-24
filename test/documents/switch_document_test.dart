@@ -188,8 +188,7 @@ void main() {
   });
 
   test('a document that fails while loading puts the open one back', () async {
-    // A column this build does not know is refused inside the load, after the
-    // working tables have already been emptied.
+    // A column this build does not know is refused by the load.
     final b = onDisk(pathB);
     final bad = FlowmapDocument(
       manifest: b.manifest,
@@ -224,6 +223,90 @@ void main() {
     await session!.save();
     expect(onDisk(pathA).project['projects']!.single['name'],
         'After the failure');
+  });
+
+  /// Rewrites B so that its last table holds a row the database refuses, which
+  /// it finds only after everything else of B is in.
+  Future<void> breakB() async {
+    final b = onDisk(pathB);
+    b.project['projects']!.single['name'] = null;
+    await DocumentStore.writeAtomically(File(pathB), b.write());
+  }
+
+  test('an edit made just before another fails to load is kept and saved',
+      () async {
+    await breakB();
+    await notifier().open(pathA, user: user, machine: machine);
+    final session = container.read(openDocumentProvider)!;
+    final pc = LockPc();
+    // A has been put away by the time B's lock is looked at.
+    final (:reached, :go) = pc.hold('read');
+    final opening = pc.run(
+      () => notifier().open(pathB, user: user, machine: machine),
+    );
+    await reached;
+    await renameProject('Typed in between');
+    go.complete();
+    await expectLater(opening, throwsA(anything));
+
+    expect(await projectNames(), ['Typed in between']);
+    expect(session.state, SaveState.saving, reason: 'it is owed to the file');
+    await session.save();
+    expect(
+      onDisk(pathA).project['projects']!.single['name'],
+      'Typed in between',
+    );
+  });
+
+  test('a disk with no room for another document keeps the open one going',
+      () async {
+    // The example is larger than A by far. Nor is there room to load A again.
+    File(p.join('tool', 'drop', 'example.flowmap')).copySync(pathB);
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('Before the failure');
+    final session = container.read(openDocumentProvider)!;
+    await db.customStatement('PRAGMA max_page_count = 1');
+
+    await expectLater(
+      notifier().open(pathB, user: user, machine: machine),
+      throwsA(predicate((e) => '$e'.contains('full'))),
+    );
+
+    expect(container.read(openDocumentProvider), same(session));
+    expect(await projectNames(), ['Before the failure']);
+    expect(DocumentLock.holderOf(pathB), isNull);
+    await renameProject('After the failure');
+    await session.save();
+    expect(
+      onDisk(pathA).project['projects']!.single['name'],
+      'After the failure',
+    );
+  });
+
+  test('a new document that cannot be opened puts the open one back', () async {
+    await notifier().open(pathA, user: user, machine: machine);
+    await renameProject('Before the failure');
+    final session = container.read(openDocumentProvider);
+    final path = p.join(dir.path, 'c', 'New.flowmap');
+    // Written, and then its lock cannot be: something else has that name.
+    Directory(
+      p.join(DocumentLock.lockPathFor(path), 'in the way'),
+    ).createSync(recursive: true);
+
+    await expectLater(
+      notifier().create(
+        path,
+        projectName: 'New',
+        plantName: 'Demo Plant',
+        user: user,
+        machine: machine,
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    // The tables held the new one, so this one was read back from its file.
+    expect(container.read(openDocumentProvider), same(session));
+    expect(await projectNames(), ['Before the failure']);
   });
 
   test('an open document that cannot be saved is not replaced', () async {

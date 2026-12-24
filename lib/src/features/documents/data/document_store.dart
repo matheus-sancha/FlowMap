@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
 
 import 'flowmap_document.dart';
 
@@ -30,72 +32,85 @@ class DocumentStore {
     ...FlowmapDocument.projectTables,
   ];
 
-  /// Replaces everything in the working database with [document].
+  /// Replaces everything in the working database with [document], **or
+  /// nothing**: whatever goes wrong, the tables are as they were.
   ///
-  /// **Foreign keys are off for the duration.** A bulk swap cannot satisfy them
-  /// row by row: deleting a plant before its workcenters, or inserting a
-  /// workcenter before its type, is unavoidable in any single ordering that
-  /// also has to handle the rows already there. They are enforced again
-  /// afterwards, and [checkIntegrity] is what proves the result is sound rather
-  /// than merely quiet.
+  /// One transaction, with foreign keys left on and judged at its end. Row by
+  /// row a swap cannot satisfy them, because no single ordering suits every
+  /// row; as a whole it must, and [checkIntegrity] says so in words before the
+  /// commit would refuse without any.
   ///
-  /// Not a transaction, deliberately: SQLite refuses to change `foreign_keys`
-  /// inside one, which is the same constraint `onUpgrade` lives under and for
-  /// the same reason.
+  /// Sent to the database as one batch, so a document of 765 rows is not 765
+  /// round trips to its isolate.
   Future<void> load(FlowmapDocument document) async {
-    await _db.customStatement('PRAGMA foreign_keys = OFF');
-    try {
-      // Children first, so a half-finished clear leaves less that references
-      // something gone.
-      for (final table in workingTables.reversed) {
-        await _db.customStatement('DELETE FROM "$table"');
-      }
-
-      for (final table in workingTables) {
-        final rows = document.plant[table] ?? document.project[table];
-        if (rows == null || rows.isEmpty) continue;
-        for (final row in rows) {
-          await _insert(table, row);
+    final inserts = [
+      for (final table in workingTables)
+        ..._insertsInto(
+          table,
+          document.plant[table] ?? document.project[table] ?? const [],
+        ),
+    ];
+    await _db.transaction(() async {
+      // `foreign_keys` cannot be changed inside a transaction. This can, and
+      // SQLite turns it off again by itself at the end of one.
+      await _db.customStatement('PRAGMA defer_foreign_keys = ON');
+      await _db.batch((batch) {
+        // Children first, so that no delete has rows elsewhere to take with it.
+        for (final table in workingTables.reversed) {
+          batch.customStatement('DELETE FROM "$table"');
         }
+        for (final (sql, values) in inserts) {
+          batch.customStatement(sql, values);
+        }
+      });
+      final dangling = await checkIntegrity();
+      if (dangling.isNotEmpty) {
+        throw DocumentFormatException(
+          'This document is damaged: ${dangling.first}. '
+          'Open an earlier copy of it.',
+        );
       }
-    } finally {
-      await _db.customStatement('PRAGMA foreign_keys = ON');
-    }
+    });
   }
 
-  /// Writes one row by the columns it actually has.
+  /// One insert for each of [rows], by the columns it actually has.
   ///
   /// **Never a column list written by hand**, which is the rule the whole
   /// document format is built on (#30): the row says which columns it carries
   /// and they go in as they are. A document written by a build with a column
   /// this one lacks is refused here rather than silently dropping it.
-  Future<void> _insert(String table, Map<String, Object?> row) async {
+  Iterable<(String, List<Object?>)> _insertsInto(
+    String table,
+    List<Map<String, Object?>> rows,
+  ) sync* {
     final known = _columnsOf(table);
-    final unknown = row.keys.where((c) => !known.contains(c)).toList();
-    if (unknown.isNotEmpty) {
-      throw DocumentFormatException(
-        'This document has data this version of FlowMap does not understand '
-        '($table.${unknown.join(', ')}). Open it with a newer FlowMap.',
+    for (final row in rows) {
+      final unknown = row.keys.where((c) => !known.contains(c)).toList();
+      if (unknown.isNotEmpty) {
+        throw DocumentFormatException(
+          'This document has data this version of FlowMap does not understand '
+          '($table.${unknown.join(', ')}). Open it with a newer FlowMap.',
+        );
+      }
+
+      // **The batch names no table it updates, deliberately.** Drift notifies
+      // table listeners only for the tables a custom statement declares, and a
+      // load must not look like an edit: a document just read from disk already
+      // matches its file, so telling the session it changed would write the
+      // whole thing straight back out.
+      //
+      // This is also why nothing else in the app may write a working table with
+      // raw SQL. A repository that did would be invisible to the autosave —
+      // edited in the database, never reaching the file. Every repository goes
+      // through Drift's typed API today, and that is load-bearing rather than
+      // stylistic.
+      final placeholders = List.filled(row.length, '?').join(', ');
+      final quoted = row.keys.map((c) => '"$c"').join(', ');
+      yield (
+        'INSERT INTO "$table" ($quoted) VALUES ($placeholders)',
+        row.values.toList(),
       );
     }
-
-    // **No `updates:`, deliberately.** Drift notifies table listeners only for
-    // the tables a custom statement declares, and a load must not look like an
-    // edit: a document just read from disk already matches its file, so telling
-    // the session it changed would write the whole thing straight back out.
-    //
-    // This is also why nothing else in the app may write a working table with
-    // raw SQL. A repository that did would be invisible to the autosave —
-    // edited in the database, never reaching the file. Every repository goes
-    // through Drift's typed API today, and that is load-bearing rather than
-    // stylistic.
-    final columns = row.keys.toList();
-    final placeholders = List.filled(columns.length, '?').join(', ');
-    final quoted = columns.map((c) => '"$c"').join(', ');
-    await _db.customInsert(
-      'INSERT INTO "$table" ($quoted) VALUES ($placeholders)',
-      variables: [for (final c in columns) Variable(row[c])],
-    );
   }
 
   Set<String> _columnsOf(String table) {
@@ -109,11 +124,16 @@ class DocumentStore {
 
   /// Asks SQLite whether the loaded document left anything dangling.
   ///
-  /// Foreign keys are off during a load, so nothing complains at the time. This
-  /// is how a document that references a workcenter it does not carry is caught
-  /// at all — and it is cheap, because a document is ~765 rows.
+  /// This is how a document that references a workcenter it does not carry is
+  /// caught, with the row to blame. **The document's tables only**: the stored
+  /// runs are hundreds of thousands of rows, and none of them is the
+  /// document's to answer for.
   Future<List<String>> checkIntegrity() async {
-    final rows = await _db.customSelect('PRAGMA foreign_key_check').get();
+    final rows = await _db.customSelect([
+      for (final table in workingTables)
+        'SELECT "table", "rowid", "parent" FROM '
+            "pragma_foreign_key_check('$table')",
+    ].join(' UNION ALL ')).get();
     return [
       for (final row in rows)
         '${row.data['table']} row ${row.data['rowid']} references a missing '
@@ -141,15 +161,113 @@ class DocumentStore {
   /// design, and `app_directory.dart` records what a sync client does to a file
   /// it catches mid-write. A zipped document is only safe there because of this
   /// method.
-  static Future<void> writeAtomically(File file, Uint8List bytes) async {
-    final temp = File('${file.path}.saving');
-    final handle = await temp.open(mode: FileMode.write);
+  ///
+  /// [onlyIf] is asked at the last moment, once the slow part is over and again
+  /// after every wait. When it says no, [file] is left alone and the answer is
+  /// false.
+  ///
+  /// **A file somebody has open is tried again for under a second.** Windows
+  /// refuses to replace one, and a virus scanner or a sync client opens every
+  /// file just after it is written.
+  static Future<bool> writeAtomically(
+    File file,
+    Uint8List bytes, {
+    Future<bool> Function()? onlyIf,
+  }) async {
+    final temp = File(_temporaryFor(file.path));
+    var moved = false;
     try {
-      await handle.writeFrom(bytes);
-      await handle.flush();
+      final handle = await temp.open(mode: FileMode.write);
+      try {
+        await handle.writeFrom(bytes);
+        await handle.flush();
+      } finally {
+        await handle.close();
+      }
+      for (var tries = 0; ; tries++) {
+        try {
+          if (onlyIf != null && !await onlyIf()) return false;
+          await temp.rename(file.path);
+          return moved = true;
+        } on FileSystemException catch (e) {
+          if (tries == _waits.length || !_isInUse(e)) rethrow;
+        }
+        await Future<void>.delayed(_waits[tries]);
+      }
     } finally {
-      await handle.close();
+      // Its name is never used again, so a save that keeps failing would leave
+      // one more behind each time.
+      if (!moved) await _discard(temp);
     }
-    await temp.rename(file.path);
+  }
+
+  /// How long to wait before each further try at a file in use: 0.75 s in all,
+  /// against the eight the window waits before it closes regardless.
+  static const _waits = [
+    Duration(milliseconds: 50),
+    Duration(milliseconds: 100),
+    Duration(milliseconds: 200),
+    Duration(milliseconds: 400),
+  ];
+
+  /// Whether [e] is Windows saying that another program has the file: access
+  /// denied, which is what replacing an open file is answered with, a sharing
+  /// violation or a lock violation.
+  static bool _isInUse(FileSystemException e) =>
+      const {5, 32, 33}.contains(e.osError?.errorCode);
+
+  /// A name beside [path] that no other save has, on this computer or another.
+  /// One name for everybody let two of them write into the same file.
+  static String _temporaryFor(String path) =>
+      '$path.${const Uuid().v4().substring(0, 8)}.saving';
+
+  /// How old a temporary file must be before it is nobody's.
+  ///
+  /// **A day, although a save takes seconds**: it is only litter, while one
+  /// taken from under a colleague fails their save. A day is also more than any
+  /// time zone a drive may keep its times in.
+  static const abandonedAfter = Duration(days: 1);
+
+  /// Deletes what saves of [document] that never ended left beside it, those of
+  /// 2.2.0 and earlier included, which were all called `<document>.saving`.
+  ///
+  /// Age is judged by the folder's clock as well as this computer's, and the
+  /// younger answer counts: the one on a share is its server's. [justWritten]
+  /// tells it, as any file there written a moment ago would.
+  ///
+  /// Never throws: a folder that does not allow it still opens.
+  static Future<void> removeAbandoned(
+    File document, {
+    required String justWritten,
+  }) async {
+    try {
+      final here = DateTime.now();
+      final there = (await FileStat.stat(justWritten)).modified;
+      final before = (there.isBefore(here) ? there : here).subtract(
+        abandonedAfter,
+      );
+      final temporary = RegExp(
+        '^${RegExp.escape(p.basename(document.path))}(\\.[0-9a-f]{8})?\\.saving\$',
+        caseSensitive: false,
+      );
+      await for (final found in document.parent.list()) {
+        if (found is! File || !temporary.hasMatch(p.basename(found.path))) {
+          continue;
+        }
+        if ((await found.stat()).modified.isBefore(before)) {
+          await _discard(found);
+        }
+      }
+    } catch (_) {
+      // Tried again at the next opening.
+    }
+  }
+
+  static Future<void> _discard(File temp) async {
+    try {
+      await temp.delete();
+    } catch (_) {
+      // Never made, or somebody has it open. [removeAbandoned] gets it later.
+    }
   }
 }

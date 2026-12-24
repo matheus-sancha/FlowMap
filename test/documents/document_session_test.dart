@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show ApplyInterceptor, Value;
 import 'package:drift/native.dart';
@@ -8,9 +10,12 @@ import 'package:flowmap/src/features/documents/application/document_session.dart
 import 'package:flowmap/src/features/documents/data/document_lock.dart';
 import 'package:flowmap/src/features/documents/data/document_store.dart';
 import 'package:flowmap/src/features/documents/data/flowmap_document.dart';
+import 'package:flowmap/src/features/documents/data/known_contents.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import 'busy_file.dart';
+import 'counted_file.dart';
 import 'held_writes.dart';
 
 /// There is no Save button, so every claim here is about the file keeping up
@@ -385,6 +390,132 @@ void main() {
 
     expect(nameOnDisk(), 'Restored from elsewhere');
     expect(session.state, SaveState.conflict);
+  });
+
+  test('a file replaced by one of the same length and time is seen', () async {
+    final session = await open();
+    closeAtEnd(session);
+    final ours = File(path).readAsBytesSync();
+    final modified = File(path).statSync().modified;
+
+    // Whatever keeps the time: a restored backup, a sync client, a drive that
+    // counts it in steps of two seconds.
+    final theirs = Uint8List.fromList(ours)..[ours.length ~/ 2] ^= 1;
+    File('$path.other')
+      ..writeAsBytesSync(theirs)
+      ..renameSync(path);
+    File(path).setLastModifiedSync(modified);
+    await rename('Edited in the app');
+    await debounceRunsOut(session);
+
+    expect(session.state, SaveState.conflict);
+    expect(File(path).readAsBytesSync(), theirs);
+  });
+
+  test('its own saves are not mistaken for a replacement', () async {
+    final session = await open();
+    closeAtEnd(session);
+    for (final name in ['First', 'Second', 'Third']) {
+      await rename(name);
+      await debounceRunsOut(session);
+      expect(session.state, SaveState.saved);
+      expect(nameOnDisk(), name);
+    }
+  });
+
+  test('a large document it has just saved is not read back whole', () async {
+    final random = Random(1);
+    for (var i = 0; i < 4000; i++) {
+      final id = [for (var n = 0; n < 4; n++) random.nextInt(1 << 32)].join();
+      await db.customStatement(
+        'INSERT INTO workcenters (id,plant_id,type_id,name,parallel_capacity,'
+        "created_at,updated_at) VALUES ('$id','plant-1','type-1','$id',1,0,0)",
+      );
+    }
+    final large = await DocumentStore(
+      db,
+    ).capture(projectId: 'proj-1', projectName: 'Plan Q1');
+    await DocumentStore.writeAtomically(File(path), large.write());
+    CountedFile? counted;
+    final session = await IOOverrides.runZoned(
+      open,
+      createFile: (name) {
+        final file = Zone.root.run(() => File(name));
+        // The session's own is the first; a rename makes another.
+        if (name != path || counted != null) return file;
+        return counted = CountedFile(file);
+      },
+    );
+    closeAtEnd(session);
+    await rename('Edited in the app');
+    await debounceRunsOut(session);
+    expect(session.state, SaveState.saved);
+    expect(File(path).lengthSync(), greaterThan(KnownContents.tailLength));
+    counted!.read = 0;
+
+    expect(await session.fileIsStillOurs(), isTrue);
+
+    expect(counted!.read, KnownContents.tailLength);
+  });
+
+  test('a file replaced while a save waits for it is not saved over', () async {
+    // Whoever has it open may be a sync client, bringing somebody's version.
+    final session = await open();
+    await rename('Edited in the app');
+    var tries = 0;
+
+    await waitsOf(
+      () => renaming(
+        session.save,
+        onRename: (_) async {
+          if (++tries == 1) {
+            await Zone.root.run(() => replaceOnDisk('Synced in'));
+          }
+          return tries > 1;
+        },
+      ),
+    );
+
+    expect(tries, 1);
+    expect(session.state, SaveState.conflict);
+    expect(nameOnDisk(), 'Synced in');
+    // And the work is kept beside it.
+    await session.close();
+    final copy = FlowmapDocument.read(session.conflictCopy!.readAsBytesSync());
+    expect(copy.project['projects']!.single['name'], 'Edited in the app');
+  });
+
+  test('closing over a file that stays in use lets go of the lock, soon',
+      () async {
+    final session = await open();
+    await rename('Edited in the app');
+    final before = File(path).readAsBytesSync();
+
+    final waits = await waitsOf(
+      () => renaming(session.close, onRename: (_) => false),
+    );
+
+    // The window goes after eight seconds regardless; see `CloseGuard`.
+    expect(
+      waits.fold(Duration.zero, (sum, wait) => sum + wait),
+      lessThan(const Duration(seconds: 2)),
+    );
+    expect(DocumentLock.holderOf(path), isNull);
+    expect(session.state, SaveState.failed);
+    expect(File(path).readAsBytesSync(), before);
+    expect(dir.listSync().map((e) => p.basename(e.path)), [p.basename(path)]);
+  });
+
+  test('opening removes what a save that never ended left behind', () async {
+    final old = File('$path.0a1b2c3d.saving')
+      ..writeAsBytesSync([1])
+      ..setLastModifiedSync(DateTime.now().subtract(const Duration(days: 3)));
+    final live = File('$path.4e5f6a7b.saving')..writeAsBytesSync([1]);
+
+    closeAtEnd(await open());
+
+    expect(old.existsSync(), isFalse);
+    expect(live.existsSync(), isTrue, reason: 'it may be a save in progress');
   });
 
   test('closing over a replaced file keeps both, side by side', () async {
@@ -884,6 +1015,35 @@ void main() {
     expect(conflictCopies(), hasLength(2));
     expect(earlier.readAsBytesSync(), held);
     expect(session.conflictCopy!.path, isNot(earlier.path));
+  });
+
+  test('an edit made while it was put away for nothing is saved after all',
+      () async {
+    final session = await open();
+    closeAtEnd(session);
+    expect(await session.detach(), isTrue);
+    await rename('While nobody listened');
+    await heard();
+
+    await resume(session);
+    await debounceRunsOut(session);
+
+    expect(nameOnDisk(), 'While nobody listened');
+  });
+
+  test('a document put back over one that had lost its project saves again',
+      () async {
+    final session = await open();
+    closeAtEnd(session);
+    await (db.delete(db.projects)..where((r) => r.id.equals('proj-1'))).go();
+    expect(await session.detach(), isTrue, reason: 'nothing there to keep');
+    expect(session.state, SaveState.failed);
+
+    await resume(session, reload: true);
+    await debounceRunsOut(session);
+
+    expect(session.state, SaveState.saved);
+    expect(nameOnDisk(), 'Plan Q1');
   });
 
   test('a second detach during the first is told no, and disturbs nothing',

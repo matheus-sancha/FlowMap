@@ -37,12 +37,56 @@ unique and `seedReferenceData` installs built-ins on every machine, so a merge w
 on every open. `%APPDATA%` keeps only what belongs to the machine rather than to the work — app
 settings, the templates folder (§10.2), the diagnostics log (§15), and stored runs.
 
+**Opening replaces everything or nothing** (#75). The tables are emptied and filled in one
+transaction, so a load that fails anywhere — a row the database refuses, a full disk, the process
+ending — leaves them holding the document that was open, and that one simply goes on; an edit made in
+the meantime is still there and is saved. Foreign keys stay on and are judged as the transaction
+ends (`defer_foreign_keys`), and a document that refers to something it does not carry is refused with
+a sentence saying what. It used to open with the piece missing, because the keys were off for the
+length of the load and nothing asked afterwards. Before this every row was a write of its own: a
+failure half-way left half a document, put right only if the one before it could be loaded again, and
+the shipped example's 765 rows took 3.3 s on a disk where they now take 17 ms.
+
 **There is no Save.** Every edit commits to the database as it always has, and the file follows a
 couple of seconds later; the indicator under the nav rail reads `saved 14:22` or `saving…`. §12 has
 never had a Save and this does not introduce one: unsaved work would be new vocabulary on every
 screen, for people who cannot be walked through recovery. Every write is whole, to a temporary
 sibling, then renamed atomically — a zipped document is only safe in a synced folder because it is
 never observed half-written.
+
+**The temporary file's name is used once** (#75): `<file>.<8 hex digits>.saving`. It was
+`<file>.saving` for everybody, so two saves into one folder could write into the same one and rename
+the mixture into place. A save that fails deletes its own. One that never ended is deleted by a later
+opening of that document, the old name included, **once it is more than a day old**: it is only
+litter, while one taken from under a colleague on this version or an older one fails their save. The
+age is taken from the folder's clock as well as this computer's, whichever makes it younger, because
+a share stamps files with its server's time.
+
+**A file somebody else has open is tried again**, after 50, 100, 200 and 400 ms. Windows refuses to
+replace an open file, and a virus scanner or a sync client opens each one just after it is written.
+Three quarters of a second is short against the eight that closing waits; after it the save has
+failed as any other does, the file before it is whole, and the next edit tries again.
+
+**A file is saved over only while it is still the one this session read or wrote**, and that is asked
+after the temporary file is written, immediately before the rename and again after each of those
+waits, because whoever had it open may have been putting another version there. A file that is not
+ours is left alone, and leaving the document keeps the work beside it as a `(conflict …)` copy. The
+check may be wrong in one direction only — looking twice at a file that is ours — so (#75):
+
+- Another length: replaced.
+- The length and the modified time known: the last 64 KB are compared. The time alone would miss a
+  replacement, because FAT counts it in steps of two seconds, some sync and backup tools carry it over
+  from the original, and two documents a digit apart are often equally long. A zip ends with the
+  checksum of everything in it, so another document has another end; and one of up to 64 KB, twice the
+  shipped example, is compared whole.
+- Any other time, earlier or later: the whole file is compared, with the bytes this session keeps in
+  memory anyway. If it is the same, the new time is the one known from then on.
+
+What it cannot see is damage in the middle of a longer file that leaves its length, its time and its
+list of checksums alone, and saving over that repairs it.
+
+_Rejected: a hash of the file, computed in an isolate._ It has to read the whole file, which on a
+share is the part that costs; the comparison itself is about a millisecond.
 
 **`saved` means the file has the last edit, however slow the folder is.** On a network or synced
 folder a write can outlast the two-second pause, so an edit can come due while the one before it is
@@ -80,10 +124,11 @@ the field as *"the app is taking a little bit of time to close"*, and the readin
 writes **unconditionally**: it captures the database, serialises the zip, reads the whole file back
 off disk to compare it byte for byte, and renames a new one into place, even when nothing has
 changed since the last save. On a synced or network folder the read-back and the write are most of
-the delay. `_onDisk` and `_state` already carry enough to know the session is clean, so the write
+the delay. (Since #75 the read-back is at most 64 KB unless the file's time has changed; the write is
+what is left.) `_onDisk` and `_state` already carry enough to know the session is clean, so the write
 could be skipped outright.
 
-**It is not skipped, because the byte comparison is also what notices the file was replaced** — the
+**It is not skipped, because the comparison is also what notices the file was replaced** — the
 check that turns a lost overwrite into a `(conflict …)` copy beside it, and the half of this section
 that exists because two documents were emptied on 2026-09-13. Skipping the write skips that
 detection, which is defensible when there is no unsaved work to lose and is still a change to the

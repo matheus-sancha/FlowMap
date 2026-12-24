@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../data/document_lock.dart';
 import '../data/document_store.dart';
 import '../data/flowmap_document.dart';
+import '../data/known_contents.dart';
 
 /// What the open document is doing, for the one indicator the app shows.
 enum SaveState {
@@ -54,7 +55,8 @@ class DocumentSession {
     required this.projectId,
     required this.projectName,
     required this._debounce,
-  });
+    required this._onDisk,
+  }) : _detachedAs = _onDisk.bytes;
 
   /// How long a change waits before it is written.
   ///
@@ -95,17 +97,17 @@ class DocumentSession {
   /// The [detach] still writing, if one is.
   Future<bool>? _detaching;
 
-  /// The exact bytes this session last read from or wrote to [file].
+  /// What this session last read from or wrote to [file].
   ///
   /// **A file is only ever saved over when it is still this.** The second loss
   /// on 2026-09-13 was a session holding a path whose file had been replaced
   /// under it — the restored Q1, renamed into the damaged one's place — and one
   /// more write would have put the damaged tables over it again.
-  Uint8List? _onDisk;
+  KnownContents _onDisk;
 
   /// What [resume] reloads: the file as opened, or what [detach] last wrote,
   /// wherever it wrote it.
-  Uint8List? _detachedAs;
+  Uint8List _detachedAs;
 
   /// Where this session's work went when its file had been replaced, if it did.
   File? get conflictCopy => _conflictCopy;
@@ -130,6 +132,9 @@ class DocumentSession {
   /// read-only copy rather than a way to force it. The tables may have been
   /// replaced by then: they are filled while the lock settles, and somebody who
   /// took it at the same moment can still turn out to be the one who has it.
+  ///
+  /// **When it throws, the tables are as they were.** The load is the last thing
+  /// here that can fail, and it is all or nothing.
   static Future<DocumentSession?> open(
     String path, {
     required GeneratedDatabase db,
@@ -138,8 +143,8 @@ class DocumentSession {
     Duration debounce = defaultDebounce,
   }) async {
     final file = File(path);
-    final bytes = await file.readAsBytes();
-    final document = FlowmapDocument.read(bytes);
+    final onDisk = await KnownContents.read(file);
+    final document = FlowmapDocument.read(onDisk.bytes);
     if (document.manifest.isFromNewerFormat) {
       throw DocumentFormatException(
         'This document was written by a newer version of FlowMap. '
@@ -152,7 +157,13 @@ class DocumentSession {
       path,
       user: user,
       machine: machine,
-      meanwhile: () => store.load(document),
+      meanwhile: () => Future.wait([
+        store.load(document),
+        DocumentStore.removeAbandoned(
+          file,
+          justWritten: DocumentLock.lockPathFor(path),
+        ),
+      ]),
     );
     if (lock == null) return null;
     announceLoad(db);
@@ -165,9 +176,9 @@ class DocumentSession {
       projectId: document.manifest.projectId,
       projectName: document.manifest.projectName,
       debounce: debounce,
+      onDisk: onDisk,
     );
     session._savedAt = DateTime.now();
-    session._onDisk = session._detachedAs = bytes;
     session._follow();
     return session;
   }
@@ -260,17 +271,7 @@ class DocumentSession {
   /// Whether the file at [file]'s path is still the one this session knows.
   ///
   /// A file that is simply gone is: writing it again replaces nothing.
-  Future<bool> fileIsStillOurs() async {
-    if (!await file.exists()) return true;
-    final known = _onDisk;
-    if (known == null) return false;
-    final now = await file.readAsBytes();
-    if (now.length != known.length) return false;
-    for (var i = 0; i < now.length; i++) {
-      if (now[i] != known[i]) return false;
-    }
-    return true;
-  }
+  Future<bool> fileIsStillOurs() => _onDisk.isStillIn(file);
 
   /// Captures the database and writes it to [file].
   ///
@@ -298,7 +299,11 @@ class DocumentSession {
       }
       final bytes = document.write();
 
-      if (!await fileIsStillOurs()) {
+      if (!await DocumentStore.writeAtomically(
+        file,
+        bytes,
+        onlyIf: fileIsStillOurs,
+      )) {
         if (!leaving) {
           _emit(SaveState.conflict);
           return false;
@@ -314,9 +319,9 @@ class DocumentSession {
         return true;
       }
 
-      await DocumentStore.writeAtomically(file, bytes);
-      _onDisk = bytes;
+      _onDisk = KnownContents(bytes);
       _detachedAs = bytes;
+      await _onDisk.noteTime(file);
       _savedAt = DateTime.now();
       // An edit heard since the capture is not in what was just written. It
       // has a save of its own coming, and that one says `saved`.
@@ -425,7 +430,7 @@ class DocumentSession {
   /// Follows the database again after a [detach] that led nowhere.
   ///
   /// With [reload] the tables are refilled from this session's own file first,
-  /// for when a replacement had already begun emptying them. That is exact,
+  /// for when they hold something else by now. That is exact,
   /// because a replacement only starts once [detach] said the file held
   /// everything.
   ///
@@ -436,13 +441,14 @@ class DocumentSession {
     if (reload) {
       // What [detach] wrote, wherever it went: the file, or the conflict copy
       // when the file was no longer this session's.
-      await _store.load(FlowmapDocument.read(_detachedAs!));
+      await _store.load(FlowmapDocument.read(_detachedAs));
       announceLoad(_db);
     }
     _detached = false;
     _follow();
-    // A write that failed before is still owed to the file.
-    if (_state == SaveState.failed) _markDirty();
+    // A write that failed before is still owed to the file, and so is an edit
+    // made while nobody listened, which is still in tables that were kept.
+    if (!reload || _state == SaveState.failed) _markDirty();
   }
 
   /// Flushes anything outstanding, releases the lock, and stops following.

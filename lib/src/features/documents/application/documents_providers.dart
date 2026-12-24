@@ -86,6 +86,15 @@ class OpenDocument extends _$OpenDocument {
     String path, {
     required String user,
     required String machine,
+  }) => _open(path, user: user, machine: machine, emptied: false);
+
+  /// [open], told whether the working tables are already [emptied] of the
+  /// document that is open, as [create] leaves them.
+  Future<OpenOutcome> _open(
+    String path, {
+    required String user,
+    required String machine,
+    required bool emptied,
   }) async {
     final previous = state;
     // **The document already open here is not someone else's.** Asking the
@@ -120,10 +129,10 @@ class OpenDocument extends _$OpenDocument {
         machine: machine,
       );
     } catch (_) {
-      // The load may have emptied the tables before it failed. The previous
-      // document's file holds everything (detach said so), so it comes back
-      // whole from there.
-      await previous?.resume(reload: true);
+      // Nothing was loaded, so what the tables held they still hold, an edit
+      // made since [_putAway] included. Filling them again would lose that one,
+      // and could fail for the reason the load did.
+      await previous?.resume(reload: emptied);
       rethrow;
     }
     if (session == null) {
@@ -192,7 +201,7 @@ class OpenDocument extends _$OpenDocument {
       await previous?.resume(reload: true);
       rethrow;
     }
-    return open(path, user: user, machine: machine);
+    return _open(path, user: user, machine: machine, emptied: true);
   }
 
   /// Writes the open document to [path] as a **separate project**, and opens it.
