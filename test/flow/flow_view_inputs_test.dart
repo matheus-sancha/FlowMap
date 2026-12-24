@@ -624,6 +624,29 @@ void main() {
         plant.selects.release();
         expect(drawn(await map.settled(plant.selects)), drawn(before));
       });
+
+      test(
+        'the error, and no map, when $table cannot be read from it',
+        () async {
+          final before = map.view!;
+          plant.selects.failing = table;
+          map.states.clear();
+
+          DocumentSession.announceLoad(plant.db);
+          container.read(documentDatabaseProvider.notifier).replaced();
+          for (var i = 0; i < 40; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 1));
+          }
+          final flow = container.read(flowViewProvider(plant.studyId));
+          expect(flow.isLoading, isFalse);
+          expect('${flow.error}', contains(table));
+          expect(map.states.map((state) => state.value), everyElement(isNull));
+
+          plant.selects.failing = null;
+          container.read(documentDatabaseProvider.notifier).replaced();
+          expect(drawn(await map.settled(plant.selects)), drawn(before));
+        },
+      );
     }
 
     test('no hours until the project says which pattern it works', () async {
