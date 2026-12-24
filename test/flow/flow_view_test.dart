@@ -1214,7 +1214,7 @@ void main() {
       expect(waiting[0].duration, Duration.zero);
     });
 
-    test('every rung is the same width, and tiles edge to edge', () {
+    test('every rung is as wide as what it measures, and tiles edge to edge', () {
       // The defect this replaced: a queue rung spanned its 64 px gap while a
       // process rung reached half a gap either side of its box, so the two
       // overlapped by 32 px — and `LeadTimeLadderPainter` draws its riser at
@@ -1237,8 +1237,12 @@ void main() {
         layout.ladder.map((r) => r.isWaiting),
         [true, false, true, false, true, false],
       );
+      // A link was as wide as a box until #117; its rung follows it (§5.2).
       for (final rung in layout.ladder) {
-        expect(rung.rect.width, FlowMetrics.nodeWidth);
+        expect(
+          rung.rect.width,
+          rung.isWaiting ? FlowMetrics.queueSlot : FlowMetrics.nodeWidth,
+        );
       }
       for (var i = 0; i < layout.ladder.length - 1; i++) {
         expect(
@@ -1355,13 +1359,51 @@ void main() {
         expect(layout.insertionPoints[i].center.y, connection.from.dy);
       }
 
-      // A link into a box is a queue's slot, as wide as the box, so the ladder
-      // rung over it matches the ones either side. The last link runs into the
+      // A link into a box is a queue's slot. The last link runs into the
       // customer, which is not a workcenter and has no queue to make room for.
       expect(
         layout.connections.map((c) => c.to.dx - c.from.dx),
         [FlowMetrics.queueSlot, FlowMetrics.queueSlot, FlowMetrics.gap],
       );
+    });
+
+    test('a step goes in where the link is stored, not where it is drawn', () {
+      // The rows between are inventory nodes §7.3 retired: kept, counted, and on
+      // no map. The example has seven of them in one flow.
+      final layout = layoutFlow(
+        build(
+          nodes: [
+            step(1, workcenterId: 'A'),
+            step(2, workcenterId: 'B'),
+            step(5, workcenterId: 'C'),
+          ],
+          contexts: {'A': context('A'), 'B': context('B'), 'C': context('C')},
+        ),
+      );
+      expect(layout.insertionPoints.map((i) => i.position), [1, 2, 5, 6]);
+
+      // And the link after B is still where B already is.
+      expect(dropTarget(from: 2, gap: 5), 4);
+      expect(dropTarget(from: 2, gap: 5, previous: 2), isNull);
+    });
+
+    test('the map is fitted whole where that can be read, and no smaller', () {
+      const content = Size(1000, 400);
+      double fit(double width, double height) =>
+          fitScale(viewport: Size(width, height), content: content);
+      expect(fit(800, 900), 0.8);
+      expect(fit(800, 240), 0.6);
+      expect(fit(3000, 3000), 1);
+      expect(fit(300, 900), 0.5);
+      // Which is what the smaller of the two texts can be read at.
+      expect(FlowDetail.brief.textSize * 0.5, FlowDetail.minTextOnScreen);
+    });
+
+    test('a box says all it has from the zoom that can be read at', () {
+      expect(FlowDetail.at(0.2), FlowDetail.brief);
+      expect(FlowDetail.at(0.87), FlowDetail.brief);
+      expect(FlowDetail.at(0.88), FlowDetail.full);
+      expect(FlowDetail.at(3), FlowDetail.full);
     });
 
     test('an empty flow still lays out its endpoints', () {

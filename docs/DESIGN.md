@@ -582,11 +582,14 @@ a sequence rather than a pile; an entry mark and an exit mark that differ, so it
 and none of that is available to an arrow. So the channel is its own figure, and the two that
 genuinely are variants of one shaft remain variants of one shaft.
 
-**A link that carries a queue is drawn as wide as a process box.** The lead-time ladder puts one rung
-over each link and one under each box, so equal slots make equal rungs — and a 64 px gap truncated
-`FIFO CTG-01` to `FIFO CTG…` the first time this was driven. The one link that stays narrow is the
-last, into the customer: not a workcenter, no queue, nothing to make room for. _Rejected: sizing the
-ladder independently of the map._ Rungs would be equal at any gap width, but a rung that does not sit
+**A link that carries a queue is drawn six tenths as wide as a process box** (#117): 100 to a box's 168.
+It was as wide as a box, so that `FIFO CTG-01` fitted under it and every rung of the ladder came out
+equal. Over seven steps that took half of the map, and the boxes, which are what is read, had to be
+smaller for it. All that stands under a link now is **the amount**: which queue it is, and that it can
+be set, are in its tooltip. The channel keeps its word, and that and the amount are what the width is
+for. _The cost:_ the rungs are no longer equal, a link's being as narrow as the link. The last link, into
+the customer, is narrower still: not a workcenter, no queue, nothing to make room for. _Rejected: sizing
+the ladder independently of the map._ Rungs would be equal at any gap width, but a rung that does not sit
 under the box or link it measures reads as the wrong one's time.
 
 **The ladder alternates strictly, and a queue rung is drawn even when it is zero.** That is what makes
@@ -600,8 +603,10 @@ first look at it.
 
 Its stroke is 1.2 px, the same weight as the factory, the inventory triangle and the pool badge,
 for the reason §1.7 gave the badge: a symbol drawn in a different weight reads as pasted onto the
-map rather than part of it. The channel is sized to the 64 px gap the layout leaves between nodes,
-and drops its label rather than overrunning its own rails when a gap is narrower than the word.
+map rather than part of it. **The channel, its word and the arrows grow with the text of the map**
+(§5.4), all by one factor, so each is the figure it was and only its size follows. The channel drops its
+label rather than overrunning its own rails when a gap is narrower than the word. No link of the map is.
+Nothing is drawn over it either: the control that adds a step stands above it (§5.3).
 
 - **The kind belongs to the arrow's destination.** A queue forms in front of a workcenter, so it is that
   workcenter's discipline the channel describes. The last link runs into the customer, which is not a
@@ -632,8 +637,18 @@ noise.
 ### 5.3 Layout
 
 Semantic nodes are **auto-laid-out** left-to-right from their sequence. "Moving" a node means
-dragging it to a new position in the order; `+ Insert here` between nodes adds one. Decorative
-icons are freely placed at stored x/y.
+dragging it to a new position in the order. Decorative icons are freely placed at stored x/y.
+
+**A step is added at the end by *Add step*, over the map, and anywhere else on the link it goes into**
+(#117). A link shows a `+` while the pointer is over it or the keyboard is on it, and at rest it shows
+nothing. There was a round `+` on every link at all times, drawn over the channel, so the one thing a
+sequenced lane has to say (§5.2) could not be read. It is always in the tab order and named by the step
+it goes in front of, since neither a keyboard nor a screen reader has a pointer to find it with. While a
+step is being dragged every link shows one, and the whole link takes the drop.
+
+**A link knows the stored position it stands at, not its place in the row.** A flow made before queues
+belonged to steps (§5.5) keeps its old inventory rows, so the positions of what is drawn have gaps in
+them, and a step added or dropped by counting boxes landed links away from where it was put.
 
 Sequence is the single source of truth, so the lead-time ladder, the PDF and the calculations can
 never disagree with what is drawn.
@@ -672,6 +687,24 @@ time, but it's not changing the LT of the workcenter"*, which it did not.
 | Process time | selected data source: Flow equivalent \| one part \| all variants weighted by demand mix, × batch |
 | Availability, Operators, Shifts | that workcenter's project schedule for the displayed period |
 | Occupation | required hours ÷ available productive hours for the period |
+
+**A box shows four rows until all of them can be read, and then all of them** (#117). The four are
+`C/T`, `C/O`, `Avail.` and `Occ.`: how long an order takes there, how long a change takes, and how much of
+the workcenter there is and is used. The rest are Takt C/T, Equivalent, Operators and Shifts, which is
+eight in all under a demand source and seven under the flow equivalent, which has no Equivalent (§6.2).
+Eight rows on a map fitted to a 1440 px window were about 6 px high.
+
+- **The threshold is 11 px on the screen**, which is a zoom of 88 %. All the rows are set at 12.5 and the
+  four at 22, so the four can be read down to 50 % and the map never opens under that (§12.2). The levels
+  are `FlowDetail` in `flow_layout.dart`, and what is in the box is all that changes between them. A box
+  is one size at both, so a zoom never moves a step from under the pointer.
+- **The four are short labels and their times are hours and minutes**, `173:24`, cut rather than rounded:
+  a minute that has not been reached is not claimed. The seconds and the other rows are a zoom away. A name
+  too long for the box is whole in its tooltip.
+- **A process time of the step's own keeps its `*`** (§6.1.1), and an overloaded workcenter its colour.
+
+_Rejected: a box that grows for its rows._ The ladder and every box after it would move at the threshold.
+_Rejected: five or six rows._ At the size of the four, six make a box a third taller, on every map there is.
 
 **Notes are the exception to "nothing is typed".** A node carries free text — what a walk of the
 current state found here, a problem or an opportunity — and it affects no number. It was stored and
@@ -1015,8 +1048,8 @@ is missing is the part's own number, and the map says so.
 The two data sources that read this:
 
 - **One part** — that part's own times, with the part named in the toolbar and in
-  the printed map's header. The equivalence appears on every box and, summed, in
-  the footer band.
+  the printed map's header. The equivalence appears on every box and, summed, among
+  the figures over the map.
 - **All variants weighted by demand mix** — `Σ(pt × pieces) ÷ Σ pieces` at each
   step, over the orders with a need date **inside the viewed period**. Weighted by
   *pieces*, not by order count, because process times are per piece (§7.6). A
@@ -3548,7 +3581,7 @@ rather than the one being read.
 
 Each node is a real Flutter widget positioned by the layout engine in a `Stack`; connectors, the
 sawtooth lead-time ladder and the VSM symbol shapes are `CustomPaint`. `InteractiveViewer` gives
-pan, zoom, fit-to-width and the % readout. Hit testing, hover, tooltips, focus and keyboard
+pan and zoom. Hit testing, hover, tooltips, focus and keyboard
 navigation come free from the widget layer. A **separate renderer** draws the same layout model
 into the `pdf` package, so exports are vector and text-selectable rather than screenshots.
 
@@ -3556,6 +3589,28 @@ into the `pdf` package, so exports are vector and text-selectable rather than sc
 whole gap, with a barbed head. That is the VSM convention for material that is pushed rather than
 pulled, and it is what `drawPushArrow` has always been named for — the first implementation drew a
 plain line under a doc comment promising the shaft.
+
+**One row over the map has its figures, and what can be done with it** (#117): Takt, Process time, the two
+Lead times and Process efficiency, then *Showing*, *Add step* and *Export PDF*. The figures are the answer
+and the map is how it was come to, and they stood along the foot of the screen, under everything else.
+They are the same figures, off the same view; where this document says *the map's footer* it means them,
+and the printed map still has them at its foot. The export was an icon, and says what it does now.
+
+- The row is one line at 1440 px in all three languages, and takes a second where there is less room or
+  more to say: a small window at 150 %, a batch beside a part, a month whose takt changes.
+- **Zoom out, zoom in and fit are three small buttons in the map's bottom right corner**, each named for a
+  screen reader and in a tooltip.
+
+**The map opens as large as shows all of it, and never too small to read** (#117). `fitScale` stops at the
+zoom where the four rows of a box (§5.4) are 11 px high, which is 50 %. The example's cell 2B, seven steps,
+is whole at 57 % in a 1440 × 900 window. A flow too long for that opens at 50 % from its first step, and is
+panned: whole and unreadable, it says nothing about itself. A map with room to spare stands in the middle
+both ways, and no fit goes over 100 %. The fit is made with the first frame, not after it, so the map is
+not seen at one size and then another.
+
+**A zoom is written into all three axes of the transform.** The fit left the third at 1, and Flutter reads
+a transform's zoom as the largest of the three. So every map fitted under 100 % read as being at 100 %, and
+the first press of zoom in went from there.
 
 **The map refits itself when the space it has changes** — the sidebar collapsing or
 reopening, the window being resized or maximised, a step being added to the flow. It opened fitted
@@ -4258,7 +4313,7 @@ geometry fields; one that is a number is clamped. Neither can stop the app openi
 argument #37 wrote there: *"where it is always visible and never in the way … belongs to the window
 rather than to any one screen."* The sidebar is the only chrome every screen has, so the scale is
 reachable from All projects and Settings as well as from a study, and it is nowhere near the VSM canvas's
-own zoom card at `right: 12, bottom: 12` — two zoom controls stacked in one corner is how a reader
+own zoom buttons in its bottom right corner — two zoom controls stacked in one corner is how a reader
 comes to zoom the wrong thing. `SaveIndicator` shrinks to nothing when no document is open, so on the
 opening screen the scale stands alone there. Collapsed, the sidebar keeps both, one above the other.
 
@@ -4373,7 +4428,7 @@ opened in both by `both_themes_test.dart`.
   leaves colour to the things that mean something by it: `FlowStatus`, `OccupationRamp`, the part
   palette and `danger`. None of the first three moved with this change, and neither did the mark.
 - **One filled button a view**, ink on ground, and it is the thing the view is for. The rest are
-  outlined, or plain text in the second grey. The `+` between two steps of the map is outlined for that
+  outlined, or plain text in the second grey. The `+` a link of the map shows is outlined for that
   reason, and fills only while a dragged step would land there.
 - **What is chosen is filled with `surface-2`**: a study in the sidebar, a destination, one of a
   `SegmentedButton`'s. There is no accent to write it in.
@@ -4401,11 +4456,11 @@ The token file's font list names Science Gothic first. The system's README gives
 | `display` | 64/60 | 600 | `displayLarge` | nowhere yet |
 | `h1` | 40/44 | 600 | `displayMedium`, `displaySmall` | nowhere yet |
 | `h2` | 28/34 | 600 | `headlineLarge`, `headlineMedium` | a date picker's date |
-| `h3` | 20/28 | 500 | `headlineSmall`, `titleLarge` | screen and dialog titles |
+| `h3` | 20/28 | 500 | `headlineSmall`, `titleLarge` | screen and dialog titles; the figures over the map, at 600 |
 | `body` | 16/24 | 400 | `bodyLarge`; `titleMedium` at 500 | form fields, list rows, section titles |
 | `small` | 14/20 | 400 | `bodyMedium` | running text, table and grid cells |
 | `data` | 14/20 | 500 | `labelLarge`, `titleSmall` | buttons, tabs, table headings |
-| `label` | 12/16 | 500 | `labelMedium`, `labelSmall`; `bodySmall` at 400 | captions, the map's boxes, the sidebar's heading and foot |
+| `label` | 12/16 | 500 | `labelMedium`, `labelSmall`; `bodySmall` at 400 | captions, the sidebar's heading and foot |
 
 - **Running text is `small`, not `body`.** The system is written for pages that are read; this is a dense
   desktop tool whose screens are mostly tables, and 16 px would cost it rows.
@@ -4413,8 +4468,9 @@ The token file's font list names Science Gothic first. The system's README gives
   eyebrows. Captions under figures need the step and not the costume.
 - **Figures are tabular from `body` down**, on the text style rather than table by table, so no column can
   forget to ask. Titles keep proportional figures.
-- The labels inside the drawn charts and symbols keep their own sizes, 8 to 10 px. They are part of a
-  drawing's geometry, not of the page.
+- The labels inside the drawn charts keep their own sizes, 8 to 10 px. They are part of a drawing's
+  geometry, not of the page. **So are the map's words, and there the size follows the zoom**: 22 or 12.5 on
+  the drawing, so that what is on the screen is 11 px or more on any map as it opens (§5.4).
 
 #### Shape
 
@@ -5593,7 +5649,7 @@ shut for a week left it shut on the map until something else was edited.
 
 **Each part of the canvas watches what it draws.** The canvas watches `FlowShape`, which is where
 everything goes and none of the figures; a box watches its step, a queue its queue, a rung its label. One
-step's edit redraws its box, its rung and the footer. Two rules keep that honest:
+step's edit redraws its box, its rung and the figures over the map. Two rules keep that honest:
 
 - **`FlowStepView` and `FlowQueueView` compare every field.** One left out is a figure that stays on
   screen after it stopped being true, so a test reads the constructor and fails for a field that the

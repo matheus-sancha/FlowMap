@@ -9,10 +9,15 @@ part of 'flow_tab.dart';
 /// it, so the triangle means *this was counted* and the figure under it says
 /// what the count was. A counted zero is a finding.
 class _EndStock extends ConsumerWidget {
-  const _EndStock({required this.end, required this.study});
+  const _EndStock({
+    required this.end,
+    required this.study,
+    required this.detail,
+  });
 
   final FlowEnd end;
   final Study study;
+  final FlowDetail detail;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,29 +31,38 @@ class _EndStock extends ConsumerWidget {
       }),
     );
     if (quantity == null) return const SizedBox.shrink();
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          width: FlowMetrics.stockSymbol,
-          height: FlowMetrics.stockSymbol,
-          child: CustomPaint(
-            painter: _TrianglePainter(color: theme.colorScheme.onSurface),
+    final style = mapTextStyle(context, detail);
+    final name = end == FlowEnd.inbound
+        ? l10n.flowEndStockInbound
+        : l10n.flowEndStockOutbound;
+    return Tooltip(
+      message: name,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: FlowMetrics.stockSymbol,
+            height: FlowMetrics.stockSymbol,
+            child: CustomPaint(
+              painter: _TrianglePainter(
+                color: theme.colorScheme.onSurface,
+                detail: detail,
+              ),
+            ),
           ),
-        ),
-        Text('$quantity', style: theme.textTheme.bodySmall),
-        Text(
-          end == FlowEnd.inbound
-              ? l10n.flowEndStockInbound
-              : l10n.flowEndStockOutbound,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
-          ),
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
+          Text('$quantity', style: style),
+          // Which pile it is follows from the end it stands under, so the words
+          // are there only where there is room for them.
+          if (detail == FlowDetail.full)
+            Text(
+              name,
+              style: style.copyWith(color: theme.colorScheme.outline),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -69,11 +83,24 @@ class _EndStock extends ConsumerWidget {
 /// still works, because the map is where a planner is looking when they think of
 /// a queue.
 class _QueueNode extends ConsumerWidget {
-  const _QueueNode({required this.nodeId, required this.study});
+  const _QueueNode({
+    required this.nodeId,
+    required this.study,
+    required this.detail,
+  });
 
   /// The step this link runs into — the one whose dialog owns the queue.
   final String nodeId;
   final Study study;
+  final FlowDetail detail;
+
+  /// From the channel's upper rail down, so that **the channel itself** is the
+  /// click target §7.3 settled on and not only the triangle under it, which a
+  /// queue with nothing standing in it does not draw.
+  static const _aboveSpine = 16.0;
+
+  /// The top of it, down from the top of the boxes.
+  static const top = FlowMetrics.nodeHeight / 2 - _aboveSpine;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -86,8 +113,16 @@ class _QueueNode extends ConsumerWidget {
     );
     if (queue == null) return const SizedBox.shrink();
 
+    // `FIFO · HBM-06` — derived from the type and the workcenter, never typed
+    // (#5, v27). On hover rather than under the link: the channel already says the
+    // rule, or the arrow that there is none, and the box it runs into is the
+    // workcenter. What is left to say there is how much is standing.
+    final caption = flowQueueCaption(
+      queueTypeShortLabel(l10n, queue.rule),
+      queue.targetName,
+    );
     return Tooltip(
-      message: l10n.flowQueueEdit,
+      message: '$caption\n${l10n.flowQueueEdit}',
       child: InkWell(
         onTap: () {
           final step = ref
@@ -105,72 +140,56 @@ class _QueueNode extends ConsumerWidget {
             ),
           );
         },
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Clear of the shaft the painter drew along the spine.
-            const SizedBox(height: FlowMetrics.stockOffset * 2),
-            // Only where something is standing. A triangle on every link would
-            // claim stock the plant does not have, which is the same lie §5.5
-            // corrected when fixed-wait buffers reported a delay no run charged.
-            SizedBox(
-              width: FlowMetrics.stockSymbol,
-              height: FlowMetrics.stockSymbol,
-              child: queue.hasStock
-                  ? CustomPaint(
-                      painter: _TrianglePainter(
-                        color: theme.colorScheme.onSurface,
+        // Only where something is standing. A triangle on every link would claim
+        // stock the plant does not have, which is the same lie §5.5 corrected
+        // when fixed-wait buffers reported a delay no run charged.
+        child: !queue.hasStock
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(
+                  top: _aboveSpine + FlowMetrics.stockOffset,
+                ),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      width: FlowMetrics.stockSymbol,
+                      height: FlowMetrics.stockSymbol,
+                      child: CustomPaint(
+                        painter: _TrianglePainter(
+                          color: theme.colorScheme.onSurface,
+                          detail: detail,
+                        ),
                       ),
-                    )
-                  : null,
-            ),
-            if (queue.hasStock)
-              Text(
-                queue.quantity != null
-                    ? '${queue.quantity}'
-                    // The same rendering as this queue's own rung on the ladder
-                    // below it. Showing the value as typed instead put two
-                    // different numbers for one wait on the screen at once.
-                    : formatAdaptiveDuration(
-                        l10n,
-                        queue.wait,
-                        workingDay: queue.rungWorkingDay,
-                      ),
-                style: theme.textTheme.bodySmall,
+                    ),
+                    Text(
+                      queue.quantity != null
+                          ? '${queue.quantity}'
+                          // The same rendering as this queue's own rung on the
+                          // ladder below it. Showing the value as typed instead
+                          // put two different numbers for one wait on the screen
+                          // at once.
+                          : formatAdaptiveDuration(
+                              l10n,
+                              queue.wait,
+                              workingDay: queue.rungWorkingDay,
+                            ),
+                      style: mapTextStyle(context, detail),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               ),
-            // `FIFO · HBM-06` — derived from the type and the workcenter, never
-            // typed (#5, v27). Drawn on every queue, including an empty one:
-            // the caption is the only permanent mark a queue with nothing in it
-            // has, and it is now always available because an unset rule is
-            // `Queue` rather than nothing.
-            //
-            // **This is where the seven stale names showed.** Those queues were
-            // called `FIFO HBM-06` with `rule = null`, so the map printed FIFO
-            // over a push arrow. They now read `Queue · HBM-06` over the arrow
-            // they already drew.
-            Text(
-              flowQueueCaption(
-                queueTypeShortLabel(l10n, queue.rule),
-                queue.targetName,
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
       ),
     );
   }
 }
 
 class _TrianglePainter extends CustomPainter {
-  const _TrianglePainter({required this.color});
+  const _TrianglePainter({required this.color, required this.detail});
 
   final Color color;
+  final FlowDetail detail;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -178,11 +197,12 @@ class _TrianglePainter extends CustomPainter {
       VsmSymbols.inventoryTriangle(Offset.zero & size),
       Paint()
         ..color = color
-        ..strokeWidth = 1.2
+        ..strokeWidth = 1.2 * detail.symbolScale
         ..style = PaintingStyle.stroke,
     );
   }
 
   @override
-  bool shouldRepaint(_TrianglePainter old) => old.color != color;
+  bool shouldRepaint(_TrianglePainter old) =>
+      old.color != color || old.detail != detail;
 }

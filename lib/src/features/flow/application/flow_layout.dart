@@ -8,6 +8,7 @@
 /// in a test without pumping a frame.
 library;
 
+import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -16,8 +17,44 @@ import 'package:vector_math/vector_math_64.dart' show Matrix4;
 import 'flow_step_view.dart';
 import 'flow_view.dart';
 
-/// Fixed sizes, in logical pixels. Tuned so a six-step flow fits a 1600px
-/// window at 100% without scrolling.
+/// How much the map says at the zoom it is drawn at (DESIGN.md §5.4).
+///
+/// **The boxes stay where they are and what is written in them changes.** Eight
+/// rows and four are both sized to fill one box, so zooming never moves a step
+/// from under the reader's pointer. The four are larger, which is what keeps them
+/// readable on a map small enough to be seen whole.
+enum FlowDetail {
+  /// The name and four rows: C/T, C/O, availability and occupation.
+  brief(textSize: 22),
+
+  /// The name and every row there is.
+  full(textSize: 12.5);
+
+  const FlowDetail({required this.textSize});
+
+  /// The most that can be read at [scale]: every row, once they are large
+  /// enough, and the four otherwise.
+  factory FlowDetail.at(double scale) =>
+      scale >= full.minScale ? full : brief;
+
+  /// The smallest text the map is opened at, in pixels of the screen.
+  static const minTextOnScreen = 11.0;
+
+  /// The size of every word and figure at this level, on the canvas.
+  final double textSize;
+
+  /// The zoom at which that is [minTextOnScreen] on the screen.
+  double get minScale => minTextOnScreen / textSize;
+
+  /// How much the symbols and their strokes grow by, to keep the proportions
+  /// they are drawn in beside text of [textSize].
+  double get symbolScale => textSize / FlowMetrics.symbolTextSize;
+}
+
+/// Fixed sizes, in canvas units: logical pixels at a zoom of 100 %.
+///
+/// Tuned so that seven steps fit the Flow view of a 1440 px window at a size
+/// that can be read.
 abstract final class FlowMetrics {
   /// A process box, and the inventory triangle's bounding box.
   static const nodeWidth = 168.0;
@@ -30,11 +67,14 @@ abstract final class FlowMetrics {
   /// comes and goes.
   static const nodeDataRows = 8;
 
-  /// One data row: `bodySmall` and the 1px padding either side of it.
-  static const nodeDataRowHeight = 18.5;
+  /// One data row of [FlowDetail.full], its text and the room round it.
+  static const nodeDataRowHeight = 18.0;
 
   /// Above and below the rows.
   static const nodeDataPadding = 4.0;
+
+  /// What the box's border takes of its height, at the heaviest it is drawn.
+  static const nodeFrame = 4.0;
 
   /// Tall enough for every row the box can carry, and **spelled as the sum**
   /// rather than as the number it comes to.
@@ -48,7 +88,18 @@ abstract final class FlowMetrics {
   /// Fixed rather than sized to content, so changing the data source does not
   /// reflow the whole map under the reader.
   static const nodeHeight =
-      nodeHeaderHeight + nodeDataPadding * 2 + nodeDataRows * nodeDataRowHeight;
+      nodeHeaderHeight +
+      nodeDataPadding * 2 +
+      nodeDataRows * nodeDataRowHeight +
+      nodeFrame;
+
+  /// The box's name in [FlowDetail.brief]: two lines, because a name is what a
+  /// reader looks for first and `Cladding pool` does not fit on one.
+  static const nodeBriefHeaderHeight = 58.0;
+
+  /// The size a channel's word is set at in the symbols' own units, where a
+  /// channel is 18 across.
+  static const symbolTextSize = 14.0;
 
   /// The inventory triangle a queue's stock is drawn as, hanging under the
   /// connector it belongs to (§7.3).
@@ -57,54 +108,58 @@ abstract final class FlowMetrics {
   /// a whole `nodeWidth` on the spine and draw a small symbol in the middle of
   /// it; the queue is a property of the link now, so the triangle sits below
   /// the arrow and the spine holds nothing but process boxes.
-  static const stockSymbol = 26.0;
+  static const stockSymbol = 32.0;
 
   /// How far below the spine the stock triangle's top edge sits, clear of the
-  /// connector's own shaft.
-  static const stockOffset = 12.0;
+  /// channel's lower rail.
+  static const stockOffset = 24.0;
 
   /// The supplier and customer factory symbols.
-  static const endpointWidth = 104.0;
-  static const endpointHeight = 52.0;
+  static const endpointWidth = 96.0;
+  static const endpointHeight = 48.0;
 
   /// The name printed under an endpoint's factory symbol.
   ///
   /// Here rather than as a literal in the canvas because the end stock's
   /// triangle hangs below it (§7.3), and two files guessing at the same offset
   /// is how a symbol comes to overlap the label it sits under.
-  static const endpointLabelHeight = 24.0;
+  static const endpointLabelHeight = 30.0;
+
+  /// Between that name and the triangle of a counted pile (§5.5.1).
+  static const endStockGap = 8.0;
 
   /// A link that carries a queue — every link on the spine except the last.
   ///
-  /// **The same width as a process box**, and that is the whole point: the
-  /// lead-time ladder puts one rung over each link and one under each box, so
-  /// equal slots make equal rungs. It also buys the queue room for its name and
-  /// its capacity, which `FIFO CTG-01 · max 2` does not fit into 64 px — the
-  /// first build of §7.3 drew them into the gap below and they truncated to
-  /// `FIFO CTG…`.
+  /// **Six tenths of a box, which is all it has to hold** (DESIGN.md §5.2): the
+  /// channel with its word, and under it the amount standing there. It was as
+  /// wide as a box while it also held the queue's caption, and over seven steps
+  /// that width came out of the boxes, which are what is read.
   ///
-  /// _Rejected: sizing the ladder independently of the map._ Rungs could then be
-  /// equal at any gap width, but a rung that does not sit under the box or the
-  /// link it measures reads as the wrong one's time — which is the rule the
-  /// process rungs have been placed by since they were first drawn.
-  static const queueSlot = nodeWidth;
+  /// The ladder follows the map, so a rung over a link is as wide as the link:
+  /// it still sits exactly under what it measures.
+  static const queueSlot = 100.0;
 
   /// The one link that carries no queue: into the customer, which is not a
   /// workcenter. Narrow, because there is nothing to put there — the flow's
-  /// outbound stock is §7.3's own open item and is not a queue when it lands.
-  static const gap = 64.0;
+  /// outbound stock hangs under the customer instead.
+  static const gap = 48.0;
 
-  static const marginLeft = 32.0;
-  static const marginTop = 48.0;
+  static const marginLeft = 16.0;
+  static const marginTop = 24.0;
 
-  /// From the bottom of the boxes to the top of the sawtooth ladder.
-  static const ladderOffset = 220.0;
+  /// From the bottom of the boxes to the top of the sawtooth ladder: the label
+  /// of a waiting rung, under whatever hangs below an endpoint.
+  static const ladderOffset = 62.0;
 
   /// The ladder's two levels: process time on the lower step, waiting on the
   /// upper one, as a VSM draws it.
   static const ladderHeight = 44.0;
 
-  static const bottomPadding = 96.0;
+  /// The upper level, where waiting is.
+  static const ladderTop = marginTop + nodeHeight + ladderOffset;
+
+  /// Under the lower level: the label of a process rung.
+  static const bottomPadding = 56.0;
 }
 
 /// One laid-out element.
@@ -131,11 +186,16 @@ class PlacedEndStock {
   final Rect rect;
 }
 
-/// An insertion point between two nodes — the `+ Insert here` affordance.
+/// An insertion point between two nodes: a link, as the place of a new step.
 class InsertionPoint {
   const InsertionPoint({required this.position, required this.center});
 
   /// The position a new node would take (DESIGN.md §5.3).
+  ///
+  /// **A stored position, not the number of boxes to the left.** The two part
+  /// where a flow keeps the inventory rows §7.3 retired: they are drawn nowhere
+  /// and still counted, so a step put in at the third link by its number lands
+  /// before whatever row happens to be third.
   final int position;
 
   /// Centre of the gap, in canvas coordinates.
@@ -146,9 +206,11 @@ class InsertionPoint {
 /// [gap], in the terms `StudiesRepository.moveNode` takes — or **null when the
 /// drop changes nothing** (§8.4).
 ///
+/// [previous] is the step drawn before that gap, or null at the head of the flow.
+///
 /// **The two indices count different things**, which is the whole reason this
 /// is a function rather than a subtraction at the call site. An
-/// [InsertionPoint.position] is a gap in the list *as drawn*: five steps have
+/// [InsertionPoint.position] is a gap in the list *as stored*: five steps have
 /// six gaps, and gap 5 is past the end. `moveNode`'s `to` is an index in the
 /// list *after the dragged step has been taken out of it*, because that is what
 /// `insert(to, removeAt(from))` means. So every gap to the right of the step
@@ -157,9 +219,11 @@ class InsertionPoint {
 /// **Two gaps are no-ops and both have to be caught here.** The gap immediately
 /// before a step and the one immediately after it are where that step already
 /// is; dropping into either should leave the map alone rather than write a
-/// reorder that renumbers every node and touches the study for nothing.
-int? dropTarget({required int from, required int gap}) {
-  if (gap == from || gap == from + 1) return null;
+/// reorder that renumbers every node and touches the study for nothing. The gap
+/// after a step is not always the next number, because a retired inventory row
+/// can stand between the two (§7.3), so [previous] is asked as well.
+int? dropTarget({required int from, required int gap, int? previous}) {
+  if (gap == from || gap == from + 1 || from == previous) return null;
   return gap > from ? gap - 1 : gap;
 }
 
@@ -385,8 +449,8 @@ FlowLayout layoutFlow(FlowView view) {
     ),
   );
 
-  // The ladder: **one rung per link and one per box, strictly alternating and
-  // all the same width**, because a link is a slot as wide as a box.
+  // The ladder: **one rung per link and one per box, strictly alternating**, each
+  // as wide as the link or the box it stands under.
   //
   // Each rung is exactly the thing it measures — a queue rung spans its link, a
   // process rung spans its box — so no label can sit under something it does
@@ -402,9 +466,9 @@ FlowLayout layoutFlow(FlowView view) {
   // A link whose queue is null contributes zero: an unbound step has no floor
   // space in front of it, and the *second* link into a workcenter a flow visits
   // twice has already been counted at the first (`FlowConnection.queue` is null
-  // there). That is what keeps the rungs summing to the footer's lead time,
+  // there). That is what keeps the rungs summing to the map's lead time,
   // which is §17.4's rule and the reason the totals are read off the rungs.
-  final ladderTop = top + FlowMetrics.nodeHeight + FlowMetrics.ladderOffset;
+  const ladderTop = FlowMetrics.ladderTop;
 
   // **The ends get a rung each, over their own endpoint** (§7.3), so the comb
   // still tiles edge to edge and every rung still sits under the thing it
@@ -474,14 +538,19 @@ FlowLayout layoutFlow(FlowView view) {
     );
   }
 
-  // `+ Insert here`, one per link — centred on **the arrow it sits on**, not on
-  // the gap. Derived from the connection so there is one place the arrow's
+  // Where a step can be added, one per link — centred on **the arrow it is on**,
+  // not on the gap. Derived from the connection so there is one place the arrow's
   // extent is decided and this reads it; the two used to be able to drift apart
   // when a buffer inset one end of a segment.
   for (var i = 0; i < connections.length; i++) {
     insertions.add(
       InsertionPoint(
-        position: i,
+        // Where the step this link runs into is stored, or past the last one.
+        position: i < nodes.length
+            ? nodes[i].view.position
+            : nodes.isEmpty
+            ? 0
+            : nodes.last.view.position + 1,
         center: (
           x: (connections[i].from.dx + connections[i].to.dx) / 2,
           y: spine,
@@ -509,9 +578,7 @@ FlowLayout layoutFlow(FlowView view) {
 /// Centres an end pile's triangle under the endpoint it belongs to.
 ///
 /// Below the symbol rather than beside it, so a long supplier name and a wide
-/// pile do not compete for the same horizontal room — and so the triangle sits
-/// at the same depth as the queue triangles that hang below the spine, which is
-/// what makes the row of them read as one kind of thing.
+/// pile do not compete for the same horizontal room.
 PlacedEndStock? _placeEndStock(FlowEndStockView? view, Rect endpoint) =>
     view == null
     ? null
@@ -521,11 +588,23 @@ PlacedEndStock? _placeEndStock(FlowEndStockView? view, Rect endpoint) =>
           endpoint.center.dx - FlowMetrics.stockSymbol / 2,
           endpoint.bottom +
               FlowMetrics.endpointLabelHeight +
-              FlowMetrics.stockOffset,
+              FlowMetrics.endStockGap,
           FlowMetrics.stockSymbol,
           FlowMetrics.stockSymbol,
         ),
       );
+
+/// The zoom the map is fitted to [viewport] at (DESIGN.md §12.2).
+///
+/// **As large as shows all of it, and never too small to read.** A flow too long
+/// for that opens at the smallest readable size and is panned: a map nobody can
+/// read shows the whole flow and says nothing about it.
+///
+/// No more than 100 %, because a six-step flow blown up to fill a wide screen
+/// shows nothing more than it did.
+double fitScale({required Size viewport, required Size content}) => math
+    .min(viewport.width / content.width, viewport.height / content.height)
+    .clamp(FlowDetail.brief.minScale, 1.0);
 
 /// Whether the canvas should refit itself to [viewport] (DESIGN.md §12.2).
 ///

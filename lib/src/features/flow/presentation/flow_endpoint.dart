@@ -20,6 +20,7 @@ class FlowEndpoint extends StatelessWidget {
   const FlowEndpoint({
     super.key,
     required this.rect,
+    required this.detail,
     required this.label,
     required this.title,
     required this.stock,
@@ -27,6 +28,7 @@ class FlowEndpoint extends StatelessWidget {
   });
 
   final Rect rect;
+  final FlowDetail detail;
   final String label;
 
   /// What this end of the flow is called in the dialog's heading — the pile is
@@ -51,9 +53,11 @@ class FlowEndpoint extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Positioned(
-      left: rect.left,
+      // As far as the map's margin on either side, because the longest name in
+      // the three languages is wider than the factory.
+      left: rect.left - FlowMetrics.marginLeft,
       top: rect.top,
-      width: rect.width,
+      width: rect.width + FlowMetrics.marginLeft * 2,
       height: rect.height + FlowMetrics.endpointLabelHeight,
       child: Tooltip(
         message: l10n.flowEndpointRename,
@@ -81,13 +85,17 @@ class FlowEndpoint extends StatelessWidget {
                 width: rect.width,
                 height: rect.height,
                 child: CustomPaint(
-                  painter: _FactoryPainter(color: theme.colorScheme.onSurface),
+                  painter: _FactoryPainter(
+                    color: theme.colorScheme.onSurface,
+                    detail: detail,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 label,
-                style: theme.textTheme.bodySmall,
+                style: mapTextStyle(context, detail),
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ],
@@ -202,9 +210,10 @@ class _EndpointDialogState extends State<_EndpointDialog> {
 }
 
 class _FactoryPainter extends CustomPainter {
-  const _FactoryPainter({required this.color});
+  const _FactoryPainter({required this.color, required this.detail});
 
   final Color color;
+  final FlowDetail detail;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -212,11 +221,12 @@ class _FactoryPainter extends CustomPainter {
       VsmSymbols.factory(Offset.zero & size),
       Paint()
         ..color = color
-        ..strokeWidth = 1.2
+        ..strokeWidth = 1.2 * detail.symbolScale
         ..style = PaintingStyle.stroke,
     );
   }
 
   @override
-  bool shouldRepaint(_FactoryPainter old) => old.color != color;
+  bool shouldRepaint(_FactoryPainter old) =>
+      old.color != color || old.detail != detail;
 }

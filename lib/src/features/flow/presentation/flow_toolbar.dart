@@ -1,103 +1,82 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/help_icon.dart';
-import '../../../common/period_varies_caption.dart';
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../demand/application/demand_providers.dart';
 import '../application/flow_data_source.dart';
+import '../application/flow_layout.dart';
 import '../application/flow_providers.dart';
+import 'flow_node_editor.dart';
 import 'flow_pdf.dart';
 import 'period_label.dart';
 
-/// What the map is showing, and one way to get it out (DESIGN.md §12.1).
+/// What the map is showing, one more step on it, and one way to get it out
+/// (DESIGN.md §12.2).
 ///
-/// **Two controls, from eight.** The period stepper and its granularity moved
-/// to the header, where one control serves the whole workspace instead of a
-/// copy per tab. What is left were never two choices: `Part` only exists under
-/// `FlowDataSource.singlePart`, so a source dropdown and a part dropdown were
-/// one decision split across two controls with a label in front of each. They
-/// are one list now — the yardstick, the mix, then the parts — and a dropdown
-/// reading `Weighted mix` does not need the words `Data source` beside it.
+/// **One choice where there were two.** `Part` only exists under
+/// `FlowDataSource.singlePart`, so a source dropdown and a part dropdown were one
+/// decision split across two controls. They are one list — the yardstick, the
+/// mix, then the parts.
+///
+/// **Each says what it is in words.** The export was a picture of a page, and a
+/// step could only be added from the map itself.
 class FlowToolbar extends ConsumerWidget {
   const FlowToolbar({super.key, required this.study});
 
   final Study study;
+
+  /// Half of Material's, so that the row is still one line in a longer language.
+  static const _padding = EdgeInsets.symmetric(horizontal: Space.md);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final source = ref.watch(flowDataSourceSelectionProvider(study.id));
     final view = ref.watch(flowViewProvider(study.id)).value;
-    final parts =
-        ref.watch(demandPartsProvider(study.id)).value ?? const <DemandPart>[];
-    // The view resolves "no choice made" to the first part; the picker has to
-    // show the same one, or it would read as unset.
-    final selectedPart =
-        parts
-            .where(
-              (p) => p.id == ref.watch(selectedDemandPartProvider(study.id)),
-            )
-            .firstOrNull
-            ?.id ??
-        parts.firstOrNull?.id;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // **More than one line when one is too narrow**, which is what the
-          // sidebar leaves of a small window at 150 %, and sooner in a longer
-          // language or beside a batch (§12.1). The export keeps its corner.
-          Expanded(
-            child: Wrap(
-              spacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  l10n.flowShowing,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                ),
-                _ShowingPicker(
+    return Wrap(
+      spacing: Space.sm,
+      runSpacing: Space.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        _ShowingMenu(study: study, source: source),
+        // How many pieces the boxes are costing (§7.6). Beside the part, because
+        // it is the other half of "which order is this" — and absent under the
+        // flow equivalent, whose dummy part is one piece by definition (§6.1) and
+        // for which a lot size would be meaningless.
+        if (source.isDemandPart)
+          _BatchField(study: study, batch: view?.demandBatchSize ?? 1),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(padding: _padding),
+          onPressed: view == null
+              ? null
+              // At the end, which is where a flow is written from. Anywhere else
+              // is on the link itself.
+              : () => showInsertNodeMenu(
+                  context,
+                  ref,
                   study: study,
-                  source: source,
-                  parts: parts,
-                  selectedPart: selectedPart,
+                  position: layoutFlow(view).insertionPoints.last.position,
+                  queues:
+                      ref.read(projectQueuesProvider(study.projectId)).value ??
+                      const {},
                 ),
-                // How many pieces the boxes are costing (§7.6). Beside the part,
-                // because it is the other half of "which order is this" — and
-                // absent under the flow equivalent, whose dummy part is one piece
-                // by definition (§6.1) and for which a lot size would be
-                // meaningless.
-                if (source.isDemandPart)
-                  _BatchField(study: study, batch: view?.demandBatchSize ?? 1),
-                // The schedule varies inside the period the map is drawn for, so
-                // the figures are one moment of several (§4.2). A takt change
-                // reads in words (§7.7.3); a staffing-only change keeps the icon.
-                // A caption longer than a whole line ellipsises rather than
-                // overflowing.
-                if (view != null &&
-                    (view.taktChange != null || view.scheduleVariesInPeriod))
-                  PeriodVariesCaption(
-                    taktChange: view.taktChange,
-                    scheduleVaries: view.scheduleVariesInPeriod,
-                  ),
-              ],
-            ),
+          icon: const Icon(Icons.add, size: 18),
+          label: Text(l10n.flowAddStep),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: Space.sm),
           ),
-          IconButton(
-            tooltip: l10n.exportPdf,
-            onPressed: view == null
-                ? null
-                : () => exportFlowPdf(context, ref, view: view),
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-          ),
-        ],
-      ),
+          onPressed: view == null
+              ? null
+              : () => exportFlowPdf(context, ref, view: view),
+          child: Text(l10n.exportPdf),
+        ),
+      ],
     );
   }
 }
@@ -173,78 +152,105 @@ class _BatchFieldState extends ConsumerState<_BatchField> {
 /// A part number is only meaningful under [FlowDataSource.singlePart], so
 /// choosing one *is* choosing that source — which is why the two dropdowns
 /// could be merged without inventing a state either of them could not express.
-class _ShowingPicker extends ConsumerWidget {
-  const _ShowingPicker({
-    required this.study,
-    required this.source,
-    required this.parts,
-    required this.selectedPart,
-  });
+///
+/// A menu on a button, not a `DropdownButton`: that is as wide as the longest
+/// thing in its list whatever is chosen, and here it was half of the row.
+class _ShowingMenu extends ConsumerWidget {
+  const _ShowingMenu({required this.study, required this.source});
 
   final Study study;
   final FlowDataSource source;
-  final List<DemandPart> parts;
-  final String? selectedPart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    // A part is identified by `part:<id>`, so one dropdown can hold two kinds
-    // of choice without a sentinel that could collide with a real id.
-    final value = source == FlowDataSource.singlePart && selectedPart != null
-        ? 'part:$selectedPart'
-        : source.name;
+    final parts =
+        ref.watch(demandPartsProvider(study.id)).value ?? const <DemandPart>[];
+    final chosen = ref.watch(selectedDemandPartProvider(study.id));
+    // The view resolves "no choice made" to the first part; this has to show the
+    // same one, or it would read as unset.
+    final part = source == FlowDataSource.singlePart
+        ? parts.where((p) => p.id == chosen).firstOrNull ?? parts.firstOrNull
+        : null;
 
-    return DropdownButtonHideUnderline(
-      child: DropdownButton<String>(
-        elevation: 0,
-        value: value,
-        onChanged: (choice) {
-          if (choice == null) return;
-          if (choice.startsWith('part:')) {
-            ref
-                .read(selectedDemandPartProvider(study.id).notifier)
-                .select(choice.substring(5));
-            ref
-                .read(flowDataSourceSelectionProvider(study.id).notifier)
-                .select(FlowDataSource.singlePart);
-            return;
-          }
-          ref
-              .read(flowDataSourceSelectionProvider(study.id).notifier)
-              .select(FlowDataSource.values.byName(choice));
-        },
-        items: [
-          DropdownMenuItem(
-            value: FlowDataSource.flowEquivalent.name,
-            child: Text(
-              flowDataSourceLabel(l10n, FlowDataSource.flowEquivalent),
-            ),
+    void show(FlowDataSource source) => ref
+        .read(flowDataSourceSelectionProvider(study.id).notifier)
+        .select(source);
+
+    return MenuAnchor(
+      menuChildren: [
+        _choice(
+          flowDataSourceLabel(l10n, FlowDataSource.flowEquivalent),
+          chosen: source == FlowDataSource.flowEquivalent,
+          onPressed: () => show(FlowDataSource.flowEquivalent),
+        ),
+        // Offered but dead until there is demand to weight, so the shape of the
+        // choice stays visible and the reason is in the tooltip rather than in a
+        // support call.
+        Tooltip(
+          message: parts.isEmpty ? l10n.flowSourceNeedsDemand : '',
+          child: _choice(
+            flowDataSourceLabel(l10n, FlowDataSource.weightedVariants),
+            chosen: source == FlowDataSource.weightedVariants,
+            onPressed: parts.isEmpty
+                ? null
+                : () => show(FlowDataSource.weightedVariants),
           ),
-          DropdownMenuItem(
-            value: FlowDataSource.weightedVariants.name,
-            // Offered but dead until there is demand to weight, so the shape of
-            // the choice stays visible and the reason is in the tooltip rather
-            // than in a support call.
-            enabled: parts.isNotEmpty,
-            child: Tooltip(
-              message: parts.isEmpty ? l10n.flowSourceNeedsDemand : '',
-              child: Text(
-                flowDataSourceLabel(l10n, FlowDataSource.weightedVariants),
+        ),
+        // The parts themselves, under a rule: they are the same kind of choice as
+        // the two above and a different kind of thing.
+        if (parts.isNotEmpty) const Divider(height: 1),
+        for (final each in parts)
+          _choice(
+            each.partNumber,
+            chosen: each.id == part?.id,
+            onPressed: () {
+              ref
+                  .read(selectedDemandPartProvider(study.id).notifier)
+                  .select(each.id);
+              show(FlowDataSource.singlePart);
+            },
+          ),
+      ],
+      builder: (context, menu, _) => OutlinedButton(
+        style: OutlinedButton.styleFrom(padding: FlowToolbar._padding),
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.flowShowing,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
-          ),
-          // The parts themselves, under a rule: they are the same kind of
-          // choice as the two above and a different kind of thing.
-          if (parts.isNotEmpty)
-            const DropdownMenuItem(enabled: false, child: Divider(height: 1)),
-          for (final part in parts)
-            DropdownMenuItem(
-              value: 'part:${part.id}',
-              child: Text(part.partNumber),
+            const SizedBox(width: Space.sm),
+            Flexible(
+              child: Text(
+                part?.partNumber ?? flowDataSourceLabel(l10n, source),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-        ],
+            const SizedBox(width: Space.xs),
+            const Icon(Icons.expand_more, size: 18),
+          ],
+        ),
       ),
     );
   }
+
+  static Widget _choice(
+    String label, {
+    required bool chosen,
+    required VoidCallback? onPressed,
+  }) => MenuItemButton(
+    onPressed: onPressed,
+    leadingIcon: Icon(
+      Icons.check,
+      size: 18,
+      // Kept as a space where it is not, so the labels stay in one column.
+      color: chosen ? null : Colors.transparent,
+    ),
+    child: Text(label),
+  );
 }
