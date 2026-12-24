@@ -141,6 +141,7 @@ is worked out when a run is read, so every stored run is judged by it too: its o
 up, and every float is one day more. And on the Summary the demand takt changes (§8.2): an equivalent
 includes the rework, so the adjusted one is shorter wherever there is any, by 3 to 4 % on the example, and
 at a pool or a workcenter of several units both are one machine's instead of all of them added up.
+For the pool that is Matheus's answer of 2026-12-24.
 
 ---
 

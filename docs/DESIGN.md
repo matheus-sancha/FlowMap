@@ -1869,10 +1869,11 @@ it was. The machine is that same first member, so the two figures always describ
 it has no hours in the period there is no demand takt, rather than one of zero. The sentence under the
 figure says it is one of several.
 
-> **To confirm: Matheus has not answered this one.** Built as recommended on #70. The other reading, the
-> whole pool's time, is right if the configured takt is meant as the rate of the pool: three machines
-> each on a 3-day takt send out an order a day. It is one line, `_machineTime` in `summary_view.dart`,
-> and turning it round leaves the configured takt beside it to be divided by the machines as well.
+Asked whose hours set the demand takt when the bottleneck is a pool of machines, Matheus chose _"One
+machine's day"_ (decision card, 2026-12-24). _Rejected: the whole pool's time._ That is the rate of the
+pool, three machines each on a 3-day takt sending out an order a day, and it would be read against a
+configured takt that is one machine's. A workcenter of several units is a pool by itself (§3.1), so it
+follows the same answer.
 
 **An equivalent includes the rework**, and it is §6.2's, by the same function MM3 calls (§6.3, #70). The
 Summary had a sum of its own that left the rework out, so it said the demand was worth fewer takts than
@@ -5291,6 +5292,6 @@ it.
    therefore visible to the one tool that should see it, and M4 releases against the same reading.
    (§6.3, M3)
 8. ~~Demand takt denominator~~ — **confirmed 2026-08-04**: measured at the bottleneck's available
-   hours. A line has no single calendar of its own, and the constraint is what sets the pace.
-   (§8.2, M3)
+   hours. A line has no single calendar of its own, and the constraint is what sets the pace. Where
+   that is a pool, one machine's hours: **confirmed 2026-12-24**. (§8.2, M3)
 9. **One plant per project**, per the spec; a project cannot span plants. (§3, M1)
