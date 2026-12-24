@@ -2,6 +2,7 @@ import 'package:path/path.dart' as p;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart' show WidgetRef;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -26,6 +27,17 @@ LockHolder? documentHolder(String path) => DocumentLock.holderOf(path);
 
 /// The project name a chosen file name implies.
 String projectNameFor(String path) => NewDocument.projectNameFor(path);
+
+/// Opens the working database again after [databaseReadyProvider] failed.
+///
+/// **The connection, and the probe as well.** A database that failed to open is
+/// not asked again by querying the same failed handle. And a probe that only
+/// hears that its connection was replaced starts anew: Riverpod asks ten times
+/// more, over 38 seconds, before it says that this one failed too.
+void reopenDatabase(WidgetRef ref) {
+  ref.invalidate(appDatabaseProvider);
+  ref.invalidate(databaseReadyProvider);
+}
 
 @Riverpod(keepAlive: true)
 RecentDocuments recentDocumentsStore(Ref ref) =>

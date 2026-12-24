@@ -30,12 +30,6 @@ final databaseReadyProvider = FutureProvider<void>((ref) async {
   }
 });
 
-/// Opens the database again after [databaseReadyProvider] failed.
-///
-/// The connection, and the probe with it: a database that failed to open is not
-/// asked again by querying the same failed handle.
-void reopenDatabase(WidgetRef ref) => ref.invalidate(appDatabaseProvider);
-
 /// The same database, for reading the open document out of it.
 ///
 /// **What is read through this is read again when another document is loaded**,

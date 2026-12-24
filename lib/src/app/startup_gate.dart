@@ -9,6 +9,8 @@ import 'package:path/path.dart' as p;
 import '../data/app_directory.dart';
 import '../data/database/database_providers.dart';
 import '../features/about/presentation/about_screen.dart' show revealFolder;
+import '../features/documents/application/documents_providers.dart'
+    show reopenDatabase;
 import '../l10n/generated/app_localizations.dart';
 import 'flowmap_mark.dart';
 
