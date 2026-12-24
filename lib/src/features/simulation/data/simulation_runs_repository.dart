@@ -435,69 +435,39 @@ class SimulationRunsRepository {
     )..where((r) => r.id.equals(runId))).getSingleOrNull();
     if (header == null) return null;
 
-    // In the order of each table's key, which is the order [_RunRows.inKeyOrder]
-    // puts a run in that was never read back.
     return _storedRun(
       _RunRows(
         header: header,
-        studies:
-            await (_db.select(_db.simulationRunStudies)
-                  ..where((s) => s.runId.equals(runId))
-                  ..orderBy([(s) => OrderingTerm.asc(s.studyId)]))
-                .get(),
-        orders:
-            await (_db.select(_db.simulationRunOrders)
-                  ..where((o) => o.runId.equals(runId))
-                  ..orderBy([(o) => OrderingTerm.asc(o.orderId)]))
-                .get(),
-        steps:
-            await (_db.select(_db.simulationRunSteps)
-                  ..where((s) => s.runId.equals(runId))
-                  ..orderBy([
-                    (s) => OrderingTerm.asc(s.orderId),
-                    (s) => OrderingTerm.asc(s.nodeId),
-                  ]))
-                .get(),
-        emptySlots:
-            await (_db.select(_db.simulationRunEmptySlots)
-                  ..where((s) => s.runId.equals(runId))
-                  ..orderBy([
-                    (s) => OrderingTerm.asc(s.studyId),
-                    (s) => OrderingTerm.asc(s.slotAt),
-                  ]))
-                .get(),
-        workcenters:
-            await (_db.select(_db.simulationRunWorkcenters)
-                  ..where((w) => w.runId.equals(runId))
-                  ..orderBy([(w) => OrderingTerm.asc(w.workcenterId)]))
-                .get(),
+        studies: await (_db.select(
+          _db.simulationRunStudies,
+        )..where((s) => s.runId.equals(runId))).get(),
+        orders: await (_db.select(
+          _db.simulationRunOrders,
+        )..where((o) => o.runId.equals(runId))).get(),
+        steps: await (_db.select(
+          _db.simulationRunSteps,
+        )..where((s) => s.runId.equals(runId))).get(),
+        emptySlots: await (_db.select(
+          _db.simulationRunEmptySlots,
+        )..where((s) => s.runId.equals(runId))).get(),
+        workcenters: await (_db.select(
+          _db.simulationRunWorkcenters,
+        )..where((w) => w.runId.equals(runId))).get(),
         // Empty on every run made before v25, which is what makes §10.3 offer
         // no graph rather than an empty one.
-        workcenterMonths:
-            await (_db.select(_db.simulationRunWorkcenterMonths)
-                  ..where((m) => m.runId.equals(runId))
-                  ..orderBy([
-                    (m) => OrderingTerm.asc(m.workcenterId),
-                    (m) => OrderingTerm.asc(m.month),
-                  ]))
-                .get(),
-        lanes:
-            await (_db.select(_db.simulationRunLanes)
-                  ..where((l) => l.runId.equals(runId))
-                  ..orderBy([(l) => OrderingTerm.asc(l.nodeId)]))
-                .get(),
+        workcenterMonths: await (_db.select(
+          _db.simulationRunWorkcenterMonths,
+        )..where((m) => m.runId.equals(runId))).get(),
+        lanes: await (_db.select(
+          _db.simulationRunLanes,
+        )..where((l) => l.runId.equals(runId))).get(),
         // Runs stored before #72 hold every stay here. One that ended is on its
         // step already, so reading it as well would give the chart two records
         // of one event.
-        openLaneVisits:
-            await (_db.select(_db.simulationRunLaneVisits)
-                  ..where((v) => v.runId.equals(runId) & v.leftAt.isNull())
-                  ..orderBy([
-                    (v) => OrderingTerm.asc(v.orderId),
-                    (v) => OrderingTerm.asc(v.stepNodeId),
-                  ]))
-                .get(),
-      ),
+        openLaneVisits: await (_db.select(
+          _db.simulationRunLaneVisits,
+        )..where((v) => v.runId.equals(runId) & v.leftAt.isNull())).get(),
+      ).inKeyOrder(),
     );
   }
 
@@ -778,13 +748,11 @@ class _RunRows {
   final List<SimulationRunLane> lanes;
   final List<SimulationRunLaneVisit> openLaneVisits;
 
-  /// The same rows as [SimulationRunsRepository.loadRun] reads them: each table
-  /// in the order of its key.
+  /// The same rows, each table in the order of its key.
   ///
   /// **The order is part of the answer.** A tie in the plan, or between two
-  /// workcenters of one name, falls to whichever row came first, so a run built
-  /// here in the engine's order could list what a reload lists the other way
-  /// round.
+  /// workcenters of one name, falls to whichever row came first, so a run about
+  /// to be written and the same run read back both come through here.
   _RunRows inKeyOrder() => _RunRows(
     header: header,
     studies: _sorted(studies, (a, b) => a.studyId.compareTo(b.studyId)),

@@ -184,6 +184,25 @@ void main() {
     return (studies: [study], plant: plant);
   }
 
+  /// The rows a build before #72 also wrote: one for every stay that ended.
+  Future<void> storeEndedStays(String runId, SimRunResult result) async {
+    for (final step in result.steps) {
+      await db
+          .into(db.simulationRunLaneVisits)
+          .insert(
+            SimulationRunLaneVisitsCompanion.insert(
+              runId: runId,
+              studyId: step.studyId,
+              orderId: step.orderId,
+              targetId: step.laneNodeId!,
+              stepNodeId: step.nodeId,
+              enteredAt: step.queueStart,
+              leftAt: Value(step.processStart),
+            ),
+          );
+    }
+  }
+
   group('a flow that visits one workcenter twice (§8.6)', () {
     /// One study, three steps, and the **middle and last both point at
     /// `wc-2`** — a part going back to a machine for a second operation.
@@ -317,7 +336,9 @@ void main() {
       );
 
       final steps = (await runs.loadRun(runId))!.result.steps;
-      final visits = steps.where((s) => s.orderId == 'o0').toList();
+      final visits = steps
+          .where((s) => s.orderId == 'o0' && s.laneNodeId == 'wc-2')
+          .toList();
       final first = visits.firstWhere((s) => s.nodeId == 'node-1');
       final second = visits.firstWhere((s) => s.nodeId == 'node-2');
 
@@ -325,6 +346,29 @@ void main() {
         second.queueStart.isBefore(first.processStart),
         isFalse,
         reason: 'the second stay begins no earlier than the first one ended',
+      );
+    });
+
+    test('a run stored with both stays as rows has room for both', () async {
+      // As runs made before #72 are, so the table still has to tell the two
+      // apart: one order, one workcenter, two steps.
+      final projectId = await seedProject();
+      final (:studies, :plant) = revisiting();
+      final result = runSimulation(studies: studies, workcenters: plant);
+      final runId = await runs.saveRun(
+        projectId: projectId,
+        result: result,
+        studies: studies,
+        workcenters: plant,
+      );
+      await storeEndedStays(runId, result);
+
+      final rows = await db.select(db.simulationRunLaneVisits).get();
+      expect(
+        rows
+            .where((v) => v.orderId == 'o0' && v.targetId == 'wc-2')
+            .map((v) => v.stepNodeId),
+        unorderedEquals(['node-1', 'node-2']),
       );
     });
   });
@@ -370,21 +414,7 @@ void main() {
       // Every run made before #72. Its closed stays are passed over: they are on
       // its steps, and the Gantt would draw each of them twice.
       final (:result, :runId) = await jammed();
-      for (final step in result.steps) {
-        await db
-            .into(db.simulationRunLaneVisits)
-            .insert(
-              SimulationRunLaneVisitsCompanion.insert(
-                runId: runId,
-                studyId: step.studyId,
-                orderId: step.orderId,
-                targetId: step.laneNodeId!,
-                stepNodeId: step.nodeId,
-                enteredAt: step.queueStart,
-                leftAt: Value(step.processStart),
-              ),
-            );
-      }
+      await storeEndedStays(runId, result);
 
       final loaded = (await runs.loadRun(runId))!.result.openLaneVisits;
       expect(
@@ -496,6 +526,25 @@ void main() {
       inHand!.result.openByWorkcenterMonth.keys.toList(),
       opened.result.openByWorkcenterMonth.keys.toList(),
     );
+
+    // And the order both are in is the order of each table's key.
+    final stored = opened.result;
+    for (final keys in [
+      opened.studies.map((s) => s.studyId),
+      stored.orders.map((o) => o.orderId),
+      stored.steps.map((s) => '${s.orderId} ${s.nodeId}'),
+      stored.emptySlots.map((s) => '${s.studyId} ${s.at}'),
+      stored.openByWorkcenter.keys,
+      for (final MapEntry(:key, :value)
+          in stored.openByWorkcenterMonth.entries)
+        value.keys.map((month) => '$key $month'),
+      stored.openByWorkcenterMonth.keys,
+      stored.lanes.map((l) => l.nodeId),
+      stored.openLaneVisits.map((v) => '${v.orderId} ${v.stepNodeId}'),
+    ]) {
+      expect(keys.length, greaterThan(1));
+      expect(keys, keys.toList()..sort());
+    }
   });
 
   test('a step records the work it cost, not only the span (v21)', () async {

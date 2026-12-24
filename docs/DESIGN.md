@@ -5080,10 +5080,12 @@ Two fixes, because the same rule has two forms:
   repeats daily, so its union is taken **on the 24-hour circle**: a window
   running past midnight wraps to the start of the cycle and merges with what
   is already there.
-- `openTimeOnDate` and `openTimeBetween` walk real dates, so each day
+- `openTimeOnDate` and `openTimeBetween` answer for real dates, so each day
   contributes only what the day before did not already claim. The overrun is
   credited to the day whose shift reached it first, which is what makes
-  `Σ openTimeOnDate` equal `openTimeBetween` over the same span.
+  `Σ openTimeOnDate` equal `openTimeBetween` over the same span. The second
+  walks only some of its dates and works the rest out from their crews (§16.9);
+  the rule is the same for both.
 
 `advance` and `nextOpen` needed no change and deliberately got none: they walk a
 cursor that never moves backwards, so an overlapping interval is already clipped
