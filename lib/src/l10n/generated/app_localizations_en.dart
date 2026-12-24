@@ -761,6 +761,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get importUnreadableType =>
+      'only .xlsx, .csv and .txt files can be imported.';
+
+  @override
+  String get importUnreadableNotWorkbook =>
+      'it is not an .xlsx workbook. If it is an older .xls file or has a password, save it as an .xlsx without one first.';
+
+  @override
+  String get importUnreadableDamaged =>
+      'the workbook is damaged or incomplete. Open it in your spreadsheet program and save it again.';
+
+  @override
+  String get importUnreadableTooLarge =>
+      'the workbook is too large. Save a copy with only the sheet to import.';
+
+  @override
   String get importEmpty => 'That file has no rows under a heading row.';
 
   @override
