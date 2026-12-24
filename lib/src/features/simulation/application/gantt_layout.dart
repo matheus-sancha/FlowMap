@@ -1,6 +1,6 @@
 /// Where everything sits on the Gantt (DESIGN.md §8.6).
 ///
-/// **Two functions, not one.** [buildGanttChart] resolves rows and bars in
+/// **Two functions, not one.** `buildGanttChart` resolves rows and bars in
 /// `DateTime` terms — the join, done once per run — and [layoutGantt] turns that
 /// into rects and a content size, done once per zoom. Geometry is then testable
 /// without constructing a whole run, and the join without a pixel.

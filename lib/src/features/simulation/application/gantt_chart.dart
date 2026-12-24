@@ -40,7 +40,7 @@ abstract final class GanttMetrics {
   /// At whole-run scale a step of a few hours is a fraction of a pixel and
   /// would simply not be there, which is worse than being drawn wider than it
   /// is: a workcenter's row would read as empty during hours it was running. The
-  /// bars that hit this floor are counted ([GanttLayout.flooredBars]) so the
+  /// bars that hit this floor are counted (`GanttLayout.flooredBars`) so the
   /// view can say so while it is true and stop when it stops being true.
   static const minBarWidth = 2.0;
 

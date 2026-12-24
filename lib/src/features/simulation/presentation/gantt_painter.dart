@@ -30,10 +30,10 @@ const _numberedBarWidth = 92.0;
 
 /// Draws what the layout decided, and decides nothing itself.
 ///
-/// **A test reads what it was handed**, which is why its fields are public. The bars are painted
-/// rather than built, so a selection has no widget to find and no text to match
-/// — the only honest assertion is that the painter was given the order the tap
-/// named. The same reasoning made [ganttCanvasKey] and `ganttLabelWidth`
+/// **A test reads what it was handed**, which is why its fields are public.
+/// The bars are painted rather than built, so a selection has no widget to find
+/// and no text to match — the only honest assertion is that the painter was
+/// given the order the tap named. The same reasoning made `ganttCanvasKey` and `ganttLabelWidth`
 /// public; only the chart constructs one.
 class GanttPainter extends CustomPainter {
   const GanttPainter({
