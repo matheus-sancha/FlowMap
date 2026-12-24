@@ -37,6 +37,15 @@ void main() {
     expect(File(doc).lengthSync(), 1);
   });
 
+  test('every lock is one length on disk, whatever letters the name has', () async {
+    for (final user in ['bob', 'José', '山田太郎']) {
+      final lock = await DocumentLock.acquire(doc, user: user, machine: 'PC-1');
+      expect(lock!.file.lengthSync(), 1024, reason: user);
+      expect(DocumentLock.holderOf(doc)!.user, user);
+      await lock.release();
+    }
+  });
+
   test('a second person is told who holds it, and is refused', () async {
     final first = await DocumentLock.acquire(doc, user: 'alice', machine: 'PC-1');
     addTearDown(() => first!.release());

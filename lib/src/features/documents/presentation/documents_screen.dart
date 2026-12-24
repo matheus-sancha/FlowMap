@@ -262,10 +262,15 @@ Future<void> openDocumentAt(
       return;
     }
     if (outcome.somethingMissing) {
+      final original = outcome.originalCopy;
       messenger.showSnackBar(
         SnackBar(
           duration: const Duration(seconds: 10),
-          content: Text(l10n.documentsSomethingMissing),
+          content: Text(
+            original == null
+                ? l10n.documentsOriginalNotKept
+                : l10n.documentsOriginalKept(p.basename(original.path)),
+          ),
         ),
       );
     }

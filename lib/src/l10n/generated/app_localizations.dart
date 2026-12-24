@@ -3777,7 +3777,7 @@ abstract class AppLocalizations {
   /// No description provided for @documentsSaveFailedHelp.
   ///
   /// In en, this message translates to:
-  /// **'Your work is safe in FlowMap. The file could not be written — check the drive is connected.'**
+  /// **'Your latest changes are not in the file, and closing the project now could lose them. Check that the drive is connected and that the folder has room and lets you add files.'**
   String get documentsSaveFailedHelp;
 
   /// No description provided for @documentsSaveConflict.
@@ -3822,11 +3822,17 @@ abstract class AppLocalizations {
   /// **'This file could not be opened'**
   String get documentsOpenFailed;
 
-  /// No description provided for @documentsSomethingMissing.
+  /// No description provided for @documentsOriginalKept.
   ///
   /// In en, this message translates to:
-  /// **'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out; to keep the file as it was, copy it before you change or close the project.'**
-  String get documentsSomethingMissing;
+  /// **'Something was missing from this project\'s file, so it now shows as “?” or what depended on it was left out. The file as it was is kept as {name}.'**
+  String documentsOriginalKept(String name);
+
+  /// No description provided for @documentsOriginalNotKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes are not being saved. Something is missing from this project\'s file, and FlowMap could not keep a copy of it as it was. Check that its folder has room and lets you add files.'**
+  String get documentsOriginalNotKept;
 
   /// No description provided for @documentsOpening.
   ///

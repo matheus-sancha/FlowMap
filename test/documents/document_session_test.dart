@@ -518,6 +518,284 @@ void main() {
     expect(live.existsSync(), isTrue, reason: 'it may be a save in progress');
   });
 
+  /// [DocumentSession.resume], keeping the time of [clock] as [open] does.
+  Future<void> resume(DocumentSession session, {bool reload = false}) =>
+      clock.run(() => session.resume(reload: reload));
+
+  // --- a file with something missing (#75) ---------------------------------
+
+  /// Takes the plant out of the file, which the project and its workcenter
+  /// name, and returns the file's bytes.
+  Uint8List leaveOutThePlant({String? projectName}) {
+    final doc = FlowmapDocument.read(File(path).readAsBytesSync());
+    doc.plant['plants']!.clear();
+    if (projectName != null) {
+      doc.project['projects']!.single['name'] = projectName;
+    }
+    final bytes = doc.write();
+    File(path).writeAsBytesSync(bytes);
+    return bytes;
+  }
+
+  List<File> originals() => [
+    for (final entity in dir.listSync())
+      if (entity is File && p.basename(entity.path).contains('(original'))
+        entity,
+  ];
+
+  /// Runs [body] where a copy of the original cannot be written while [isSo].
+  /// Anything else can, so that only the session keeps the file from it.
+  Future<T> withoutRoom<T>(Future<T> Function() body, {bool Function()? isSo}) =>
+      renaming(
+        body,
+        onRename: (temp) =>
+            !((isSo?.call() ?? true) && temp.contains('(original')),
+        code: 112, // the disk is full
+      );
+
+  test('a file with something missing, opened and closed, is kept as it was',
+      () async {
+    final original = leaveOutThePlant();
+
+    final session = await open();
+
+    expect(session.originalCopy!.path, originals().single.path);
+    expect(File(path).readAsBytesSync(), original, reason: 'not touched yet');
+    await session.close();
+    expect(originals().single.readAsBytesSync(), original);
+    expect(
+      p.basename(originals().single.path),
+      matches(
+        '^${RegExp.escape(p.basenameWithoutExtension(path))} '
+        r'\(original \d{4}-\d\d-\d\d \d{4}\)\.flowmap$',
+      ),
+    );
+    // What was saved over it is whole, so the next opening keeps nothing.
+    final again = await open();
+    closeAtEnd(again);
+    expect(again.somethingMissing, isFalse);
+    expect(again.originalCopy, isNull);
+    expect(originals(), hasLength(1));
+  });
+
+  test('a file with nothing missing is not kept', () async {
+    final session = await open();
+    closeAtEnd(session);
+
+    expect(session.originalCopy, isNull);
+    expect(originals(), isEmpty);
+  });
+
+  test('opening the same file again, untouched, keeps it once', () async {
+    final original = leaveOutThePlant();
+    await (await open()).close();
+    // As a crash, or a computer going off, leaves it: opened, never saved.
+    File(path).writeAsBytesSync(original);
+    // Windows opens one file by any case, and the copy is named after that.
+    final copy = originals().single;
+    copy.renameSync(copy.path.replaceFirst('.flowmap', '.FLOWMAP'));
+
+    final session = await open();
+    closeAtEnd(session);
+
+    expect(session.originalCopy!.path, originals().single.path);
+  });
+
+  test('a file in a folder that cannot be listed is kept all the same',
+      () async {
+    final original = leaveOutThePlant();
+
+    final session = await IOOverrides.runZoned(
+      open,
+      createDirectory: (_) => _Unlisted(),
+    );
+    closeAtEnd(session);
+
+    expect(session.originalCopy!.readAsBytesSync(), original);
+  });
+
+  test('another file with something missing is kept beside the first',
+      () async {
+    final first = leaveOutThePlant();
+    await (await open()).close();
+    final second = leaveOutThePlant(projectName: 'Plan Q2');
+    expect(second, isNot(first));
+
+    await (await open()).close();
+
+    expect(
+      originals().map((file) => file.readAsBytesSync()),
+      unorderedEquals([first, second]),
+    );
+  });
+
+  test('a kept file as long as this one, but not the same, is not taken for it',
+      () async {
+    // Documents a digit apart are often equally long: only what is in them
+    // tells them apart.
+    final original = leaveOutThePlant();
+    final other = Uint8List.fromList(original);
+    other[other.length ~/ 2] ^= 1;
+    File(
+      path.replaceFirst('.flowmap', ' (original 2026-09-13 2031).flowmap'),
+    ).writeAsBytesSync(other);
+
+    await (await open()).close();
+
+    expect(
+      originals().map((file) => file.readAsBytesSync()),
+      unorderedEquals([other, original]),
+    );
+  });
+
+  for (final (what, stem) in [
+    // 239 characters with its ending, the longest name that can be saved.
+    ('letters', 'a' * 231),
+    // Four bytes each and two halves in memory, which a cut must not part.
+    ('symbols', 'a${'\u{1F527}' * 57}'),
+  ]) {
+    test('a file whose name is as long as can be, in $what, is kept too',
+        () async {
+      final original = leaveOutThePlant();
+      path = File(path).renameSync(p.join(dir.path, '$stem.flowmap')).path;
+
+      await (await open()).close();
+      final copy = originals().single;
+      expect(copy.readAsBytesSync(), original);
+      expect(File(path).readAsBytesSync(), isNot(original), reason: 'saved');
+      final kept = p.basename(copy.path).split(' (original ').first;
+      expect(stem, startsWith(kept));
+      expect(kept.length, greaterThan(90));
+
+      // And it is known again under the shorter name.
+      File(path).writeAsBytesSync(original);
+      closeAtEnd(await open());
+      expect(originals(), hasLength(1));
+    });
+  }
+
+  test('a file that took the name meanwhile is not written over', () async {
+    final original = leaveOutThePlant();
+    late File taken;
+    var tries = 0;
+    late final DocumentSession session;
+
+    await waitsOf(
+      () async => session = (await renaming(
+        () => DocumentSession.open(
+          path,
+          db: db,
+          user: 'alice',
+          machine: 'PC-1',
+        ),
+        onRename: (temp) {
+          if (++tries > 1) return true;
+          taken = File(
+            temp.replaceFirst(RegExp(r'\.[0-9a-f]{8}\.saving$'), ''),
+          )..writeAsBytesSync([1]);
+          return false;
+        },
+      ))!,
+    );
+    closeAtEnd(session);
+
+    expect(taken.readAsBytesSync(), [1]);
+    expect(session.originalCopy!.path, isNot(taken.path));
+    expect(session.originalCopy!.readAsBytesSync(), original);
+  });
+
+  test('a file that cannot be kept is not saved over until it can be',
+      () async {
+    final original = leaveOutThePlant();
+    var full = true;
+    final session = await withoutRoom(open, isSo: () => full);
+    closeAtEnd(session);
+    expect(session.somethingMissing, isTrue);
+    expect(session.originalCopy, isNull);
+
+    await rename('Edited');
+    await debounceRunsOut(session);
+    expect(session.state, SaveState.failed);
+    expect(
+      await withoutRoom(session.detach),
+      isFalse,
+      reason: 'the edit is in no file',
+    );
+    await resume(session);
+    expect(File(path).readAsBytesSync(), original);
+
+    full = false;
+    await debounceRunsOut(session);
+    expect(session.state, SaveState.saved);
+    expect(nameOnDisk(), 'Edited');
+    expect(session.originalCopy!.readAsBytesSync(), original);
+    expect(originals(), hasLength(1));
+  });
+
+  test('a file that cannot be kept is left alone when nothing was changed',
+      () async {
+    final original = leaveOutThePlant();
+    final session = await withoutRoom(open);
+
+    expect(
+      await withoutRoom(session.detach),
+      isTrue,
+      reason: 'nothing is owed to it',
+    );
+    await session.close();
+
+    expect(File(path).readAsBytesSync(), original);
+    expect(dir.listSync().map((e) => p.basename(e.path)), [p.basename(path)]);
+  });
+
+  test('a file that could not be kept, deleted meanwhile, is written again',
+      () async {
+    final original = leaveOutThePlant();
+    final session = await withoutRoom(open);
+    File(path).deleteSync();
+
+    await session.close();
+
+    expect(nameOnDisk(), 'Plan Q1');
+    expect(originals().single.readAsBytesSync(), original);
+  });
+
+  test('a file that cannot be replaced is kept once and stays as it was',
+      () async {
+    // A read-only file, on Windows. One in a read-only folder does not open:
+    // there is no room for its lock either.
+    final original = leaveOutThePlant();
+    for (var times = 0; times < 2; times++) {
+      Future<T> readOnly<T>(Future<T> Function() body) => renaming(
+        body,
+        onRename: (temp) => temp.contains('(original'),
+        code: 1,
+      );
+      final session = await readOnly(open);
+      await rename('Edited');
+      await readOnly(session.close);
+      expect(session.state, SaveState.failed);
+      expect(File(path).readAsBytesSync(), original);
+    }
+
+    expect(originals().single.readAsBytesSync(), original);
+  });
+
+  test('a file somebody else has open is not kept', () async {
+    leaveOutThePlant();
+    await DocumentLock.acquire(path, user: 'alice', machine: 'PC-2');
+
+    final session = await DocumentSession.open(
+      path,
+      db: db,
+      user: 'bob',
+      machine: 'PC-1',
+    );
+
+    expect(session, isNull);
+    expect(originals(), isEmpty);
+  });
+
   test('closing over a replaced file keeps both, side by side', () async {
     final session = await open();
 
@@ -775,10 +1053,6 @@ void main() {
     return (session, releases);
   }
 
-  /// [DocumentSession.resume], keeping the time of [clock] as [open] does.
-  Future<void> resume(DocumentSession session, {bool reload = false}) =>
-      clock.run(() => session.resume(reload: reload));
-
   test('closing during a detach waits for its write, then lets go once',
       () async {
     final (session, releases) = await openWatched();
@@ -1031,6 +1305,24 @@ void main() {
     expect(nameOnDisk(), 'While nobody listened');
   });
 
+  for (final reload in [false, true]) {
+    test('a document put back ${reload ? 'from its file ' : ''}is saved again '
+        'when it is edited, not before', () async {
+      final session = await open();
+      closeAtEnd(session);
+      await rename('First');
+      await debounceRunsOut(session);
+      expect(await session.detach(), isTrue);
+
+      await resume(session, reload: reload);
+      await expectQuiet(session);
+
+      await rename('Second');
+      await debounceRunsOut(session);
+      expect(nameOnDisk(), 'Second');
+    });
+  }
+
   test('a document put back over one that had lost its project saves again',
       () async {
     final session = await open();
@@ -1151,6 +1443,17 @@ class _HandClock {
     }
     _timers.removeWhere((t) => !t.isActive);
   }
+}
+
+class _Unlisted implements Directory {
+  @override
+  Stream<FileSystemEntity> list({
+    bool recursive = false,
+    bool followLinks = true,
+  }) => throw const FileSystemException('Directory listing failed');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _HandTimer implements Timer {

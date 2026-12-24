@@ -1198,7 +1198,7 @@
   },
   "documentsSaving": "Saving…",
   "documentsSaveFailed": "Could not save",
-  "documentsSaveFailedHelp": "Your work is safe in FlowMap. The file could not be written — check the drive is connected.",
+  "documentsSaveFailedHelp": "Your latest changes are not in the file, and closing the project now could lose them. Check that the drive is connected and that the folder has room and lets you add files.",
   "documentsSaveConflict": "File changed elsewhere",
   "documentsSaveConflictHelp": "This project's file was replaced while it was open, so FlowMap is not saving over it. Your work is safe: closing the project keeps it as a separate copy beside the file.",
   "documentsConflictKept": "The file had been replaced while the project was open, so your work was kept separately as {name}.",
@@ -1220,7 +1220,15 @@
   "documentsTakenHelp": "Only one person can edit a project at a time. Try again in a few minutes, or ask them to close it.",
   "documentsConverted": "Your existing work is now a project file.",
   "documentsOpenFailed": "This file could not be opened",
-  "documentsSomethingMissing": "Something was missing from this project's file, so it now shows as “?” or what depended on it was left out; to keep the file as it was, copy it before you change or close the project.",
+  "documentsOriginalKept": "Something was missing from this project's file, so it now shows as “?” or what depended on it was left out. The file as it was is kept as {name}.",
+  "@documentsOriginalKept": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "documentsOriginalNotKept": "Your changes are not being saved. Something is missing from this project's file, and FlowMap could not keep a copy of it as it was. Check that its folder has room and lets you add files.",
   "documentsOpening": "Opening {name}…",
   "@documentsOpening": {
     "placeholders": {
