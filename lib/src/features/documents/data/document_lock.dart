@@ -63,7 +63,7 @@ class DocumentLock {
   /// the file is still the one it opened, is what keeps the work.
   static const settle = Duration(milliseconds: 300);
 
-  /// How much of the file every lock fills, with spaces after its text.
+  /// How many bytes every lock fills, with spaces after its text.
   ///
   /// **All of one length, so that two written at once leave one of them whole**
   /// (#76). Writing a file empties it and then fills it. When two machines both
@@ -167,10 +167,12 @@ class DocumentLock {
 
   /// Over whatever is in the file, and never by renaming another into its
   /// place: Windows can refuse that while anybody is reading this one.
-  Future<void> _write(LockHolder holder) => file.writeAsString(
-    jsonEncode(holder.toJson()).padRight(_length),
-    flush: true,
-  );
+  Future<void> _write(LockHolder holder) {
+    final text = jsonEncode(holder.toJson());
+    // Bytes, not characters: a letter with an accent is two.
+    final spaces = ' ' * (_length - utf8.encode(text).length);
+    return file.writeAsString('$text$spaces', flush: true);
+  }
 
   /// Refreshes the stamp, which is the only thing keeping the lock alive.
   ///
