@@ -67,7 +67,7 @@ dependencies:
   file_selector: ^1.1.0
   # Zips: `.flowmap` documents (#24, #37) and the `.xlsx` package.
   archive: ^4.8.0
-  # The parts of an `.xlsx`, read and written in lib/src/common/xlsx/ (#63).
+  # The parts of an `.xlsx`, which lib/src/common/xlsx_reader.dart reads (#63).
   # Already resolved transitively via `pdf`; named here because lib/ imports it.
   xml: ^7.2.0
 

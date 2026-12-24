@@ -116,66 +116,109 @@ void main() {
       expect(RegExp('<si>').allMatches(strings), hasLength(2));
     });
 
-    test('every part is declared and pointed at', () {
+    // Whole parts against literals, because what surrounds the cells is what a
+    // spreadsheet is strict about and [readXlsx] is not: a namespace or a
+    // relationship type with one wrong letter reads back fine here, and there
+    // it is an empty sheet or a file that does not open.
+    test('the package around the cells, part by part', () {
       final bytes = writeXlsx([
-        const XlsxSheet('One', []),
+        XlsxSheet('One', [
+          [
+            const XlsxText('a & b'),
+            const XlsxNumber(4, format: '0'),
+            XlsxDate(DateTime(2026, 8, 3), format: 'dd/mm/yyyy'),
+          ],
+          [
+            const XlsxText('a & b'),
+            const XlsxText('c'),
+            const XlsxNumber(0.5, format: '0.0 "d"'),
+          ],
+        ]),
         const XlsxSheet('Two & "3"', []),
       ]);
-      final names = [
-        for (final file in ZipDecoder().decodeBytes(bytes)) file.name,
-      ];
-      expect(names, [
-        '[Content_Types].xml',
-        '_rels/.rels',
-        'xl/workbook.xml',
-        'xl/_rels/workbook.xml.rels',
-        'xl/styles.xml',
-        'xl/sharedStrings.xml',
-        'xl/worksheets/sheet1.xml',
-        'xl/worksheets/sheet2.xml',
-      ]);
-
-      const type =
-          'application/vnd.openxmlformats-officedocument.spreadsheetml';
-      final types = xlsxPart(bytes, '[Content_Types].xml');
-      for (final (part, kind) in [
-        ('workbook', 'sheet.main'),
-        ('styles', 'styles'),
-        ('sharedStrings', 'sharedStrings'),
-        ('worksheets/sheet1', 'worksheet'),
-        ('worksheets/sheet2', 'worksheet'),
-      ]) {
-        expect(
-          types,
-          contains(
-            '<Override PartName="/xl/$part.xml" '
-            'ContentType="$type.$kind+xml"/>',
-          ),
-        );
-      }
+      const declaration =
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
       expect(
-        xlsxPart(bytes, 'xl/workbook.xml'),
-        contains(
-          '<sheet name="One" sheetId="1" r:id="rId1"/>'
-          '<sheet name="Two &amp; &quot;3&quot;" sheetId="2" r:id="rId2"/>',
-        ),
-      );
-      final relationships = xlsxPart(bytes, 'xl/_rels/workbook.xml.rels');
-      for (final (id, kind, target) in [
-        (1, 'worksheet', 'worksheets/sheet1'),
-        (2, 'worksheet', 'worksheets/sheet2'),
-        (3, 'styles', 'styles'),
-        (4, 'sharedStrings', 'sharedStrings'),
-      ]) {
-        expect(
-          relationships,
-          contains(
-            '<Relationship Id="rId$id" Type="http://schemas.openxmlformats.org'
-            '/officeDocument/2006/relationships/$kind" Target="$target.xml"/>',
+        [
+          for (final file in ZipDecoder().decodeBytes(bytes))
+            (file.name, xlsxPart(bytes, file.name)),
+        ],
+        // In this order: some programs look for the content types first.
+        [
+          (
+            '[Content_Types].xml',
+            '$declaration<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+                '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+                '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
+                '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+                '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+                '</Types>',
           ),
-        );
-      }
+          (
+            '_rels/.rels',
+            '$declaration<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+                '</Relationships>',
+          ),
+          (
+            'xl/workbook.xml',
+            '$declaration<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+                '<sheet name="One" sheetId="1" r:id="rId1"/>'
+                '<sheet name="Two &amp; &quot;3&quot;" sheetId="2" r:id="rId2"/>'
+                '</sheets></workbook>',
+          ),
+          (
+            'xl/_rels/workbook.xml.rels',
+            '$declaration<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+                '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
+                '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+                '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>'
+                '</Relationships>',
+          ),
+          (
+            'xl/styles.xml',
+            '$declaration<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                '<numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/>'
+                '<numFmt numFmtId="165" formatCode="0.0 &quot;d&quot;"/></numFmts>'
+                '<fonts count="2"><font><sz val="10"/><color rgb="FF000000"/><name val="Arial"/></font><font/></fonts>'
+                '<fills count="2"><fill><patternFill patternType="none"/></fill>'
+                '<fill><patternFill patternType="gray125"/></fill></fills>'
+                '<borders count="1"><border/></borders>'
+                '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+                '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+                '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0"/>'
+                '<xf numFmtId="1" fontId="1" fillId="0" borderId="0" xfId="0"/>'
+                '<xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0"/>'
+                '<xf numFmtId="165" fontId="1" fillId="0" borderId="0" xfId="0"/></cellXfs>'
+                '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+          ),
+          (
+            'xl/sharedStrings.xml',
+            '$declaration<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="3" uniqueCount="2">'
+                '<si><t xml:space="preserve">a &amp; b</t></si><si><t xml:space="preserve">c</t></si></sst>',
+          ),
+          (
+            'xl/worksheets/sheet1.xml',
+            '$declaration<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                '<sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetData>'
+                '<row r="1"><c r="A1" s="1" t="s"><v>0</v></c><c r="B1" s="2"><v>4</v></c><c r="C1" s="3"><v>46237.0</v></c></row>'
+                '<row r="2"><c r="A2" s="1" t="s"><v>0</v></c><c r="B2" s="1" t="s"><v>1</v></c><c r="C2" s="4"><v>0.5</v></c></row>'
+                '</sheetData><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>',
+          ),
+          (
+            'xl/worksheets/sheet2.xml',
+            '$declaration<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                '<sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetData>'
+                '</sheetData><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>',
+          ),
+        ],
+      );
     });
 
     test('columns go on after Z', () {
@@ -199,6 +242,7 @@ void main() {
         // Not allowed in XML at all; a pasted description can hold one, and
         // it is what makes a spreadsheet call the whole file corrupt.
         'bell \u0007 and \uFFFE',
+        '\u0000\u0008\u000B\u000C\u000E\u001F\uFFFF',
         // What the escape for those looks like when somebody typed it.
         '_x0007_ and _x005F_',
         '=1+1',
@@ -211,6 +255,10 @@ void main() {
       final strings = xlsxPart(bytes, 'xl/sharedStrings.xml');
       expect(strings, contains('<t xml:space="preserve">  spaced  </t>'));
       expect(strings, contains('bell _x0007_ and _xFFFE_'));
+      expect(
+        strings,
+        contains('_x0000__x0008__x000B__x000C__x000E__x001F__xFFFF_'),
+      );
       expect(strings, contains('_x005F_x0007_ and _x005F_x005F_'));
     });
 
@@ -583,6 +631,70 @@ void main() {
         [for (final sheet in sheets) cellsOf(sheet).single.single],
         ['a', 'b'],
       );
+    });
+
+    group('by a path with dots in it', () {
+      /// A workbook whose only sheet, or whose workbook part, is at [target].
+      Uint8List pointing({
+        String sheet = 'worksheets/sheet1.xml',
+        String workbook = 'xl/workbook.xml',
+        Map<String, String> parts = const {},
+      }) => rawXlsx(
+        cells: '<row>${inline('A1', 'found')}</row>',
+        parts: {
+          '_rels/.rels':
+              '<Relationships><Relationship Id="a" Type="$rel/officeDocument" '
+              'Target="$workbook"/></Relationships>',
+          'xl/_rels/workbook.xml.rels':
+              '<Relationships><Relationship Id="tab1" Type="$rel/worksheet" '
+              'Target="$sheet"/></Relationships>',
+          ...parts,
+        },
+      );
+
+      test('from the folder of the part, or from the root', () {
+        for (final target in [
+          './worksheets/sheet1.xml',
+          '../xl/worksheets/sheet1.xml',
+          'worksheets/.././worksheets/sheet1.xml',
+          '/xl/./worksheets/../worksheets/sheet1.xml',
+        ]) {
+          final sheet = readXlsx(pointing(sheet: target)).single;
+          expect(cellsOf(sheet).single, ['found'], reason: target);
+        }
+        for (final target in [
+          './xl/workbook.xml',
+          'other/../xl/workbook.xml',
+        ]) {
+          final sheet = readXlsx(pointing(workbook: target)).single;
+          expect(cellsOf(sheet).single, ['found'], reason: target);
+        }
+      });
+
+      test('and never from above the root', () {
+        // The root is as far up as it goes, as in any other URL.
+        final sheet = readXlsx(
+          pointing(sheet: '../../../xl/worksheets/sheet1.xml'),
+        ).single;
+        expect(cellsOf(sheet).single, ['found']);
+
+        // So a part that claims to be up there is one nothing can point at.
+        expect(
+          () => readXlsx(
+            pointing(
+              sheet: '../../outside.xml',
+              parts: {'../outside.xml': '<worksheet/>'},
+            ),
+          ),
+          throwsA(
+            isA<XlsxException>().having(
+              (e) => e.problem,
+              'problem',
+              XlsxProblem.damaged,
+            ),
+          ),
+        );
+      });
     });
 
     test('a chart in a tab of its own is not one', () {

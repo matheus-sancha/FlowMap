@@ -165,8 +165,21 @@ class _Workbook {
   }
 
   /// A target is relative to the part's folder, or from the root with a slash.
-  static String _partName(String folder, String target) =>
-      target.startsWith('/') ? target.substring(1) : '$folder$target';
+  /// `..` stops at the root, so it names a part of this package or nothing.
+  static String _partName(String folder, String target) {
+    final path = target.startsWith('/')
+        ? target.substring(1)
+        : '$folder$target';
+    final steps = <String>[];
+    for (final step in path.split('/')) {
+      if (step == '..') {
+        if (steps.isNotEmpty) steps.removeLast();
+      } else if (step != '.') {
+        steps.add(step);
+      }
+    }
+    return steps.join('/');
+  }
 
   static List<String> _readStrings(String? xml) {
     final strings = <String>[];
