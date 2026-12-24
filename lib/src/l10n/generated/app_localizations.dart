@@ -1437,6 +1437,30 @@ abstract class AppLocalizations {
   /// **'That file could not be read: {error}'**
   String importUnreadable(String error);
 
+  /// No description provided for @importUnreadableType.
+  ///
+  /// In en, this message translates to:
+  /// **'only .xlsx, .csv and .txt files can be imported.'**
+  String get importUnreadableType;
+
+  /// No description provided for @importUnreadableNotWorkbook.
+  ///
+  /// In en, this message translates to:
+  /// **'it is not an .xlsx workbook. If it is an older .xls file or has a password, save it as an .xlsx without one first.'**
+  String get importUnreadableNotWorkbook;
+
+  /// No description provided for @importUnreadableDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'the workbook is damaged or incomplete. Open it in your spreadsheet program and save it again.'**
+  String get importUnreadableDamaged;
+
+  /// No description provided for @importUnreadableTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'the workbook is too large. Save a copy with only the sheet to import.'**
+  String get importUnreadableTooLarge;
+
   /// No description provided for @importEmpty.
   ///
   /// In en, this message translates to:

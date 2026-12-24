@@ -8,7 +8,8 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:excel/excel.dart';
+import '../../../common/xlsx.dart';
+import '../../../common/xlsx_reader.dart';
 
 /// One sheet of a file, as text.
 class ImportSheet {
@@ -26,12 +27,17 @@ class ImportSheet {
 /// Thrown when a file cannot be read at all — as opposed to a row that cannot
 /// be validated, which is the preview's business.
 class ImportReadException implements Exception {
-  const ImportReadException(this.message);
-  final String message;
+  const ImportReadException(this.problem, [this.detail = '']);
+  final ImportReadProblem problem;
+
+  /// For the log. What the user is told comes from [problem].
+  final String detail;
 
   @override
-  String toString() => message;
+  String toString() => 'ImportReadException(${problem.name}): $detail';
 }
+
+enum ImportReadProblem { unsupportedType, notAWorkbook, damaged, tooLarge }
 
 /// Reads [bytes] according to [fileName]'s extension.
 List<ImportSheet> readImportFile(String fileName, Uint8List bytes) {
@@ -40,7 +46,7 @@ List<ImportSheet> readImportFile(String fileName, Uint8List bytes) {
     return [ImportSheet(name: fileName, rows: parseDelimited(_decode(bytes)))];
   }
   if (lower.endsWith('.xlsx')) return _readWorkbook(bytes);
-  throw const ImportReadException('Unsupported file type');
+  throw const ImportReadException(ImportReadProblem.unsupportedType);
 }
 
 /// Decodes bytes as UTF-8, falling back to Latin-1.
@@ -64,23 +70,34 @@ String _decode(Uint8List bytes) {
 }
 
 List<ImportSheet> _readWorkbook(Uint8List bytes) {
-  final Excel workbook;
   try {
-    workbook = Excel.decodeBytes(bytes);
-  } on Object catch (error) {
-    throw ImportReadException('$error');
+    return [
+      for (final sheet in readXlsx(bytes))
+        ImportSheet(
+          name: sheet.name,
+          rows: _headerPadded([
+            for (final row in sheet.rows) [for (final cell in row) _cellText(cell)],
+          ]),
+        ),
+    ];
+  } on XlsxException catch (error) {
+    throw ImportReadException(switch (error.problem) {
+      XlsxProblem.notAWorkbook => ImportReadProblem.notAWorkbook,
+      XlsxProblem.damaged => ImportReadProblem.damaged,
+      XlsxProblem.tooLarge => ImportReadProblem.tooLarge,
+    }, error.detail);
   }
+}
 
-  return [
-    for (final entry in workbook.tables.entries)
-      ImportSheet(
-        name: entry.key,
-        rows: [
-          for (final row in entry.value.rows)
-            [for (final cell in row) _cellText(cell?.value)],
-        ],
-      ),
-  ];
+/// [rows] with the first as wide as the widest.
+///
+/// The mapping step offers one source per heading, so a column nobody headed
+/// has to have a blank one or it could not be picked.
+List<List<String>> _headerPadded(List<List<String>> rows) {
+  if (rows.isEmpty) return rows;
+  final width = rows.fold(0, (w, row) => row.length > w ? row.length : w);
+  rows.first.addAll(List.filled(width - rows.first.length, ''));
+  return rows;
 }
 
 /// A cell as the text the user would have typed.
@@ -88,31 +105,28 @@ List<ImportSheet> _readWorkbook(Uint8List bytes) {
 /// **Dates come back as dates, and are rendered ISO**, which `parseDateInput`
 /// reads in every locale — a spreadsheet date has no locale of its own, and
 /// guessing one is how `03/08` becomes the wrong day.
-String _cellText(CellValue? value) => switch (value) {
+String _cellText(XlsxValue? cell) => switch (cell) {
   null => '',
-  TextCellValue() => value.value.text ?? '',
-  IntCellValue() => '${value.value}',
-  DoubleCellValue() => _trimZeros(value.value),
-  BoolCellValue() => value.value ? 'true' : 'false',
-  DateCellValue() =>
-    '${value.year.toString().padLeft(4, '0')}-'
-        '${value.month.toString().padLeft(2, '0')}-'
-        '${value.day.toString().padLeft(2, '0')}',
-  DateTimeCellValue() =>
+  XlsxText(:final text) => text,
+  XlsxNumber(:final value) => _trimZeros(value),
+  XlsxBool(:final value) => value ? 'true' : 'false',
+  XlsxDate(:final value) =>
     '${value.year.toString().padLeft(4, '0')}-'
         '${value.month.toString().padLeft(2, '0')}-'
         '${value.day.toString().padLeft(2, '0')}',
   // `07:30:00` — which is what a process time typed into Excel as a duration
-  // arrives as, and exactly what `parseDurationInput` reads.
-  TimeCellValue() =>
-    '${value.hour.toString().padLeft(2, '0')}:'
-        '${value.minute.toString().padLeft(2, '0')}:'
-        '${value.second.toString().padLeft(2, '0')}',
-  FormulaCellValue() => value.formula,
+  // arrives as, and exactly what `parseDurationInput` reads. Hours run past 24:
+  // `[h]:mm:ss` is how a spreadsheet holds a process time of `55:00:00`.
+  XlsxDuration(:final value) =>
+    '${value.inHours.toString().padLeft(2, '0')}:'
+        '${(value.inMinutes % 60).toString().padLeft(2, '0')}:'
+        '${(value.inSeconds % 60).toString().padLeft(2, '0')}',
 };
 
-String _trimZeros(double value) =>
-    value == value.roundToDouble() ? '${value.round()}' : '$value';
+String _trimZeros(num value) =>
+    value is double && value == value.truncateToDouble()
+    ? value.toStringAsFixed(0)
+    : '$value';
 
 /// Parses delimited text — CSV proper, with quoted fields.
 ///
