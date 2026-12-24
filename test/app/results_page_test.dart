@@ -120,10 +120,14 @@ void main() {
           theme == ThemeMode.dark ? Brightness.dark : Brightness.light,
         );
         expect(canvas.drawn, hasLength(250));
+        // A `Paint` keeps its colour in fewer digits than it was given.
+        bool isIn(Color color, Color ink) =>
+            isSameColorAs(ink).matches(color, {});
         // Told apart by the shape as well as by the colour.
         expect(
           canvas.drawn.where(
-            (s) => s.style == PaintingStyle.fill && s.color == status.good.ink,
+            (s) =>
+                s.style == PaintingStyle.fill && isIn(s.color, status.good.ink),
           ),
           hasLength(156),
         );
@@ -131,7 +135,7 @@ void main() {
           canvas.drawn.where(
             (s) =>
                 s.style == PaintingStyle.stroke &&
-                s.color == status.critical.ink,
+                isIn(s.color, status.critical.ink),
           ),
           hasLength(94),
         );
@@ -366,9 +370,6 @@ class _Squares extends Fake implements Canvas {
   final drawn = <({Offset at, PaintingStyle style, Color color})>[];
 
   @override
-  void drawRect(Rect rect, ui.Paint paint) => drawn.add((
-    at: rect.center,
-    style: paint.style,
-    color: Color(paint.color.toARGB32()),
-  ));
+  void drawRect(Rect rect, ui.Paint paint) =>
+      drawn.add((at: rect.center, style: paint.style, color: paint.color));
 }

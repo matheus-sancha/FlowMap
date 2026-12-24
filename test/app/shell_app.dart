@@ -9,6 +9,7 @@ import 'package:flowmap/src/app/router.dart';
 import 'package:flowmap/src/app/theme.dart';
 import 'package:flowmap/src/app/tokens.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
+import 'package:flowmap/src/common/date_style_scope.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/database_providers.dart';
 import 'package:flowmap/src/features/documents/application/document_session.dart';
@@ -180,7 +181,10 @@ class ShellApp {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,
-          builder: (context, child) => AppScale(scale: scale, child: child!),
+          builder: (context, child) => AppScale(
+            scale: scale,
+            child: DateStyleProvider(child: child!),
+          ),
         ),
       ),
     );
