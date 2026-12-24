@@ -9,25 +9,8 @@ import 'package:path/path.dart' as p;
 import '../data/app_directory.dart';
 import '../data/database/database_providers.dart';
 import '../features/about/presentation/about_screen.dart' show revealFolder;
-import '../features/diagnostics/application/diagnostics.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'flowmap_mark.dart';
-
-/// Resolves when the database has opened and every migration has run.
-///
-/// The database is lazy (`LazyDatabase`), so the first query is what opens it,
-/// copies it aside and migrates it. Asking once here, before any screen does,
-/// is what gives that moment a face of its own instead of a failed stream in
-/// whichever screen happened to query first.
-final databaseReadyProvider = FutureProvider<void>((ref) async {
-  final db = ref.watch(appDatabaseProvider);
-  try {
-    await db.customSelect('SELECT 1').get();
-  } catch (error, stack) {
-    Diag.error('startup.database', error, stack);
-    rethrow;
-  }
-});
 
 /// The first data load and its failure, in front of everything else (#33).
 ///
@@ -79,12 +62,7 @@ class _StartupGateState extends ConsumerState<StartupGate> {
       AsyncData() => widget.child,
       AsyncError(:final error) => _StartupFailure(
         error: error,
-        onRetry: () {
-          // The connection too, not only the probe: a database that failed to
-          // open is not asked again by querying the same failed handle.
-          ref.invalidate(appDatabaseProvider);
-          ref.invalidate(databaseReadyProvider);
-        },
+        onRetry: () => reopenDatabase(ref),
       ),
       _ =>
         _slow

@@ -4,7 +4,6 @@ import 'package:flowmap/src/data/database/database_providers.dart';
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/calendar/application/shift_pattern_spec.dart';
 import 'package:flowmap/src/features/demand/application/demand_providers.dart';
-import 'package:flowmap/src/features/documents/application/document_session.dart';
 import 'package:flowmap/src/features/documents/application/documents_providers.dart';
 import 'package:flowmap/src/features/documents/application/templates_providers.dart';
 import 'package:flowmap/src/features/documents/data/document_store.dart';
@@ -483,11 +482,9 @@ void main() {
       final file = File('${folder.path}/line.flowtemplate')
         ..writeAsBytesSync(template.write());
 
-      final result = await applyTemplate(
-        plant.db,
-        projectId: plant.projectId,
-        file: file,
-      );
+      final result = await container
+          .read(templatesRepositoryProvider)
+          .apply(projectId: plant.projectId, file: file);
       final applied = OpenMap(container, result.studyId);
       final view = await applied.settled(plant.selects);
 
@@ -550,7 +547,7 @@ void main() {
         file.writeAsBytesSync(version.write());
 
         await DocumentStore(plant.db).load(original);
-        DocumentSession.announceLoad(plant.db);
+        DocumentStore(plant.db).announceLoad();
         await map.settled(plant.selects);
         addTearDown(
           () => container.read(openDocumentProvider.notifier).close(),
@@ -615,7 +612,7 @@ void main() {
         final before = map.view!;
         plant.selects.hold(table);
 
-        DocumentSession.announceLoad(plant.db);
+        DocumentStore(plant.db).announceLoad();
         container.read(documentDatabaseProvider.notifier).replaced();
         for (var i = 0; i < 40; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 1));
@@ -634,7 +631,7 @@ void main() {
         (_, _) {},
       );
       plant.selects.hold('projects');
-      DocumentSession.announceLoad(plant.db);
+      DocumentStore(plant.db).announceLoad();
       container.read(documentDatabaseProvider.notifier).replaced();
       for (var i = 0; i < 40; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 1));

@@ -42,7 +42,7 @@ final class StudiesPaneCollapsedProvider
 }
 
 String _$studiesPaneCollapsedHash() =>
-    r'30e3220a8e7746054f09e34a6b3708cdcbc61d88';
+    r'0fe96c7e026e0309933db74c7c02656c356de992';
 
 abstract class _$StudiesPaneCollapsed extends $Notifier<bool> {
   bool build();

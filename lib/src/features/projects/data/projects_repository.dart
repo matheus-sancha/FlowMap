@@ -20,6 +20,14 @@ class ProjectsRepository {
     _db.projects,
   )..where((p) => p.id.equals(id))).watchSingleOrNull();
 
+  /// The plant a project simulates, or null when there is no such project.
+  Future<String?> plantIdOf(String id) async {
+    final project = await (_db.select(
+      _db.projects,
+    )..where((p) => p.id.equals(id))).getSingleOrNull();
+    return project?.plantId;
+  }
+
   Future<String> createProject({
     required String name,
     required String plantId,

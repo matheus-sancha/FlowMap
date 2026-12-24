@@ -5,10 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../common/dialogs.dart';
 import '../../../common/help_icon.dart';
 import '../../../data/database/database.dart';
-import '../../../data/database/database_providers.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/application/templates_providers.dart';
-import '../../documents/data/documents_directory.dart';
 import '../../documents/presentation/templates_screen.dart';
 import '../../resources/application/resources_providers.dart';
 import '../../resources/data/resources_repository.dart';
@@ -169,12 +167,12 @@ class _StudyTile extends ConsumerWidget {
                 listen: false,
               );
               try {
-                await saveStudyAsTemplate(
-                  ref.read(appDatabaseProvider),
-                  await templatesDirectory(),
-                  studyId: study.id,
-                  includeDemand: includeDemand,
-                );
+                await ref
+                    .read(templatesRepositoryProvider)
+                    .saveStudy(
+                      studyId: study.id,
+                      includeDemand: includeDemand,
+                    );
                 refreshTemplateShelf(container);
                 messenger.showSnackBar(
                   SnackBar(content: Text(l10n.templatesSaved)),
