@@ -113,18 +113,19 @@ loaded first. Which order goes first moves, and with it queueing, changeovers an
 shipped example is unchanged to the second. Runs stored before it keep what they have (§7.10).
 
 **A fourteenth moves only runs with orders of more than one piece, or a like machine with a takt of its
-own: #69, 2026-12-24.** One takt covers a whole order (§6.2.1). Where like machines stand side by side,
-the first ones now take one takt of each order's work and the last takes the rest; before, an order of ten
-gave each of the first ones up to ten takts. Work moves to the last of the run, and dates and queues with
-it. Stock typed as a quantity is worth pieces ÷ batch × takt (§5.5), so theoretical lead times with stock
-in them are shorter and the study starts later. A step in such a run of machines that states its own
-Process Specific Takt Time fills to that one instead of the line's, whatever the batch. A run where every
-order is one piece and no such step has its own takt is unchanged, the shipped example included, to the
-second. Runs stored before it keep what they have (§7.10), and no marker tells the two apart.
-The map and the Summary move on the day it lands, with no run needed. On the map, the first of a run of like
-machines now reads a full takt where there is rework, and the last less by as much; days of stock follow
-the batch. The Summary had not split the work at all, so its occupation moves at every such machine, rework
-or not, and the bottleneck and the demand takt measured at it can move too.
+own: #69, 2026-12-24.** One takt covers a whole order (§6.2.1). Where like machines stand side by side, the
+first ones now take one takt of each order's work and the last takes the rest; before, an order of ten gave
+each of the first ones up to ten takts. Work moves to the last of the run, and dates and queues with it.
+Stock typed as a quantity is worth pieces ÷ batch × takt, the batch being the average of the study's orders
+(§5.5), so theoretical lead times with stock in them are shorter and the study starts later. A step in such
+a run of machines that states its own Process Specific Takt Time fills to that one instead of the line's,
+whatever the batch. A run where every order is one piece and no such step has its own takt is unchanged,
+the shipped example included, to the second. Runs stored before it keep what they have (§7.10), and no
+marker tells the two apart.
+The map and the Summary move on the day it lands, with no run needed. On the map, the first of a run of
+like machines now reads a full takt where there is rework, and the last less by as much; days of stock
+follow that average. The Summary had not split the work at all, so its occupation moves at every such
+machine, rework or not, and the bottleneck and the demand takt measured at it can move too.
 
 ---
 
