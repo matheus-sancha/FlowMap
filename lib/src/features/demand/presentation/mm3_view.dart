@@ -88,6 +88,7 @@ class _Header extends ConsumerWidget {
         const SizedBox(width: 8),
         DropdownButtonHideUnderline(
           child: DropdownButton<String>(
+            elevation: 0,
             value: series.scope.targetId ?? Mm3ScopeSelection.wholeFlow,
             onChanged: (value) => ref
                 .read(mm3ScopeSelectionProvider(study.id).notifier)

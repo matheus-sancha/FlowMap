@@ -98,6 +98,7 @@ class _CompareViewState extends ConsumerState<CompareView> {
       String value,
       ValueChanged<String> onPick,
     ) => DropdownButton<String>(
+      elevation: 0,
       value: value,
       isExpanded: true,
       items: [
@@ -126,6 +127,7 @@ class _CompareViewState extends ConsumerState<CompareView> {
           child: _Labelled(
             label: l10n.compareLine,
             child: DropdownButton<String>(
+              elevation: 0,
               value: keyOf(line),
               items: [
                 for (final l in lines)

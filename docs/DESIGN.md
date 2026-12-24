@@ -4329,6 +4329,109 @@ than merely tidy. **Its layout does not change with the scale**: everything scal
 the tree it is always the same number of logical pixels in the same sidebar, and only its physical size
 moves — which is the thing #49's walk already judged.
 
+### 12.11 The look: palette, type and shape
+
+FlowMap wears the **MS Engineering Labs** design system, in light and in dark (#115). The field's
+complaint was that the app did not look modern, and most of what dated it was Material's stock
+dressing: surfaces tinted towards an accent, pill-shaped buttons, and dialogs with 28 px corners.
+
+`design/tokens.json` is a copy of the system's token file, version `1795899932-4ce8`. The values are
+written out in `lib/src/app/tokens.dart`, `theme.dart` puts them in Material's roles, and
+`theme_test.dart` reads the file and fails when the two part. The file is not loaded at run time: a
+theme has to exist on the first frame.
+
+**Settings offers follow Windows, light and dark**, and neither theme is the lesser one. Every screen is
+opened in both by `both_themes_test.dart`.
+
+#### Palette
+
+| Token | Light | Dark | Where |
+|---|---|---|---|
+| `ground` | `#F6F7F8` | `#0F1113` | the page |
+| `surface-1` | `#FFFFFF` | `#16191C` | cards, dialogs, menus, outlined buttons |
+| `surface-2` | `#ECEEF0` | `#22262A` | inputs, the chosen one of a set, a dropdown's list |
+| `line` | `#D6DADE` | `#2C3136` | hairlines and borders |
+| `ink` | `#0F1113` | `#F6F7F8` | text, and the one filled button |
+| `ink-muted` | `#58616B` | `#9AA3AD` | secondary text, plain buttons, the map's lines |
+| `focus` | `#0F1113` | `#F6F7F8` | the focus ring |
+| `danger` | `#B3261E` | `#FF8A80` | errors and destructive actions |
+
+- **Every colour is written and none is derived.** A scheme generated from one accent tints every
+  surface towards it, and its secondary hues end up carrying meanings nobody chose. A neutral page
+  leaves colour to the things that mean something by it: `FlowStatus`, `OccupationRamp`, the part
+  palette and `danger`. None of the first three moved with this change, and neither did the mark.
+- **One filled button a view**, ink on ground, and it is the thing the view is for. The rest are
+  outlined, or plain text in the second grey. The `+` between two steps of the map is outlined for that
+  reason, and fills only while a dragged step would land there.
+- **What is chosen is filled with `surface-2`**: a study in the sidebar, a mode, a destination. There is
+  no accent to write it in.
+- **A caution is written in `FlowStatus.warning` and a problem's band is `FlowStatus.critical`**, through
+  the scheme's `tertiary` and `errorContainer`. The design system has no token for either, and these
+  two states already had a colour everywhere else.
+- `ink` and `ink-muted` both clear 4.5:1 on all three surfaces in both themes, which is tested. `line`
+  does not and is never text. The system's `steel`, `signal` and yellow are not used: they are for
+  graphics and the brand's own logo, and light text contrast is what they fail.
+- The page behind a dialog is dimmed to the 54 % it always was, not to the system's `overlay`.
+
+#### Type
+
+**Inter, for every word and number, and it ships inside the app** (`assets/fonts/InterVariable.ttf`,
+one variable file, with its licence beside it): FlowMap runs offline, and a font fetched on first use
+would be a font missing on a shop-floor machine. A `TextPainter` inherits no theme, so the ones in the
+charts and the map name it themselves. A character Inter lacks, such as the `⇄` of a balanced step,
+comes from the platform.
+
+The token file's font list names Science Gothic first. The system's README gives it to the words
+*MS Engineering Labs* alone, and they appear nowhere in FlowMap, so **Science Gothic is not shipped**.
+
+| Token | Size / line | Weight | Material roles | Where |
+|---|---|---|---|---|
+| `display` | 64/60 | 600 | `displayLarge` | nowhere yet |
+| `h1` | 40/44 | 600 | `displayMedium`, `displaySmall` | nowhere yet |
+| `h2` | 28/34 | 600 | `headlineLarge`, `headlineMedium` | a date picker's date |
+| `h3` | 20/28 | 500 | `headlineSmall`, `titleLarge` | screen and dialog titles |
+| `body` | 16/24 | 400 | `bodyLarge`; `titleMedium` at 500 | form fields, list rows, section titles |
+| `small` | 14/20 | 400 | `bodyMedium` | running text, table and grid cells |
+| `data` | 14/20 | 500 | `labelLarge`, `titleSmall` | buttons, tabs, table headings |
+| `label` | 12/16 | 500 | `labelMedium`, `labelSmall`; `bodySmall` at 400 | captions, the map's boxes, the rail |
+
+- **Running text is `small`, not `body`.** The system is written for pages that are read; this is a dense
+  desktop tool whose screens are mostly tables, and 16 px would cost it rows.
+- **`label` is only a size here.** The system sets it in spaced capitals in a monospaced face, for
+  eyebrows. Captions under figures need the step and not the costume.
+- **Figures are tabular from `body` down**, on the text style rather than table by table, so no column can
+  forget to ask. Titles keep proportional figures.
+- The labels inside the drawn charts and symbols keep their own sizes, 8 to 10 px. They are part of a
+  drawing's geometry, not of the page.
+
+#### Shape
+
+- **Square unless it is a control or a card**: 2 px on buttons, inputs, menus and tags, 6 px on cards and
+  dialogs. A chart's mark, a swatch and a matrix cell have none. A bar in the Gantt keeps the 1 or 2 px it
+  is drawn with.
+- **No shadow and no elevation tint, anywhere.** Two layers are told apart by a step in the surface and a
+  `line` round the upper one. A `DropdownButton`'s list can have no border, so it takes the raised step.
+- **The focus ring is 2 px of `focus`, 2 px clear of a button's edge.** A field thickens its own border
+  instead: grid cells stand closer together than a ring would need. A `SegmentedButton`, such as the mode
+  switch, has no ring: its focused segment shows only Material's faint tint.
+- **Material's switch keeps its round track.** It has no shape to set, and one stands in the app.
+
+#### Motion
+
+The app's own durations are 120 to 200 ms, on a curve that does not overshoot. A page fades in and a menu
+opens, each in 160 ms. The ink ripple is off, being over half a second of it; what is pressed still
+darkens.
+
+Three things keep Material's own timing, outside that range:
+
+- **A dropdown's list, 300 ms.** It cannot be set.
+- **A change of tab, 300 ms**: the underline's slide, which does not stretch, and the pages under
+  Resources. Each tab controller could be given a duration, and none is.
+- **A snack bar, 250 ms.** Each call could be given a duration, and none is.
+
+A `DropdownButton`'s shadow and a `PopupMenuButton`'s timing have no theme either, but each call can say
+them, and `theme_test.dart` fails one that does not.
+
 ---
 
 ## 13. Exports

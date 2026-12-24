@@ -252,6 +252,7 @@ class _PaceSetterField extends ConsumerWidget {
     ];
     final stored = study.paceSetterTargetId;
     return DropdownButtonFormField<String?>(
+      elevation: 0,
       initialValue: stored,
       isExpanded: true,
       decoration: InputDecoration(

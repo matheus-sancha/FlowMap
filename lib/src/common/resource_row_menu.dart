@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app/tokens.dart';
 import '../l10n/generated/app_localizations.dart';
 
 /// Edit / archive / delete — the same three actions on every resource row, so
@@ -33,6 +34,7 @@ class ResourceRowMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return PopupMenuButton<String>(
+      popUpAnimationStyle: Motion.menu,
       onSelected: (action) {
         if (action.startsWith('extra:')) {
           extraActions[int.parse(action.substring(6))].onSelected();
@@ -85,7 +87,7 @@ class ArchivedBadge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(Radii.sm),
         ),
         child: Text(
           AppLocalizations.of(context).resourcesArchivedBadge,

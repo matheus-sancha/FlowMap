@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/dialogs.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../application/simulation_providers.dart';
@@ -32,6 +33,7 @@ class RunsMenu extends ConsumerWidget {
     String label(RunListing listing) => runListingLabel(context, listing);
 
     return PopupMenuButton<({String runId, bool delete})>(
+      popUpAnimationStyle: Motion.menu,
       tooltip: l10n.simEarlierRuns,
       icon: const Icon(Icons.history),
       onSelected: (action) async {

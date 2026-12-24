@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/dialogs.dart';
 import '../../../common/resource_row_menu.dart';
 import '../../../common/workcenter_icons.dart';
@@ -37,6 +38,7 @@ class WorkcenterTypesView extends ConsumerWidget {
                 isArchived: type.archivedAt != null,
               ),
               trailing: PopupMenuButton<String>(
+                popUpAnimationStyle: Motion.menu,
                 onSelected: (action) async {
                   switch (action) {
                     case 'rename':

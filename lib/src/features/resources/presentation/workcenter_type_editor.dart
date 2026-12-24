@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/help_icon.dart';
 import '../../../common/workcenter_icons.dart';
 import '../../../data/database/enums.dart';
@@ -157,6 +158,7 @@ class _WorkcenterTypeDialogState extends State<_WorkcenterTypeDialog> {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<bool>(
+                  elevation: 0,
                   initialValue: _labourPaced,
                   items: [
                     DropdownMenuItem(
@@ -247,12 +249,12 @@ class _IconChoice extends StatelessWidget {
       message: label,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(Radii.sm),
         child: Container(
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(Radii.sm),
             border: Border.all(
               color: selected
                   ? theme.colorScheme.primary

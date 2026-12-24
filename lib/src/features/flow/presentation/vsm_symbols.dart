@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/vector_pen.dart';
 import '../application/flow_layout.dart';
 import '../application/flow_step_view.dart';
@@ -287,7 +288,12 @@ abstract final class VsmSymbols {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(color: color, fontSize: size, letterSpacing: 0.3),
+        style: TextStyle(
+          color: color,
+          fontFamily: appFontFamily,
+          fontSize: size,
+          letterSpacing: 0.3,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();

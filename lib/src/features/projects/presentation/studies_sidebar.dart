@@ -228,6 +228,7 @@ class _StudyTileState extends ConsumerState<_StudyTile> {
     final name = l10n.studyActions(study.name);
 
     return PopupMenuButton<String>(
+      popUpAnimationStyle: Motion.menu,
       tooltip: name,
       padding: EdgeInsets.zero,
       iconSize: 18,
@@ -446,6 +447,7 @@ class _StudyDialogState extends State<_StudyDialog> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              elevation: 0,
               initialValue: _line.line.id,
               decoration: InputDecoration(
                 labelText: l10n.productionLine,

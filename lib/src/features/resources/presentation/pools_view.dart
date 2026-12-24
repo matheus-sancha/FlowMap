@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/dialogs.dart';
 import '../../../common/resource_row_menu.dart';
 import '../../../data/database/database.dart';
@@ -82,6 +83,7 @@ class _PoolTile extends ConsumerWidget {
           : Text(members.map((w) => w.name).join(' · ')),
       onTap: () => _editMembers(context, ref, members ?? const []),
       trailing: PopupMenuButton<String>(
+        popUpAnimationStyle: Motion.menu,
         onSelected: (action) async {
           switch (action) {
             case 'members':

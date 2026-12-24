@@ -32,10 +32,11 @@
 /// not** (#12; it recorded a best of ΔE 6.9 / 14.2 as infeasible). Searched
 /// against `dataviz`'s validator as the oracle over a 13,646-colour pool under
 /// this file's own constraints — one set for both themes, so OKLCH L inside the
-/// *dark* band 0.48–0.67, chroma ≥ 0.10, and ≥ 3:1 against all four real
-/// surfaces (`#f7f9ff`, `#f1f3f9`, `#101418`, `#181c20`) — these eight score
-/// **ΔE 8.7** under simulated colour blindness and **16.6** under ordinary
-/// vision. All checks pass in both modes.
+/// *dark* band 0.48–0.67, chroma ≥ 0.10, and ≥ 3:1 against the four surfaces
+/// the theme had then (`#f7f9ff`, `#f1f3f9`, `#101418`, `#181c20`) — these eight
+/// score **ΔE 8.7** under simulated colour blindness and **16.6** under ordinary
+/// vision. The theme's surfaces have changed since (§12.11) and the eight still
+/// clear 3:1: `part_palette_test` reads the surfaces from the theme itself.
 ///
 /// **It did not need garish colours.** The feasibility edge is chroma ≈ 0.17: at
 /// C ≤ 0.18 the best eight reach 8.7 / 16.6, at C ≤ 0.16 they fall to 7.8 / 14.5
@@ -44,7 +45,8 @@
 /// re-validated, never eyeballed** — that is what `part_palette_test` is for.
 ///
 /// _Rejected: eight at higher chroma._ Letting C run to 0.25 buys 9.0 / 16.8,
-/// which is 0.3 ΔE for a visibly louder chart beside a blueprint-blue app.
+/// which is 0.3 ΔE for a visibly louder chart in an app that is otherwise
+/// neutral.
 ///
 /// _Rejected: six parts and wrap at seven._ More separation, but it gives up
 /// headroom now shown to be available and wraps on almost every real run anyway.

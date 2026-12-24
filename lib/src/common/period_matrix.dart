@@ -615,15 +615,14 @@ class _Cell extends StatelessWidget {
     final theme = Theme.of(context);
     // **Centred** (#14), where these were right-aligned. Right alignment is the
     // usual rule for a column of figures, because it lines the digits up — but
-    // every cell here is its own filled band with its own rounded edges, so the
-    // digits are read against the band rather than against the column, and a
-    // number pushed to one edge of its own tile reads as an accident.
+    // every cell here is its own filled band, so the digits are read against the
+    // band rather than against the column, and a number pushed to one edge of its
+    // own band reads as an accident.
     final body = Container(
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
         color: value.background,
-        borderRadius: BorderRadius.circular(4),
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -640,7 +639,6 @@ class _Cell extends StatelessWidget {
                   height: 3,
                   decoration: BoxDecoration(
                     color: value.foreground,
-                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),

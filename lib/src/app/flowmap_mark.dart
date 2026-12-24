@@ -49,7 +49,7 @@ class FlowmapMark extends StatelessWidget {
   /// both grounds — the failure the supplied raster could not avoid.
   final Color? barColor;
 
-  /// Defaults to the app's seed blue, `#1F5C8B` (#8).
+  /// Defaults to the mark's own blue, `#1F5C8B` (#8).
   final Color? arrowColor;
 
   static const aspect = 656 / 566;

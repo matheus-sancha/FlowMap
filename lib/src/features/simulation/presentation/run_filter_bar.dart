@@ -362,7 +362,6 @@ class _OrderNumberFieldState extends State<_OrderNumberField> {
         enabled: widget.enabled,
         decoration: InputDecoration(
           isDense: true,
-          border: const OutlineInputBorder(),
           labelText: l10n.simFilterOrders,
           hintText: l10n.simFilterOrdersHint,
           // Said only while it is true, which is the rule the Gantt's floored-bar

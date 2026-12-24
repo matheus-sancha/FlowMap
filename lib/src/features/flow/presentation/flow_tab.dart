@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/formatters.dart';
 import '../../../common/unit_labels.dart';
 import '../../../data/database/database.dart';
@@ -527,7 +528,6 @@ class _ZoomControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Card(
-      elevation: 2,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
@@ -583,10 +583,17 @@ class _InsertButton extends ConsumerWidget {
       child: Tooltip(
       message: l10n.flowInsertHere,
       child: Material(
-        color: highlighted ? scheme.tertiary : scheme.primary,
-        shape: const CircleBorder(),
+        // Outlined, since the view's one filled button is Simulate; filled only
+        // while a step over it would land here.
+        color: highlighted ? scheme.primary : scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(Radii.sm)),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
         child: InkWell(
-          customBorder: const CircleBorder(),
+          customBorder: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(Radii.sm)),
+          ),
           onTap: () => showInsertNodeMenu(
             context,
             ref,
@@ -597,7 +604,7 @@ class _InsertButton extends ConsumerWidget {
           child: Icon(
             highlighted ? Icons.arrow_downward : Icons.add,
             size: highlighted ? 22 : 18,
-            color: highlighted ? scheme.onTertiary : scheme.onPrimary,
+            color: highlighted ? scheme.onPrimary : scheme.onSurfaceVariant,
           ),
         ),
       ),

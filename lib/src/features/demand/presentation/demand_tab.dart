@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tokens.dart';
 import '../../../common/data_grid.dart';
 import '../../../common/data_grid_column.dart';
 import '../../../common/date_input.dart';
@@ -419,6 +420,7 @@ class _SequenceGrid extends ConsumerWidget {
       rowActions: (row) => row >= orders.length
           ? const SizedBox.shrink()
           : PopupMenuButton<String>(
+              popUpAnimationStyle: Motion.menu,
               icon: const Icon(Icons.more_vert, size: 18),
               onSelected: (action) async {
                 final repository = ref.read(demandRepositoryProvider);
