@@ -390,8 +390,8 @@ class DocumentSession {
     return _detachedOk;
   }
 
-  /// Writes until the file holds every edit made by the end of the write, then
-  /// stops listening.
+  /// Writes until the file holds every edit sent to the database by the end of
+  /// the write, then stops listening.
   ///
   /// **It listens until the end**, because on a slow folder an edit can be made
   /// after the write has read the tables and before it is over (#99).
@@ -414,11 +414,15 @@ class DocumentSession {
 
   /// Returns once every edit already sent to the database has been heard.
   ///
-  /// **An edit is heard only when it has committed**, so one begun during a
+  /// **An edit is heard only when it has committed**, so one sent during a
   /// write can still be on its way when the write ends. The database answers in
   /// the order it was asked, so by the time it answers this, it has answered
   /// that edit. A plain read on purpose: a transaction starts ahead of a single
   /// statement sent before it.
+  ///
+  /// **What is sent after this read is not waited for**: an edit begun once the
+  /// last write has ended, or the write of one that reads first, outside a
+  /// transaction, and is still reading.
   Future<void> _hearEditsUnderWay() async {
     try {
       await _db.customSelect('SELECT 1').get();

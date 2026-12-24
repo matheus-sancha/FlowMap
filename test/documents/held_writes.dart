@@ -55,9 +55,7 @@ Future<T> watchingLocks<T>(
   body,
   createFile: (path) {
     final file = Zone.root.run(() => File(path));
-    return path.endsWith('.lock')
-        ? _WatchedLock(file, onRelease)
-        : file;
+    return path.endsWith('.lock') ? _WatchedLock(file, onRelease) : file;
   },
 );
 
@@ -86,6 +84,5 @@ class _WatchedLock implements File {
   }
 
   @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
