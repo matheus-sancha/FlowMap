@@ -179,9 +179,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get workcenterTypeIcon => 'Icono';
 
   @override
-  String get workcenterTypeLabourPaced => 'Los Operarios Marcan el Ritmo';
-
-  @override
   String get workcenterCapacityType =>
       'Tipo de Capacidad del Centro de Trabajo';
 
@@ -961,7 +958,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get scheduleOperatorsHelp =>
-      'Cuántas personas hay en cada turno. Un cero cierra ese turno. Si más personas terminan antes es una propiedad del tipo del centro de trabajo, no de este número: activa “Los Operarios Marcan el Ritmo” en Recursos › Tipos de centro de trabajo, o el equipo solo abre el turno.';
+      'Cuántas personas hay en cada turno. Un cero cierra ese turno. Si más personas terminan antes es una propiedad del tipo del centro de trabajo, no de este número: elige “Ritmo de Operario” en “Tipo de Capacidad del Centro de Trabajo”, dentro de Recursos › Tipos de centro de trabajo, o el equipo solo abre el turno.';
 
   @override
   String get availability => 'Disponibilidad';

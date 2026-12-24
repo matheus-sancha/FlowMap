@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flowmap/src/l10n/generated/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Every user-facing string reaches all three locales (#11).
@@ -39,5 +40,22 @@ void main() {
           'These keys are in app_en.arb and missing from another locale. '
           'A phase lands its strings in en, es and pt together.',
     );
+  });
+
+  // The help under Operators sends the reader two screens away. It kept the
+  // setting's old name after the setting was renamed, in all three (#79).
+  test('the operators help names the setting as its screen does', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l10n = lookupAppLocalizations(locale);
+      expect(
+        l10n.scheduleOperatorsHelp,
+        allOf(
+          contains('“${l10n.workcenterCapacityOperator}”'),
+          contains('“${l10n.workcenterCapacityType}”'),
+          contains('${l10n.resourcesTitle} › ${l10n.workcenterTypes}'),
+        ),
+        reason: '$locale',
+      );
+    }
   });
 }
