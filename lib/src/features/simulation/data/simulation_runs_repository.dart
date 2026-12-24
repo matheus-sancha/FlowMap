@@ -115,8 +115,12 @@ class SimulationRunsRepository {
   /// Stores a finished run, returning its id.
   ///
   /// [studies] and [workcenters] are the ones the run was given — read here
-  /// only to copy the names and to walk each order's theoretical lead time
-  /// (§7.9) before the plant they describe can change.
+  /// only to copy the names before the plant they describe can change.
+  ///
+  /// [onStoring] is handed the run as [loadRun] would give it back, so whoever
+  /// made it need not read it. **Before the rows are written**, because writing
+  /// them is what puts the run in [watchRuns], and a caller watching that list
+  /// has to know the run by then.
   Future<String> saveRun({
     required String projectId,
     required SimRunResult result,
@@ -126,6 +130,7 @@ class SimulationRunsRepository {
     /// reach has capacity rows and must still be stored under its own name and
     /// type, or §10.2's grid draws a uuid. Pass the union.
     required Map<String, SimWorkcenter> workcenters,
+    void Function(StoredRun run)? onStoring,
   }) async {
     final runId = newId();
     final partNumbers = {
@@ -144,11 +149,6 @@ class SimulationRunsRepository {
       for (final study in studies)
         for (final order in study.orders) order.id: order,
     };
-    final theoretical = theoreticalLeadTimes(
-      result: result,
-      studies: studies,
-      workcenters: workcenters,
-    );
     // Which pool each workcenter was dispatched through, resolved now rather than
     // joined later: the plant can be re-grouped tomorrow and this run has to
     // keep saying what it observed (§7.10).
@@ -168,265 +168,256 @@ class SimulationRunsRepository {
       }
     }
 
+    final rows = _RunRows(
+      header: SimulationRun(
+        id: runId,
+        documentId: projectId,
+        // **Written empty, because a run no longer has one rule** (§7.3).
+        // The column is `NOT NULL` and stays on the schema so the runs
+        // made before v19 keep the rule they really were made with; empty
+        // parses to no rule, so it contributes nothing to the fold in
+        // [_workcenterRule] and every workcenter of a v19 run speaks for itself.
+        // Widening it to nullable would rebuild the table, which §16.11
+        // is the record of the cost of.
+        dispatch: '',
+        runStart: _toSecond(result.start),
+        runEnd: _toSecond(result.end),
+        guard: _toSecond(result.guard),
+        abortReason: result.abort?.name,
+        scheduleHorizon: _toSecondOrNull(result.scheduleHorizon),
+        // **Which build made it** (#24). `kBuildLabel` is what the
+        // diagnostics header and both exports already stamp, so a run, a
+        // file and a log all name the build the same way. Null is
+        // reserved for runs made before this column existed.
+        appVersion: kBuildLabel,
+        createdAt: _toSecond(DateTime.now()),
+      ),
+      studies: [
+        for (final study in studies)
+          SimulationRunStudy(
+            runId: runId,
+            studyId: study.id,
+            name: study.name,
+            // The interval at this study's **first release** (§7.9). It was
+            // the whole run's cadence until an order took the takt in force
+            // when it opened; what a run spanning a change actually ran at is
+            // read off its orders now.
+            releaseSeconds: study.releaseInterval.inSeconds,
+            releaseCalendarId: study.releaseCalendarId,
+            // The takt as typed, beside the interval it resolved to (§7.7.2)
+            // — the one it first released at, and the schedule it came from
+            // may be edited tomorrow, which is why it is copied not joined.
+            taktValue: study.taktValue,
+            taktUnit: study.taktUnit?.name,
+            // When it stops being that figure — the boundary this run
+            // crossed, since §7.9 made the engine act on it (§7.7.3).
+            nextTaktChange: _toSecondOrNull(study.nextTaktChange),
+            // And where its cadence ran out, if it did (§7.9.2). Absent for
+            // every study that released its whole sequence.
+            cadenceEndedAt: _toSecondOrNull(
+              result.cadenceEndedByStudy[study.id],
+            ),
+            // Copied in so a run can still say why it began where it did
+            // after the study's buffer is changed (§7.10).
+            startBufferDays: study.startBuffer.inDays,
+            wipCap: study.wipCap,
+            // Where it sat in the plant, so §12.1's cell and line filters can
+            // read a stored run rather than joining to a study that may have
+            // moved since (§7.10). Id and name both: the id survives a rename
+            // and the name survives a deletion.
+            productionCellId: study.productionCellId,
+            productionCellName: study.productionCellName,
+            productionLineId: study.productionLineId,
+            productionLineName: study.productionLineName,
+          ),
+      ],
+
+      orders: [
+        for (final order in result.orders)
+          SimulationRunOrder(
+            runId: runId,
+            studyId: order.studyId,
+            orderId: order.orderId,
+            sequence: order.sequence,
+            partId: order.partId,
+            partNumber: partNumbers[order.partId] ?? order.partId,
+            customerProject: ordersById[order.orderId]?.customerProject,
+            partDescription: descriptions[order.partId],
+            batchNumber: ordersById[order.orderId]?.batchNumber,
+            batchSize: ordersById[order.orderId]?.batchSize,
+            materialDate: _toSecondOrNull(
+              ordersById[order.orderId]?.materialDate,
+            ),
+            needDate: _toSecond(order.needDate),
+            released: _toSecondOrNull(order.released),
+            delivered: _toSecondOrNull(order.delivered),
+            // **The takt it opened under** (§7.9, v22) — the cause of which
+            // v21's `process_seconds` is the effect. Null where it never
+            // opened, which is the same blank as every other figure an
+            // unreleased order has nothing to say about.
+            taktValue: order.taktValue,
+            taktUnit: order.taktUnit?.name,
+            theoreticalSeconds:
+                result.theoreticalByOrder[order.orderId]?.inSeconds,
+          ),
+      ],
+
+      steps: [
+        for (final step in result.steps)
+          SimulationRunStep(
+            runId: runId,
+            studyId: step.studyId,
+            orderId: step.orderId,
+            nodeId: step.nodeId,
+            workcenterId: step.workcenterId,
+            queueStart: _toSecond(step.queueStart),
+            processStart: _toSecond(step.processStart),
+            processEnd: _toSecond(step.processEnd),
+            changeoverIncurred: step.changeoverIncurred,
+            changeoverSeconds: step.changeoverSeconds,
+            processSeconds: step.processSeconds,
+            // The same work before rework, so §10.3 can draw the two as
+            // separate segments of one bar (§10.2).
+            processSecondsBeforeRework: step.processSecondsBeforeRework,
+            // The lane it was pulled out of, and how long the workcenter then
+            // stood holding it (§5.5). Both are read back below, and a column
+            // written by nobody is the failure §1.5 found once already.
+            laneNodeId: step.laneNodeId,
+            blockedSeconds: step.blocked.inSeconds,
+          ),
+      ],
+
+      emptySlots: [
+        for (final slot in result.emptySlots)
+          SimulationRunEmptySlot(
+            runId: runId,
+            studyId: slot.studyId,
+            slotAt: _toSecond(slot.at),
+            reason: slot.reason.name,
+          ),
+      ],
+
+      // Every workcenter in the model, not only the ones an order reached: a
+      // workcenter that sat idle all run is evidence too, and its open time is
+      // the denominator that says so.
+      workcenters: [
+        for (final entry in result.openByWorkcenter.entries)
+          SimulationRunWorkcenter(
+            runId: runId,
+            workcenterId: entry.key,
+            name: workcenters[entry.key]?.name ?? entry.key,
+            busySeconds:
+                (result.busyByWorkcenter[entry.key] ?? Duration.zero).inSeconds,
+            openSeconds: entry.value.inSeconds,
+            // Kept out of `busySeconds` on purpose (§8.3): a workcenter holding
+            // a finished order it cannot put down is occupied and producing
+            // nothing, and folding the two would report the jam as output.
+            blockedSeconds:
+                (result.blockedByWorkcenter[entry.key] ?? Duration.zero)
+                    .inSeconds,
+            // Copied in like the name, and for the same reason: a workcenter
+            // re-rated from one unit to two afterwards would otherwise
+            // silently change what this run's utilization meant (§3.1).
+            units: workcenters[entry.key]?.units ?? 1,
+            // Null id where the workcenter was named directly, or reached
+            // through more than one pool — ungrouped either way, and the
+            // name still says which pools it served (§3.1).
+            poolId: pools[entry.key]?.id,
+            poolName: pools[entry.key]?.name,
+            // **How the workcenter dispatched, not what someone chose** —
+            // so the default belongs here. This column answers the history
+            // picker's "what rule did this run use?", and an untyped lane
+            // ran FIFO (§5.5). The lane's own row keeps the null, because
+            // there the question is what the map should caption.
+            queueType: queues[entry.key]?.effectiveRule.name,
+            queueCapacity: queues[entry.key]?.capacity,
+            // Copied in for the same reason the pool name is: a workcenter
+            // retyped afterwards would otherwise re-column every stored run
+            // in the picker (§7.10, §10.2).
+            typeId: workcenters[entry.key]?.typeId,
+            typeName: workcenters[entry.key]?.typeName,
+          ),
+      ],
+
+      // A row per workcenter per month of the run (§10.2). Written from the
+      // same walk that produced the whole-run figure above, so the months sum
+      // to it rather than being a second opinion about the same calendar.
+      workcenterMonths: [
+        for (final entry in result.openByWorkcenterMonth.entries)
+          for (final month in entry.value.entries)
+            SimulationRunWorkcenterMonth(
+              runId: runId,
+              workcenterId: entry.key,
+              month: _toSecond(month.key),
+              openSeconds: month.value.inSeconds,
+            ),
+      ],
+
+      // Every lane in the flow, whether or not anything queued in it (§5.5).
+      //
+      // All of it copied in: the name a reader recognises, the discipline
+      // that decided the order, the capacity that decided the blocking, and
+      // the position §8.6 needs to draw a lane row between the two workcenter
+      // rows it connects. §7.10 joins to nothing, and the flow beneath a run
+      // may be edited the moment after it is stored.
+      //
+      // **One row per target now, not per study.** A queue belongs to the
+      // workcenter it stands in front of (§5.5), so two studies feeding the same
+      // one store the one queue they share — and `node_id` holds the *target* id,
+      // which is what a lane is identified by since v19. **Copied from the
+      // result**, which already settled which study reports a shared one.
+      lanes: [
+        for (final lane in result.lanes)
+          SimulationRunLane(
+            runId: runId,
+            studyId: lane.studyId,
+            nodeId: lane.nodeId,
+            // **Null since v27** (#5). The 147 runs stored before it keep the
+            // caption they were saved with and draw it; a run stored now
+            // derives one from `rule` and the workcenter's name, both of which
+            // this table and `simulation_run_workcenters` already carry.
+            name: null,
+            position: lane.position,
+            // **Null stays null** (v28). The default was once applied at
+            // load, so an untyped lane was stored `fifo` and captioned `FIFO`
+            // on a Gantt whose map said `Queue`.
+            rule: lane.rule?.name,
+            capacity: lane.capacity,
+          ),
+      ],
+
+      // **Only what was still standing in a lane when the run stopped.** Every
+      // other stay is on its step — `queueStart` is when the order entered and
+      // `processStart` is when it was pulled out — so a row for one would be a
+      // second record of the same event, and nothing read it. Runs stored
+      // before #72 have those rows, and [loadRun] passes over them.
+      openLaneVisits: [
+        for (final open in result.openLaneVisits)
+          SimulationRunLaneVisit(
+            runId: runId,
+            studyId: open.studyId,
+            orderId: open.orderId,
+            targetId: open.laneNodeId,
+            stepNodeId: open.stepNodeId,
+            enteredAt: _toSecond(open.enteredAt),
+          ),
+      ],
+    ).inKeyOrder();
+    onStoring?.call(_storedRun(rows));
+
     // One transaction: a run half-written is worse than one not written at
     // all, because the second is visibly missing and the first reads as real.
     await _db.transaction(() async {
-      await _db
-          .into(_db.simulationRuns)
-          .insert(
-            SimulationRunsCompanion.insert(
-              id: runId,
-              documentId: projectId,
-              // **Written empty, because a run no longer has one rule** (§7.3).
-              // The column is `NOT NULL` and stays on the schema so the runs
-              // made before v19 keep the rule they really were made with; empty
-              // parses to no rule, so it contributes nothing to the fold in
-              // [_workcenterRule] and every workcenter of a v19 run speaks for itself.
-              // Widening it to nullable would rebuild the table, which §16.11
-              // is the record of the cost of.
-              dispatch: '',
-              runStart: result.start,
-              runEnd: result.end,
-              guard: result.guard,
-              abortReason: Value(result.abort?.name),
-              scheduleHorizon: Value(result.scheduleHorizon),
-              // **Which build made it** (#24). `kBuildLabel` is what the
-              // diagnostics header and both exports already stamp, so a run, a
-              // file and a log all name the build the same way. Null is
-              // reserved for runs made before this column existed.
-              appVersion: const Value(kBuildLabel),
-              createdAt: DateTime.now(),
-            ),
-          );
-
+      await _db.into(_db.simulationRuns).insert(rows.header);
       await _db.batch((b) {
-        b.insertAll(_db.simulationRunStudies, [
-          for (final study in studies)
-            SimulationRunStudiesCompanion.insert(
-              runId: runId,
-              studyId: study.id,
-              name: study.name,
-              // The interval at this study's **first release** (§7.9). It was
-              // the whole run's cadence until an order took the takt in force
-              // when it opened; what a run spanning a change actually ran at is
-              // read off its orders now.
-              releaseSeconds: study.releaseInterval.inSeconds,
-              releaseCalendarId: Value(study.releaseCalendarId),
-              // The takt as typed, beside the interval it resolved to (§7.7.2)
-              // — the one it first released at, and the schedule it came from
-              // may be edited tomorrow, which is why it is copied not joined.
-              taktValue: Value(study.taktValue),
-              taktUnit: Value(study.taktUnit?.name),
-              // When it stops being that figure — the boundary this run
-              // crossed, since §7.9 made the engine act on it (§7.7.3).
-              nextTaktChange: Value(study.nextTaktChange),
-              // And where its cadence ran out, if it did (§7.9.2). Absent for
-              // every study that released its whole sequence.
-              cadenceEndedAt: Value(result.cadenceEndedByStudy[study.id]),
-              // Copied in so a run can still say why it began where it did
-              // after the study's buffer is changed (§7.10).
-              startBufferDays: Value(study.startBuffer.inDays),
-              wipCap: Value(study.wipCap),
-              // Where it sat in the plant, so §12.1's cell and line filters can
-              // read a stored run rather than joining to a study that may have
-              // moved since (§7.10). Id and name both: the id survives a rename
-              // and the name survives a deletion.
-              productionCellId: Value(study.productionCellId),
-              productionCellName: Value(study.productionCellName),
-              productionLineId: Value(study.productionLineId),
-              productionLineName: Value(study.productionLineName),
-            ),
-        ]);
-
-        b.insertAll(_db.simulationRunOrders, [
-          for (final order in result.orders)
-            SimulationRunOrdersCompanion.insert(
-              runId: runId,
-              studyId: order.studyId,
-              orderId: order.orderId,
-              sequence: order.sequence,
-              partId: order.partId,
-              partNumber: partNumbers[order.partId] ?? order.partId,
-              customerProject: Value(
-                ordersById[order.orderId]?.customerProject,
-              ),
-              partDescription: Value(descriptions[order.partId]),
-              batchNumber: Value(ordersById[order.orderId]?.batchNumber),
-              batchSize: Value(ordersById[order.orderId]?.batchSize),
-              materialDate: Value(ordersById[order.orderId]?.materialDate),
-              needDate: order.needDate,
-              released: Value(order.released),
-              delivered: Value(order.delivered),
-              // **The takt it opened under** (§7.9, v22) — the cause of which
-              // v21's `process_seconds` is the effect. Null where it never
-              // opened, which is the same blank as every other figure an
-              // unreleased order has nothing to say about.
-              taktValue: Value(order.taktValue),
-              taktUnit: Value(order.taktUnit?.name),
-              theoreticalSeconds: Value(theoretical[order.orderId]?.inSeconds),
-            ),
-        ]);
-
-        b.insertAll(_db.simulationRunSteps, [
-          for (final step in result.steps)
-            SimulationRunStepsCompanion.insert(
-              runId: runId,
-              studyId: step.studyId,
-              orderId: step.orderId,
-              nodeId: step.nodeId,
-              workcenterId: step.workcenterId,
-              queueStart: step.queueStart,
-              processStart: step.processStart,
-              processEnd: step.processEnd,
-              changeoverIncurred: Value(step.changeoverIncurred),
-              changeoverSeconds: Value(step.changeoverSeconds),
-              processSeconds: Value(step.processSeconds),
-              // The same work before rework, so §10.3 can draw the two as
-              // separate segments of one bar (§10.2).
-              processSecondsBeforeRework: Value(
-                step.processSecondsBeforeRework,
-              ),
-              // The lane it was pulled out of, and how long the workcenter then
-              // stood holding it (§5.5). Both are read back below, and a column
-              // written by nobody is the failure §1.5 found once already.
-              laneNodeId: Value(step.laneNodeId),
-              blockedSeconds: Value(step.blocked.inSeconds),
-            ),
-        ]);
-
-        b.insertAll(_db.simulationRunEmptySlots, [
-          for (final slot in result.emptySlots)
-            SimulationRunEmptySlotsCompanion.insert(
-              runId: runId,
-              studyId: slot.studyId,
-              slotAt: slot.at,
-              reason: slot.reason.name,
-            ),
-        ]);
-
-        // Every workcenter in the model, not only the ones an order reached: a
-        // workcenter that sat idle all run is evidence too, and its open time is
-        // the denominator that says so.
-        b.insertAll(_db.simulationRunWorkcenters, [
-          for (final entry in result.openByWorkcenter.entries)
-            SimulationRunWorkcentersCompanion.insert(
-              runId: runId,
-              workcenterId: entry.key,
-              name: workcenters[entry.key]?.name ?? entry.key,
-              busySeconds: (result.busyByWorkcenter[entry.key] ?? Duration.zero)
-                  .inSeconds,
-              openSeconds: entry.value.inSeconds,
-              // Kept out of `busySeconds` on purpose (§8.3): a workcenter holding
-              // a finished order it cannot put down is occupied and producing
-              // nothing, and folding the two would report the jam as output.
-              blockedSeconds: Value(
-                (result.blockedByWorkcenter[entry.key] ?? Duration.zero)
-                    .inSeconds,
-              ),
-              // Copied in like the name, and for the same reason: a workcenter
-              // re-rated from one unit to two afterwards would otherwise
-              // silently change what this run's utilization meant (§3.1).
-              units: Value(workcenters[entry.key]?.units ?? 1),
-              // Null id where the workcenter was named directly, or reached
-              // through more than one pool — ungrouped either way, and the
-              // name still says which pools it served (§3.1).
-              poolId: Value(pools[entry.key]?.id),
-              poolName: Value(pools[entry.key]?.name),
-              // **How the workcenter dispatched, not what someone chose** —
-              // so the default belongs here. This column answers the history
-              // picker's "what rule did this run use?", and an untyped lane
-              // ran FIFO (§5.5). The lane's own row keeps the null, because
-              // there the question is what the map should caption.
-              queueType: Value(queues[entry.key]?.effectiveRule.name),
-              queueCapacity: Value(queues[entry.key]?.capacity),
-              // Copied in for the same reason the pool name is: a workcenter
-              // retyped afterwards would otherwise re-column every stored run
-              // in the picker (§7.10, §10.2).
-              typeId: Value(workcenters[entry.key]?.typeId),
-              typeName: Value(workcenters[entry.key]?.typeName),
-            ),
-        ]);
-
-        // A row per workcenter per month of the run (§10.2). Written from the
-        // same walk that produced the whole-run figure above, so the months sum
-        // to it rather than being a second opinion about the same calendar.
-        b.insertAll(_db.simulationRunWorkcenterMonths, [
-          for (final entry in result.openByWorkcenterMonth.entries)
-            for (final month in entry.value.entries)
-              SimulationRunWorkcenterMonthsCompanion.insert(
-                runId: runId,
-                workcenterId: entry.key,
-                month: month.key,
-                openSeconds: month.value.inSeconds,
-              ),
-        ]);
-
-        // Every lane in the flow, whether or not anything queued in it (§5.5).
-        //
-        // All of it copied in: the name a reader recognises, the discipline
-        // that decided the order, the capacity that decided the blocking, and
-        // the position §8.6 needs to draw a lane row between the two workcenter
-        // rows it connects. §7.10 joins to nothing, and the flow beneath a run
-        // may be edited the moment after it is stored.
-        //
-        // **One row per target now, not per study.** A queue belongs to the
-        // workcenter it stands in front of (§5.5), so two studies feeding CLAD07
-        // store the one queue they share — and `node_id` holds the *target* id,
-        // which is what a lane is identified by since v19. **Copied from the
-        // result**, which already settled which study reports a shared one.
-        b.insertAll(_db.simulationRunLanes, [
-          for (final lane in result.lanes)
-            SimulationRunLanesCompanion.insert(
-              runId: runId,
-              studyId: lane.studyId,
-              nodeId: lane.nodeId,
-              // **Null since v27** (#5). The 147 runs stored before it keep the
-              // caption they were saved with and draw it; a run stored now
-              // derives one from `rule` and the workcenter's name, both of which
-              // this table and `simulation_run_workcenters` already carry.
-              name: const Value(null),
-              position: lane.position,
-              // **Null stays null** (v28). This is what phase 1's drive
-              // found: the default was applied at load, so all 15 lanes of run
-              // `e0d93a45` stored `fifo` while the project held 8 and 7, and
-              // the seven untyped ones captioned `FIFO · CEU27` on a Gantt
-              // whose map said `Queue · CEU27`.
-              rule: Value(lane.rule?.name),
-              capacity: Value(lane.capacity),
-            ),
-        ]);
-
-        // One stay per order per lane, read off the steps: an order enters a
-        // lane when it starts queueing and leaves it when the workcenter pulls it,
-        // which `queueStart` and `processStart` already record. Deriving rather
-        // than having the engine keep a second list of the same fact — two
-        // records of one event are two things to keep in step.
-        b.insertAll(_db.simulationRunLaneVisits, [
-          for (final step in result.steps)
-            if (step.laneNodeId case final laneId?)
-              SimulationRunLaneVisitsCompanion.insert(
-                runId: runId,
-                studyId: step.studyId,
-                orderId: step.orderId,
-                targetId: laneId,
-                // The step already knows both, so the visit derived from it
-                // needs nothing the engine did not already say (§8.6).
-                stepNodeId: step.nodeId,
-                enteredAt: step.queueStart,
-                leftAt: Value(step.processStart),
-              ),
-          // And whatever was still standing in a lane when the run stopped,
-          // which produced no step at all.
-          for (final open in result.openLaneVisits)
-            SimulationRunLaneVisitsCompanion.insert(
-              runId: runId,
-              studyId: open.studyId,
-              orderId: open.orderId,
-              targetId: open.laneNodeId,
-              stepNodeId: open.stepNodeId,
-              enteredAt: open.enteredAt,
-            ),
-        ]);
+        b.insertAll(_db.simulationRunStudies, rows.studies);
+        b.insertAll(_db.simulationRunOrders, rows.orders);
+        b.insertAll(_db.simulationRunSteps, rows.steps);
+        b.insertAll(_db.simulationRunEmptySlots, rows.emptySlots);
+        b.insertAll(_db.simulationRunWorkcenters, rows.workcenters);
+        b.insertAll(_db.simulationRunWorkcenterMonths, rows.workcenterMonths);
+        b.insertAll(_db.simulationRunLanes, rows.lanes);
+        b.insertAll(_db.simulationRunLaneVisits, rows.openLaneVisits);
       });
     });
 
@@ -444,33 +435,95 @@ class SimulationRunsRepository {
     )..where((r) => r.id.equals(runId))).getSingleOrNull();
     if (header == null) return null;
 
-    final studies = await (_db.select(
-      _db.simulationRunStudies,
-    )..where((s) => s.runId.equals(runId))).get();
-    final orders = await (_db.select(
-      _db.simulationRunOrders,
-    )..where((o) => o.runId.equals(runId))).get();
-    final steps = await (_db.select(
-      _db.simulationRunSteps,
-    )..where((s) => s.runId.equals(runId))).get();
-    final slots = await (_db.select(
-      _db.simulationRunEmptySlots,
-    )..where((s) => s.runId.equals(runId))).get();
-    final workcenters = await (_db.select(
-      _db.simulationRunWorkcenters,
-    )..where((w) => w.runId.equals(runId))).get();
+    // In the order of each table's key, which is the order [_RunRows.inKeyOrder]
+    // puts a run in that was never read back.
+    return _storedRun(
+      _RunRows(
+        header: header,
+        studies:
+            await (_db.select(_db.simulationRunStudies)
+                  ..where((s) => s.runId.equals(runId))
+                  ..orderBy([(s) => OrderingTerm.asc(s.studyId)]))
+                .get(),
+        orders:
+            await (_db.select(_db.simulationRunOrders)
+                  ..where((o) => o.runId.equals(runId))
+                  ..orderBy([(o) => OrderingTerm.asc(o.orderId)]))
+                .get(),
+        steps:
+            await (_db.select(_db.simulationRunSteps)
+                  ..where((s) => s.runId.equals(runId))
+                  ..orderBy([
+                    (s) => OrderingTerm.asc(s.orderId),
+                    (s) => OrderingTerm.asc(s.nodeId),
+                  ]))
+                .get(),
+        emptySlots:
+            await (_db.select(_db.simulationRunEmptySlots)
+                  ..where((s) => s.runId.equals(runId))
+                  ..orderBy([
+                    (s) => OrderingTerm.asc(s.studyId),
+                    (s) => OrderingTerm.asc(s.slotAt),
+                  ]))
+                .get(),
+        workcenters:
+            await (_db.select(_db.simulationRunWorkcenters)
+                  ..where((w) => w.runId.equals(runId))
+                  ..orderBy([(w) => OrderingTerm.asc(w.workcenterId)]))
+                .get(),
+        // Empty on every run made before v25, which is what makes §10.3 offer
+        // no graph rather than an empty one.
+        workcenterMonths:
+            await (_db.select(_db.simulationRunWorkcenterMonths)
+                  ..where((m) => m.runId.equals(runId))
+                  ..orderBy([
+                    (m) => OrderingTerm.asc(m.workcenterId),
+                    (m) => OrderingTerm.asc(m.month),
+                  ]))
+                .get(),
+        lanes:
+            await (_db.select(_db.simulationRunLanes)
+                  ..where((l) => l.runId.equals(runId))
+                  ..orderBy([(l) => OrderingTerm.asc(l.nodeId)]))
+                .get(),
+        // Runs stored before #72 hold every stay here. One that ended is on its
+        // step already, so reading it as well would give the chart two records
+        // of one event.
+        openLaneVisits:
+            await (_db.select(_db.simulationRunLaneVisits)
+                  ..where((v) => v.runId.equals(runId) & v.leftAt.isNull())
+                  ..orderBy([
+                    (v) => OrderingTerm.asc(v.orderId),
+                    (v) => OrderingTerm.asc(v.stepNodeId),
+                  ]))
+                .get(),
+      ),
+    );
+  }
+
+  /// A run as its rows tell it: the engine's own result plus what it reported.
+  ///
+  /// The one way to a [StoredRun], whether the rows were read or are about to be
+  /// written, so a run on screen cannot differ from the same run opened tomorrow.
+  static StoredRun _storedRun(_RunRows rows) {
+    final _RunRows(
+      :header,
+      :studies,
+      :orders,
+      :steps,
+      :emptySlots,
+      :workcenters,
+      :workcenterMonths,
+      :lanes,
+      :openLaneVisits,
+    ) = rows;
     final byOrderId = {for (final row in orders) row.orderId: row};
-    // Empty on every run made before v25, which is what makes §10.3 offer no
-    // graph rather than an empty one.
-    final workcenterMonths = await (_db.select(
-      _db.simulationRunWorkcenterMonths,
-    )..where((m) => m.runId.equals(runId))).get();
-    final lanes = await (_db.select(
-      _db.simulationRunLanes,
-    )..where((l) => l.runId.equals(runId))).get();
-    final laneVisits = await (_db.select(
-      _db.simulationRunLaneVisits,
-    )..where((v) => v.runId.equals(runId))).get();
+    final openByMonth = <String, Map<DateTime, Duration>>{};
+    for (final row in workcenterMonths) {
+      (openByMonth[row.workcenterId] ??= {})[row.month] = Duration(
+        seconds: row.openSeconds,
+      );
+    }
 
     // What each workcenter dispatched by (§7.3), by name so the breakdown reads
     // as a list of workcenters rather than of uuids.
@@ -524,7 +577,7 @@ class SimulationRunsRepository {
           ),
       ],
       emptySlots: [
-        for (final row in slots)
+        for (final row in emptySlots)
           SimEmptySlot(
             studyId: row.studyId,
             at: row.slotAt,
@@ -543,15 +596,7 @@ class SimulationRunsRepository {
         for (final row in workcenters)
           row.workcenterId: Duration(seconds: row.openSeconds),
       },
-      openByWorkcenterMonth: {
-        for (final row in workcenterMonths)
-          row.workcenterId: {
-            for (final month in workcenterMonths.where(
-              (m) => m.workcenterId == row.workcenterId,
-            ))
-              month.month: Duration(seconds: month.openSeconds),
-          },
-      },
+      openByWorkcenterMonth: openByMonth,
       blockedByWorkcenter: {
         for (final row in workcenters)
           row.workcenterId: Duration(seconds: row.blockedSeconds),
@@ -570,18 +615,16 @@ class SimulationRunsRepository {
           ),
       ],
       // Only the stays that never ended. Every other one is readable off the
-      // steps — `queueStart` and `processStart` are its two ends — so reading
-      // them back as well would give the chart two records of one event.
+      // steps — `queueStart` and `processStart` are its two ends.
       openLaneVisits: [
-        for (final row in laneVisits)
-          if (row.leftAt == null)
-            SimOpenLaneVisit(
-              studyId: row.studyId,
-              orderId: row.orderId,
-              laneNodeId: row.targetId,
-              stepNodeId: row.stepNodeId,
-              enteredAt: row.enteredAt,
-            ),
+        for (final row in openLaneVisits)
+          SimOpenLaneVisit(
+            studyId: row.studyId,
+            orderId: row.orderId,
+            laneNodeId: row.targetId,
+            stepNodeId: row.stepNodeId,
+            enteredAt: row.enteredAt,
+          ),
       ],
       scheduleHorizon: header.scheduleHorizon,
       abort: header.abortReason == null
@@ -700,6 +743,77 @@ class SimulationRunsRepository {
   /// FIFO.
   static DispatchRule? _workcenterRule(String? queueType, String runRule) =>
       _parseOrNull(DispatchRule.values, queueType ?? runRule);
+}
+
+/// [t] as the database gives it back: local, and to the second.
+DateTime _toSecond(DateTime t) => DateTime.fromMillisecondsSinceEpoch(
+  t.millisecondsSinceEpoch ~/
+      Duration.millisecondsPerSecond *
+      Duration.millisecondsPerSecond,
+);
+
+DateTime? _toSecondOrNull(DateTime? t) => t == null ? null : _toSecond(t);
+
+/// Every row of one run, table by table.
+class _RunRows {
+  const _RunRows({
+    required this.header,
+    required this.studies,
+    required this.orders,
+    required this.steps,
+    required this.emptySlots,
+    required this.workcenters,
+    required this.workcenterMonths,
+    required this.lanes,
+    required this.openLaneVisits,
+  });
+
+  final SimulationRun header;
+  final List<SimulationRunStudy> studies;
+  final List<SimulationRunOrder> orders;
+  final List<SimulationRunStep> steps;
+  final List<SimulationRunEmptySlot> emptySlots;
+  final List<SimulationRunWorkcenter> workcenters;
+  final List<SimulationRunWorkcenterMonth> workcenterMonths;
+  final List<SimulationRunLane> lanes;
+  final List<SimulationRunLaneVisit> openLaneVisits;
+
+  /// The same rows as [SimulationRunsRepository.loadRun] reads them: each table
+  /// in the order of its key.
+  ///
+  /// **The order is part of the answer.** A tie in the plan, or between two
+  /// workcenters of one name, falls to whichever row came first, so a run built
+  /// here in the engine's order could list what a reload lists the other way
+  /// round.
+  _RunRows inKeyOrder() => _RunRows(
+    header: header,
+    studies: _sorted(studies, (a, b) => a.studyId.compareTo(b.studyId)),
+    orders: _sorted(orders, (a, b) => a.orderId.compareTo(b.orderId)),
+    steps: _sorted(steps, (a, b) {
+      final order = a.orderId.compareTo(b.orderId);
+      return order != 0 ? order : a.nodeId.compareTo(b.nodeId);
+    }),
+    emptySlots: _sorted(emptySlots, (a, b) {
+      final study = a.studyId.compareTo(b.studyId);
+      return study != 0 ? study : a.slotAt.compareTo(b.slotAt);
+    }),
+    workcenters: _sorted(
+      workcenters,
+      (a, b) => a.workcenterId.compareTo(b.workcenterId),
+    ),
+    workcenterMonths: _sorted(workcenterMonths, (a, b) {
+      final workcenter = a.workcenterId.compareTo(b.workcenterId);
+      return workcenter != 0 ? workcenter : a.month.compareTo(b.month);
+    }),
+    lanes: _sorted(lanes, (a, b) => a.nodeId.compareTo(b.nodeId)),
+    openLaneVisits: _sorted(openLaneVisits, (a, b) {
+      final order = a.orderId.compareTo(b.orderId);
+      return order != 0 ? order : a.stepNodeId.compareTo(b.stepNodeId);
+    }),
+  );
+
+  static List<T> _sorted<T>(List<T> rows, int Function(T a, T b) compare) =>
+      [...rows]..sort(compare);
 }
 
 /// One ordered takt sequence per study, from whatever carries a takt and a

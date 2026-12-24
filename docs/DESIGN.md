@@ -1019,7 +1019,9 @@ As built:
 
 Discrete-event: a priority queue of timestamped events (order released, step started, step
 finished, buffer expired) advanced in absolute time, every duration added through the §4 calendar
-function. Cost scales with events, not horizon length. Runs on a background isolate.
+function. Cost scales with events, not horizon length. Runs on a background isolate, and so does
+everything a run reports that needs the plant's calendars: the open time of every month (§8.4.1) and
+each order's theoretical lead time (§7.9) are walked as the run ends and come back on its result.
 
 ### 7.2 Order release — strict takt slots, no skipping
 
@@ -1666,6 +1668,17 @@ something could not be answered without them:
   The typed figure and the resolved interval are both kept because neither survives the other once a
   schedule moves: one is what a reader recognises in the history picker, the other is what actually
   spaced the first slots.
+
+**A run is written once and not read back** (#72). Simulate builds the run it shows from the rows it is
+about to write, cut to the second and put in key order as the database would give them back, through the
+same code that opens a stored run. So what is on screen the moment a run ends is what opening it
+tomorrow shows, and there is one implementation of every figure still.
+
+**An order's stay in a lane is on its step, and only there.** The step names the lane, and its queue
+start and process start are the two ends of the stay. `simulation_run_lane_visits` held a second copy of
+each, about as many rows as the steps themselves, and nothing read them. Since #72 it holds only what the
+steps cannot say: an order still standing in a lane when the run ended. A run stored before that keeps
+its rows, and the ones that ended are passed over.
 
 _Rejected: backfilling a run stored before a column existed._ It would make one run a hybrid of two
 moments, which is the one thing the copy-in rule exists to prevent. A blank says "this run did not
@@ -4001,10 +4014,24 @@ average. Compiled, on Linux; medians, except that the 129 s was run once:
 Nearly all of it was looking for work: every free workcenter was held against every waiting order after
 every event. Each lane now keeps its own order (§7.4), so the cost follows the events again (§7.1).
 
-**About 0.25 s of what is left is not the simulation.** It is the monthly capacity written at the end of
-a run (§10.2), which follows the workcenters and the years they are scheduled for, not the orders. It is
-all local `DateTime`, so it is dearer where those are (§16.9): with the machine's zone left for Linux to
-look up each time it is 0.9 s, and the whole run 1.1 s. Windows has not been measured.
+**What was left was mostly the monthly capacity** written at the end of a run (§8.4.1), which follows the
+workcenters and the years they are scheduled for, not the orders. It is all local `DateTime`, so it is
+dearer where those are: with `TZ` unset, Linux looks the zone up again for each one. #72 took most of
+that out (§16.9), measured old beside new on 2026-12-24:
+
+| | zone | before #72 | after |
+|---|---|---|---|
+| capacity, 50 workcenters × 20 years | `TZ=UTC` | 1.4 s | 0.06 s |
+| | `TZ` unset | 6.0 s | 0.16 s |
+| capacity, 50 workcenters × 3 years | `TZ=UTC` | 0.22 s | 0.01 s |
+| | `TZ` unset | 0.91 s | 0.04 s |
+| 2000 orders, the whole run | `TZ=UTC` | 0.33 s | 0.19 s |
+| | `TZ` unset | 1.2 s | 0.6 s |
+| 8000 orders, the whole run | `TZ=UTC` | 0.62 s | 0.69 s |
+
+The whole run now also walks every order's theoretical lead time, which used to follow it on the
+isolate the app draws on. At 8000 orders that costs a little more than the capacity gave back. Windows
+has not been measured.
 
 **The result tables are the exception to "ordinary lazy lists", and knowingly so.** A `DataTable`
 builds every row, so a 2000-order production plan constructs 2000 rows to show the seven that fit
@@ -4332,7 +4359,22 @@ most heavily tested code in the app, worth doing deliberately rather than in the
 the engine. Recorded here so the next person starts from the measurement rather than from the guess.
 Those runs barely queue. One that does spent its time in dispatch instead, until #71.
 
-**§14 has the later figure, and it meets the target**: 0.34 s for 2000 orders, compiled, on Linux with
+**The capacity written at the end of a run was the same cost again**, once for every workcenter over
+every year it is scheduled for (§14), and #72 took most of it out without that refactor:
+
+- **A whole date is not walked.** What it offers follows from the crew on it and the crew on the date
+  before, whose night shift reaches into it, so a calendar works each pair out once from the clock
+  readings, for open time and for operator time. Only a date the span cuts, the date of a
+  change of clocks and the one before it are still read off real instants.
+- **Every workcenter shares its midnights.** Fifty calendars over twenty years ask about the same seven
+  thousand dates, so the engine builds those once and hands them to each.
+- **A period holds the instants it runs between**, so finding the one in force on a date compares
+  numbers and builds no date.
+
+_Rejected: one result shared by the workcenters whose calendars are the same._ It would do nothing for
+the plant where each is different, which the three above serve as well.
+
+**§14 has the later figure, and it meets the target**: 0.19 s for 2000 orders, compiled, on Linux with
 `TZ=UTC`. The 2.8 s here is the JIT on Windows, where local dates are dear, and Windows has not been
 measured since.
 
@@ -4349,8 +4391,8 @@ Simulation tab (§12.1) is the first thing in the app that can start one.
 - **Each order's theoretical lead time is stored with it.** It is the one figure §8 asks for that
   needs the *plant* rather than the result — §7.9 walks it through calendars that may have been
   edited since — so it is frozen at the moment of the run like the names are.
-- **A stored run and a fresh run report through the same function.** `computeRunMetrics` splits
-  into `theoreticalLeadTimes`, which needs the plant, and `summariseRun`, which needs only what is
+- **A stored run and a fresh run report through the same function.** `theoreticalLeadTimes`, which
+  needs the plant, is walked by the engine as a run ends, and `summariseRun` needs only what is
   in storage. What a run reports therefore cannot drift from what it reported when it was made,
   which is what M5's run comparison rests on.
 - **Enums are stored as plain names, not `textEnum`.** Drift's typed version throws on a value it

@@ -12,6 +12,8 @@ import 'package:flowmap/src/features/simulation/application/sim_result.dart';
 import 'package:flowmap/src/features/simulation/data/simulation_runs_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'run_dump.dart';
+
 /// Storing a run and reading it back (DESIGN.md §7.10).
 ///
 /// The assertion that matters is the **round trip**: a run read out of storage
@@ -281,21 +283,18 @@ void main() {
         workcenters: plant,
       );
 
-      final visits = await (db.select(
-        db.simulationRunLaneVisits,
-      )..where((v) => v.runId.equals(runId))).get();
-
-      final atCeu = visits.where((v) => v.targetId == 'wc-2').toList();
+      final steps = (await runs.loadRun(runId))!.result.steps;
+      final atCeu = steps.where((s) => s.laneNodeId == 'wc-2').toList();
       // Two orders, two visits each to the one workcenter's queue.
       expect(atCeu.length, 4);
       expect(
-        atCeu.map((v) => v.stepNodeId).toSet(),
+        atCeu.map((s) => s.nodeId).toSet(),
         {'node-1', 'node-2'},
         reason: 'the two stays name the two steps, not the one workcenter',
       );
       for (final order in ['o0', 'o1']) {
         expect(
-          atCeu.where((v) => v.orderId == order).length,
+          atCeu.where((s) => s.orderId == order).length,
           2,
           reason: '$order queued at CEU32 twice and both are recorded',
         );
@@ -317,20 +316,186 @@ void main() {
         workcenters: plant,
       );
 
-      final rows = await (db.select(
-        db.simulationRunLaneVisits,
-      )..where((v) => v.runId.equals(runId))).get();
-      final visits = rows.where((v) => v.orderId == 'o0').toList();
-      final first = visits.firstWhere((v) => v.stepNodeId == 'node-1');
-      final second = visits.firstWhere((v) => v.stepNodeId == 'node-2');
+      final steps = (await runs.loadRun(runId))!.result.steps;
+      final visits = steps.where((s) => s.orderId == 'o0').toList();
+      final first = visits.firstWhere((s) => s.nodeId == 'node-1');
+      final second = visits.firstWhere((s) => s.nodeId == 'node-2');
 
-      expect(first.leftAt, isNotNull);
       expect(
-        second.enteredAt.isBefore(first.leftAt!),
+        second.queueStart.isBefore(first.processStart),
         isFalse,
         reason: 'the second stay begins no earlier than the first one ended',
       );
     });
+  });
+
+  group('what stands in a lane (§5.5)', () {
+    /// `model()`, stopped while orders are still queueing.
+    Future<({SimRunResult result, String runId})> jammed() async {
+      final projectId = await seedProject();
+      final (:studies, :plant) = model();
+      final whole = runSimulation(studies: studies, workcenters: plant);
+      final result = runSimulation(
+        studies: studies,
+        workcenters: plant,
+        guard: whole.start.add(const Duration(hours: 7)),
+      );
+      final runId = await runs.saveRun(
+        projectId: projectId,
+        result: result,
+        studies: studies,
+        workcenters: plant,
+      );
+      return (result: result, runId: runId);
+    }
+
+    test('only a stay that never ended has a row of its own', () async {
+      // One that ended is on its step, and a second record of it was half of
+      // every run on disk with nobody reading it (#72).
+      final (:result, :runId) = await jammed();
+      expect(result.steps, isNotEmpty);
+      final open = result.openLaneVisits.single;
+
+      final row = await db.select(db.simulationRunLaneVisits).getSingle();
+      expect(row.runId, runId);
+      expect(row.studyId, open.studyId);
+      expect(row.orderId, open.orderId);
+      expect(row.targetId, open.laneNodeId);
+      expect(row.stepNodeId, open.stepNodeId);
+      expect(row.enteredAt, open.enteredAt);
+      expect(row.leftAt, isNull);
+    });
+
+    test('a run stored with every stay still opens on the open ones', () async {
+      // Every run made before #72. Its closed stays are passed over: they are on
+      // its steps, and the Gantt would draw each of them twice.
+      final (:result, :runId) = await jammed();
+      for (final step in result.steps) {
+        await db
+            .into(db.simulationRunLaneVisits)
+            .insert(
+              SimulationRunLaneVisitsCompanion.insert(
+                runId: runId,
+                studyId: step.studyId,
+                orderId: step.orderId,
+                targetId: step.laneNodeId!,
+                stepNodeId: step.nodeId,
+                enteredAt: step.queueStart,
+                leftAt: Value(step.processStart),
+              ),
+            );
+      }
+
+      final loaded = (await runs.loadRun(runId))!.result.openLaneVisits;
+      expect(
+        loaded.map((v) => (v.orderId, v.laneNodeId, v.stepNodeId, v.enteredAt)),
+        result.openLaneVisits.map(
+          (v) => (v.orderId, v.laneNodeId, v.stepNodeId, v.enteredAt),
+        ),
+      );
+    });
+  });
+
+  test('a run in hand reads as the same run opened again', () async {
+    // What lets Simulate show a run it never read back. The ids are handed out
+    // against the order things happen in, two workcenters share a name and the
+    // clock is between two seconds: the three things a database changes.
+    final projectId = await seedProject();
+    final schedule = WorkcenterScheduleSpec([
+      WorkcenterSchedulePeriodSpec(
+        startDate: DateTime(2026, 7),
+        endDate: DateTime(2026, 9, 30),
+        operatorsPerShift: const [1],
+        availability: 0.7,
+        rework: 0.03,
+      ),
+    ]);
+    final plant = {
+      for (final id in ['wc-9', 'wc-5', 'wc-1'])
+        id: SimWorkcenter(
+          id: id,
+          name: 'Twin',
+          calendar: WorkingCalendar.scheduled(
+            pattern: always,
+            staffing: schedule,
+          ),
+          schedule: schedule,
+        ),
+    };
+    SimStudy study(String id, List<String> through) => SimStudy(
+      id: id,
+      name: id,
+      nodes: [
+        for (final (i, workcenter) in through.indexed)
+          SimStep(
+            id: 'node-${9 - i}',
+            position: i,
+            title: 'Step',
+            candidates: [workcenter],
+            demandKey: workcenter,
+            // Two disciplines, so the two of one name can be told apart.
+            queue: SimQueue(
+              targetId: workcenter,
+              rule: workcenter == 'wc-5'
+                  ? DispatchRule.earliestDueDate
+                  : DispatchRule.fifo,
+            ),
+          ),
+      ],
+      parts: {
+        '$id-part': SimPart(
+          id: '$id-part',
+          partNumber: 'PN1',
+          processTimes: {
+            for (final id in through) id: const Duration(minutes: 317),
+          },
+        ),
+      },
+      orders: [
+        for (var i = 0; i < 9; i++)
+          SimOrder(
+            id: '$id-o${9 - i}',
+            sequence: i,
+            partId: '$id-part',
+            // Half a second for the database to drop.
+            needDate: DateTime(2026, 8, 10, 0, 0, 0, 500),
+            materialDate: i == 4 ? DateTime(2026, 8, 12) : null,
+          ),
+      ],
+      releaseInterval: const Duration(hours: 3),
+      releaseCalendarId: through.first,
+    );
+    final studies = [
+      study('study-b', ['wc-9', 'wc-5']),
+      study('study-a', ['wc-5', 'wc-9']),
+    ];
+    final whole = runSimulation(studies: studies, workcenters: plant);
+    final result = runSimulation(
+      studies: studies,
+      workcenters: plant,
+      // Early enough to leave orders standing in both lanes.
+      guard: whole.end.subtract(const Duration(days: 2)),
+    );
+    expect(result.start.millisecond, isNot(0));
+    expect(result.openLaneVisits.length, greaterThan(2));
+    expect(result.emptySlots.length, greaterThan(2));
+
+    StoredRun? inHand;
+    final runId = await runs.saveRun(
+      projectId: projectId,
+      result: result,
+      studies: studies,
+      workcenters: plant,
+      onStoring: (run) => inHand = run,
+    );
+
+    final opened = (await runs.loadRun(runId))!;
+    expect(dumpRun(inHand!), dumpRun(opened));
+    // A map compares equal whatever its order, and whoever walks one sees it.
+    expect(
+      inHand!.result.openByWorkcenterMonth.keys.toList(),
+      opened.result.openByWorkcenterMonth.keys.toList(),
+    );
   });
 
   test('a step records the work it cost, not only the span (v21)', () async {

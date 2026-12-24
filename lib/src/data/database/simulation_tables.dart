@@ -392,9 +392,8 @@ class SimulationRunSteps extends Table {
   /// none and it queued at the workcenter itself (§5.5).
   ///
   /// With it, [queueStart] and [processStart] become the two ends of a stay in
-  /// a named lane — which is what makes `simulation_run_lane_visits` derivable
-  /// rather than a second record of the same event. Null on every run made
-  /// before lanes governed anything.
+  /// a named lane, so `simulation_run_lane_visits` holds only the stays that
+  /// produced no step. Null on every run made before lanes governed anything.
   TextColumn get laneNodeId => text().nullable()();
 
   /// How long the workcenter stood holding this order after finishing it, because
@@ -592,9 +591,10 @@ class SimulationRunLanes extends Table {
 /// Keyed by (run, order, node) like [SimulationRunSteps], and for the same
 /// reason: §5.1's spine is linear, so an order passes each lane exactly once.
 ///
-/// **This is what makes the lane rows on the Gantt drawable.** Steps leave a
-/// trace in the run and buffers did not, so before this a lane could be neither
-/// placed nor populated without joining back to a flow that may have changed.
+/// **Since #72, only a stay that had not ended when the run did.** One that ended
+/// is on its step, whose [SimulationRunSteps.laneNodeId] names the lane and whose
+/// two dates bracket the stay. A run stored before then has a row for every stay
+/// here, and only those with no [leftAt] are read back.
 class SimulationRunLaneVisits extends Table {
   TextColumn get runId =>
       text().references(SimulationRuns, #id, onDelete: KeyAction.cascade)();
@@ -648,7 +648,7 @@ class SimulationRunLaneVisits extends Table {
 
   /// When the workcenter ahead pulled it out. Null means it was still in the lane
   /// when the run ended, which is the honest reading of an order the guard
-  /// caught mid-flight.
+  /// caught mid-flight — and the only kind a run has stored since #72.
   DateTimeColumn get leftAt => dateTime().nullable()();
 
   @override

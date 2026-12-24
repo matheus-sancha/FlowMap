@@ -1,3 +1,4 @@
+import 'local_dates.dart';
 import 'shift_pattern_spec.dart';
 import 'staffing_schedule.dart';
 
@@ -148,10 +149,9 @@ class WorkingCalendar {
   }
 
   /// Memoised because a calendar is immutable and the callers ask the same
-  /// question over and over: `advance`, `nextOpen` and `openTimeBetween` all
-  /// walk day by day, and a simulation walks them tens of thousands of times
-  /// (§7.1, §14). Recomputing a day's shift windows on every visit was the
-  /// engine's whole cost.
+  /// question over and over: `advance` and `nextOpen` walk day by day, and a
+  /// simulation walks them tens of thousands of times (§7.1, §14). Recomputing a
+  /// day's shift windows on every visit was the engine's whole cost.
   final Map<int, List<OpenInterval>> _intervalCache = {};
 
   /// Who is on each shift of [day], honouring its exception — or empty when the
@@ -262,30 +262,17 @@ class WorkingCalendar {
   /// answer. It is the same quantity `units` already produces for a workcenter
   /// with two machines, counted in people instead.
   ///
-  /// **Sliced at every shift boundary rather than merged**, because the crew is
+  /// **Cut at every shift boundary rather than merged**, because the crew is
   /// a property of the shift and a merged window spanning two of them has two
-  /// answers. The slices come from the pattern's own start and end minutes, so
+  /// answers. The cuts come from the pattern's own start and end minutes, so
   /// the subdivision is exact rather than sampled — and the total open time it
-  /// weights is [openTimeBetween]'s to the second, because it walks the same
-  /// intervals.
-  Duration operatorTimeBetween(DateTime from, DateTime to) {
-    if (!to.isAfter(from)) return Duration.zero;
-    var total = Duration.zero;
-    var day = _previousDay(dateOnly(from));
-    final last = dateOnly(to);
-    while (!day.isAfter(last)) {
-      for (final interval in _unclaimedIntervalsOn(day)) {
-        final start = interval.start.isBefore(from) ? from : interval.start;
-        final end = interval.end.isAfter(to) ? to : interval.end;
-        if (!end.isAfter(start)) continue;
-        for (final slice in _sliceAtShiftBoundaries(start, end)) {
-          total += slice.duration * operatorsAt(slice.start);
-        }
-      }
-      day = _nextDay(day);
-    }
-    return total;
-  }
+  /// weights is [openTimeBetween]'s to the second, because it covers the same
+  /// hours.
+  Duration operatorTimeBetween(
+    DateTime from,
+    DateTime to, {
+    LocalDates? dates,
+  }) => _sumOver(from, to, dates, crewed: true);
 
   /// [start, end) cut wherever a staffed shift begins or ends inside it, so each
   /// piece has one crew, and at midnight, so each has one date.
@@ -349,24 +336,130 @@ class WorkingCalendar {
   }
 
   /// Open time between [from] and [to]. Zero if [to] is not after [from].
-  Duration openTimeBetween(DateTime from, DateTime to) {
+  ///
+  /// A caller with many calendars to ask about the same years passes them all
+  /// one [dates], so that each midnight is built once between them.
+  Duration openTimeBetween(DateTime from, DateTime to, {LocalDates? dates}) =>
+      _sumOver(from, to, dates, crewed: false);
+
+  /// The midnights this calendar has been walked over, for a caller that brings
+  /// none of its own.
+  final LocalDates _dates = LocalDates();
+
+  /// Open time between [from] and [to], a date at a time, counted once per
+  /// operator on shift when [crewed].
+  ///
+  /// **Most dates are not walked at all.** What a whole date offers follows from
+  /// the crews on it and on the date before, whose night shift reaches into it,
+  /// so [_offeredOnDate] answers for every date with the same two. Only the
+  /// dates [from] and [to] cut, and those around a change of clocks, are read off
+  /// real instants.
+  Duration _sumOver(
+    DateTime from,
+    DateTime to,
+    LocalDates? shared, {
+    required bool crewed,
+  }) {
     if (!to.isAfter(from)) return Duration.zero;
+    final dates = shared ?? _dates;
     var total = Duration.zero;
-    var day = _previousDay(dateOnly(from));
-    final last = dateOnly(to);
-    // `to` may fall inside a shift that started on its own day, so the loop
-    // runs through `to`'s date inclusive. Each day contributes only what the
-    // day before did not already claim, so an overrunning night shift is
-    // counted once rather than twice.
-    while (!day.isAfter(last)) {
-      for (final interval in _unclaimedIntervalsOn(day)) {
-        final start = interval.start.isBefore(from) ? from : interval.start;
-        final end = interval.end.isAfter(to) ? to : interval.end;
-        if (end.isAfter(start)) total += end.difference(start);
+    var number = dates.numberOf(from);
+    var date = dates[number];
+    var crewBefore = _crewOn(dates[number - 1].midnight);
+    while (date.midnight.isBefore(to)) {
+      final crew = _crewOn(date.midnight);
+      final cut = date.midnight.isBefore(from) || date.next.isAfter(to);
+      if (cut || !date.isOrdinary) {
+        total += _walk(
+          date.midnight.isBefore(from) ? from : date.midnight,
+          date.next.isAfter(to) ? to : date.next,
+          crewed: crewed,
+        );
+      } else {
+        final offer = _offeredOnDate(crewBefore, crew);
+        total += crewed ? offer.operators : offer.open;
       }
-      day = _nextDay(day);
+      crewBefore = crew;
+      date = dates[++number];
     }
     return total;
+  }
+
+  /// [_sumOver] inside one date, read off the real intervals.
+  Duration _walk(DateTime from, DateTime to, {required bool crewed}) {
+    var total = Duration.zero;
+    final day = dateOnly(from);
+    // Each day contributes only what the day before did not already claim, so an
+    // overrunning night shift is counted once rather than twice.
+    for (final started in [_previousDay(day), day]) {
+      for (final interval in _unclaimedIntervalsOn(started)) {
+        final start = interval.start.isBefore(from) ? from : interval.start;
+        final end = interval.end.isAfter(to) ? to : interval.end;
+        if (!end.isAfter(start)) continue;
+        if (!crewed) {
+          total += end.difference(start);
+          continue;
+        }
+        for (final slice in _sliceAtShiftBoundaries(start, end)) {
+          total += slice.duration * operatorsAt(slice.start);
+        }
+      }
+    }
+    return total;
+  }
+
+  /// What an ordinary date offers when [crew] is on it and [crewBefore] was on
+  /// the date before, from clock readings alone.
+  ///
+  /// Keyed by the lists themselves rather than by what they hold: a schedule
+  /// hands out the same list for every day of a period.
+  _Offer _offeredOnDate(List<int> crewBefore, List<int> crew) =>
+      (_offers[crewBefore] ??= Map.identity())[crew] ??= _computeOffer(
+        crewBefore,
+        crew,
+      );
+
+  final Map<List<int>, Map<List<int>, _Offer>> _offers = Map.identity();
+
+  _Offer _computeOffer(List<int> crewBefore, List<int> crew) {
+    // The day before's shifts first, and each day's in position order: where two
+    // overlap, [operatorsAt] answers with the first.
+    final shifts = [
+      for (final (staffing, midnight) in [
+        (crewBefore, -_secondsPerDay),
+        (crew, 0),
+      ])
+        for (final shift in _staffedShifts(staffing))
+          (
+            start: midnight + shift.startMinute * 60,
+            end:
+                midnight +
+                (shift.crossesMidnight ? _secondsPerDay : 0) +
+                shift.endMinute * 60 -
+                shift.breakSeconds,
+            crew: staffing[shift.position],
+          ),
+    ];
+    final cuts = {
+      0,
+      _secondsPerDay,
+      for (final shift in shifts) ...[shift.start, shift.end],
+    }.where((cut) => cut >= 0 && cut <= _secondsPerDay).toList()..sort();
+
+    var open = 0;
+    var operators = 0;
+    for (var i = 0; i < cuts.length - 1; i++) {
+      for (final shift in shifts) {
+        if (shift.start > cuts[i] || shift.end <= cuts[i]) continue;
+        open += cuts[i + 1] - cuts[i];
+        operators += (cuts[i + 1] - cuts[i]) * shift.crew;
+        break;
+      }
+    }
+    return (
+      open: Duration(seconds: open),
+      operators: Duration(seconds: operators),
+    );
   }
 
   /// The instant at which [work] of open time has elapsed, starting no earlier
@@ -582,6 +675,10 @@ class WorkingCalendar {
     return total + (end - start);
   }
 }
+
+/// What a stretch of time offers: how long the workcenter is open in it, and the
+/// same time counted once per operator on shift.
+typedef _Offer = ({Duration open, Duration operators});
 
 /// Seconds from midnight, for the nominal per-day computation.
 class _SecondSpan {

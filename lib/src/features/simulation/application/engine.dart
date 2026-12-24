@@ -16,6 +16,7 @@
 library;
 
 import '../../calendar/application/effective_time.dart';
+import '../../calendar/application/local_dates.dart';
 import '../../calendar/application/shift_pattern_spec.dart' show dateOnly;
 import '../../calendar/application/working_calendar.dart';
 import 'sim_model.dart';
@@ -1393,6 +1394,11 @@ class _Engine {
     // utilised, and a denominator counting one clock would report it at 200 %.
     // Asked once per workcenter rather than once per server — the calendar walk is
     // the expensive part (§16.9) and every unit of a workcenter shares one.
+    //
+    // **And every workcenter shares its midnights**: fifty calendars over twenty
+    // years are asked about the same seven thousand dates.
+    final dates = LocalDates();
+
     /// What a workcenter offers between two instants, in the unit its pacing
     /// measures capacity in (§7.5, v30).
     ///
@@ -1412,8 +1418,8 @@ class _Engine {
       DateTime to,
       int units,
     ) => workcenter.labourPaced
-        ? workcenter.calendar.operatorTimeBetween(from, to)
-        : workcenter.calendar.openTimeBetween(from, to) * units;
+        ? workcenter.calendar.operatorTimeBetween(from, to, dates: dates)
+        : workcenter.calendar.openTimeBetween(from, to, dates: dates) * units;
 
     // **One workcenter set, and it is a union** (phase 9). This used to be
     // [workcenters] — what the routings reach — so capacity existed only where
@@ -1438,7 +1444,8 @@ class _Engine {
         // count the machine's clock. Occupation asks the other question and
         // gets the other unit, in the monthly rows below.
         open[entry.key] =
-            entry.value.calendar.openTimeBetween(start, _now) * units;
+            entry.value.calendar.openTimeBetween(start, _now, dates: dates) *
+            units;
       } on StateError {
         open[entry.key] = Duration.zero;
       }
@@ -1473,10 +1480,10 @@ class _Engine {
         to0 = DateTime(last.year, last.month, last.day + 1);
       }
       final months = <DateTime, Duration>{};
-      for (var month = DateTime(from0.year, from0.month);
+      for (var month = dates.monthStart(from0.year, from0.month);
           month.isBefore(to0);
-          month = DateTime(month.year, month.month + 1)) {
-        final next = DateTime(month.year, month.month + 1);
+          month = dates.monthStart(month.year, month.month + 1)) {
+        final next = dates.monthStart(month.year, month.month + 1);
         final from = month.isBefore(from0) ? from0 : month;
         final to = next.isAfter(to0) ? to0 : next;
         if (!to.isAfter(from)) continue;
@@ -1540,6 +1547,11 @@ class _Engine {
       orders: outcomes,
       emptySlots: _empties,
       cadenceEndedByStudy: Map.unmodifiable(_cadenceEnded),
+      theoreticalByOrder: theoreticalLeadTimes(
+        outcomes: outcomes,
+        studies: studies,
+        workcenters: capacityWorkcenters,
+      ),
       busyByWorkcenter: busy,
       openByWorkcenter: open,
       openByWorkcenterMonth: openByMonth,
