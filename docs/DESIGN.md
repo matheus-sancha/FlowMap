@@ -18,7 +18,8 @@ ship in the first drop. Consequence: every model decision below had to be settle
 
 ### 1.1 Stack
 
-Flutter · Riverpod · Drift/SQLite · go_router · `pdf` · `excel` · `window_manager`.
+Flutter · Riverpod · Drift/SQLite · go_router · `pdf` · `archive` + `xml` (documents and `.xlsx`) ·
+`window_manager`.
 Feature slices `data → application → presentation`; repositories are the only code touching Drift;
 all arithmetic lives in `application/` as pure functions.
 
@@ -58,6 +59,23 @@ eight seconds, because a close button that never closes is worse than the lock i
 Before this (drive, 2026-09-13) nothing between the button and the exit ran `DocumentSession.close`,
 so every close lost whatever was still inside the two-second debounce *and* left the lock standing
 for five minutes, telling the same person on their next launch that somebody else had the file.
+
+**Closing also waits for a document that is already being put away.** Opening or creating another
+writes the open one a last time first, and *Close* in the menu does the same; on a slow folder the
+window can be closed in the middle of either. There is one last write and one release of the lock,
+in that order, and everyone who asks waits for them. Before this (#99) the second to ask got its
+answer at once, so the lock went and the app could end with the last edit still on its way. What was
+to be opened next is then not opened, because its lock would outlive the window; and opening waits
+for a close in the same way, because that close still reads its last write out of the tables. A last
+write that fails or never ends changes nothing about the eight seconds.
+
+**An edit made during the last write is written too.** The document is listened to until that write
+is over, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
+when that is where the work is going. An edit is heard only once it has committed, so after each
+write the database is asked one thing more: it answers in order, and by then every edit already sent
+to it has been heard. What is sent after that question is not waited for: an edit begun once the
+last write has ended, or the write of one that reads first, outside a transaction, and is still
+reading. It used to stop listening before it wrote, and an edit made in between reached no file.
 
 **A second of that wait is redundant, and is being kept anyway — decided 2026-09-14.** Reported from
 the field as *"the app is taking a little bit of time to close"*, and the reading is that `detach`
@@ -2701,6 +2719,17 @@ judgeable against what it produces, and a preview with no way back to the mappin
   day); a duration cell arrives as `HH:MM:SS`; a CSV's delimiter is sniffed from the header line,
   because a European Excel writes `;`; a UTF-8 BOM is stripped and cp1252 is decoded rather than
   thrown on, since a `Gehäuse` that raises an exception is a row nobody can fix.
+- **A workbook is read as the program that wrote it shows it** (#63, `xlsx_reader.dart`). Excel,
+  LibreOffice and Google Sheets write the same sheet in different ways, so this covers shared, inline
+  and rich text, the 1904 date system, a cell that does not say where it is, and a sheet pointed at by
+  any path inside the file, `./` and `../` included. A formula gives the value it last came to; one
+  that was never calculated gives its text, which the preview flags where it wants a number or a
+  date, since a blank would pass for a skipped step. `[h]:mm:ss` gives hours past 24, so a process
+  time of `55:00:00` arrives as one and not as a day in 1900. An error value arrives as its text
+  (`#N/A`).
+- **A file that cannot be read says which way**: the wrong type, not a workbook (an old `.xls` and a
+  password look the same from here), damaged, or too large. The limits are 100 MB unpacked, checked
+  before unpacking, and five million cells: past those a small file could take all the memory.
 
 ---
 
@@ -3251,7 +3280,7 @@ Start Date ascending is its honest default. #7 and #10 do not disagree; the tab 
 
 **Sorting lives in one widget**, `SortableResultTable` in `result_table.dart`, rather than in each
 of the five call sites — which would otherwise be five copies of the same toggle and five chances to
-get it subtly different. Three of its rules are worth stating because all fail quietly:
+get it subtly different. Four of its rules are worth stating because all fail quietly:
 
 - **A new column starts ascending** rather than inheriting the previous column's direction, or the
   first press sorts it the way nobody asked and the second press is the one that looks like it
@@ -3260,6 +3289,12 @@ get it subtly different. Three of its rules are worth stating because all fail q
   nothing is worse than one that cannot be pressed.
 - **Rows that tie keep the order they arrived in**, in both directions. The rankings settle their own
   ties (§8.1.1), and Dart's `List.sort` undoes that past thirty-two rows.
+- **A sort is by a column, not by a position** ([#98](https://github.com/matheus-sancha/FlowMap/issues/98)).
+  The parts table drops its Study column when a filter leaves one study (§8.1.2), so each of its
+  columns carries an id and the sort is kept on that. It used to be the column's number, and the
+  filter moved the sort one column along without saying so. While the sorted column is not shown, no
+  heading carries the arrow and the rows are in their default order; the sort comes back with the
+  column, as the Occupation grid's does with its month (§8.4.1).
 
 **And one hazard the parts table has that the others do not.** Its swatch is the Gantt's legend
 (§8.6), keyed on a part's position in `metrics.parts` — so handing `_PartSwatch` the *displayed* row
@@ -3914,18 +3949,20 @@ planner merges it into their own system, which no PDF allows.
   the date the way the app that produced it does; the two Order columns append `hh:mm`, 24-hour.
   A blank cell is left unformatted, since giving it a date format would claim it holds a date.
 - **A duration is a number of days, not a clock reading.** Excel's own duration is a fraction of a
-  day, and `excel`'s `TimeCellValue.fromDuration` maps onto it by taking the hour, minute and second
-  of `DateTime.utc(0) + duration` — so a thirty-hour lead time would land in the file as `06:00:00`,
-  silently a day short, in a column meant to be averaged. Every figure in these three columns runs
-  to days. A day is 24 hours, which is what §17.4 calls a day for a headline figure, and the unit is
-  in the heading because a column has one where `formatAdaptiveDuration` picks one per value. Not
-  rounded: the value is the stored seconds ÷ 86 400, and how many decimals to show is the
-  spreadsheet's business.
+  day shown as a clock reading, and a clock starts again at 24 — so a thirty-hour lead time would
+  read `06:00:00`, silently a day short, in a column meant to be averaged. Every figure in these
+  three columns runs to days. A day is 24 hours, which is what §17.4 calls a day for a headline
+  figure, and the unit is in the heading because a column has one where `formatAdaptiveDuration`
+  picks one per value. Not rounded: the value is the stored seconds ÷ 86 400, shown in the format
+  `0.00`. Order numbers and batch sizes are shown in `0`.
 - **A value the run did not record is a blank cell, not the dash the table shows.** A dash says
   "this run predates the column" (§16.13) to someone reading; in a column about to be pivoted it is
   text, and text in a number column is what turns the pivot into a mess. Blank is the same statement
   in the file's own language. An empty string goes the same way, so the two ways of saying nothing
   do not both appear in one column.
+- **Written by the app itself** (#63, `xlsx.dart`), as the only kind of sheet it has to write. The
+  package that did it, `excel`, was last released in 2024 and held `pdf`, `archive` and `xml` at old
+  versions. Column widths are left at the spreadsheet's default, as they always were.
 - **The stamp is its own sheet**, carrying the build label, the generation timestamp, the project
   name, the run label and any dispatch overrides (§7.4). Above the header it would put the header in
   row 2 and break exactly the pivot the export exists for. It also maps each study to the sheet it
