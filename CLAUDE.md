@@ -56,7 +56,7 @@ flutter pub get
 dart run build_runner build
 flutter gen-l10n
 flutter analyze
-flutter test                    # about 4 minutes; run single files while you work
+flutter test                    # about 6 minutes on 4 cores; run single files while you work
 ```
 
 ### In a Linux cloud session
