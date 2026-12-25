@@ -37,7 +37,9 @@ certificate.**
 
 | Drop | Date | |
 |---|---|---|
-| **2.2.0** | 2026-09-27 | Zoom: a % control under the rail scales the whole app, and a 14" laptop opens at 80 %; stored runs and settings left behind by 2.1.3 are brought back |
+| **2.4.0** | 2026-12-25 | A new look in light and dark, with one sidebar and one row of tabs; results open on how much was on time and where to look next; a flow map that fits the window, with steps edited in a panel under it; fixes to how setups, rework, crews and on-time orders are counted, and to saving and sharing a project |
+| 2.3.0 | 2026-12-24 | Not released; its fixes ship in 2.4.0 |
+| 2.2.0 | 2026-09-27 | Zoom: a % control under the rail scales the whole app, and a 14" laptop opens at 80 %; stored runs and settings left behind by 2.1.3 are brought back |
 | 2.1.4 | 2026-09-14 | Not released; the sample-plant example ships in 2.2.0 |
 | 2.1.3 | 2026-09-14 | The window opens where its title bar can be reached; unblock the zip before unzipping and Windows stops asking about the publisher |
 | 2.1.2 | 2026-09-13 | Saved templates appear on the shelf; simpler Projects page |
@@ -91,7 +93,7 @@ the current version did not.
 From a clean tree, after `flutter analyze` and `flutter test`:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1 -Label 2.2.0-2026-09-27 -Tag v2.2.0
+powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1 -Label 2.4.0-2026-12-25 -Tag v2.4.0
 ```
 
 It refuses a dirty tree, an existing tag, or a `version:` in `pubspec.yaml` that disagrees with the
@@ -112,9 +114,9 @@ Add one of these to sign the drop, which is what stops Windows calling the publi
 Then:
 
 ```bash
-git tag -a v2.2.0 -m "FlowMap 2.2.0-2026-09-27" <commit>
-git push origin v2.2.0
-gh release create v2.2.0 dist/FlowMap-2.2.0-2026-09-27.zip --title "FlowMap 2.2.0" --notes-file notes.md --verify-tag
+git tag -a v2.4.0 -m "FlowMap 2.4.0-2026-12-25" <commit>
+git push origin v2.4.0
+gh release create v2.4.0 dist/FlowMap-2.4.0-2026-12-25.zip --title "FlowMap 2.4.0" --notes-file notes.md --verify-tag
 ```
 
 The link users get is

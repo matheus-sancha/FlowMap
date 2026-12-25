@@ -11,8 +11,8 @@ Read these before any change:
   before changing how anything looks. The file is a copy: never edit it, replace it whole, in an issue
   of its own.
 
-Planned work is in GitHub, not `docs/TODO.md`: the 2.3 release is the issues in milestone `2.3`, and
-v3.0 is the map in issue #34.
+Planned work is in GitHub's open issues, not `docs/TODO.md`, and v3.0 is the map in issue #34.
+Release 2.4.0 is the issues in milestones `2.3` and `2.4`: 2.3.0 was never released on its own.
 
 ## Real plant data never goes in
 
