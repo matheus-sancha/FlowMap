@@ -6,8 +6,9 @@ a zip a user unpacks anywhere and runs.
 
 **[docs/DESIGN.md](docs/DESIGN.md) is the source of truth for intended behaviour.** Read it before
 changing anything, and update it in the same commit that changes behaviour. Code cites it by
-section (`DESIGN.md §7.6`). What is next lives in [docs/TODO.md](docs/TODO.md), what happened in
-[docs/HISTORY.md](docs/HISTORY.md).
+section (`DESIGN.md §7.6`). What is next lives in
+[GitHub's open issues](https://github.com/matheus-sancha/FlowMap/issues), what happened in
+[docs/HISTORY.md](docs/HISTORY.md). [docs/TODO.md](docs/TODO.md) keeps the plans of 2.0 and 2.1.
 
 ## Download
 
@@ -37,7 +38,9 @@ certificate.**
 
 | Drop | Date | |
 |---|---|---|
-| **2.2.0** | 2026-09-27 | Zoom: a % control under the rail scales the whole app, and a 14" laptop opens at 80 %; stored runs and settings left behind by 2.1.3 are brought back |
+| **2.4.0** | 2026-12-25 | A new look in light and dark, with one sidebar; results open on how much was on time; a flow map you can read, with a step edited in a panel under it; fixes to what a run counts and to how a project is saved and shared |
+| 2.3.0 | 2026-12-24 | Not released; its fixes ship in 2.4.0 |
+| 2.2.0 | 2026-09-27 | Zoom: a % control under the rail scales the whole app, and a 14" laptop opens at 80 %; stored runs and settings left behind by 2.1.3 are brought back |
 | 2.1.4 | 2026-09-14 | Not released; the sample-plant example ships in 2.2.0 |
 | 2.1.3 | 2026-09-14 | The window opens where its title bar can be reached; unblock the zip before unzipping and Windows stops asking about the publisher |
 | 2.1.2 | 2026-09-13 | Saved templates appear on the shelf; simpler Projects page |
@@ -91,7 +94,7 @@ the current version did not.
 From a clean tree, after `flutter analyze` and `flutter test`:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1 -Label 2.2.0-2026-09-27 -Tag v2.2.0
+powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1 -Label 2.4.0-2026-12-25 -Tag v2.4.0
 ```
 
 It refuses a dirty tree, an existing tag, or a `version:` in `pubspec.yaml` that disagrees with the
@@ -112,9 +115,9 @@ Add one of these to sign the drop, which is what stops Windows calling the publi
 Then:
 
 ```bash
-git tag -a v2.2.0 -m "FlowMap 2.2.0-2026-09-27" <commit>
-git push origin v2.2.0
-gh release create v2.2.0 dist/FlowMap-2.2.0-2026-09-27.zip --title "FlowMap 2.2.0" --notes-file notes.md --verify-tag
+git tag -a v2.4.0 -m "FlowMap 2.4.0-2026-12-25" <commit>
+git push origin v2.4.0
+gh release create v2.4.0 dist/FlowMap-2.4.0-2026-12-25.zip --title "FlowMap 2.4.0" --notes-file notes.md --verify-tag
 ```
 
 The link users get is
@@ -195,8 +198,8 @@ every number in the app is computed by walking it.
 **A project is a `.flowmap` file** (#37): a zip carrying one project and the plant it runs on, kept
 wherever the user puts it — by default `Documents\FlowMap\`, often a OneDrive or network folder, and
 handed to a colleague like any other file. There is no Save button for the project: it is written
-through to its file a couple of seconds after each change. Only a step of the map has one, *Save step*,
-and what is typed there is no change until it is pressed.
+through to its file a couple of seconds after each change. What is typed in a step of the map is no
+change until *Save step* is pressed.
 
 - **One writer at a time.** An open project holds `<name>.flowmap.lock` beside its file, refreshed
   every minute and stale after five, so a crash frees it on its own.
