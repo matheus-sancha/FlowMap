@@ -37,7 +37,7 @@ certificate.**
 
 | Drop | Date | |
 |---|---|---|
-| **2.4.0** | 2026-12-25 | A new look in light and dark, with one sidebar and one row of tabs; results open on how much was on time and where to look next; a flow map that fits the window, with steps edited in a panel under it; fixes to how setups, rework, crews and on-time orders are counted, and to saving and sharing a project |
+| **2.4.0** | 2026-12-25 | A new look in light and dark, with one sidebar; results open on how much was on time; a flow map you can read, with a step edited in a panel under it; fixes to what a run counts and to how a project is saved and shared |
 | 2.3.0 | 2026-12-24 | Not released; its fixes ship in 2.4.0 |
 | 2.2.0 | 2026-09-27 | Zoom: a % control under the rail scales the whole app, and a 14" laptop opens at 80 %; stored runs and settings left behind by 2.1.3 are brought back |
 | 2.1.4 | 2026-09-14 | Not released; the sample-plant example ships in 2.2.0 |
