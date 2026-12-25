@@ -456,7 +456,7 @@ class _CanvasState extends ConsumerState<_Canvas> {
           children: [
             Positioned.fill(
               // The wheel is the map's: it zooms, and must not also scroll the
-              // page under it when a banner has left that something to scroll
+              // page under it when the strip has left that something to scroll
               // (§12.10). `InteractiveViewer` takes a wheel without claiming it.
               child: Listener(
                 onPointerSignal: (event) => GestureBinding

@@ -3460,7 +3460,8 @@ the project (§7.7), so it should not require being on one of ten tabs to start.
 
   Two details: **on the results there is no *Results* action**, because it would be answering a question
   already answered; and **a failed run offers none either, and its notice stays until it is closed** or
-  the next run starts. Outside the results a failure can be read nowhere else.
+  the next run starts. Outside the results a failure can be read nowhere else. Pressing *Simulate* is
+  not yet a run: whoever goes back to a step that is not saved (§12.2) has made none, and the notice stays.
 - **The disabled tooltip names the first thing in the way, and the study it belongs to.** §11's
   readiness panel is on a tab the reader may not be looking at, so the reason travels with the
   button. One reason rather than all of them: a tooltip is a sentence and the panel is the list.
@@ -3744,13 +3745,15 @@ filled button is Simulate (§12.11). *Cancel* and Escape put down what was typed
 two rows in two tables, and were two writes: when the second failed, the first had been made.
 
 **A save that fails says so and changes nothing.** The panel stays open with what was typed in it, to be tried
-again, and a message at the foot of the window says that the step could not be saved. Whoever was waiting to go
-on does not. The dialog closed whatever happened, which lost what had been typed; and a panel that stayed open
+again, and a message at the foot of the window says that the step could not be saved, in place of whatever a run
+said there (§12.1): behind the notice of a failed one it would wait until that is closed. Whoever was waiting to
+go on does not. The dialog closed whatever happened, which lost what had been typed; and a panel that stayed open
 in silence would look like a button that does nothing. That it can be pressed again is also why the write had
 to be one: a new step stored without its queue was added a second time.
 
 **Anything else that would lose it asks**: another step, a new one, the panel's `X`, any other place in the app,
-a copy of the study or of the project, closing the project, closing the window. **So does what is made from the
+the *Results* of a finished run's notice, a copy of the study or of the project, closing the project, closing the
+window. **So does what is made from the
 study**: *Simulate*, *Export PDF* and *Save as template* read what is stored, and would run, print or keep
 figures older than the ones on screen without a word. After *Save step* each of them has what was just saved;
 where the step saved is one that cannot run, there is no run and the strip under the header says why. The

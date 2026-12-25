@@ -96,11 +96,14 @@ class _ProjectWorkspaceScreenState
   /// all there is left to say is that the run is over. A failure has nowhere else
   /// to be read outside *Results*, so that one stays until it is closed.
   Future<void> _simulate() async {
-    // What was said about the run before this one, a failure above all.
-    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     final runner = simulationRunnerProvider(widget.projectId);
-    final ran = await ref.read(runner.notifier).run();
+    final ran = await ref
+        .read(runner.notifier)
+        // What was said about the run before this one, a failure above all. Not
+        // before there is one: the reader may go back to a step instead (§12.2).
+        .run(onStart: messenger.hideCurrentSnackBar);
     // Nothing to report: the last run is an older one. Where a step saved on the
     // way cannot run, the strip under the header says why.
     if (!ran) return;

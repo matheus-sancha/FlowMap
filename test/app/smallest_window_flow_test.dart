@@ -209,6 +209,48 @@ void main() {
     }
   });
 
+  // The one that stays until it is closed, and so has a button for it.
+  testWidgets('says that a run failed in full, clear of the panel', (
+    tester,
+  ) async {
+    final scale = AppScale.steps.last;
+    await app.db.customStatement(
+      'CREATE TRIGGER no_run BEFORE INSERT ON simulation_runs '
+      "BEGIN SELECT RAISE(ABORT, 'no room on the disk'); END",
+    );
+    for (final locale in AppLocalizations.supportedLocales) {
+      final window = WindowGeometry.minimumSizeAt(scale);
+      await app.pump(
+        tester,
+        location:
+            '/projects/${app.projectId}/studies/${app.studies.first.id}/flow',
+        window: window,
+        scale: scale,
+        locale: locale,
+      );
+      final l10n = lookupAppLocalizations(locale);
+      await app.openPanel(tester);
+      await app.simulate(tester);
+
+      final said = find.byType(SnackBar);
+      expect(find.text(l10n.simulationRunFailed), findsOneWidget);
+      app.expectWhole(tester, said);
+      expect(tester.getRect(said).bottom, lessThanOrEqualTo(window.height));
+      expect(
+        tester
+            .getRect(said)
+            .overlaps(tester.getRect(find.text(l10n.stepSave))),
+        isFalse,
+      );
+      expect(tester.takeException(), isNull, reason: '$locale');
+      await app.tap(
+        tester,
+        find.descendant(of: said, matching: find.byType(IconButton)),
+      );
+      expect(said, findsNothing);
+    }
+  });
+
   testWidgets('asks about what is not saved in full', (tester) async {
     final scale = AppScale.steps.last;
     for (final locale in AppLocalizations.supportedLocales) {

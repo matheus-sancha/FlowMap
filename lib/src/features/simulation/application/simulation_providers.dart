@@ -169,8 +169,9 @@ class SimulationRunner extends _$SimulationRunner {
   /// Assembles, runs and stores, and answers whether there was a run. There is
   /// none if it is not ready (§11) — the button is disabled for the same reason,
   /// and this is the guard behind it rather than a second opinion — nor if the
-  /// reader goes back to a step with something typed in it (§12.2).
-  Future<bool> run() async {
+  /// reader goes back to a step with something typed in it (§12.2). [onStart] is
+  /// called once it is sure that there is one.
+  Future<bool> run({void Function()? onStart}) async {
     if (!await ref.read(unsavedEditsProvider).mayLeave() || !ref.mounted) {
       return false;
     }
@@ -178,6 +179,7 @@ class SimulationRunner extends _$SimulationRunner {
     // database, and what is watched here has yet to hear of it.
     final assembled = await ref.refresh(simRunInputProvider(projectId).future);
     if (!assembled.canRun) return false;
+    onStart?.call();
 
     final runs = ref.read(simulationRunsRepositoryProvider);
 

@@ -111,6 +111,9 @@ class _StepPanelState extends ConsumerState<StepPanel> {
   /// A save under way, which whoever would leave waits for.
   Future<bool>? _saving;
 
+  /// What is said of a save that failed, while it is on screen.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _saidFailed;
+
   /// Has the keyboard when none of the fields does, so that Escape is heard
   /// after a click on the map.
   final _focus = FocusNode(debugLabel: 'step panel', skipTraversal: true);
@@ -420,8 +423,10 @@ class _StepPanelState extends ConsumerState<StepPanel> {
 
   Future<bool> _write() async {
     final l10n = AppLocalizations.of(context);
-    // Without what an earlier try said, which this one may put right.
-    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final messenger = ScaffoldMessenger.of(context);
+    // What an earlier try said, which this one may put right. Nothing else that is
+    // said there: that a run failed stays until the next one (§12.1).
+    if (_saidFailed != null) messenger.hideCurrentSnackBar();
     // Before the first await: see `step_saver.dart`.
     final save = stepSaver(
       ref,
@@ -435,7 +440,16 @@ class _StepPanelState extends ConsumerState<StepPanel> {
       Diag.error('step.save', error, stack);
       // Gone with the whole app, when that is what is being closed.
       if (messenger.mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(l10n.stepSaveFailed)));
+        // In place of what is there, which it would wait behind.
+        messenger.hideCurrentSnackBar();
+        final said = _saidFailed = messenger.showSnackBar(
+          SnackBar(content: Text(l10n.stepSaveFailed)),
+        );
+        unawaited(
+          said.closed.whenComplete(() {
+            if (_saidFailed == said) _saidFailed = null;
+          }),
+        );
       }
       return false;
     }

@@ -728,6 +728,86 @@ void main() {
       expect(ran, await lastRun());
     });
 
+    // It has a way to the results of its own, over a panel that is still open.
+    testWidgets('the results, from the notice of a finished run', (
+      tester,
+    ) async {
+      await open(tester);
+      final started = app.location;
+      final id = steps()[1].id;
+      for (final (answer, note, leaves) in [
+        (l10n.stepUnsavedKeep, null, false),
+        (l10n.stepUnsavedDiscard, null, true),
+        (l10n.stepSave, 'On the way', true),
+      ]) {
+        await app.tap(tester, box(1));
+        await app.simulate(tester);
+        // A run asks nothing where nothing is typed, and leaves the panel open.
+        expect(asked, findsNothing);
+        expectOn('HTR-01');
+        await type(tester, l10n.flowNodeNotes, 'On the way');
+
+        await app.tap(tester, find.byType(SnackBarAction));
+        expect(asked, findsOneWidget);
+        await app.tap(tester, inQuestion(answer));
+
+        expect(
+          app.location,
+          leaves
+              ? '/projects/${app.projectId}/simulation/overview'
+                    '?study=${app.studies.first.id}'
+              : started,
+          reason: answer,
+        );
+        final node = (await stored()).whereType<FlowNode>().singleWhere(
+          (node) => node.id == id,
+        );
+        expect(node.notes, note, reason: answer);
+        if (!leaves) expect(find.text('On the way'), findsOneWidget);
+        await app.go(tester, started);
+        app.container
+            .read(openStepProvider(app.studies.first.id).notifier)
+            .cancel();
+        await app.settle(tester);
+      }
+    });
+
+    // Its notice stays until it is closed or the next run starts (§12.1).
+    testWidgets('a run after one that failed, which stays said until then', (
+      tester,
+    ) async {
+      await app.db.customStatement(
+        'CREATE TRIGGER no_run BEFORE INSERT ON simulation_runs '
+        "BEGIN SELECT RAISE(ABORT, 'no room on the disk'); END",
+      );
+      final failed = find.text(l10n.simulationRunFailed);
+      await open(tester);
+      await app.simulate(tester);
+      expect(failed, findsOneWidget);
+
+      // Back to the step: no run started. Nor does one by saving it.
+      await app.tap(tester, box(1));
+      await type(tester, l10n.stepSetup, '40');
+      await app.tap(tester, simulate);
+      await app.tap(tester, find.text(l10n.stepUnsavedKeep));
+      expect(failed, findsOneWidget);
+      await app.tap(tester, find.text(l10n.stepSave));
+      expect(panel, findsNothing);
+      expect(failed, findsOneWidget);
+
+      // It does not keep a later failure waiting behind it.
+      await app.db.customStatement(
+        'CREATE TRIGGER full BEFORE UPDATE ON flow_nodes '
+        "BEGIN SELECT RAISE(ABORT, 'no room on the disk'); END",
+      );
+      await app.tap(tester, box(1));
+      await type(tester, l10n.stepSetup, '41');
+      await app.tap(tester, find.text(l10n.stepSave));
+      expectOn('HTR-01');
+      expect(find.text(l10n.stepSaveFailed), findsOneWidget);
+      expect(failed, findsNothing);
+    });
+
     testWidgets('a run, of what was there before what is discarded', (
       tester,
     ) async {
