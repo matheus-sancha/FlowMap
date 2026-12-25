@@ -330,7 +330,7 @@ class FilteredRun {
   /// drawing the slice before last.
   ///
   /// **Computed when the slice is taken, not read back through the filter.** It
-  /// was a getter, and the filter bar keeps one long-lived `Set` per control and
+  /// was a getter, and the filter panel keeps one long-lived `Set` per control and
   /// mutates it in place — so a slice taken before an edit saw the edit through
   /// its own filter, and recomputed to the value of the slice that replaced it.
   /// A cache comparing old against new therefore found them equal and kept its
@@ -457,7 +457,7 @@ FilteredRun filterRun(StoredRun run, RunFilter filter) {
   // metrics, which every run has; the customer project is on the plan, which is
   // the only projection carrying it (§7.5). Both are built once here rather than
   // searched per order — a §14-scale run is 2000 orders and this is called on
-  // every keystroke of the filter bar.
+  // every keystroke of the filter panel.
   final partNumberOf = {
     for (final part in run.metrics.parts) part.partId: part.partNumber,
   };

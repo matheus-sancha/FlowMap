@@ -392,7 +392,7 @@ class _PlanTable extends StatelessWidget {
           // is read against it. The gap between the two is the queueing.
           ResultColumn(label: l10n.simPlanTheoreticalLeadTime, width: 130),
           ResultColumn(label: l10n.simPlanActualLeadTime, width: 120),
-          // The ratio of the two beside them (§8.7). The card's headline drops
+          // The ratio of the two beside them (§8.7). The Overview's figure drops
           // the warm-up orders so it can be compared between runs; this column
           // keeps every row, which is where the ramp those orders form becomes
           // visible instead of being averaged away.

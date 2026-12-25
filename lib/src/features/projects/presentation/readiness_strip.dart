@@ -15,7 +15,7 @@ import '../../simulation/presentation/simulation_tab.dart';
 /// The button's tooltip still names the first thing in the way — a tooltip is a
 /// sentence, this is the list.
 ///
-/// **Tested on its own**, for `RunBanner`'s reason: mounting the workspace
+/// **Tested on its own**: mounting the workspace
 /// needs a project, a study list and a database, and none of that is what the
 /// rule here is about. The rule is that a study which cannot run says so *by
 /// name*.

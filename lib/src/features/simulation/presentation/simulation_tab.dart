@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../projects/presentation/workspace_tabs.dart';
 import '../application/run_filter.dart';
@@ -11,17 +12,19 @@ import 'occupation_view.dart';
 import 'production_plan_tab.dart';
 import 'run_header.dart';
 import 'run_overview.dart';
-import 'run_report_pdf.dart';
 
 /// Everything §8 asks a run to report, in **five tabs of one destination**
 /// (#7).
 ///
-/// **The run header, the incomplete-run banner and the headline stay put**,
-/// because they describe *the run* rather than a view of it; the tabs, in the
-/// workspace's header, switch only the body beneath them. That is what lets the Gantt take the full body
-/// height — it was a section below the production plan in the first draft, which
-/// would have needed a height cap, a second vertical scrollbar and a nested
-/// scroll to fit.
+/// **What qualifies the run stays put**, because it qualifies every view of it;
+/// the tabs, in the workspace's header, switch only the body beneath. That is
+/// what lets the Gantt take the full body height — it was a section below the
+/// production plan in the first draft, which would have needed a height cap, a
+/// second vertical scrollbar and a nested scroll to fit.
+///
+/// **The on-time figure is the overview's** (#119). It was a card above all five,
+/// a row of the window on the four that are about something else, and the sidebar
+/// shows it beside every one of them.
 ///
 /// **Five tabs, from three views and a scrolling page.** The production plan and
 /// the float matrix were sections inside the Results view, stacked under three
@@ -46,6 +49,8 @@ class RunResults extends StatelessWidget {
     required this.projectName,
     required this.project,
     required this.tab,
+    required this.onOpenGantt,
+    required this.onOpenOccupation,
   });
 
   /// The project whose float thresholds colour §10.4's matrix.
@@ -60,63 +65,33 @@ class RunResults extends StatelessWidget {
   /// Which tab the location names (#7).
   final SimulationTab tab;
 
+  /// Opens the Gantt on one workcenter, by its id.
+  final ValueChanged<String> onOpenGantt;
+
+  final VoidCallback onOpenOccupation;
+
   @override
   Widget build(BuildContext context) {
-    // The header, the incomplete-run banner and the horizon warning describe
-    // *the run* rather than a view of it, so they read the unfiltered one.
     final run = slice.run;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: RunHeader(run: run)),
-                  // **The report of this view, beside what it reports** (§13,
-                  // #27): the slice, like the plan's Excel button, because a
-                  // reader who filtered to one line is printing that line.
-                  TextButton.icon(
-                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                    label: Text(AppLocalizations.of(context).simReportExport),
-                    onPressed: () => exportRunReport(
-                      context,
-                      slice: slice,
-                      projectName: projectName,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (!run.result.completed) ...[
-                IncompleteRunBanner(result: run.result),
-                const SizedBox(height: 12),
-              ],
-              // Beneath the incomplete-run banner and above the headline,
-              // because it qualifies every figure below it rather than
-              // replacing them.
-              if (run.result.ordersPastHorizon.isNotEmpty) ...[
-                ScheduleTailBanner(result: run.result),
-                const SizedBox(height: 12),
-              ],
-              RunHeadline(metrics: slice.metrics),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
+        // Of *the run* rather than of the slice: a filter does not make a run
+        // any more complete.
+        RunCaveats(run: run),
         Expanded(
           child: IndexedStack(
             index: tab.index,
             sizing: StackFit.expand,
             children: [
               SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                child: RunOverview(slice: slice),
+                padding: const EdgeInsets.all(Space.xl),
+                child: RunOverview(
+                  slice: slice,
+                  onOpenGantt: onOpenGantt,
+                  onOpenOccupation: onOpenOccupation,
+                ),
               ),
               ProductionPlanTab(slice: slice, projectName: projectName, run: run),
               GanttView(slice: slice),

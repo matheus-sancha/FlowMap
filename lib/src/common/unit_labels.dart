@@ -26,7 +26,7 @@ String taktUnitLabel(AppLocalizations l10n, TaktUnit unit) => switch (unit) {
 ///
 /// Here rather than on any one surface because §7.7 gave three of them the same
 /// sentence to write: the map's caption when a viewed span crosses a change, the
-/// run header's `Ran at 4 days`, and the runs-history picker. Three copies of
+/// Overview's `Ran at 4 days`, and the runs-history picker. Three copies of
 /// one format is how `4 d` and `4.0 days` end up on screen together.
 String taktLabel(AppLocalizations l10n, double value, TaktUnit unit) =>
     '${value == value.roundToDouble() ? value.round() : value} '
@@ -97,9 +97,9 @@ String emptySlotReasonLabel(AppLocalizations l10n, EmptySlotReason reason) =>
 /// clause rather than inventing FIFO for a run that never claimed one.
 ///
 /// Beside [dispatchRuleLabel] for its reason, one level up: three places label a
-/// run — the history menu, the run header and the Excel stamp — and they sit in
+/// run — the history menu, the run line and the Excel stamp — and they sit in
 /// two files that must not import each other, so a run could otherwise read
-/// `FIFO` in the menu and `mixed` in the header it opens.
+/// `FIFO` in the menu and `mixed` over the results it opens.
 String? runQueueLabel(AppLocalizations l10n, RunQueues queues) => queues.label(
   name: (rule) => dispatchRuleLabel(l10n, rule),
   mixed: l10n.simRunQueuesMixed,
@@ -111,7 +111,7 @@ String? runQueueLabel(AppLocalizations l10n, RunQueues queues) => queues.label(
 /// a multi-line run: takt is keyed by production line, so two studies on two
 /// lines legitimately have two. The same word [runQueueLabel] uses for the same
 /// reason, and beside it for the same reason again — the history menu and the
-/// run header must not disagree about what a run was.
+/// Overview must not disagree about what a run was.
 ///
 /// Null on every run made before v20, which means *made before a run said this*
 /// rather than *ran at no takt*.
@@ -128,9 +128,9 @@ String? runTaktLabel(
 /// none was recorded (§7.7.2, §7.9).
 ///
 /// **Takes one ordered sequence per study** rather than study rows, because the
-/// runs-history menu reads takt out of a lighter listing than the run header
+/// runs-history menu reads takt out of a lighter listing than the Overview
 /// does — a menu that labels every row cannot afford each run's full snapshot.
-/// Both build their sequences with [taktSequences], so the menu and the header
+/// Both build their sequences with [taktSequences], so the menu and the results
 /// it opens cannot name a run's takt two different ways.
 ///
 /// **`mixed` is the answer to anything that is not one shared sequence of one or

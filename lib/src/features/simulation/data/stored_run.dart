@@ -13,7 +13,7 @@ import '../application/sim_result.dart';
 /// entries with no moment sort first, which is where an order that never
 /// released would sit if it carried a takt at all — it does not.
 ///
-/// Shared by the runs-history menu and the run header, which read the same facts
+/// Shared by the runs-history menu and the Overview, which read the same facts
 /// out of different shapes: aggregated rows in the repository, order outcomes in
 /// the view. The fold below then cannot name a run two ways because one of them
 /// grouped it differently.
@@ -58,8 +58,8 @@ List<List<(double, String?)>> taktSequences(
 /// `5 → 4`.
 ///
 /// The sequences collapse to one label — a figure, a change, or `mixed` —
-/// through `taktLabelForValues`, the same fold the run header uses, so the menu
-/// and the header it opens cannot name a run two different ways.
+/// through `taktLabelForValues`, the same fold the Overview uses, so the menu
+/// and the results it opens cannot name a run two different ways.
 typedef RunListing = ({
   SimulationRun run,
   RunQueues queues,
@@ -288,7 +288,7 @@ class ProductionPlanRow extends PlanEntry {
   /// This order's own `theoretical ÷ actual` (§8.7), or null when either half
   /// is missing.
   ///
-  /// **Carries no warm-up exclusion, unlike the metrics card's headline.** The
+  /// **Carries no warm-up exclusion, unlike the Overview's own figure.** The
   /// early orders of a study meet a flow nothing has queued in yet and score
   /// far above 1.0; that ramp is real and a planner should be able to see it
   /// and judge it. A column that silently blanked its own first rows would be

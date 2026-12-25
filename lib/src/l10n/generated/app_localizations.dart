@@ -199,12 +199,6 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get actionCancel;
 
-  /// No description provided for @actionClose.
-  ///
-  /// In en, this message translates to:
-  /// **'Close'**
-  String get actionClose;
-
   /// No description provided for @actionDuplicate.
   ///
   /// In en, this message translates to:
@@ -2925,6 +2919,12 @@ abstract class AppLocalizations {
   /// **'mixed'**
   String get simRunQueuesMixed;
 
+  /// No description provided for @simRunRulesMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispatch rules are mixed.'**
+  String get simRunRulesMixed;
+
   /// No description provided for @simRunQueueRow.
   ///
   /// In en, this message translates to:
@@ -3569,6 +3569,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'filtered out'**
   String get simRunCoversFiltered;
+
+  /// No description provided for @simRunMade.
+  ///
+  /// In en, this message translates to:
+  /// **'Run of {date}.'**
+  String simRunMade(String date);
+
+  /// No description provided for @simRunOrdersSpan.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders from {start} to {end}.'**
+  String simRunOrdersSpan(String start, String end);
+
+  /// No description provided for @simFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get simFilter;
+
+  /// No description provided for @simFilterNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'All studies, all parts'**
+  String get simFilterNothing;
+
+  /// No description provided for @simFilterReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get simFilterReset;
+
+  /// No description provided for @simFilterNoOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'No order matches this filter.'**
+  String get simFilterNoOrders;
+
+  /// No description provided for @simOnTimeOfAll.
+  ///
+  /// In en, this message translates to:
+  /// **'of orders delivered on time'**
+  String get simOnTimeOfAll;
+
+  /// No description provided for @simOrdersLate.
+  ///
+  /// In en, this message translates to:
+  /// **'{late, plural, =0{No order was late} =1{1 of {orders} orders was late} other{{late} of {orders} orders were late}}'**
+  String simOrdersLate(int late, String orders);
+
+  /// No description provided for @simSquares.
+  ///
+  /// In en, this message translates to:
+  /// **'{orders} orders: {onTime} on time, {late} late'**
+  String simSquares(String orders, String onTime, String late);
+
+  /// No description provided for @simSquaresOnTime.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{On time, 1 order} other{On time, {count} orders}}'**
+  String simSquaresOnTime(int count);
+
+  /// No description provided for @simSquaresLate.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Late, 1 order} other{Late, {count} orders}}'**
+  String simSquaresLate(int count);
+
+  /// No description provided for @simSquaresScale.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{One square is one order.} other{One square is {count} orders.}}'**
+  String simSquaresScale(int count);
+
+  /// No description provided for @simBottleneckIs.
+  ///
+  /// In en, this message translates to:
+  /// **'The bottleneck is {name}, at {occupation}.'**
+  String simBottleneckIs(String name, String occupation);
+
+  /// No description provided for @simOpenInGantt.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {name} in the Gantt'**
+  String simOpenInGantt(String name);
+
+  /// No description provided for @simSeeOccupation.
+  ///
+  /// In en, this message translates to:
+  /// **'See occupation by month'**
+  String get simSeeOccupation;
+
+  /// No description provided for @simulationRunFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'The run has finished.'**
+  String get simulationRunFinished;
 
   /// No description provided for @simulationStudiesNotReady.
   ///

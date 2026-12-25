@@ -284,7 +284,7 @@ void main() {
       await app.tap(tester, entry(l10n.navResults));
       // The whole run, which is what the figure is about.
       expect(app.location, at('simulation/overview'));
-      expect(find.text('On-time delivery: 62%'), findsOneWidget);
+      expect(find.text('62%'), findsOneWidget);
       expect(isFilled(tester, l10n.navResults), isTrue);
 
       await app.tap(tester, entry(l10n.navCompare));

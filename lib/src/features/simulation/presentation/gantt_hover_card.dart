@@ -52,12 +52,12 @@ class GanttOrderFacts {
   /// why it differs from the one above.
   ///
   /// Null on a run stored before v22, which held one takt throughout and says
-  /// so on its header instead.
+  /// so on the Overview instead.
   ///
   /// **The figure and its unit, not the words.** These are gathered in
   /// `initState`, where no `AppLocalizations` exists yet — the card formats them
   /// with `taktLabel` at paint time, which is also what keeps this the same
-  /// spelling the plan and the run header use.
+  /// spelling the plan and the Overview use.
   final (double, TaktUnit)? takt;
 }
 

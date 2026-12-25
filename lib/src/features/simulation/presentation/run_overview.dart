@@ -6,18 +6,30 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../application/run_filter.dart';
 import '../application/run_filter_options.dart';
 import '../application/run_metrics.dart';
+import 'run_answer.dart';
 import 'run_figures.dart';
+import 'run_header.dart';
 
-/// The metrics card, the studies the run covers, and the three workcenter tables.
+/// The answer, the studies the run covers, and the three tables.
 ///
 /// **The paired layout** (#7): Queue and Share side by side, because §8.1 makes
 /// them one ranking read two ways, with Parts full width beneath. Collapses back
 /// to stacked under 1100 px, where two half-width tables are two cramped ones.
 /// *Rejected: stacked, and a card-per-table grid.*
 class RunOverview extends StatelessWidget {
-  const RunOverview({super.key, required this.slice});
+  const RunOverview({
+    super.key,
+    required this.slice,
+    required this.onOpenGantt,
+    required this.onOpenOccupation,
+  });
 
   final FilteredRun slice;
+
+  /// Opens the Gantt on one workcenter, by its id.
+  final ValueChanged<String> onOpenGantt;
+
+  final VoidCallback onOpenOccupation;
 
   @override
   Widget build(BuildContext context) {
@@ -37,8 +49,8 @@ class RunOverview extends StatelessWidget {
             // need (§12.1). A reader comparing a filtered count against an
             // unfiltered utilisation would be comparing two different plants.
             //
-            // *Rejected: repeating it on the filter bar* — a note on a bar that
-            // is usually irrelevant is a note people stop reading. It belongs
+            // *Rejected: repeating it beside the Filter button* — a note there
+            // that is usually irrelevant is one people stop reading. It belongs
             // beside the numbers that would be misread.
             if (slice.workcentersAreWholeRun) ...[
               const SizedBox(width: 6),
@@ -76,9 +88,15 @@ class RunOverview extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _MetricsCard(metrics: metrics),
+        RunAnswer(
+          metrics: metrics,
+          onOpenGantt: onOpenGantt,
+          onOpenOccupation: onOpenOccupation,
+        ),
         const SizedBox(height: 24),
         _RunCoverage(slice: slice),
+        const SizedBox(height: 8),
+        RunParameters(run: slice.run),
         const SizedBox(height: 24),
         LayoutBuilder(
           builder: (context, constraints) => constraints.maxWidth < 1100
@@ -164,96 +182,6 @@ class _RunCoverage extends StatelessWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-class _MetricsCard extends StatelessWidget {
-  const _MetricsCard({required this.metrics});
-
-  final RunMetrics metrics;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            _MetricRow(
-              label: l10n.simDelivered,
-              value: l10n.simDeliveredOf(
-                '${metrics.delivered}',
-                '${metrics.orders}',
-              ),
-              help: l10n.simOnTimeHelp,
-            ),
-            _MetricRow(
-              label: l10n.simAverageFloat,
-              value: runDuration(l10n, metrics.averageFloat),
-              help: l10n.simAverageFloatHelp,
-            ),
-            _MetricRow(
-              label: l10n.simAverageLeadTime,
-              value: runDuration(l10n, metrics.averageLeadTime),
-              help: l10n.simAverageLeadTimeHelp,
-            ),
-            _MetricRow(
-              label: l10n.simTheoreticalLeadTime,
-              value: runDuration(l10n, metrics.theoreticalLeadTime),
-              help: l10n.simTheoreticalLeadTimeHelp,
-            ),
-            _MetricRow(
-              label: l10n.simLeadTimeEfficiency,
-              // A percentage, not a `×` multiple: the figure reads "how much of
-              // the standard did the flow beat", and above 100 % is good
-              // (§8.7). Printed as `0.73×` it read as a low number for a flow
-              // that was running well, which is how a metric shipped upside
-              // down and stayed that way.
-              value: metrics.leadTimeEfficiency == null
-                  ? '—'
-                  : '${(metrics.leadTimeEfficiency! * 100).toStringAsFixed(0)}%',
-              help: l10n.simLeadTimeEfficiencyHelp,
-            ),
-            _MetricRow(
-              label: l10n.simEmptySlots,
-              value: '${metrics.emptySlots}',
-              help: l10n.simEmptySlotsHelp,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MetricRow extends StatelessWidget {
-  const _MetricRow({
-    required this.label,
-    required this.value,
-    required this.help,
-  });
-
-  final String label;
-  final String value;
-  final String help;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Tooltip(
-        message: help,
-        child: Row(
-          children: [
-            SizedBox(width: 260, child: Text(label)),
-            Text(value, style: theme.textTheme.titleSmall),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -425,7 +353,7 @@ class _PartsTable extends StatelessWidget {
   const _PartsTable({required this.slice});
 
   /// **The slice, not the run.** This table read `run.metrics` and so reported
-  /// every part in the project while the headline above it reported the
+  /// every part in the project while the figures above it reported the
   /// filtered ones — a page disagreeing with itself, which is worse than a
   /// filter that does nothing at all (§12.1).
   final FilteredRun slice;
