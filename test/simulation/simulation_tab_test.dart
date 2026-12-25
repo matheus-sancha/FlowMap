@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flowmap/src/app/tokens.dart';
 import 'package:flowmap/src/common/part_palette.dart';
 import 'package:flowmap/src/common/result_table.dart';
@@ -14,7 +15,7 @@ import 'package:flowmap/src/features/simulation/presentation/gantt_view.dart';
 import 'package:flowmap/src/features/projects/presentation/workspace_tabs.dart';
 import 'package:flowmap/src/features/simulation/presentation/occupation_view.dart';
 import 'package:flowmap/src/features/simulation/presentation/production_plan_tab.dart';
-import 'package:flowmap/src/features/simulation/presentation/run_filter_bar.dart';
+import 'package:flowmap/src/features/simulation/presentation/run_filter_control.dart';
 import 'package:flowmap/src/features/simulation/presentation/simulation_workspace.dart';
 import 'package:flowmap/src/features/studies/application/studies_providers.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
@@ -224,15 +225,22 @@ void main() {
     );
   }
 
-  /// Opens the filter bar's picker labelled [label].
+  /// Opens every filter there is, behind the one button (#119).
+  Future<void> openFilters(WidgetTester tester) async {
+    if (find.byKey(runFilterPanelKey).evaluate().isNotEmpty) return;
+    await tester.tap(find.text('Filter'));
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the filters' picker labelled [label], or closes it.
   ///
-  /// **`ensureVisible` first, because the bar scrolls now.** §7.5 put three more
-  /// controls on it, so on an 800 px test surface the later ones start off the
-  /// right-hand edge — and a tap computed against an off-screen centre lands on
-  /// whatever is there instead, which is a test that fails for a reason that has
-  /// nothing to do with what it is asserting.
+  /// In the panel, because the page names what is filtered too.
   Future<void> openPicker(WidgetTester tester, String label) async {
-    final button = find.textContaining(label);
+    await openFilters(tester);
+    final button = find.descendant(
+      of: find.byKey(runFilterPanelKey),
+      matching: find.textContaining(label),
+    );
     await tester.ensureVisible(button);
     await tester.pumpAndSettle();
     await tester.tap(button);
@@ -264,7 +272,7 @@ void main() {
           projectRunsProvider(
             project.id,
           ).overrideWith((ref) => Stream.value(const [])),
-          // The filter bar offers studies, cells and lines from the plant
+          // The filter panel offers studies, cells and lines from the plant
           // rather than from the run (§12.1), so it asks for both even on a
           // project that has never run.
           studiesProvider(
@@ -510,8 +518,8 @@ void main() {
     );
 
     // 3 of 4 on time.
-    expect(find.text('On-time delivery: 75%'), findsOne);
-    expect(find.textContaining('3 of 4 orders on time'), findsOne);
+    expect(find.text('75%'), findsOne);
+    expect(find.text('1 of 4 orders was late'), findsOne);
     // Both rankings, and the workcenter named from the stored snapshot rather
     // than from a workcenter row that may no longer exist.
     expect(find.text('Ranked by queue time'), findsOne);
@@ -574,6 +582,7 @@ void main() {
 
     // `mixed` alone would say the run is not one thing without saying what it
     // is, which is the complaint the old override count answered badly.
+    expect(find.textContaining('. Dispatch rules are mixed. '), findsOne);
     expect(find.textContaining('mixed'), findsOne);
     expect(find.textContaining('CLD-01: Earliest need date'), findsOne);
     expect(find.textContaining('MIL-02: FIFO'), findsOne);
@@ -1072,8 +1081,8 @@ void main() {
     // be testing `go_router`.
     //
     // So this mounts each location and asserts two things: the body that
-    // location names, and that the header and headline — which describe *the
-    // run* rather than a view of it — survive every one of them.
+    // location names, and that the row saying which run it is survives every
+    // one of them. The on-time figure is the overview's alone (#119).
     Future<void> mount(SimulationTab tab) => pump(
       tester,
       assembled: input(
@@ -1089,8 +1098,10 @@ void main() {
       tab: tab,
     );
 
+    final line = find.textContaining('Run of ');
     await mount(SimulationTab.overview);
-    expect(find.text('On-time delivery: 75%'), findsOne);
+    expect(line, findsOne);
+    expect(find.text('75%'), findsOne);
     expect(find.text('Ranked by queue time'), findsOne);
     // The five labels and the definitions beside them are in the workspace's
     // header, and `shell_test.dart` holds those.
@@ -1101,7 +1112,8 @@ void main() {
     );
 
     await mount(SimulationTab.gantt);
-    expect(find.text('On-time delivery: 75%'), findsOne);
+    expect(line, findsOne);
+    expect(find.text('75%'), findsNothing);
     // This fixture stores no steps, which is exactly what a Gantt has nothing
     // to draw from.
     expect(
@@ -1110,7 +1122,7 @@ void main() {
     );
 
     await mount(SimulationTab.occupation);
-    expect(find.text('On-time delivery: 75%'), findsOne);
+    expect(line, findsOne);
     // This fixture's run carries no monthly capacity — which is every run made
     // before v25 — so the view says why rather than drawing an empty chart.
     expect(
@@ -1154,8 +1166,62 @@ void main() {
         ),
       ],
     );
-    await pump(tester, assembled: assembled, run: storedRun(undelivered: 2));
-    expect(find.textContaining('2 orders were never delivered'), findsOne);
+    // On every view of the run, since it qualifies what each of them shows.
+    for (final tab in SimulationTab.values) {
+      await pump(
+        tester,
+        assembled: assembled,
+        run: storedRun(undelivered: 2),
+        tab: tab,
+      );
+      expect(
+        find.textContaining('2 orders were never delivered'),
+        findsOne,
+        reason: tab.name,
+      );
+    }
+  });
+
+  testWidgets('a takt that changes or runs out inside the run is told on every '
+      'view', (tester) async {
+    final base = twoStudyPlanRun();
+    final run = StoredRun(
+      id: base.id,
+      projectId: base.projectId,
+      createdAt: base.createdAt,
+      queues: base.queues,
+      studies: [
+        study(
+          'study-1',
+          'Cell 2B',
+        ).copyWith(nextTaktChange: Value(DateTime(2026, 8, 17))),
+        study(
+          'study-2',
+          'Cell 3A',
+        ).copyWith(cadenceEndedAt: Value(DateTime(2026, 8, 21))),
+      ],
+      result: base.result,
+      metrics: base.metrics,
+      plan: base.plan,
+    );
+    for (final tab in SimulationTab.values) {
+      await pump(
+        tester,
+        assembled: input(readiness: const []),
+        run: run,
+        tab: tab,
+      );
+      expect(
+        find.text('The takt changed on 8/17/2026, inside this run.'),
+        findsOne,
+        reason: tab.name,
+      );
+      expect(
+        find.textContaining('Cell 3A stopped opening orders on 8/21/2026'),
+        findsOne,
+        reason: tab.name,
+      );
+    }
   });
 
   testWidgets('a run that delivered everything carries no such banner', (
@@ -1229,9 +1295,10 @@ void main() {
 
     // Two orders in the run, one in the study. Every figure on the page is
     // supposed to be about the slice, so the other study's section heading must
-    // not be on it — and the headline must count one order, not two.
+    // not be on it — and the overview, a tab away, must count one order, not
+    // two.
     expect(find.text('Cell 3A'), findsNothing);
-    expect(find.textContaining('1 of 1'), findsWidgets);
+    expect(find.text('1 of 1', skipOffstage: false), findsOne);
   });
 
   testWidgets('the production plan lists the slice, not the whole run', (
@@ -1376,8 +1443,7 @@ void main() {
     expect(find.text('DROPPED-2'), findsWidgets);
 
     // Open the Studies picker and check the first study.
-    await tester.tap(find.textContaining('Studies'));
-    await tester.pumpAndSettle();
+    await openPicker(tester, 'Studies');
     await tester.tap(find.widgetWithText(CheckboxMenuButton, 'Cell 2B'));
     await tester.pumpAndSettle();
 
@@ -1492,7 +1558,7 @@ void main() {
       ),
       run: bookedPlanRun(),
       // **The plan by default**, because the part numbers these tests filter on
-      // are the plan's rows (#7). The filter bar governs all five tabs, so
+      // are the plan's rows (#7). The filter panel governs all five tabs, so
       // which one is mounted does not change what the filter does — only which
       // of its effects a finder can see.
       tab: tab,
@@ -1556,6 +1622,7 @@ void main() {
       // collision §7.5 found in the database, reproduced in a fixture.
       await pumpBooked(tester);
 
+      await openFilters(tester);
       await tester.enterText(find.byKey(orderFilterFieldKey), '1');
       await tester.pumpAndSettle();
 
@@ -1650,6 +1717,7 @@ void main() {
     ) async {
       await pumpBooked(tester);
 
+      await openFilters(tester);
       await tester.enterText(find.byKey(orderFilterFieldKey), '2');
       await tester.pumpAndSettle();
       expect(find.text('KEPT-1'), findsNothing);

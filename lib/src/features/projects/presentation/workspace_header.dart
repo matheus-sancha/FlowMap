@@ -275,11 +275,8 @@ class ResultsTabs extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return _HeaderTabs(
       index: tab.index,
-      // **`?study=` is carried across**, or moving between tabs would silently
-      // widen a reader's filter from one study to the whole run.
       onChosen: (index) => context.go(
-        '/projects/${project.id}/simulation/${SimulationTab.values[index].slug}'
-        '${studyId == null ? '' : '?study=$studyId'}',
+        SimulationTab.values[index].location(project.id, studyId: studyId),
       ),
       labels: [
         for (final tab in SimulationTab.values)

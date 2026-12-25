@@ -793,7 +793,7 @@ void main() {
     });
 
     test('a slice s signature is fixed when the slice is taken', () {
-      // **The filter bar mutates one long-lived set per control**, in place, and
+      // **The filter panel mutates one long-lived set per control**, in place, and
       // hands the same instance to every `RunFilter` it builds. So a
       // `FilteredRun` taken before the edit could still see the edit through it
       // — and `signature` being a getter meant the *old* slice recomputed to the
@@ -1021,7 +1021,7 @@ void main() {
     // The live plant names study `Cell 2B` after cell `Cell 2` while
     // scoping it to line `Line 2B`. It takes the word from one and the
     // suffix from the other and is neither, and the Studies and Cells menus
-    // of one filter bar offer both.
+    // of one filter panel offer both.
     test('the plant naming that has already produced two defects', () {
       expect(
         qualifiedStudyLabel('Cell 2B', 'Cell 2', 'Line 2B'),

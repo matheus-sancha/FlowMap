@@ -9,6 +9,7 @@ import 'package:flowmap/src/app/router.dart';
 import 'package:flowmap/src/app/theme.dart';
 import 'package:flowmap/src/app/tokens.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
+import 'package:flowmap/src/common/date_style_scope.dart';
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/database_providers.dart';
 import 'package:flowmap/src/features/documents/application/document_session.dart';
@@ -19,7 +20,6 @@ import 'package:flowmap/src/features/documents/data/flowmap_document.dart';
 import 'package:flowmap/src/features/flow/application/flow_providers.dart';
 import 'package:flowmap/src/features/flow/application/open_step.dart';
 import 'package:flowmap/src/features/flow/presentation/step_panel.dart';
-import 'package:flowmap/src/features/projects/presentation/project_workspace_screen.dart';
 import 'package:flowmap/src/features/projects/presentation/workspace_tabs.dart';
 import 'package:flowmap/src/features/simulation/application/engine.dart';
 import 'package:flowmap/src/features/simulation/application/simulation_providers.dart';
@@ -128,13 +128,13 @@ class ShellApp {
     )..where((o) => o.studyId.equals(study.id))).go();
   }
 
-  /// Presses *Simulate* and waits for what it says.
-  Future<void> simulate(WidgetTester tester) async {
-    await tester.tap(find.byIcon(Icons.play_arrow));
+  /// Presses *Simulate*, the header's or [press], and waits for what it says.
+  Future<void> simulate(WidgetTester tester, {Finder? press}) async {
+    await tester.tap(press ?? find.byIcon(Icons.play_arrow));
     // The engine is on an isolate of its own, which takes real time.
     for (
       var i = 0;
-      i < 2000 && find.byType(RunBanner).evaluate().isEmpty;
+      i < 2000 && find.byType(SnackBar).evaluate().isEmpty;
       i++
     ) {
       await tester.runAsync(
@@ -185,7 +185,10 @@ class ShellApp {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,
-          builder: (context, child) => AppScale(scale: scale, child: child!),
+          builder: (context, child) => AppScale(
+            scale: scale,
+            child: DateStyleProvider(child: child!),
+          ),
         ),
       ),
     );

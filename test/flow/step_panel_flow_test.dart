@@ -12,7 +12,6 @@ import 'package:flowmap/src/features/flow/application/flow_step_view.dart';
 import 'package:flowmap/src/features/flow/application/open_step.dart';
 import 'package:flowmap/src/features/flow/presentation/step_fields.dart';
 import 'package:flowmap/src/features/flow/presentation/step_panel.dart';
-import 'package:flowmap/src/features/projects/presentation/project_workspace_screen.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations_en.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -716,11 +715,11 @@ void main() {
       await app.tap(tester, find.text(l10n.stepUnsavedKeep));
       expectOn('HTR-01');
       expect(await runs(), 1);
-      expect(find.byType(RunBanner), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
 
       await app.tap(tester, simulate);
       await app.tap(tester, inQuestion(l10n.stepSave));
-      await waitFor(tester, find.byType(RunBanner));
+      await waitFor(tester, find.text(l10n.simulationRunFinished));
       expect(await runs(), 2);
       final ran = await lastRun();
       expect(ran, isNot(before));
@@ -740,7 +739,7 @@ void main() {
       await type(tester, l10n.stepSetup, '40');
       await app.tap(tester, simulate);
       await app.tap(tester, find.text(l10n.stepUnsavedDiscard));
-      await waitFor(tester, find.byType(RunBanner));
+      await waitFor(tester, find.text(l10n.simulationRunFinished));
       expect(await runs(), 2);
       expect(await lastRun(), before);
     });
@@ -762,7 +761,7 @@ void main() {
       await app.tap(tester, inQuestion(l10n.stepSave));
       await waitFor(tester, find.text(l10n.simulationStudiesNotReady(1)));
       await app.settle(tester);
-      expect(find.byType(RunBanner), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
       expect(await runs(), 1);
     });
 

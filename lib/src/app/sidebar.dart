@@ -198,7 +198,7 @@ class _ProjectPlaces extends ConsumerWidget {
           selected: section == 'simulation',
           collapsed: collapsed,
           // **The whole run**, which is what the figure beside it counts. A
-          // study's own slice is what the finished run's banner opens, and one
+          // study's own slice is what a finished run's notice opens, and one
           // filter away from here.
           onTap: () => onOpen('/projects/${project.id}/simulation'),
         ),

@@ -1516,11 +1516,11 @@ studies through CLD-05 had one each. §7.3's re-model keeps the argument and fix
   workcenter did after the queues have been retuned, and M5's comparison can say *which* queues differed
   rather than only that something did.
 
-**What a run is labelled with follows from that.** The runs-history row, the run header and the Excel
+**What a run is labelled with follows from that.** The runs-history row, the run line and the Excel
 stamp read the date plus the queue type **when every workcenter shared one**, and `mixed` otherwise —
-and when it is mixed the header and the stamp list each workcenter under it, because `mixed` alone says
-the run is not one thing without saying what it is. A full breakdown does not fit a menu row, so the
-menu stops at the one word.
+and when it is mixed the Overview and the stamp list each workcenter, because `mixed` alone says
+the run is not one thing without saying what it is. A full breakdown does not fit a menu row or the
+one line above the results, so those two stop at saying that it is, the line in a sentence.
 
 - **One fold, read three times.** `RunQueues` derives both the one-line label and the breakdown from
   the same list of workcenters, so a menu row reading `FIFO` over a header reading `mixed` is not a
@@ -2047,9 +2047,9 @@ sequence evaluation (§6.3), operators allocated vs needed (§7.5), empty-slot c
 Primary ranking: **Occupation** = required ÷ available productive hours per workcenter per period —
 available before any simulation, so the Summary flags constraints from static data alone; > 100 %
 is a hard constraint. After a run, workcenters are also ranked by total queue hours and by share of
-total lead time contributed. The headline names one bottleneck; the table shows both rankings,
-because their disagreement is itself diagnostic — high queue at a low-occupation workcenter means a
-sequencing problem, not a capacity one.
+total lead time contributed. The sentence under the squares (§8.1.3) names one bottleneck; the table
+shows both rankings, because their disagreement is itself diagnostic — high queue at a low-occupation
+workcenter means a sequencing problem, not a capacity one.
 
 ### 8.1.1 The two rankings, as built
 
@@ -2080,7 +2080,7 @@ machines together and it has no ranking to lose (§8.6).
   meaning the exact opposite. Float has meant time in hand since long before this app, and §8.5's
   production plan puts the figure in front of exactly the reader who reads it that way. Defined once
   on `SimOrderOutcome.float`, which every other figure sums, so the plan's column and the
-  Simulation tab's headline cannot point opposite ways. What it is measured to, and what counts as on
+  Results page's own figure cannot point opposite ways. What it is measured to, and what counts as on
   time, is §8.5.1's.
 - **Lead-time efficiency is `theoretical ÷ actual`, shown as a percentage** — above 100 % means the
   flow beat the standard, below means it queued more than the standard allows (§8.7). This bullet
@@ -2112,6 +2112,38 @@ _Rejected: keying the table on the part number and merging._ One row per number 
 talk and never repeats itself — but it would average two different parts' lead times into one figure
 and report it under a name that means neither. §16.15 moved the customer project off the part
 precisely so that a part number would mean one part; merging here would undo that in the reporting.
+
+### 8.1.3 The answer first
+
+**The Overview opens on the share of orders delivered on time, once, and at 1440x900 everything a
+reader comes for is above the fold** (#119). The figure used to be on the page twice, in the banner of
+the finished run and in a card above every tab, in the size of a section title and under a row of
+filters, and it said nothing about how many orders that was. Now, top to bottom: the figure and how
+many orders were late, a square for every order, the bottleneck in a sentence, and six key figures in
+a row. The tables follow as they were. No figure changed: all of them are read off the same
+`RunMetrics`.
+
+- **Late is every order not on time, one that was never delivered included**, as §8.1.1 counts it, so
+  the two numbers beside the squares always add up to all orders. How many never came out is the
+  *Delivered* figure's to say, and the card under the row above it says why.
+- **One square is one order up to 500 orders.** Beyond that a square stands for `orders / 500`, rounded
+  up, and the legend says for how many: more squares than that push the key figures off the screen and
+  are too small to tell apart. **Each half is rounded up on its own**, so one late order in two thousand
+  still has a square. The squares are therefore a picture and the numbers beside them the statement.
+- **On time is a filled square and late an outlined one**, in `FlowStatus`' good and critical, so the two
+  are told apart without colour as well. The proposal drew them in black and red; good and critical are
+  what on time and late are drawn in everywhere else in the app. To a screen reader the block is one
+  image named by its three counts, not five hundred of them.
+- **The bottleneck is a sentence with two links**: the Gantt, filtered to that workcenter, and the
+  Occupation grid. The card it was in named the workcenter and left the reader to find it again. The
+  link sets the Workcenter filter and leaves the others alone, so the view stays the slice being read,
+  and the filter is named beside the *Filter* button, where *Clear* undoes it.
+- **A filter no order matches says so in words.** Zero of zero orders is not 0 % on time.
+
+_Rejected: the answer above all five tabs_, where the card was. The four other views are charts and
+tables that need the height, and the figure is beside *Results* in the sidebar on every one of them.
+_Rejected: a bar or a ring for the share._ It says the percentage a second time; the squares say how
+many orders that is.
 
 ### 8.2 Demand takt
 
@@ -2293,7 +2325,7 @@ the chart had nothing that told them apart.
 
 The period is neither: it narrows the **columns**, and capacity with them.
 
-**The two workcenter filters live on the shared bar**, not on this view. They were
+**The two workcenter filters are in the *Filter* panel** (§12.1), not on this view. They were
 `OccupationWorkcenters`, owned here and reaching nothing else — so narrowing to one
 workcenter narrowed a chart while the Gantt and the queue tables went on drawing
 the whole plant. Every surface whose rows are workcenters obeys them now; the plan
@@ -2450,7 +2482,7 @@ two rows of one part with different Theoretical LTs differ *here* first — and 
 why finds the cause immediately left of the effects. It cost Float one more column of scroll, which
 §12.6 already names as the thing this table is closest to losing.
 
-**Blank on a run stored before v22**, which held one takt throughout and says which on its header.
+**Blank on a run stored before v22**, which held one takt throughout and says which on the Overview.
 
 - **A reading of a stored run, not of the demand.** It reads `simulation_run_orders`, so its dates
   cannot disagree with the run that produced them and opening an earlier run from the history menu
@@ -2466,8 +2498,8 @@ why finds the cause immediately left of the effects. It cost Float one more colu
   what makes it a statement about the plant as it stands. Actual is Order End minus Order Start, read off the
   outcome rather than stored, so it cannot come from a different subtraction than the tab's average
   lead time. Both are wall-clock from the same instant and in **running days**, so they are directly
-  comparable. Both render through the same formatter the metrics card uses for the same two figures,
-  so §17.4's one-kind-of-day rule holds by construction rather than by care.
+  comparable. Both render through the same formatter the Overview's key figures use for the same two
+  figures, so §17.4's one-kind-of-day rule holds by construction rather than by care.
 
   **Theoretical may exceed actual or fall short of it**, and either way round is a real reading —
   see §7.9. This bullet asserted the opposite (*"theoretical can never exceed actual"*) and was one
@@ -2483,7 +2515,7 @@ why finds the cause immediately left of the effects. It cost Float one more colu
   is what the **map** gives (§7.9), which is why both exist.
 
 - **Lead Time Efficiency per order** sits beside the pair: `theoretical ÷ actual` for that row, as a
-  percentage. This is §8.7's warm-up made visible — the headline figure on the metrics card excludes
+  percentage. This is §8.7's warm-up made visible — the figure among the Overview's key figures excludes
   the warm-up orders, and this column is where a reader sees the ramp those orders form rather than
   having it silently averaged away.
 
@@ -3248,8 +3280,8 @@ map starts 57 px below the top of the window. **No location changed**: `router_w
 every one and names its screen.
 
 - **Results opens the whole run**, because the figure beside it counts the whole run. The switch used
-  to arrive filtered to the study being left; the banner of a finished run still does, and the filter
-  bar is one click from either.
+  to arrive filtered to the study being left; the notice of a finished run still does, and the
+  filters are one click from either.
 - **Coming back from Resources, Settings or another place at the foot returns to the view that was
   left**, Demand if it was Demand. Choosing a study from inside the project opens it on Flow, as
   below.
@@ -3323,7 +3355,7 @@ live plant has two studies, so Compare opens empty and says how to make a pair (
 flag the copy, simulate). Each side is **the study's slice of its run** through `filterRun`, never
 the whole run: at most one study per line is flagged, so the two are always in different runs, and
 each run also carries every other line's orders. Top to bottom: cell and line, the two studies, **the
-verdict** (on-time delivery over all orders, as the headline counts it), a warning if the builds
+verdict** (on-time delivery over all orders, as the Overview counts it), a warning if the builds
 differ, **Studies Difference** (takt with its unit, WIP cap, start buffer, each workcenter's dispatch
 rule — not the release interval, which is derived from the takt and only repeated it), **the
 figures**, coloured by *better* rather than *larger*, and **occupation, total and per workcenter
@@ -3345,8 +3377,14 @@ apart at a glance.
 
 **The results are five tabs**: Overview, Production plan, Gantt, Occupation, Delivery float. The
 destination is *Results* and its first tab is *Overview*, deliberately not the same words, so the way
-in and the first thing inside never read as one thing. The run header, the incomplete-run banner and
-the headline are above every one of them, because they describe *the run* rather than a view of it.
+in and the first thing inside never read as one thing. **Above every one of them is one row**: which run
+this is, what it is filtered to, *Filter*, and *Earlier runs*, because they describe *the run* rather
+than a view of it. What qualifies every figure is under that row, and only when it applies: an
+incomplete run, a run past the last schedule, a takt that changes or runs out inside it. The on-time
+figure was up there too, and is the Overview's alone since #119 (§8.1.3); so are what the run ran at
+and, when they differ, each workcenter's dispatch rule, which are read once and took a line or two
+from every chart. *PDF report* is in the header beside *Simulate*, where it was not a sixth thing to
+fit in the row, and is disabled while there is no run.
 
 **Readiness is a strip under the header**, whenever any study cannot run, naming each study and its
 first problem. It replaces `_RunSettingsButton` — a badge over a panel, two clicks from the disabled
@@ -3411,20 +3449,18 @@ the project (§7.7), so it should not require being on one of ten tabs to start.
 
 - **Pressing it never moves the reader.** A run takes a second or two on a background isolate
   (§7.1); being thrown out of a half-typed sequence cell to watch it is worse than not seeing the
-  result the instant it exists. The spinner stays on the button, and a **banner under the header**
-  reports the headline with one action that brings you to the rest and a close button.
+  result the instant it exists. The spinner stays on the button, and a **snack bar** says that the run
+  has finished, with one action that brings you to it.
 
-  **A banner, not a snackbar, and it stays until it is dismissed.** It was a plain `SnackBar` on
-  Flutter's four-second default, which is not long enough to read a figure you asked for and is
-  anchored to the bottom of the window — where, since the Gantt took the full body height (§8.6), a
-  bar that never went away would park permanently over the last workcenter's row and the scrollbar
-  gutter §2.11 added to reach it. A banner pushes content down instead of covering it, and a run's
-  outcome is a statement about the project rather than a transient acknowledgement.
+  **It used to be a banner under the header that stayed until it was dismissed** (until #119). Four
+  seconds is too short to read a figure you asked for, and the banner carried the figure. Now the
+  figure is beside *Results* in the sidebar on every screen of the project,
+  so the notice only has to say that the run is over, and a bar that pushes the page down until it is
+  closed was in the way of the very results it announced.
 
-  Two details: **the action dismisses as well as navigating**, because a bar still offering to take
-  you to results you are now looking at is asking a question already answered; and **a failed run
-  offers no *Results***, since there is no run to look at and a button promising one would be
-  a lie. It stays dismissible either way.
+  Two details: **on the results there is no *Results* action**, because it would be answering a question
+  already answered; and **a failed run offers none either, and its notice stays until it is closed** or
+  the next run starts. Outside the results a failure can be read nowhere else.
 - **The disabled tooltip names the first thing in the way, and the study it belongs to.** §11's
   readiness panel is on a tab the reader may not be looking at, so the reason travels with the
   button. One reason rather than all of them: a tooltip is a sentence and the panel is the list.
@@ -3436,7 +3472,28 @@ selecting it replaces the tabs. A run spans studies (§7.7), so it sits beside t
 route rather than an overlay, because a filtered view and a run's history are both things worth
 sending someone a link to, and because the window should reopen where it was left.
 
-Four filters — studies, cells, lines and a period. **Cells and lines are study filters one level up**:
+**All the filters are behind one *Filter* button** (#119): studies, cells, lines, workcenter types,
+workcenters, projects, part numbers, order numbers and the period. They were a bar of nine controls
+above every tab, mostly set to *all*, and at 1440 px wide the last two were past its right edge. What
+they do has not changed, only where they are.
+
+- **The words beside the button say what is filtered**, so a narrowed view never looks like the whole
+  run: the name where one thing is chosen, the count where several are, *All studies, all parts* where
+  nothing is. A study goes by its bare name here, since with its cell and line (#29) it left no room
+  for the months after it; the tooltip has both, and all of what is cut. The words are cut at 280 px,
+  and sooner where the row is short of room: **they give way before the row takes a second line**,
+  which pushed the answer down in Spanish and Portuguese for whoever came from a study. At 1440 px the
+  row is one line in the three languages, in every date format and whatever the run dispatched by. A
+  run whose workcenters differ says so there in two words in Spanish and Portuguese, *Reglas mixtas.*:
+  as a whole sentence it took their room, and with ISO dates in Spanish a second line. *Clear* stands
+  beside them whenever anything narrows the run, which on arrival is the opening period (§12.8).
+- **The panel stays open while filters change** and the page behind it follows each one, because a slice
+  is usually found in more than one step. A press beside it or Esc closes it, and Esc gives the focus
+  back to the button. _Rejected: a dialog with Apply_, which hides the page it is changing.
+- **Behind the panel lies a barrier, not a tap region.** Its pickers open menus and its months open a
+  calendar, all outside the panel's edges, and a press in one of those must not close it.
+
+**Cells and lines are study filters one level up**:
 workcenters belong to a plant rather than to a cell (§7.10), so they narrow which studies are in view
 and the workcenters follow. The period selects orders by **need date**, the only one of an order's dates
 that is never blank — so an order the run never completed still appears in its period, and §7.8's
@@ -3445,7 +3502,10 @@ every filtered view optimistic.
 
 **Simulate is once, in the header.** The run's own view carried a second one until two buttons for one
 action, 200 px apart, was what the field reported on opening it. The rule stands that starting a run
-must not require navigating somewhere first, and the header is on every view of the project.
+must not require navigating somewhere first, and the header is on every view of the project. **The one
+exception is a project with no run** (#119): the page then says so and offers *Simulate* under the
+sentence, outlined, since there is nothing else on it to read. It is gone with the first run, and is
+not offered while a study cannot run, where the strip says what to do instead.
 
 **A study's Simulation tab is its slice of the project's run, never a run of the study alone.**
 §7.7 builds one resource model of the plant so that line A's orders genuinely delay line B's; a solo
@@ -3521,29 +3581,29 @@ under it.
 
 - **Read off the run, not off the plant.** §7.10 records each study's cell and line on the run
   precisely so a filter keeps working after the plant is re-organised, and the run's studies are by
-  definition the ones that have a simulation. The filter bar reads neither `studiesProvider` nor
-  `plantLinesProvider` any more, and is no longer a `ConsumerWidget`. It also means the study names in
+  definition the ones that have a simulation. The filters read neither `studiesProvider` nor
+  `plantLinesProvider` any more. It also means the study names in
   the menu are the ones the run recorded rather than the ones the project has today.
-- **Before a run exists every menu is empty**, which is honest: the pane below says nothing has been
-  run, and a menu of things that cannot narrow it would be describing the plant.
+- **Before a run exists there is no *Filter* button**: the page says nothing has been run, and a menu
+  of things that cannot narrow it would be describing the plant.
 - **Each picker ignores its own selection and honours every other.** That is what keeps a
   multi-select usable — ticking `Project A` must not make `Project B` vanish from the menu it was
   ticked in — while still letting a study narrow the parts beside it. The standard faceted-search
   rule; narrowing by *all* filters instead leaves every menu holding exactly what is already ticked.
-- **One pass over the orders, not one `filterRun` per picker.** This runs on every keystroke of the
-  filter bar and `filterRun` re-summarises the whole run; §14's target is 2000 orders.
+- **One pass over the orders, not one `filterRun` per picker.** This runs on every keystroke in the
+  Orders field and `filterRun` re-summarises the whole run; §14's target is 2000 orders.
 - The order-number field's *"repeats in every study"* warning counts the studies the **other** filters
   leave in view, so it says how many orders a number would actually match.
 
 **A slice fixes its signature when it is taken.** `FilteredRun.signature` was a getter reading back
-through its `RunFilter` — and the filter bar keeps one long-lived `Set` per control and mutates it in
+through its `RunFilter` — and the results page keeps one long-lived `Set` per control and mutates it in
 place, so a slice taken *before* an edit saw the edit through its own filter and recomputed to the
 identity of the slice that replaced it. Any cache comparing old against new then found them equal and
 kept its old answer: the Gantt drew the slice before last while every table beside it moved. Only the
 study segment escaped, because `studyIds` is built fresh by `filterRun` rather than read through —
 which is why the three §7.5 filters appeared to work *only* when a study filter was also touched. A
 snapshot's identity has to be fixed at the moment the snapshot is taken; anything else is not a
-snapshot. The bar copies its sets as well, so a filter never shares its caller's mutable state.
+snapshot. The page copies its sets as well, so a filter never shares its caller's mutable state.
 
 **The results view is not keyed on the slice.** It was, so that a new slice would discard the zoom
 the Gantt holds — but it discarded the *view choice* with it, and a reader filtering while reading
@@ -3561,7 +3621,7 @@ be a chart lying to whoever opened the app next.
 
 **A run has two views of it, switched by a segmented control**: Results and Gantt (§8.6). What sits
 *above* the control is what describes the run rather than a view of it — the timestamp and dispatch
-line, the incomplete-run banner and the headline — so those stay put across the switch and only the
+line and the incomplete-run banner — so those stay put across the switch and only the
 body beneath them changes. The Gantt then takes the full body height, which is what removes the height
 cap, the second vertical scrollbar and the nested scroll it would have needed as one more section
 under the production plan.
@@ -3754,7 +3814,7 @@ until a planner on an en-US machine read `8/10/2026` and had to work out which m
   split, and the Gantt's axis keeps its month names (`Jan 14`): a tick is not a numeric date field,
   and `14/01/2026` under every tick is worse.
 - **Reached through a scope, not a provider read per site.** Almost nothing that renders a date is a
-  consumer — the hover card, the run header and the plan table are plain widgets deep inside painted
+  consumer — the hover card, the run line and the plan table are plain widgets deep inside painted
   or scrolled trees — so one `Consumer` at the root installs `DateStyleScope` and everything below
   reads it the way it reads `Theme`.
 
@@ -4089,10 +4149,10 @@ rather than one tap away.
 **The granularity is a view setting; the slicer is the filter.** It sits beside the Occupation
 view's grouping and unit switches — the other two things that rewrite these columns — and like them
 it is local state and stays out of the URL, which §12.1 reserves for `?study=`. It is deliberately
-*not* in the shared filter bar: it would be inert on four of the five results tabs, and a control
+*not* among the shared filters: it would be inert on four of the five results tabs, and a control
 that visibly does nothing is worse than one that is not offered.
 
-_Rejected: putting it in the shared bar and hiding it off the Occupation tab._ §12.1 already took
+_Rejected: putting it among them and hiding it off the Occupation tab._ §12.1 already took
 this the other way for the study-side period control — *"a control that vanishes makes the strip
 jump"* — and arguing both sides on one screen is worse than either.
 _Rejected: a granularity on `PeriodMatrix` itself._ It has two callers and only one obeys this, so
@@ -4100,6 +4160,8 @@ the widget would carry a control the other must switch off; it takes a `columnLa
 instead and goes on knowing nothing about which caller it draws for (§12.5b).
 
 #### The slicer
+
+It is the last of the filters in the *Filter* panel (§12.1), its two months above the track.
 
 **A range slider over the run's own months**, replacing `showDateRangePicker` — and the reason is a
 defect. The modal picked *days* while the button beside it printed only year and month, so choosing
@@ -4128,15 +4190,16 @@ there, the opening range below ended before that work and hid it.
   three years while work stayed at fifteen months, so the live run's 36 stops held **21 months of open
   capacity and no work** and the slider opened 58 % empty. The stops are unchanged; only the opening
   selection narrows, once per run, and Clear goes to the whole span. The Clear button and the
-  whole-run caveat therefore show on arrival, which is true: the view *is* narrowed. An aborted run
-  with no order both released and delivered opens on the whole span. _Rejected: stops following the
-  demand_ (unreachable capacity months, the defect the union exists for) and _need dates for the
-  opening range_ (work starts three months before the first need date).
+  whole-run caveat therefore show on arrival, and so do the months beside *Filter*, which is true:
+  the view *is* narrowed. An aborted run with no order both released and delivered opens on the whole
+  span. _Rejected: stops following the demand_ (unreachable capacity months, the defect the union
+  exists for) and _need dates for the opening range_ (work starts three months before the first need
+  date).
 
-_Rejected: day resolution over the span._ ~450 stops in a filter bar is roughly a pixel a day, so
+_Rejected: day resolution over the span._ ~450 stops in a panel is less than a pixel a day, so
 nobody lands on a chosen date by dragging and the label would have to become the real control.
-_Rejected: a sparkline of orders per month behind the track._ It reads well, and it is a chart in a
-filter bar — a new painter, with nothing in the suite rendering a pixel, landing unverified.
+_Rejected: a sparkline of orders per month behind the track._ It reads well, and it is a chart among
+the filters — a new painter, with nothing in the suite rendering a pixel, landing unverified.
 
 
 ### 12.9 Where workspace chrome remembers itself
@@ -4153,7 +4216,7 @@ finds the sidebar put away. The paragraph below is the record of the pane.
 
 **The pane is Study-mode chrome.** Before deciding where the collapse lives, the question underneath
 it: in Simulation mode the pane was a study picker whose taps navigated *out* of Simulation mode,
-duplicating a job the results filter bar already does with a multi-select. It is not shown there —
+duplicating a job the results' filters already do with a multi-select. It is not shown there —
 so a collapse is not discarded so much as never asked of a pane that had no business being on
 screen. **Project Settings keeps it**, deliberately: that destination has no mode switch, so the
 pane is its only way back to a study, and removing it there would strand the reader on the back
@@ -4424,16 +4487,17 @@ case that does move the window is a reader who shrank it at 70 % and then picks 
 are now under is re-applied and the window grows, because a window quietly overflowing its content is
 worse than one that moved because they told it to.
 
-**A view never gets less than the smallest window leaves it with nothing above it** (#116). The banner
-of a finished run and the strip of what cannot run take their height from the view, and at 150 % the
-smallest window has none to give: Capacity ran 30 px over under the banner, and Production plan 22 to
-34 px over under the strip, depending on the language. So the view has a floor, that window's height at
-the largest scale less a header on two rows, 355 px. Where less than that remains, the strip, the banner
-and the view scroll together under the header, and one turn of the wheel shows the whole view; closing
-the banner does too. Everywhere else there is nothing to scroll. The map keeps its wheel, which zooms.
+**A view never gets less than the smallest window leaves it with nothing above it** (#116). The strip
+of what cannot run takes its height from the view, and at 150 % the
+smallest window has none to give: Production plan ran 22 to
+34 px over under it, depending on the language. So the view has a floor, that window's height at
+the largest scale less a header on two rows, 355 px. Where less than that remains, the strip
+and the view scroll together under the header, and one turn of the wheel shows the whole view. The
+banner of a finished run took height the same way until #119; its snack bar lies over the view and
+takes none. Everywhere else there is nothing to scroll. The map keeps its wheel, which zooms.
 _Rejected: a lower floor for each view_, ten numbers to keep true for the sake of a few pixels'
 scrolling. _Rejected: the view alone scrolling under a fixed strip_, which would never show more of it
-than the strip had left. `workspace_notices_test.dart` opens every view under both, in the three
+than the strip had left. `workspace_notices_test.dart` opens every view under it, in the three
 languages.
 
 **`defaultSize` does not change.** 1600x1000 is how large a window to *open*, and `fitSize` already
@@ -4455,8 +4519,9 @@ scroll beside the chart it keys, which it should always have been. Nothing else 
 claim at the top of this section holding up: `run_overview.dart`'s `maxWidth < 1100` branch,
 `result_table.dart`'s column widths and the Gantt's label width were never edited and never
 misbehaved, because none of them can tell anything changed. **Clipping is not breakage**: the
-results filter bar and the header's tabs all run out of room at 150 % and all three scroll, because
-they were made scrollable long before there was a zoom.
+header's tabs run out of room at 150 % and scroll, because
+they were made scrollable long before there was a zoom. The row above the results wraps, and the
+*Filter* panel is as tall as the window leaves it and scrolls.
 
 **Windows' own Text size is divided out, at every scale** (#58). The embedder reads
 `TextScaleFactor` from the registry and follows it live, and passed through it multiplied with the
@@ -4537,7 +4602,7 @@ The token file's font list names Science Gothic first. The system's README gives
 
 | Token | Size / line | Weight | Material roles | Where |
 |---|---|---|---|---|
-| `display` | 64/60 | 600 | `displayLarge` | nowhere yet |
+| `display` | 64/60 | 600 | `displayLarge` | the share of orders on time (§8.1.3) |
 | `h1` | 40/44 | 600 | `displayMedium`, `displaySmall` | nowhere yet |
 | `h2` | 28/34 | 600 | `headlineLarge`, `headlineMedium` | a date picker's date |
 | `h3` | 20/28 | 500 | `headlineSmall`, `titleLarge` | screen and dialog titles; the figures over the map, at 600 |
@@ -5980,7 +6045,7 @@ it.
    under it the takt was resolved once at the derived cold start and frozen, so a line with two takt
    periods ran entirely at the first and the second could not reach a run at all. An order now takes
    the takt in force at its release and carries it to the last step (§7.2, §7.9). The captions stand
-   — the run header says what it ran at and the map says which period it is showing (§7.7.2, §7.7.3)
+   — the Overview says what it ran at and the map says which period it is showing (§7.7.2, §7.7.3)
    — and a takt change no longer has to be studied by running it twice, because one run crosses it.
    (§7.2, §7.7, §7.9, M4)
 4. **One writer at a time.** No concurrent editing and no sync. *Amended by #37*: a project is

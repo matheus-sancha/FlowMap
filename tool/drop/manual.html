@@ -61,8 +61,8 @@
 <p>On the first screen, click <span class="ui">Open the example</span>. It is a sample plant, with three studies already built. It opens as your own copy in <code>Documents\FlowMap</code>, so nothing you do can damage the original.</p>
 <ol>
   <li>Click <span class="ui">Simulate</span> at the top right. It takes a few seconds.</li>
-  <li>Click <span class="ui">Results</span> on the banner that appears.</li>
-  <li>The card at the top gives <b>on-time delivery</b> and the workcenter orders waited at longest. The tabs at the top of the window break it down.</li>
+  <li>Click <span class="ui">Results</span> in the short notice at the bottom of the window, or in the sidebar.</li>
+  <li>The large figure is <b>on-time delivery</b>, with a square for each order beside it: filled is on time, outlined is late. The sentence below names the bottleneck, the workcenter orders waited at longest, and opens it in the Gantt. The tabs at the top of the window break it down.</li>
 </ol>
 <p>A new project opens with empty results, because results are kept on the machine that made them. Pressing <span class="ui">Simulate</span> always gives the same numbers for the same inputs.</p>
 <p><b>Too cramped, or too small?</b> The percentage at the bottom of the sidebar (<i>Interface scale</i>) makes the whole of FlowMap smaller or larger, from 70 % to 150 %. On a laptop it starts smaller to fit. FlowMap is remembered at the scale you choose for each screen. It does not follow Windows' <i>Text size</i> setting, so for bigger text, choose 125 % or 150 % here.</p>
@@ -96,14 +96,14 @@
 <p><span class="ui">Simulate</span> runs every included study together, against one model of the plant, so one line's orders really do delay another's. Anything that stops a study from running is listed in a red strip under the tabs.</p>
 <p><span class="ui">Results</span> in the sidebar opens the last run, and shows how much of it was on time. It has five tabs:</p>
 <ul>
-  <li><b>Overview</b>: the figures, the workcenters ranked by queue time and by share of the flow, and per part.</li>
+  <li><b>Overview</b>: how much was on time, the bottleneck, the key figures, the workcenters ranked by queue time and by share of the flow, and per part.</li>
   <li><b>Production plan</b>: every order's start, end and float. <span class="ui">Export to Excel</span> gives a sheet you can pivot.</li>
   <li><b>Gantt</b>: each workcenter over time.</li>
   <li><b>Occupation</b>: demand against capacity, month by month.</li>
   <li><b>Delivery float</b>: slack against the need date. Positive is early.</li>
 </ul>
-<p>The filters above narrow what you read: studies, cells, lines, parts, orders, workcenters, and the period. The period opens on the months the plant is actually working on this demand; <span class="ui">Clear Filters</span> shows the whole span.</p>
-<p><span class="ui">PDF report</span> prints what you are looking at: the headline, the inputs, the bottlenecks, the occupation chart and every late order.</p>
+<p><span class="ui">Filter</span> narrows what you read: studies, cells, lines, workcenters and their types, projects, parts, orders, and the period. The words beside it say what is filtered. The period opens on the months the plant is actually working on this demand; <span class="ui">Clear</span> shows the whole run.</p>
+<p><span class="ui">PDF report</span>, at the top right, prints what you are looking at: the headline, the inputs, the bottlenecks, the occupation chart and every late order.</p>
 
 <h2 id="en-compare">6. Comparing two runs</h2>
 <p>Compare weighs two versions of one line. Duplicate a study, change the copy (a takt, a WIP cap, a queue rule), include the copy in the simulation instead of the original, and simulate. Then open <span class="ui">Compare</span>, pick the cell and line and the two studies. Each study is shown at its latest run, named by the study and the date and time it ran.</p>
@@ -137,8 +137,8 @@
 <p>En la primera pantalla, haz clic en <span class="ui">Abrir el ejemplo</span>. Es una planta de muestra, con tres estudios ya construidos. Se abre como tu propia copia en <code>Documentos\FlowMap</code>, así que nada de lo que hagas daña el original.</p>
 <ol>
   <li>Haz clic en <span class="ui">Simular</span>, arriba a la derecha. Tarda unos segundos.</li>
-  <li>Haz clic en <span class="ui">Resultados</span> en el aviso que aparece.</li>
-  <li>La tarjeta de arriba da la <b>entrega a tiempo</b> y el centro de trabajo donde más esperaron las órdenes. Las pestañas de la parte superior de la ventana lo detallan.</li>
+  <li>Haz clic en <span class="ui">Resultados</span> en el aviso breve al pie de la ventana, o en la barra lateral.</li>
+  <li>La cifra grande es la <b>entrega a tiempo</b>, con un cuadrado por cada orden al lado: relleno es a tiempo, solo el contorno es atrasada. La frase de abajo nombra el cuello de botella, el centro de trabajo donde más esperaron las órdenes, y lo abre en el Gantt. Las pestañas de la parte superior de la ventana lo detallan.</li>
 </ol>
 <p>Un proyecto nuevo se abre sin resultados, porque los resultados quedan en el equipo que los hizo. <span class="ui">Simular</span> siempre da los mismos números para las mismas entradas.</p>
 <p><b>¿Muy apretado, o muy pequeño?</b> El porcentaje al pie de la barra lateral (<i>Escala de la interfaz</i>) hace todo FlowMap más pequeño o más grande, de 70 % a 150 %. En una portátil empieza más pequeño para caber. FlowMap recuerda la escala que elijas para cada pantalla. No sigue el <i>Tamaño del texto</i> de Windows: para texto más grande, elige aquí 125 % o 150 %.</p>
@@ -172,14 +172,14 @@
 <p><span class="ui">Simular</span> corre todos los estudios incluidos juntos, contra un solo modelo de la planta, así que las órdenes de una línea sí retrasan las de otra. Lo que impide correr un estudio aparece en una franja roja bajo las pestañas.</p>
 <p><span class="ui">Resultados</span>, en la barra lateral, abre la última corrida y muestra cuánto llegó a tiempo. Tiene cinco pestañas:</p>
 <ul>
-  <li><b>Resumen</b>: las cifras, los centros ordenados por tiempo en fila y por peso en el flujo, y por pieza.</li>
+  <li><b>Resumen</b>: cuánto llegó a tiempo, el cuello de botella, las cifras clave, los centros ordenados por tiempo en fila y por peso en el flujo, y por pieza.</li>
   <li><b>Plan de producción</b>: inicio, fin y holgura de cada orden. <span class="ui">Exportar a Excel</span> da una hoja para tablas dinámicas.</li>
   <li><b>Gantt</b>: cada centro de trabajo en el tiempo.</li>
   <li><b>Ocupación</b>: demanda contra capacidad, mes a mes.</li>
   <li><b>Holgura de entrega</b>: margen contra la fecha de necesidad. Positivo es adelantado.</li>
 </ul>
-<p>Los filtros de arriba acotan lo que lees. El periodo se abre en los meses en que la planta trabaja de verdad en esta demanda; <span class="ui">Quitar Filtros</span> muestra todo.</p>
-<p><span class="ui">Informe PDF</span> imprime lo que estás viendo: el resultado, las entradas, los cuellos de botella, el gráfico de ocupación y cada orden atrasada.</p>
+<p><span class="ui">Filtrar</span> acota lo que lees: estudios, celdas, líneas, centros de trabajo y sus tipos, proyectos, piezas, órdenes y el periodo. El texto a su lado dice qué está filtrado. El periodo se abre en los meses en que la planta trabaja de verdad en esta demanda; <span class="ui">Quitar</span> muestra toda la corrida.</p>
+<p><span class="ui">Informe PDF</span>, arriba a la derecha, imprime lo que estás viendo: el resultado, las entradas, los cuellos de botella, el gráfico de ocupación y cada orden atrasada.</p>
 
 <h2 id="es-compare">6. Comparar dos corridas</h2>
 <p>Comparar sopesa dos versiones de una misma línea. Duplica un estudio, cambia la copia (un takt, un límite de WIP, una regla de cola), incluye la copia en la simulación en lugar del original y simula. Luego abre <span class="ui">Comparar</span> y elige la celda y línea y los dos estudios. Cada estudio se muestra en su corrida más reciente, nombrada por el estudio y la fecha y hora en que corrió.</p>
@@ -213,8 +213,8 @@
 <p>Na primeira tela, clique em <span class="ui">Abrir o exemplo</span>. É uma fábrica de exemplo, com três estudos já montados. Abre como a sua própria cópia em <code>Documentos\FlowMap</code>, então nada do que fizer danifica o original.</p>
 <ol>
   <li>Clique em <span class="ui">Simular</span>, no canto superior direito. Leva alguns segundos.</li>
-  <li>Clique em <span class="ui">Resultados</span> no aviso que aparece.</li>
-  <li>O cartão do topo mostra a <b>entrega no prazo</b> e o centro de trabalho onde as ordens mais esperaram. As abas no topo da janela detalham.</li>
+  <li>Clique em <span class="ui">Resultados</span> no aviso breve no pé da janela, ou na barra lateral.</li>
+  <li>O número grande é a <b>entrega no prazo</b>, com um quadrado para cada ordem ao lado: preenchido é no prazo, só o contorno é atrasada. A frase abaixo dá o nome do gargalo, o centro de trabalho onde as ordens mais esperaram, e o abre no Gantt. As abas no topo da janela detalham.</li>
 </ol>
 <p>Um projeto novo abre sem resultados, porque os resultados ficam na máquina que os fez. <span class="ui">Simular</span> sempre dá os mesmos números para as mesmas entradas.</p>
 <p><b>Apertado demais, ou pequeno demais?</b> A porcentagem no pé da barra lateral (<i>Escala da interface</i>) deixa todo o FlowMap menor ou maior, de 70 % a 150 %. Num notebook ele já começa menor para caber. O FlowMap lembra a escala que você escolher para cada tela. Ele não segue o <i>Tamanho do texto</i> do Windows: para texto maior, escolha aqui 125 % ou 150 %.</p>
@@ -248,14 +248,14 @@
 <p><span class="ui">Simular</span> roda todos os estudos incluídos juntos, contra um único modelo da fábrica, então as ordens de uma linha atrasam de verdade as de outra. O que impede um estudo de rodar aparece numa faixa vermelha abaixo das abas.</p>
 <p><span class="ui">Resultados</span>, na barra lateral, abre a última corrida e mostra quanto ficou no prazo. Tem cinco abas:</p>
 <ul>
-  <li><b>Resumo</b>: os números, os centros ordenados por tempo em fila e por peso no fluxo, e por peça.</li>
+  <li><b>Resumo</b>: quanto ficou no prazo, o gargalo, os números principais, os centros ordenados por tempo em fila e por peso no fluxo, e por peça.</li>
   <li><b>Plano de produção</b>: início, fim e folga de cada ordem. <span class="ui">Exportar para Excel</span> gera uma planilha para tabelas dinâmicas.</li>
   <li><b>Gantt</b>: cada centro de trabalho ao longo do tempo.</li>
   <li><b>Ocupação</b>: demanda contra capacidade, mês a mês.</li>
   <li><b>Folga de entrega</b>: margem contra a data de necessidade. Positivo é adiantado.</li>
 </ul>
-<p>Os filtros no topo limitam o que você lê. O período abre nos meses em que a fábrica realmente trabalha nesta demanda; <span class="ui">Limpar Filtros</span> mostra tudo.</p>
-<p><span class="ui">Relatório PDF</span> imprime o que você está vendo: o resultado, as entradas, os gargalos, o gráfico de ocupação e cada ordem atrasada.</p>
+<p><span class="ui">Filtrar</span> limita o que você lê: estudos, células, linhas, centros de trabalho e seus tipos, projetos, peças, ordens e o período. O texto ao lado diz o que está filtrado. O período abre nos meses em que a fábrica realmente trabalha nesta demanda; <span class="ui">Limpar</span> mostra a corrida inteira.</p>
+<p><span class="ui">Relatório PDF</span>, no canto superior direito, imprime o que você está vendo: o resultado, as entradas, os gargalos, o gráfico de ocupação e cada ordem atrasada.</p>
 
 <h2 id="pt-compare">6. Comparar duas corridas</h2>
 <p>Comparar pesa duas versões de uma mesma linha. Duplique um estudo, mude a cópia (um takt, um limite de WIP, uma regra de fila), inclua a cópia na simulação no lugar do original e simule. Depois abra <span class="ui">Comparar</span> e escolha a célula e linha e os dois estudos. Cada estudo aparece na sua corrida mais recente, nomeada pelo estudo e pela data e hora em que rodou.</p>

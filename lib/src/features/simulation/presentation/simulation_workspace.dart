@@ -1,12 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../projects/presentation/workspace_tabs.dart';
 import '../application/run_filter.dart';
 import '../application/simulation_providers.dart';
-import 'run_filter_bar.dart';
+import 'run_bar.dart';
+import 'run_filter_control.dart';
+import 'run_report_pdf.dart';
+import 'runs_menu.dart';
 import 'simulation_tab.dart';
 
 /// The whole project's run, filtered (DESIGN.md §12.1).
@@ -27,6 +31,7 @@ class SimulationWorkspace extends ConsumerStatefulWidget {
     required this.project,
     required this.tab,
     this.initialStudyId,
+    this.onSimulate,
   });
 
   final Project project;
@@ -46,12 +51,16 @@ class SimulationWorkspace extends ConsumerStatefulWidget {
   /// the slice a study shows is the same slice it always showed.
   final String? initialStudyId;
 
+  /// Makes a run, from the page that says there is none.
+  final VoidCallback? onSimulate;
+
   @override
   ConsumerState<SimulationWorkspace> createState() =>
-      _SimulationWorkspaceState();
+      SimulationWorkspaceState();
 }
 
-class _SimulationWorkspaceState extends ConsumerState<SimulationWorkspace> {
+/// Public for [exportReport], which the workspace's header offers.
+class SimulationWorkspaceState extends ConsumerState<SimulationWorkspace> {
   late final Set<String> _studies = {?widget.initialStudyId};
   final _cells = <String>{};
   final _lines = <String>{};
@@ -99,6 +108,23 @@ class _SimulationWorkspaceState extends ConsumerState<SimulationWorkspace> {
     to: _period?.end,
   );
 
+  /// Saves the PDF report of what is on screen: the slice, like the plan's Excel
+  /// button, because a reader who filtered to one line is printing that line
+  /// (§13, #27).
+  Future<void> exportReport() async {
+    final run = ref.read(simulationRunnerProvider(widget.project.id)).value;
+    if (run == null) return;
+    await exportRunReport(
+      context,
+      slice: filterRun(run, _filter),
+      projectName: widget.project.name,
+    );
+  }
+
+  void _open(SimulationTab tab) => context.go(
+    tab.location(widget.project.id, studyId: widget.initialStudyId),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -114,44 +140,53 @@ class _SimulationWorkspaceState extends ConsumerState<SimulationWorkspace> {
       _period = openingPeriod(runMonths(current), current.result.orders);
     }
 
+    final slice = current == null ? null : filterRun(current, _filter);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RunFilterBar(
-          project: widget.project,
-          // The run itself, for the three filters whose options are values in
-          // it rather than parts of the plant.
-          run: runner.value,
-          filter: _filter,
-          studies: _studies,
-          cells: _cells,
-          lines: _lines,
-          projects: _projects,
-          parts: _parts,
-          orders: _orders,
-          types: _types,
-          workcenters: _workcenters,
-          period: _period,
-          onChanged: () => setState(() {}),
-          onClear: () => setState(() {
-            _studies.clear();
-            _cells.clear();
-            _lines.clear();
-            _projects.clear();
-            _parts.clear();
-            _orders.clear();
-            _types.clear();
-            _workcenters.clear();
-            _period = null;
-          }),
-          onOrders: (values) => setState(() {
-            _orders
-              ..clear()
-              ..addAll(values);
-          }),
-          onPeriod: (range) => setState(() => _period = range),
-        ),
-        const Divider(height: 1),
+        if (slice == null)
+          // Nothing to say about a run that is not here, and still the way to an
+          // earlier one where the newest cannot be read.
+          Align(
+            alignment: Alignment.centerRight,
+            child: RunsMenu(projectId: widget.project.id),
+          )
+        else
+          RunBar(
+            run: slice.run,
+            filters: RunFilterControl(
+              run: slice.run,
+              filter: slice.filter,
+              studies: _studies,
+              cells: _cells,
+              lines: _lines,
+              projects: _projects,
+              parts: _parts,
+              orders: _orders,
+              types: _types,
+              workcenters: _workcenters,
+              period: _period,
+              onChanged: () => setState(() {}),
+              onClear: () => setState(() {
+                _studies.clear();
+                _cells.clear();
+                _lines.clear();
+                _projects.clear();
+                _parts.clear();
+                _orders.clear();
+                _types.clear();
+                _workcenters.clear();
+                _period = null;
+              }),
+              onOrders: (values) => setState(() {
+                _orders
+                  ..clear()
+                  ..addAll(values);
+              }),
+              onPeriod: (range) => setState(() => _period = range),
+            ),
+          ),
         Expanded(
           child: switch (runner) {
             AsyncError(:final error) => _Message(
@@ -172,6 +207,14 @@ class _SimulationWorkspaceState extends ConsumerState<SimulationWorkspace> {
               icon: Icons.timeline_outlined,
               title: l10n.simulationNeverRun,
               detail: l10n.simulationNeverRunHelp,
+              // Not where the run could not be made: what is in the way is in
+              // the strip above, and on the header's button.
+              action: input?.canRun ?? false
+                  ? OutlinedButton(
+                      onPressed: widget.onSimulate,
+                      child: Text(l10n.simulationRun),
+                    )
+                  : null,
             ),
             // **Not keyed on the slice.** It was, on the argument that the
             // results widget holds the reader's zoom and view choice against the
@@ -186,11 +229,22 @@ class _SimulationWorkspaceState extends ConsumerState<SimulationWorkspace> {
             // the state that genuinely must not survive a new slice is discarded
             // by the widget that owns it, and the state that should survive now
             // does.
-            AsyncValue(value: final run!) => RunResults(
-              slice: filterRun(run, _filter),
+            AsyncValue() => RunResults(
+              slice: slice!,
               projectName: widget.project.name,
               project: widget.project,
               tab: widget.tab,
+              // Into the filter the reader already has, so that the rest of the
+              // slice comes along and the bar says what was added to it.
+              onOpenGantt: (workcenter) {
+                setState(() {
+                  _workcenters
+                    ..clear()
+                    ..add(workcenter);
+                });
+                _open(SimulationTab.gantt);
+              },
+              onOpenOccupation: () => _open(SimulationTab.occupation),
             ),
           },
         ),
@@ -199,7 +253,8 @@ class _SimulationWorkspaceState extends ConsumerState<SimulationWorkspace> {
   }
 }
 
-/// An empty state: an icon, a sentence and an optional explanation.
+/// An empty state: an icon, a sentence, and optionally an explanation and what
+/// to do about it.
 ///
 /// Moved here with the Simulation tab's body (§12.1). It is the deleted tab
 /// that knew "nothing is flagged for a run" was worth saying rather than
@@ -207,11 +262,17 @@ class _SimulationWorkspaceState extends ConsumerState<SimulationWorkspace> {
 /// that distinction — nothing to run and nothing run yet read identically as a
 /// blank pane and are different problems.
 class _Message extends StatelessWidget {
-  const _Message({required this.icon, required this.title, this.detail});
+  const _Message({
+    required this.icon,
+    required this.title,
+    this.detail,
+    this.action,
+  });
 
   final IconData icon;
   final String title;
   final String? detail;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -233,6 +294,10 @@ class _Message extends StatelessWidget {
                 color: theme.colorScheme.outline,
               ),
             ),
+          ],
+          if (action case final action?) ...[
+            const SizedBox(height: 16),
+            action,
           ],
         ],
       ),

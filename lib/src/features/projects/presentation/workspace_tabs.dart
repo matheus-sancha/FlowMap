@@ -64,4 +64,12 @@ enum SimulationTab {
 
   static SimulationTab fromSlug(String? slug) =>
       values.where((t) => t.slug == slug).firstOrNull ?? overview;
+
+  /// Where this tab of the project's run is.
+  ///
+  /// **`?study=` is carried across**, or moving between tabs would silently
+  /// widen a reader's filter from one study to the whole run.
+  String location(String projectId, {String? studyId}) =>
+      '/projects/$projectId/simulation/$slug'
+      '${studyId == null ? '' : '?study=$studyId'}';
 }
