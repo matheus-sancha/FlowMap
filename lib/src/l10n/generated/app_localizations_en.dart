@@ -1092,7 +1092,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flowZoomOut => 'Zoom out';
 
   @override
-  String get flowInsertHere => 'Insert here';
+  String get flowAddStep => 'Add step';
+
+  @override
+  String flowInsertBefore(String step) {
+    return 'Insert a step before $step';
+  }
+
+  @override
+  String get stepProcessTimeShort => 'C/T';
+
+  @override
+  String get stepChangeoverShort => 'C/O';
+
+  @override
+  String get availabilityShort => 'Avail.';
+
+  @override
+  String get occupationShort => 'Occ.';
+
+  @override
+  String get flowLadderWaiting => 'Waiting';
+
+  @override
+  String get flowLadderWorking => 'Working';
 
   @override
   String get flowInsertStep => 'Process step';

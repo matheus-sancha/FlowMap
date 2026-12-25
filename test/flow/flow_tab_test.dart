@@ -165,7 +165,11 @@ void main() {
         case final part && '_RungLabel':
           redrawn.add('$part ${(widget as dynamic).rung}');
         case final part &&
-            ('FlowTab' || '_Canvas' || '_EndStock' || '_FooterMetrics'):
+            ('FlowTab' ||
+                '_Canvas' ||
+                '_Link' ||
+                '_EndStock' ||
+                '_FlowFigures'):
           redrawn.add(part);
       }
     };
@@ -208,7 +212,7 @@ void main() {
       .clone();
 
   group('an edit redraws', () {
-    testWidgets('one box, its rung and the footer, for one step', (
+    testWidgets('one box, its rung and the figures, for one step', (
       tester,
     ) async {
       await pump(tester);
@@ -223,7 +227,7 @@ void main() {
         ),
       );
       // Rung 0 is the inbound pile, and each step has two: its wait, its work.
-      expect(by, ['_FooterMetrics', '_RungLabel 4', '_StepBox 1']);
+      expect(by, ['_FlowFigures', '_RungLabel 4', '_StepBox 1']);
       expect(within(box(1), '03:00:00'), findsWidgets);
     });
 
@@ -245,8 +249,8 @@ void main() {
     testWidgets('nothing for a study only touched', (tester) async {
       await pump(tester);
       final by = await redrawnBy(tester, () => nodes.value = [...nodes.value]);
-      // The footer reads the map as a whole.
-      expect(by, ['_FooterMetrics']);
+      // The figures are read off the map as a whole.
+      expect(by, ['_FlowFigures']);
     });
   });
 
@@ -294,12 +298,12 @@ void main() {
       final target = nodes.value[1].workcenterId;
       editStep(1, (step) => step.copyWith(workcenterId: const Value(null)));
       await pump(tester);
-      expect(find.textContaining('· HBM-01'), findsNothing);
+      expect(find.byTooltip(RegExp('· HBM-01')), findsNothing);
       await redrawnBy(
         tester,
         () => editStep(1, (step) => step.copyWith(workcenterId: Value(target))),
       );
-      expect(find.textContaining('· HBM-01'), findsOneWidget);
+      expect(find.byTooltip(RegExp('· HBM-01')), findsOneWidget);
     });
 
     testWidgets('how busy a workcenter is', (tester) async {
@@ -369,7 +373,7 @@ void main() {
 
   testWidgets('an edit leaves the view where it was zoomed to', (tester) async {
     await pump(tester);
-    await tester.tap(find.byIcon(Icons.zoom_in));
+    await tester.tap(find.byTooltip('Zoom in'));
     await tester.pumpAndSettle();
     final zoomed = zoom(tester);
     expect(zoomed.getMaxScaleOnAxis(), greaterThan(1));
@@ -383,7 +387,7 @@ void main() {
 
   for (final (from, target) in [
     ('a box', () => within(box(0), 'CLD-01')),
-    ('its queue', () => find.text('FIFO · CLD-01')),
+    ('its queue', () => find.byTooltip(RegExp('FIFO · CLD-01'))),
   ]) {
     testWidgets('the dialog of $from opens on the queue as it is now', (
       tester,

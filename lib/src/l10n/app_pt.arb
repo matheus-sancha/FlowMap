@@ -491,7 +491,21 @@
   "flowFitToScreen": "Ajustar à Tela",
   "flowZoomIn": "Ampliar",
   "flowZoomOut": "Reduzir",
-  "flowInsertHere": "Inserir aqui",
+  "flowAddStep": "Adicionar etapa",
+  "flowInsertBefore": "Inserir uma etapa antes de {step}",
+  "@flowInsertBefore": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepProcessTimeShort": "T/C",
+  "stepChangeoverShort": "Troca",
+  "availabilityShort": "Disp.",
+  "occupationShort": "Ocup.",
+  "flowLadderWaiting": "Espera",
+  "flowLadderWorking": "Processo",
   "flowInsertStep": "Etapa de processo",
   "flowStep": "Etapa de processo",
   "flowStepTarget": "Centro de trabalho ou pool",

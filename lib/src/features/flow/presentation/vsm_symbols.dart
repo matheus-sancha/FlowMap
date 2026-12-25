@@ -101,6 +101,7 @@ abstract final class VsmSymbols {
     required Color color,
     double thickness = 11,
     double headLength = 13,
+    double labelSize = _labelSize,
   }) => traceConnection(
     CanvasPen(canvas),
     from,
@@ -109,13 +110,24 @@ abstract final class VsmSymbols {
     color: color,
     thickness: thickness,
     headLength: headLength,
-    label: (text, centre) =>
-        _label(canvas, text, centre, color, centreVertically: true),
+    labelSize: labelSize,
+    label: (text, centre) => _label(
+      canvas,
+      text,
+      centre,
+      color,
+      size: labelSize,
+      centreVertically: true,
+    ),
   );
+
+  /// The size a word is set at unless a surface asks for another.
+  static const _labelSize = 8.0;
 
   /// [drawConnection] through any pen. A channel's word is handed to [label]
   /// with the point it centres on, because text is the one thing each surface
-  /// has to set in its own type.
+  /// has to set in its own type. [labelSize] is what it is set at, which decides
+  /// whether a lane has room for it.
   static void traceConnection(
     VectorPen pen,
     Offset from,
@@ -125,13 +137,22 @@ abstract final class VsmSymbols {
     required void Function(String text, Offset centre) label,
     double thickness = 11,
     double headLength = 13,
+    double labelSize = _labelSize,
   }) {
     final span = to.dx - from.dx;
     if (span <= 1) return;
 
     // Not a variant of the shaft below, so it leaves before the shaft is built.
     if (kind.channelLabel case final word?) {
-      _queueChannel(pen, from, to, word: word, color: color, label: label);
+      _queueChannel(
+        pen,
+        from,
+        to,
+        word: word,
+        color: color,
+        label: label,
+        labelSize: labelSize,
+      );
       return;
     }
 
@@ -184,11 +205,10 @@ abstract final class VsmSymbols {
   /// has a direction; and the word, because a lane that is not labelled is just
   /// a line, and four rules share this one shape.
   ///
-  /// Sized to fit the 64 px gap `FlowMetrics` leaves between nodes: the tick and
-  /// the point take about 9 px each and a four-letter word at 8 pt takes about
-  /// 22, so the three sit inside the narrowest gap the layout ever produces. A
-  /// lane too short to hold them drops the label rather than overrunning its own
-  /// rails.
+  /// The tick and the point take about 9 each and a four-letter word about three
+  /// times its own size. A lane too short to hold them drops the label rather than
+  /// overrunning its own rails; the narrowest `FlowMetrics.queueSlot` ever is, 64
+  /// of these units, has room for one at 14.
   static void _queueChannel(
     VectorPen pen,
     Offset from,
@@ -196,6 +216,7 @@ abstract final class VsmSymbols {
     required String word,
     required Color color,
     required void Function(String text, Offset centre) label,
+    required double labelSize,
     double height = 18,
   }) {
     final half = height / 2;
@@ -239,7 +260,7 @@ abstract final class VsmSymbols {
     // Between the two marks, not between the rail ends, so the word stays
     // clear of both. Dropped entirely when the lane is too short to hold it.
     final inner = base - (from.dx + mark);
-    if (inner >= 24) {
+    if (inner >= labelSize * 3) {
       label(word, Offset((from.dx + mark + base) / 2, from.dy));
     }
   }
@@ -257,12 +278,14 @@ abstract final class VsmSymbols {
     Rect rect,
     int count, {
     required Color color,
+    double labelSize = 9,
+    double strokeWidth = 1.2,
   }) {
     canvas.drawRect(
       rect,
       Paint()
         ..color = color
-        ..strokeWidth = 1.2
+        ..strokeWidth = strokeWidth
         ..style = PaintingStyle.stroke,
     );
     _label(
@@ -270,7 +293,7 @@ abstract final class VsmSymbols {
       '#$count',
       rect.center,
       color,
-      size: 9,
+      size: labelSize,
       centreVertically: true,
     );
   }
@@ -282,7 +305,7 @@ abstract final class VsmSymbols {
     String text,
     Offset centre,
     Color color, {
-    double size = 8,
+    double size = _labelSize,
     bool centreVertically = false,
   }) {
     final painter = TextPainter(
@@ -305,6 +328,16 @@ abstract final class VsmSymbols {
   }
 }
 
+/// Every word and figure on the map, at the size [detail] asks for.
+///
+/// The leading is the drawing's own rather than the type scale's: eight rows
+/// have to stand in a box.
+TextStyle mapTextStyle(BuildContext context, FlowDetail detail) =>
+    Theme.of(context).textTheme.bodySmall!.copyWith(
+      fontSize: detail.textSize,
+      height: 1.2,
+    );
+
 /// Draws the arrows and the lead-time ladder behind the node widgets.
 ///
 /// Nodes themselves are real widgets (DESIGN.md §12.2) so hover, tooltips,
@@ -314,33 +347,50 @@ class FlowConnectionsPainter extends CustomPainter {
   const FlowConnectionsPainter({
     required this.connections,
     required this.color,
+    required this.detail,
   });
 
   /// Straight runs of the spine, each already knowing what it is (§5.2).
   final List<FlowConnection> connections;
   final Color color;
 
+  /// What the word in a channel has to be readable at. The whole symbol grows
+  /// with it, so its proportions are the ones it is drawn in.
+  final FlowDetail detail;
+
   @override
   void paint(Canvas canvas, Size size) {
+    final scale = detail.symbolScale;
+    canvas
+      ..save()
+      ..scale(scale);
     for (final connection in connections) {
       VsmSymbols.drawConnection(
         canvas,
-        connection.from,
-        connection.to,
+        connection.from / scale,
+        connection.to / scale,
         kind: connection.kind,
         color: color,
+        labelSize: FlowMetrics.symbolTextSize,
       );
     }
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(FlowConnectionsPainter old) =>
-      old.connections != connections || old.color != color;
+      old.connections != connections ||
+      old.color != color ||
+      old.detail != detail;
 }
 
 /// The sawtooth timeline under the map: waiting high, processing low.
 class LeadTimeLadderPainter extends CustomPainter {
-  const LeadTimeLadderPainter({required this.rungs, required this.color});
+  const LeadTimeLadderPainter({
+    required this.rungs,
+    required this.color,
+    required this.detail,
+  });
 
   /// One rectangle per rung, in flow order. Whether a rung is waiting time is
   /// already in its `top`: the layout puts waiting high and processing low, so
@@ -348,13 +398,14 @@ class LeadTimeLadderPainter extends CustomPainter {
   /// two could disagree.
   final List<Rect> rungs;
   final Color color;
+  final FlowDetail detail;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (rungs.isEmpty) return;
     final paint = Paint()
       ..color = color
-      ..strokeWidth = 1.2
+      ..strokeWidth = 1.2 * detail.symbolScale
       ..style = PaintingStyle.stroke;
 
     final path = Path();
@@ -378,5 +429,5 @@ class LeadTimeLadderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(LeadTimeLadderPainter old) =>
-      old.rungs != rungs || old.color != color;
+      old.rungs != rungs || old.color != color || old.detail != detail;
 }

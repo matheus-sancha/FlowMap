@@ -2019,11 +2019,53 @@ abstract class AppLocalizations {
   /// **'Zoom out'**
   String get flowZoomOut;
 
-  /// No description provided for @flowInsertHere.
+  /// No description provided for @flowAddStep.
   ///
   /// In en, this message translates to:
-  /// **'Insert here'**
-  String get flowInsertHere;
+  /// **'Add step'**
+  String get flowAddStep;
+
+  /// The add control on one link of the map, named by the step or the customer the link runs into
+  ///
+  /// In en, this message translates to:
+  /// **'Insert a step before {step}'**
+  String flowInsertBefore(String step);
+
+  /// Process time on a box with room for four rows. The value stream map abbreviation
+  ///
+  /// In en, this message translates to:
+  /// **'C/T'**
+  String get stepProcessTimeShort;
+
+  /// No description provided for @stepChangeoverShort.
+  ///
+  /// In en, this message translates to:
+  /// **'C/O'**
+  String get stepChangeoverShort;
+
+  /// No description provided for @availabilityShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Avail.'**
+  String get availabilityShort;
+
+  /// No description provided for @occupationShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Occ.'**
+  String get occupationShort;
+
+  /// The upper level of the lead-time ladder
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get flowLadderWaiting;
+
+  /// The lower level of the lead-time ladder
+  ///
+  /// In en, this message translates to:
+  /// **'Working'**
+  String get flowLadderWorking;
 
   /// No description provided for @flowInsertStep.
   ///

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/tokens.dart';
 import '../../../common/formatters.dart';
+import '../../../common/period_varies_caption.dart';
 import '../../../common/unit_labels.dart';
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -25,7 +27,8 @@ import 'vsm_symbols.dart';
 
 // Parts, not libraries: `flow_tab_test.dart` tells which piece was redrawn by
 // its private class name, so these keep theirs.
-part 'flow_footer.dart';
+part 'flow_figures.dart';
+part 'flow_link.dart';
 part 'flow_step_box.dart';
 part 'flow_stock.dart';
 
@@ -37,7 +40,7 @@ part 'flow_stock.dart';
 ///
 /// **Each part watches what it draws and no more** (§16.25): this whether there
 /// is a map, the canvas its shape, a box its own step. So an edit to one step
-/// redraws that box, its rung and the footer.
+/// redraws that box, its rung and the figures.
 class FlowTab extends ConsumerWidget {
   const FlowTab({super.key, required this.study});
 
@@ -53,7 +56,7 @@ class FlowTab extends ConsumerWidget {
 
     return Column(
       children: [
-        FlowToolbar(study: study),
+        _FlowBar(study: study),
         const Divider(height: 1),
         Expanded(
           child: hasMap.when(
@@ -63,11 +66,42 @@ class FlowTab extends ConsumerWidget {
                 hasMap ? _Canvas(study: study) : const SizedBox.shrink(),
           ),
         ),
-        const Divider(height: 1),
-        _FooterMetrics(study: study),
       ],
     );
   }
+}
+
+/// The row over the map: its figures, and what can be done with it
+/// (DESIGN.md §12.2).
+///
+/// **More than one line when one is too narrow**, which is what the sidebar
+/// leaves of a small window at 150 %, and sooner in a longer language or beside a
+/// batch (§12.1).
+class _FlowBar extends StatelessWidget {
+  const _FlowBar({required this.study});
+
+  final Study study;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: Space.xl,
+      vertical: Space.md,
+    ),
+    child: SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: Space.sm,
+        runSpacing: Space.sm,
+        children: [
+          _FlowFigures(study: study),
+          FlowToolbar(study: study),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Canvas extends ConsumerStatefulWidget {
@@ -102,10 +136,33 @@ class _CanvasState extends ConsumerState<_Canvas> {
   /// would then be enough to stop the map ever fitting again.
   Matrix4? _fitted;
 
+  /// How much the boxes say, which is all the zoom changes in them (§5.4).
+  FlowDetail _detail = FlowDetail.full;
+
   /// What the last fit was computed against, so a rebuild at an unchanged size
   /// does not refit — and so the post-frame fit below cannot loop.
   Size? _lastViewport;
   Size? _lastContent;
+
+  double get _zoom => _controller.value.getMaxScaleOnAxis();
+
+  /// The canvas at [scale], moved by [dx] and [dy].
+  ///
+  /// Scaled in depth as well, which draws nothing: [_zoom] is the largest of the
+  /// three axes, and so is what `InteractiveViewer` reads. Left at 1 it made every
+  /// zoom below 100 % read as 100 %, and *Zoom in* jump from a fitted map past it.
+  static Matrix4 _at(double scale, double dx, double dy) => Matrix4.identity()
+    ..translateByDouble(dx, dy, 0, 1)
+    ..scaleByDouble(scale, scale, scale, 1);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(() {
+      final detail = FlowDetail.at(_zoom);
+      if (detail != _detail) setState(() => _detail = detail);
+    });
+  }
 
   @override
   void dispose() {
@@ -113,23 +170,21 @@ class _CanvasState extends ConsumerState<_Canvas> {
     super.dispose();
   }
 
-  /// Scales the whole map to [viewport], centred, capped at 100 %.
-  ///
-  /// Capped because scaling a six-step flow up to fill a wide screen makes the
-  /// boxes cartoonish without showing anything more.
+  /// Shows the whole map in the middle of [viewport], or as much of it from the
+  /// start as can be read (DESIGN.md §12.2).
   void _fit(Size viewport, Size content) {
-    if (content.width <= 0 || content.height <= 0) return;
-    final scale = (viewport.width / content.width).clamp(0.1, 1.0).toDouble();
-    final dx = (viewport.width - content.width * scale) / 2;
-    final next = Matrix4.identity()
-      ..translateByDouble(dx.clamp(0.0, double.infinity), 0, 0, 1)
-      ..scaleByDouble(scale, scale, 1, 1);
-    setState(() {
-      _controller.value = next;
-      // Cloned: the controller is free to mutate the matrix it was handed, and
-      // a shared reference would compare equal to itself forever after.
-      _fitted = next.clone();
-    });
+    final scale = fitScale(viewport: viewport, content: content);
+    final next = _at(
+      scale,
+      math.max(0, (viewport.width - content.width * scale) / 2),
+      math.max(0, (viewport.height - content.height * scale) / 2),
+    );
+    // Known before the controller says so: the first fit is made while building.
+    _detail = FlowDetail.at(scale);
+    _controller.value = next;
+    // Cloned: the controller is free to mutate the matrix it was handed, and a
+    // shared reference would compare equal to itself forever after.
+    _fitted = next.clone();
   }
 
   /// Writes one end of the flow — its name and the stock standing there.
@@ -154,7 +209,7 @@ class _CanvasState extends ConsumerState<_Canvas> {
   /// to the first. The translation correction is what keeps the centred point
   /// fixed — scaling alone moves everything away from the canvas origin.
   void _zoomBy(double factor, Size viewport) {
-    final current = _controller.value.getMaxScaleOnAxis();
+    final current = _zoom;
     final next = (current * factor).clamp(0.2, 3.0);
     if (next == current) return;
 
@@ -166,11 +221,7 @@ class _CanvasState extends ConsumerState<_Canvas> {
     final dx = centre.dx - focus.dx * next;
     final dy = centre.dy - focus.dy * next;
 
-    setState(() {
-      _controller.value = Matrix4.identity()
-        ..translateByDouble(dx, dy, 0, 1)
-        ..scaleByDouble(next, next, 1, 1);
-    });
+    setState(() => _controller.value = _at(next, dx, dy));
   }
 
   @override
@@ -209,11 +260,17 @@ class _CanvasState extends ConsumerState<_Canvas> {
           // rebuilds into another fit and never stops.
           _lastViewport = viewport;
           _lastContent = layout.size;
-          // After the frame: fitting calls setState, and a layout pass is not
-          // a legal moment to do that.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _fit(viewport, layout.size);
-          });
+          if (_fitted == null) {
+            // At once, while nothing is listening yet: a map that opened at
+            // another size and then took this one would be seen to jump.
+            _fit(viewport, layout.size);
+          } else {
+            // After the frame: fitting calls setState, and a layout pass is not
+            // a legal moment to do that.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) setState(() => _fit(viewport, layout.size));
+            });
+          }
         }
         return Stack(
           children: [
@@ -230,10 +287,10 @@ class _CanvasState extends ConsumerState<_Canvas> {
               ),
             ),
             Positioned(
-              right: 12,
-              bottom: 12,
+              right: Space.xl,
+              bottom: Space.lg,
               child: _ZoomControls(
-                onFit: () => _fit(viewport, layout.size),
+                onFit: () => setState(() => _fit(viewport, layout.size)),
                 onZoomIn: () => _zoomBy(1.25, viewport),
                 onZoomOut: () => _zoomBy(0.8, viewport),
               ),
@@ -273,6 +330,7 @@ class _CanvasState extends ConsumerState<_Canvas> {
                       ),
                   ],
                   color: theme.colorScheme.onSurfaceVariant,
+                  detail: _detail,
                 ),
               ),
             ),
@@ -281,11 +339,13 @@ class _CanvasState extends ConsumerState<_Canvas> {
                 painter: LeadTimeLadderPainter(
                   rungs: layout.ladder,
                   color: theme.colorScheme.onSurfaceVariant,
+                  detail: _detail,
                 ),
               ),
             ),
             FlowEndpoint(
               rect: layout.supplier,
+              detail: _detail,
               label: study.supplierName ?? l10n.flowSupplier,
               title: l10n.flowEndStockInbound,
               stock: study.inboundStock,
@@ -298,6 +358,7 @@ class _CanvasState extends ConsumerState<_Canvas> {
             ),
             FlowEndpoint(
               rect: layout.customer,
+              detail: _detail,
               label: study.customerName ?? l10n.flowCustomer,
               title: l10n.flowEndStockOutbound,
               stock: study.outboundStock,
@@ -328,26 +389,15 @@ class _CanvasState extends ConsumerState<_Canvas> {
                   onDraggableCanceled: (_, _) =>
                       setState(() => _draggingFrom = null),
                   onDragEnd: (_) => setState(() => _draggingFrom = null),
-                  // Under the cursor and a little smaller, so the gap it is
-                  // heading for stays visible past it.
-                  feedback: Transform.translate(
-                    offset: Offset(
-                      -placed.rect.width / 2,
-                      -placed.rect.height / 2,
-                    ),
-                    child: Opacity(
-                      opacity: 0.85,
-                      child: Material(
-                        color: Colors.transparent,
-                        child: SizedBox(
-                          width: placed.rect.width,
-                          height: placed.rect.height,
-                          child: _StepBox(
-                            nodeId: placed.id,
-                            study: study,
-                          ),
-                        ),
-                      ),
+                  // Under the cursor, and at the size it is on the map: what is
+                  // dragged is drawn over the app and not inside the zoom.
+                  feedback: _Dragged(
+                    size: placed.rect.size,
+                    zoom: _controller,
+                    child: _StepBox(
+                      nodeId: placed.id,
+                      study: study,
+                      detail: _detail,
                     ),
                   ),
                   // **Left in place rather than removed.** A spine that closed
@@ -358,44 +408,39 @@ class _CanvasState extends ConsumerState<_Canvas> {
                     child: _StepBox(
                       nodeId: placed.id,
                       study: study,
+                      detail: _detail,
                     ),
                   ),
                   child: _StepBox(
                     nodeId: placed.id,
                     study: study,
+                    detail: _detail,
                   ),
                 ),
               ),
-            // The queue each link runs into (§7.3) — the stock standing there,
-            // and the click that opens the step that owns it. **After the
-            // connections painter and before the insert buttons**: it draws
-            // under the shaft the painter put down, and the `+` keeps its own
-            // 36 px of the same segment.
-            //
-            // Indexed against the nodes rather than walked over the connections,
-            // because the link into a box and that box are the same entry: the
-            // queue is drawn on the link and set in the dialog of the step it
-            // feeds.
-            for (var i = 0; i < layout.nodes.length; i++)
-              if (layout.connections[i].hasQueue)
-                Positioned(
-                  left: layout.connections[i].from.dx,
-                  // From just above the shaft, so the **channel itself** is the
-                  // click target §7.3 settled on — not only the triangle under
-                  // it, which a queue with nothing standing in it does not draw.
-                  top: layout.spineY - FlowMetrics.stockOffset,
-                  width:
-                      layout.connections[i].to.dx -
-                      layout.connections[i].from.dx,
-                  height:
-                      FlowMetrics.stockSymbol +
-                      34 +
-                      FlowMetrics.stockOffset * 2,
-                  child: _QueueNode(
-                    nodeId: layout.nodes[i].id,
-                    study: study,
+            // Each link over its own stretch of the spine, as tall as the boxes
+            // either side: what is standing on it (§7.3), the click that opens
+            // the step that owns the queue, and where a step goes in.
+            for (final (i, link) in layout.connections.indexed)
+              Positioned(
+                left: link.from.dx,
+                top: FlowMetrics.marginTop,
+                width: link.to.dx - link.from.dx,
+                height: FlowMetrics.nodeHeight,
+                child: _Link(
+                  study: study,
+                  detail: _detail,
+                  into: layout.nodes.elementAtOrNull(i)?.id,
+                  hasQueue: link.hasQueue,
+                  insertAt: layout.insertionPoints[i].position,
+                  dragged: _draggingFrom,
+                  landing: (from) => dropTarget(
+                    from: from,
+                    gap: layout.insertionPoints[i].position,
+                    previous: i == 0 ? null : layout.nodes[i - 1].position,
                   ),
                 ),
+              ),
             // The two end piles (§7.3), under their own endpoints rather than
             // on a link — so the inbound one cannot be mistaken for the first
             // step's queue, which is a different pile in a different place.
@@ -405,70 +450,85 @@ class _CanvasState extends ConsumerState<_Canvas> {
             ])
               if (rect != null)
                 Positioned(
-                  left: rect.left - 40,
+                  left: rect.center.dx - _endStockWidth / 2,
                   top: rect.top,
-                  width: rect.width + 80,
-                  child: _EndStock(end: end, study: study),
+                  width: _endStockWidth,
+                  child: _EndStock(end: end, study: study, detail: _detail),
                 ),
-            // **The `+` is the drop target too**, and deliberately not a
-            // wider band: the gap already carries §7.3's queue, whose whole
-            // channel is a click target, and a drop zone spread across the
-            // link would have taken those clicks. The affordance that already
-            // means "something goes here" is the one that accepts a step.
-            for (final insertion in layout.insertionPoints)
-              Positioned(
-                left: insertion.center.x - 18,
-                top: insertion.center.y - 18,
-                width: 36,
-                height: 36,
-                child: DragTarget<int>(
-                  onWillAcceptWithDetails: (details) =>
-                      dropTarget(
-                        from: details.data,
-                        gap: insertion.position,
-                      ) !=
-                      null,
-                  onAcceptWithDetails: (details) {
-                    final to = dropTarget(
-                      from: details.data,
-                      gap: insertion.position,
-                    );
-                    if (to == null) return;
-                    unawaited(
-                      ref
-                          .read(studiesRepositoryProvider)
-                          .moveNode(study.id, details.data, to),
-                    );
-                  },
-                  builder: (context, candidate, _) => _InsertButton(
-                    study: study,
-                    position: insertion.position,
-                    // Grown and filled while a step is over it, so the gap the
-                    // drop will use says so before the mouse comes up.
-                    highlighted: candidate.isNotEmpty,
-                    // Dimmed on the two gaps this step already sits between:
-                    // they accept nothing, and a target that looks live and
-                    // does nothing is worse than one that looks spent.
-                    inert:
-                        _draggingFrom != null &&
-                        dropTarget(
-                              from: _draggingFrom!,
-                              gap: insertion.position,
-                            ) ==
-                            null,
-                  ),
-                ),
-              ),
             // Centred over the rung it belongs to: a left-aligned label sits
             // under the previous step and reads as that step's time.
+            // Over the line where it waits and under it where it works, so that
+            // neither is written in the other's half.
             for (final (i, rect) in layout.ladder.indexed)
               Positioned(
                 left: rect.left,
-                top: rect.top - 20,
+                top: rect.top == FlowMetrics.ladderTop ? null : rect.top + 4,
+                bottom: rect.top == FlowMetrics.ladderTop
+                    ? layout.size.height - rect.top + 4
+                    : null,
                 width: rect.width,
-                child: _RungLabel(study: study, rung: i),
+                child: _RungLabel(study: study, rung: i, detail: _detail),
               ),
+            // Which half is which, before the first rung. A counted pile at the
+            // head of the flow has a rung there of its own, and is what waits.
+            if (layout.inboundStock == null && layout.nodes.isNotEmpty)
+              for (final (label, level) in [
+                (l10n.flowLadderWaiting, FlowMetrics.ladderTop),
+                (
+                  l10n.flowLadderWorking,
+                  FlowMetrics.ladderTop + FlowMetrics.ladderHeight,
+                ),
+              ])
+                Positioned(
+                  left: 0,
+                  top: level - _detail.textSize * 0.6,
+                  width: layout.supplier.right - Space.sm,
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: mapTextStyle(context, _detail).copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// As far as the map's margin and a little into the link beside it.
+  static const _endStockWidth =
+      FlowMetrics.endpointWidth + FlowMetrics.marginLeft * 2;
+}
+
+/// A step in the air, centred under the pointer (§8.4).
+class _Dragged extends StatelessWidget {
+  const _Dragged({required this.size, required this.zoom, required this.child});
+
+  /// Its size on the canvas.
+  final Size size;
+
+  final TransformationController zoom;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = size * zoom.value.getMaxScaleOnAxis();
+    return Transform.translate(
+      offset: Offset(-shown.width / 2, -shown.height / 2),
+      child: Opacity(
+        opacity: 0.85,
+        child: SizedBox.fromSize(
+          size: shown,
+          child: FittedBox(
+            child: SizedBox.fromSize(
+              size: size,
+              child: Material(type: MaterialType.transparency, child: child),
+            ),
+          ),
         ),
       ),
     );
@@ -477,12 +537,18 @@ class _CanvasState extends ConsumerState<_Canvas> {
 
 /// How long one rung of the ladder stands for.
 class _RungLabel extends ConsumerWidget {
-  const _RungLabel({required this.study, required this.rung});
+  const _RungLabel({
+    required this.study,
+    required this.rung,
+    required this.detail,
+  });
 
   final Study study;
 
   /// Which rung, along the ladder.
   final int rung;
+
+  final FlowDetail detail;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -505,7 +571,9 @@ class _RungLabel extends ConsumerWidget {
         workingDay: figure.workingDay,
       ),
       textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.bodySmall,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: mapTextStyle(context, detail),
     );
   }
 }
@@ -518,11 +586,10 @@ class _RungLabel extends ConsumerWidget {
 Map<String, ProjectQueue> _queuesNow(WidgetRef ref, Study study) =>
     ref.read(projectQueuesProvider(study.projectId)).value ?? const {};
 
-/// Fit-to-screen and zoom, floating over the bottom-right of the canvas.
+/// Zoom out, zoom in and fit, over the bottom right of the canvas.
 ///
-/// Over the canvas rather than in the toolbar: they act on what is under them,
-/// and a map wide enough to need them is a map whose toolbar has scrolled out
-/// of reach.
+/// Over the canvas rather than in the row above it: they act on what is under
+/// them, and it is where a map is reached for them on every other one.
 class _ZoomControls extends StatelessWidget {
   const _ZoomControls({
     required this.onFit,
@@ -537,87 +604,36 @@ class _ZoomControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: l10n.flowZoomOut,
-              icon: const Icon(Icons.zoom_out),
-              onPressed: onZoomOut,
-            ),
-            IconButton(
-              tooltip: l10n.flowZoomIn,
-              icon: const Icon(Icons.zoom_in),
-              onPressed: onZoomIn,
-            ),
-            TextButton.icon(
-              onPressed: onFit,
-              icon: const Icon(Icons.fit_screen_outlined),
-              label: Text(l10n.flowFitToScreen),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The `+ Insert here` affordance between two nodes (DESIGN.md §5.3).
-class _InsertButton extends ConsumerWidget {
-  const _InsertButton({
-    required this.study,
-    required this.position,
-    this.highlighted = false,
-    this.inert = false,
-  });
-
-  final Study study;
-  final int position;
-
-  /// A dragged step is over this gap and would land here (§8.4).
-  final bool highlighted;
-
-  /// A step is in the air and this gap is one of the two it already sits
-  /// between, so it would accept nothing (§8.4).
-  final bool inert;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    return Opacity(
-      opacity: inert ? 0.25 : 1,
-      child: Tooltip(
-      message: l10n.flowInsertHere,
-      child: Material(
-        // Outlined, since the view's one filled button is Simulate; filled only
-        // while a step over it would land here.
-        color: highlighted ? scheme.primary : scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(Radii.sm)),
-          side: BorderSide(color: scheme.outlineVariant),
-        ),
-        child: InkWell(
-          customBorder: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(Radii.sm)),
-          ),
-          onTap: () => showInsertNodeMenu(
-            context,
-            ref,
-            study: study,
-            position: position,
-            queues: _queuesNow(ref, study),
-          ),
-          child: Icon(
-            highlighted ? Icons.arrow_downward : Icons.add,
-            size: highlighted ? 22 : 18,
-            color: highlighted ? scheme.onPrimary : scheme.onSurfaceVariant,
-          ),
-        ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: const BorderRadius.all(Radius.circular(Radii.sm)),
+        border: Border.all(color: scheme.outlineVariant),
       ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (label, icon, onPressed) in [
+            (l10n.flowZoomOut, Icons.remove, onZoomOut),
+            (l10n.flowZoomIn, Icons.add, onZoomIn),
+            (l10n.flowFitToScreen, Icons.fit_screen_outlined, onFit),
+          ])
+            IconButton(
+              // 32 px, which the app's density would otherwise add to or take
+              // from.
+              style: IconButton.styleFrom(
+                fixedSize: const Size.square(32),
+                minimumSize: Size.zero,
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.standard,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              tooltip: label,
+              icon: Icon(icon, size: 18, semanticLabel: label),
+              onPressed: onPressed,
+            ),
+        ],
       ),
     );
   }

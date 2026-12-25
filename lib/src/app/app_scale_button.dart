@@ -12,9 +12,9 @@ import 'app_scale_setting.dart';
 /// That is #37's argument for putting `SaveIndicator` here, and it applies
 /// unchanged: the sidebar is the only chrome present on every screen, so this is
 /// reachable from All projects and Settings as well as from a study. It also
-/// keeps it off the bottom-right corner, where the VSM canvas's own zoom card
-/// already lives — two zoom controls stacked in one corner is how someone comes
-/// to zoom the wrong thing.
+/// keeps it off the bottom-right corner, where the VSM canvas's own zoom
+/// buttons already live — two zoom controls stacked in one corner is how someone
+/// comes to zoom the wrong thing.
 ///
 /// **The percentage alone, with no icon.** It sits beside the save line and is
 /// the only bare figure at the foot, which the tooltip answers on hover rather

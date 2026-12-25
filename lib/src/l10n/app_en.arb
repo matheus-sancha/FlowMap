@@ -586,7 +586,31 @@
   "flowFitToScreen": "Fit to Screen",
   "flowZoomIn": "Zoom in",
   "flowZoomOut": "Zoom out",
-  "flowInsertHere": "Insert here",
+  "flowAddStep": "Add step",
+  "flowInsertBefore": "Insert a step before {step}",
+  "@flowInsertBefore": {
+    "description": "The add control on one link of the map, named by the step or the customer the link runs into",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepProcessTimeShort": "C/T",
+  "@stepProcessTimeShort": {
+    "description": "Process time on a box with room for four rows. The value stream map abbreviation"
+  },
+  "stepChangeoverShort": "C/O",
+  "availabilityShort": "Avail.",
+  "occupationShort": "Occ.",
+  "flowLadderWaiting": "Waiting",
+  "@flowLadderWaiting": {
+    "description": "The upper level of the lead-time ladder"
+  },
+  "flowLadderWorking": "Working",
+  "@flowLadderWorking": {
+    "description": "The lower level of the lead-time ladder"
+  },
   "flowInsertStep": "Process step",
   "flowStep": "Process step",
   "flowStepTarget": "Workcenter or pool",

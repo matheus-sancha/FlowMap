@@ -25,6 +25,18 @@ String formatDurationHms(Duration duration) {
   return '${negative ? '-' : ''}${_two(hours)}:${_two(minutes)}:${_two(seconds)}';
 }
 
+/// Formats a duration as `H:MM`, for where there is no room for the seconds.
+///
+/// Cut rather than rounded, so that it is the start of what [formatDurationHms]
+/// says and the two never look like different figures. Less than a minute is
+/// `<0:01`, because `0:00` would say there is nothing there.
+String formatDurationHm(Duration duration) {
+  if (duration.inMinutes == 0) return duration.inSeconds == 0 ? '0:00' : '<0:01';
+  final minutes = duration.inMinutes.abs();
+  return '${duration.isNegative ? '-' : ''}'
+      '${minutes ~/ 60}:${_two(minutes.remainder(60))}';
+}
+
 /// Parses `HH:MM`, `H:MM` or `HHMM` into minutes since midnight, or null if it
 /// is not a clock reading. Returns null rather than throwing: this runs on
 /// every keystroke in a text field.
