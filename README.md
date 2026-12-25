@@ -194,8 +194,9 @@ every number in the app is computed by walking it.
 
 **A project is a `.flowmap` file** (#37): a zip carrying one project and the plant it runs on, kept
 wherever the user puts it — by default `Documents\FlowMap\`, often a OneDrive or network folder, and
-handed to a colleague like any other file. There is no Save button: the open project is written
-through to its file a couple of seconds after each change.
+handed to a colleague like any other file. There is no Save button for the project: it is written
+through to its file a couple of seconds after each change. Only a step of the map has one, *Save step*,
+and what is typed there is no change until it is pressed.
 
 - **One writer at a time.** An open project holds `<name>.flowmap.lock` beside its file, refreshed
   every minute and stale after five, so a crash frees it on its own.

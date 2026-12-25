@@ -357,7 +357,7 @@ class FlowStepView {
   /// Why this step is or is not taking a derived share (§7.7.4).
   ///
   /// **Carried rather than re-derived by whatever displays it.** The step
-  /// dialog says in words why a workcenter is not being rebalanced, and a caption
+  /// panel says in words why a workcenter is not being rebalanced, and a caption
   /// worked out separately from the split could disagree with the figure beside
   /// it — which is worse than no caption, and is the failure this whole round
   /// came out of.

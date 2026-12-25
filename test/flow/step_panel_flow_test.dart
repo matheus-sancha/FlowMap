@@ -1130,7 +1130,9 @@ Set<String> _letters(Uint8List pdf) {
     if (!table.contains('beginbfchar') && !table.contains('beginbfrange')) {
       continue;
     }
-    for (final code in RegExp('<[0-9A-F]{4}> <([0-9A-F]{4})>').allMatches(table)) {
+    for (final code in RegExp(
+      '<[0-9A-F]{4}> <([0-9A-F]{4})>',
+    ).allMatches(table)) {
       letters.add(String.fromCharCode(int.parse(code[1]!, radix: 16)));
     }
   }

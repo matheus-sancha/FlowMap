@@ -1259,7 +1259,7 @@ adjacent step shares its type*, *this part has no time here*. `balanceStandings`
 the same walk that computes the split, so a caption can never disagree with the figure on the box.
 
 _Rejected: hiding the switch where it cannot apply_ (§2.1's rule for the same-part percentage). It
-protects the height of a dialog that already scrolls at 700 px, and it leaves all three reasons
+saves a row or two in a group of the panel that can scroll, and it leaves all three reasons
 silent — which is exactly where the round started.
 
 **A workcenter that is not participating gets no mark on the map.** Marking every non-participant would
@@ -3653,9 +3653,10 @@ changed were hidden while it was, and it was one long column that scrolled in an
 whole flow stays in sight, and every figure moves where it is read when the step is saved.
 
 - **It takes its room from the map, which refits to what is left** by the rule above and can still be
-  panned and zoomed. The panel is 58 % of what is under the figures and never more than 452 px, which is
-  what its longest group needs, so in a 1440 × 900 window the example's cell 2B is still whole at 57 %. It
-  does not change height from one step to the next: a map that moved at every *Next* could not be followed.
+  panned and zoomed. The panel is 58 % of what is under the figures and never more than 452 px, so in
+  a 1440 × 900 window the example's cell 2B is still whole at 57 %. That is what its longest group needs with
+  a name of one line in its heading; where the name takes two, the groups scroll to the last field. It does
+  not change height from one step to the next: a map that moved at every *Next* could not be followed.
 - **The open box is kept in sight.** A fitted map that is longer than its window is panned as far as the
   box and no further, and is as it was once the panel closes. A view the reader chose keeps its zoom, and
   moves only when another step is opened or when the panel takes the room the box stood in.

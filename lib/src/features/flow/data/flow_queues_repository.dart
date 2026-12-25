@@ -38,7 +38,7 @@ class FlowQueuesRepository {
   /// has never been configured.
   ///
   /// **Every field is passed on every call**, and null means "unset" rather
-  /// than "leave alone". The editor is a dialog over the whole queue — the
+  /// than "leave alone". The step's panel edits the whole queue — the
   /// discipline, the capacity and what is standing there — so a partial write
   /// would be a second way to reach one row, and §12.6 is the record of what two
   /// write paths into one row cost. (The name went in v27: a queue is an aspect
