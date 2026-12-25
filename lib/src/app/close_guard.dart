@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../common/unsaved_edits.dart';
 import '../features/diagnostics/application/diagnostics.dart';
 import '../features/documents/application/documents_providers.dart';
 import 'window_geometry.dart';
@@ -69,6 +70,18 @@ class _CloseGuardState extends ConsumerState<CloseGuard> with WindowListener {
   Future<void> onWindowClose() async {
     if (_closing) return;
     _closing = true;
+    // Asked first, and not bounded: it waits for a person and not for a disk.
+    var may = false;
+    try {
+      may = await ref.read(unsavedEditsProvider).mayLeave();
+    } catch (error, stack) {
+      // What was to be saved was not, so the window stays with it on screen.
+      Diag.error('app.close', error, stack);
+    }
+    if (!may) {
+      _closing = false;
+      return;
+    }
     final open = ref.read(openDocumentProvider) != null;
     Diag.event('app.close', open ? 'closing document' : 'nothing open');
     try {

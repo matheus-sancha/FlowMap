@@ -61,6 +61,11 @@ void main() {
           for (final place in places) {
             await app.go(tester, at(place));
             expect(tester.takeException(), isNull, reason: place);
+            if (place.endsWith('/flow')) {
+              await app.openPanel(tester);
+              expect(tester.takeException(), isNull, reason: 'panel');
+              await app.closePanel(tester);
+            }
           }
         }
       });

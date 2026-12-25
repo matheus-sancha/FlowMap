@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show Value;
 import 'package:flowmap/src/data/database/database.dart';
 import 'package:flowmap/src/data/database/enums.dart';
 import 'package:flowmap/src/features/flow/application/flow_providers.dart';
@@ -7,23 +10,25 @@ import 'package:flowmap/src/features/studies/data/studies_repository.dart';
 import 'package:flowmap/src/features/flow/application/flow_data_source.dart';
 import 'package:flowmap/src/features/flow/application/flow_step_view.dart';
 import 'package:flowmap/src/features/flow/application/takt_balance.dart';
-import 'package:flowmap/src/features/flow/presentation/flow_node_editor.dart';
+import 'package:flowmap/src/features/flow/application/flow_view.dart';
+import 'package:flowmap/src/features/flow/application/open_step.dart';
+import 'package:flowmap/src/features/flow/presentation/step_fields.dart';
+import 'package:flowmap/src/features/flow/presentation/step_panel.dart';
+import 'package:flowmap/src/features/summary/application/summary_providers.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // `Override` lives in flutter_riverpod's `misc` library, not its main one.
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flowmap/src/common/unit_labels.dart';
+import 'package:flowmap/src/common/unsaved_edits.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Mounting tests for the node dialogs.
+/// The panel a step is edited in, on its own (DESIGN.md §12.2): what its fields
+/// read, accept and store.
 ///
-/// Both UI crashes so far were mount-time failures that no unit test could see:
-/// a `dynamic` extension call, and a `Spacer` inside `AlertDialog.actions`
-/// (whose `OverflowBar` is not a Flex, so a `Flexible` child throws
-/// `_OverflowBarParentData is not a subtype of FlexParentData`). In a release
-/// build both render as a blank grey panel. Actually pumping the dialogs is the
-/// cheapest thing that would have caught either.
+/// No map and no database here. The panel over the example's own flow, and every
+/// way out of it, is in `step_panel_flow_test.dart`.
 void main() {
   final now = DateTime(2026, 8, 1);
 
@@ -70,26 +75,58 @@ void main() {
     updatedAt: now,
   );
 
-  /// Pumps a host with a button that opens [open].
-  Future<void> pumpHost(
-    WidgetTester tester,
-    Future<void> Function(BuildContext context, WidgetRef ref) open, {
+  /// A map holding [step] alone, or nothing.
+  FlowView viewOf(FlowStepView? step) => FlowView(
+    study: study,
+    nodes: [?step],
+    asOf: now,
+    periodEnd: DateTime(2026, 8, 31),
+    granularity: PeriodGranularity.month,
+    dataSource: step?.dataSource ?? FlowDataSource.flowEquivalent,
+    takt: null,
+    taktMissing: true,
+    taktCarriedForward: false,
+    scheduleVariesInPeriod: false,
+  );
+
+  /// The panel open on [step], or on a new one, in a window with room for it.
+  Future<void> openPanel(
+    WidgetTester tester, {
+    FlowStepView? step,
+    List<ProjectQueue> queues = const [],
     List<Override> overrides = const [],
   }) async {
+    tester.view
+      ..physicalSize = const Size(1200, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: overrides,
+        overrides: [
+          summaryViewProvider('study-1').overrideWithValue(null),
+          ...overrides,
+        ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Consumer(
             builder: (context, ref, _) => Scaffold(
-              body: Center(
-                child: ElevatedButton(
-                  onPressed: () => open(context, ref),
+              body: switch (ref.watch(openStepProvider('study-1'))) {
+                null => ElevatedButton(
+                  onPressed: () {
+                    final open = ref.read(openStepProvider('study-1').notifier);
+                    unawaited(step == null ? open.add() : open.edit(step.id));
+                  },
                   child: const Text('open'),
                 ),
-              ),
+                final target => StepPanel(
+                  view: viewOf(step),
+                  target: target,
+                  workcenters: [cladding],
+                  pools: const [],
+                  queues: {for (final row in queues) row.targetId: row},
+                ),
+              },
             ),
           ),
         ),
@@ -99,7 +136,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  group('the queue, in the step dialog (§7.3)', () {
+  /// The control under the name [label].
+  Finder field(String label) => find.descendant(
+    of: find.ancestor(of: find.text(label), matching: find.byType(NamedField)),
+    matching: find.byType(TextField),
+  );
+
+  group('the queue, in the step panel (§7.3)', () {
     /// A step bound to CLD-01, so it has a target and therefore a queue.
     FlowStepView boundStep() => FlowStepView(
       FlowNode(
@@ -130,41 +173,6 @@ void main() {
       availability: 1,
       rework: 0,
       problems: const [],
-    );
-
-    Future<void> openStep(
-      WidgetTester tester, {
-      List<ProjectQueue> queues = const [],
-      List<Workcenter> workcenters = const [],
-      FlowStepView? step,
-    }) => pumpHost(
-      tester,
-      (context, ref) {
-        final byTarget = {for (final row in queues) row.targetId: row};
-        return step == null
-            ? showInsertNodeMenu(
-                context,
-                ref,
-                study: study,
-                position: 0,
-                queues: byTarget,
-              )
-            : showStepEditor(
-                context,
-                ref,
-                study: study,
-                step: step,
-                queues: byTarget,
-              );
-      },
-      overrides: [
-        flowTargetsProvider('study-1').overrideWith(
-          (ref) async => (
-            workcenters: workcenters.isEmpty ? [cladding] : workcenters,
-            pools: <WorkcenterPool>[],
-          ),
-        ),
-      ],
     );
 
     /// The caption under the rebalance switch, which is the surface §9.5 drove
@@ -219,7 +227,7 @@ void main() {
         // for a fill said that much content *"uses one whole takt"*. It is two
         // takts and a bit, and the group is over capacity — which is the thing
         // worth telling a planner and the opposite of what it said.
-        await openStep(
+        await openPanel(
           tester,
           step: balancedStep(
             standing: BalanceStanding.balancedRemainder,
@@ -263,7 +271,7 @@ void main() {
         //
         // 75 h is what the box shows, its 3.7 % rework in it (#69). Charging the
         // rework again would make it 77.8 h and call it over a takt of 76.2 h.
-        await openStep(
+        await openPanel(
           tester,
           step: balancedStep(
             standing: BalanceStanding.balancedRemainder,
@@ -287,7 +295,7 @@ void main() {
         // The sentence §9.8 added is unchanged for the workcenters it was written
         // for — this round parts the two, it does not replace one with the other.
         // The box shows the whole takt, 76.2 h; 76.2 ÷ 1.037 of it is the work.
-        await openStep(
+        await openPanel(
           tester,
           step: balancedStep(
             standing: BalanceStanding.balanced,
@@ -315,7 +323,7 @@ void main() {
       ) async {
         // Its dummy part pays none (§6.1), so there is nothing to explain between
         // the takt on the box and the takt it fills to.
-        await openStep(
+        await openPanel(
           tester,
           step: balancedStep(
             dataSource: FlowDataSource.flowEquivalent,
@@ -335,7 +343,7 @@ void main() {
 
     testWidgets('a bound step carries its target\'s queue, and says it is '
         'shared', (tester) async {
-      await openStep(
+      await openPanel(
         tester,
         step: boundStep(),
         queues: [
@@ -346,10 +354,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
 
-      // **The heading is the caption the map will draw** (#5, v27), so the
-      // dialog and the process box cannot disagree about what this queue is
-      // called — and choosing a type visibly renames it.
-      expect(find.text('LIFO · CLD-01'), findsOneWidget);
+      expect(find.text(l10n.stepPanelQueue('CLD-01')), findsOneWidget);
       // Said out loud, because a planner editing this from inside one study has
       // to know the other study's orders stand in the same line.
       expect(find.text(l10n.flowQueueShared('CLD-01')), findsOneWidget);
@@ -371,7 +376,7 @@ void main() {
     ) async {
       // There is no floor space in front of a step that names no workcenter, and
       // nothing to key a row by.
-      await openStep(tester);
+      await openPanel(tester);
 
       expect(tester.takeException(), isNull);
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
@@ -385,7 +390,7 @@ void main() {
       // The insert path: the section is absent until a target is chosen, then
       // fills from the row that target already has — which may be one another
       // study wrote, and is shown rather than overwritten.
-      await openStep(
+      await openPanel(
         tester,
         queues: [queueRow('wc-1', capacity: 4)],
       );
@@ -398,8 +403,7 @@ void main() {
       await tester.tap(find.text('CLD-01').last);
       await tester.pumpAndSettle();
 
-      // An untyped lane captions as `Queue`, not FIFO (§5.5).
-      expect(find.text('Queue · CLD-01'), findsOneWidget);
+      expect(find.text(l10n.stepPanelQueue('CLD-01')), findsOneWidget);
       expect(find.widgetWithText(TextField, '4'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -407,7 +411,7 @@ void main() {
     testWidgets('an untouched queue says it is a push, not FIFO', (
       tester,
     ) async {
-      await openStep(tester, step: boundStep());
+      await openPanel(tester, step: boundStep());
 
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
       // The distinction §5.2 rests on: "nobody has decided" is not the same
@@ -420,13 +424,9 @@ void main() {
     });
 
     testWidgets('supermarket is named and cannot be chosen', (tester) async {
-      await openStep(tester, step: boundStep());
+      await openPanel(tester, step: boundStep());
 
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-      // Opened through the entry it is showing, because the picker's own type
-      // is private to the dialog. Scrolled to first: the step dialog carries
-      // the whole queue below the changeover now, so the picker starts below
-      // the fold on an 800 px test surface.
       await tester.ensureVisible(find.text(l10n.queueTypeQueue));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.queueTypeQueue));
@@ -442,7 +442,7 @@ void main() {
     testWidgets('changing the unit keeps the wait, not the number', (
       tester,
     ) async {
-      await openStep(
+      await openPanel(
         tester,
         step: boundStep(),
         queues: [queueRow('wc-1')],
@@ -467,7 +467,7 @@ void main() {
     testWidgets('a queue holding pieces shows a count rather than a wait', (
       tester,
     ) async {
-      await openStep(
+      await openPanel(
         tester,
         step: boundStep(),
         queues: [
@@ -494,35 +494,25 @@ void main() {
       tester,
     ) async {
       // **The rule the two studies depend on.** They share five targets on the
-      // real database, and a step dialog is opened to change its notes or its
+      // real database, and a step panel is opened to change its notes or its
       // times far more often than to retune a floor space — so a save that
       // always wrote the queue would let one study revert the other's capacity
       // without either of them seeing it (§7.3, §12.6).
       //
       // Edited through the notes field since v27 (#5): the step's own label is
-      // gone, and notes is the other free-text field a reader opens the dialog
+      // gone, and notes is the other free-text field a reader opens the panel
       // to change.
       final writes = _RecordingQueues();
 
-      await pumpHost(
+      await openPanel(
         tester,
-        (context, ref) => showStepEditor(
-          context,
-          ref,
-          study: study,
-          step: boundStep(),
-          queues: {
-            'wc-1': queueRow(
+        step: boundStep(),
+        queues: [queueRow(
               'wc-1',
               rule: DispatchRule.earliestDueDate,
               capacity: 4,
-            ),
-          },
-        ),
+            )],
         overrides: [
-          flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
-          ),
           flowQueuesRepositoryProvider.overrideWithValue(writes),
           // Save writes the step before it writes the queue, and the step's
           // repository holds a database this test has no use for.
@@ -531,22 +521,17 @@ void main() {
       );
 
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-      // Found by the field it is labelled with rather than by position — the
-      // dialog has several text fields.
       await tester.enterText(
-        find.ancestor(
-          of: find.text(l10n.flowNodeNotes),
-          matching: find.byType(TextField),
-        ),
+        field(l10n.flowNodeNotes),
         'A finding from the walk',
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.actionSave));
+      await tester.tap(find.text(l10n.stepSave));
       await tester.pumpAndSettle();
 
       // Not "wrote the same values back" — **did not write at all**. An upsert
       // of what it loaded would still stamp `updated_at` and would still race
-      // the other study's dialog.
+      // the other study's panel.
       expect(writes.saved, isEmpty);
     });
 
@@ -556,19 +541,11 @@ void main() {
       // uncapped, which is what the live plant's CTG-01 lane is.
       final writes = _RecordingQueues();
 
-      await pumpHost(
+      await openPanel(
         tester,
-        (context, ref) => showStepEditor(
-          context,
-          ref,
-          study: study,
-          step: boundStep(),
-          queues: {'wc-1': queueRow('wc-1', rule: null, capacity: null)},
-        ),
+        step: boundStep(),
+        queues: [queueRow('wc-1', rule: null, capacity: null)],
         overrides: [
-          flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
-          ),
           flowQueuesRepositoryProvider.overrideWithValue(writes),
           studiesRepositoryProvider.overrideWithValue(_SilentSteps()),
         ],
@@ -576,21 +553,18 @@ void main() {
 
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
       await tester.enterText(
-        find.ancestor(
-          of: find.text(l10n.laneCapacity),
-          matching: find.byType(TextField),
-        ),
+        field(l10n.laneCapacity),
         '2',
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.actionSave));
+      await tester.tap(find.text(l10n.stepSave));
       await tester.pumpAndSettle();
 
       expect(writes.saved, hasLength(1));
       expect(writes.saved.single.capacity, 2);
     });
 
-    testWidgets('the queue is written after the step, from a closed dialog', (
+    testWidgets('the queue is written after the step, from a panel that has gone', (
       tester,
     ) async {
       // **The defect the field hit four times in one evening.** The queue is
@@ -600,22 +574,14 @@ void main() {
       // queue row did not, and the only trace was a platform error in the log.
       //
       // Reproduced by making the step write take a turn of the event loop and
-      // then tearing the host down, which is what closing the dialog does.
+      // then tearing the host down, which is what closing the document does.
       final writes = _RecordingQueues();
 
-      await pumpHost(
+      await openPanel(
         tester,
-        (context, ref) => showStepEditor(
-          context,
-          ref,
-          study: study,
-          step: boundStep(),
-          queues: {'wc-1': queueRow('wc-1', rule: null, capacity: null)},
-        ),
+        step: boundStep(),
+        queues: [queueRow('wc-1', rule: null, capacity: null)],
         overrides: [
-          flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
-          ),
           flowQueuesRepositoryProvider.overrideWithValue(writes),
           studiesRepositoryProvider.overrideWithValue(_SlowSteps()),
         ],
@@ -623,17 +589,14 @@ void main() {
 
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
       await tester.enterText(
-        find.ancestor(
-          of: find.text(l10n.laneCapacity),
-          matching: find.byType(TextField),
-        ),
+        field(l10n.laneCapacity),
         '2',
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.actionSave));
+      await tester.tap(find.text(l10n.stepSave));
       await tester.pump();
       // The host goes while the step write is still in flight, which is the
-      // race the dialog closing creates.
+      // race closing the document creates.
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
 
@@ -649,19 +612,10 @@ void main() {
       // edit is dropped too.
       final writes = _RecordingQueues();
 
-      await pumpHost(
+      await openPanel(
         tester,
-        (context, ref) => showStepEditor(
-          context,
-          ref,
-          study: study,
-          step: boundStep(),
-          queues: const {},
-        ),
+        step: boundStep(),
         overrides: [
-          flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
-          ),
           flowQueuesRepositoryProvider.overrideWithValue(writes),
           // Save writes the step before it writes the queue, and the step's
           // repository holds a database this test has no use for.
@@ -676,7 +630,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(dispatchRuleLabel(l10n, DispatchRule.lifo)));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.actionSave));
+      await tester.tap(find.text(l10n.stepSave));
       await tester.pumpAndSettle();
 
       // A target nobody had described gets a row, because somebody described
@@ -686,16 +640,23 @@ void main() {
       expect(writes.saved.single.rule, DispatchRule.lifo);
     });
 
-    testWidgets('inserting a node offers a step, with no menu in the way', (
+    testWidgets('adding a step opens the panel, with no menu in the way', (
       tester,
     ) async {
-      await openStep(tester);
+      await openPanel(tester);
 
       expect(tester.takeException(), isNull);
-      // One thing goes on the spine now (§7.3), so the choice dialog went with
-      // the inventory node and the step dialog opens directly.
-      expect(find.byType(SimpleDialog), findsNothing);
-      expect(find.byType(AlertDialog), findsOneWidget);
+      // One thing goes on the spine now (§7.3), so there is nothing to choose
+      // from first. What a new step has not got is a place in the flow yet:
+      // no neighbours to go to, and nothing worked out for it.
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(find.byType(StepPanel), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.text(l10n.stepPanelNew), findsOneWidget);
+      expect(find.text(l10n.stepPanelBefore('Customer')), findsOneWidget);
+      expect(find.byTooltip(l10n.stepPanelNext), findsNothing);
+      expect(find.byTooltip(l10n.stepPanelMore), findsNothing);
+      expect(find.text(l10n.stepOperators), findsNothing);
     });
   });
 
@@ -739,31 +700,20 @@ void main() {
         problems: const [],
       );
 
-    Future<void> open(WidgetTester tester, FlowStepView step) => pumpHost(
-        tester,
-        (context, ref) => showStepEditor(
-          context,
-          ref,
-          study: study,
-          step: step,
-          // The step dialog carries the queue now (§7.3); these tests are about
-          // the changeover fields, so the plant has no queue described yet.
-          queues: const {},
-        ),
-        overrides: [
-          flowTargetsProvider('study-1').overrideWith(
-            (ref) async => (workcenters: [cladding], pools: <WorkcenterPool>[]),
-          ),
-        ],
-      );
+    Future<void> open(WidgetTester tester, FlowStepView step) =>
+        openPanel(tester, step: step);
 
     testWidgets('mounts without throwing', (tester) async {
       await open(tester, stepView(setupValue: 30));
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_forward), findsOneWidget);
-      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(find.byType(StepPanel), findsOneWidget);
+      await tester.tap(find.byTooltip(l10n.stepPanelMore));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.flowMoveLeft), findsOneWidget);
+      expect(find.text(l10n.flowMoveRight), findsOneWidget);
+      expect(find.text(l10n.actionDelete), findsOneWidget);
     });
 
     testWidgets('a stored setup and teardown read back into their fields', (
@@ -781,7 +731,7 @@ void main() {
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
 
       // A step with neither half shows the five fields it always showed. That
-      // is what "optional for the user" has to mean on a dialog that already
+      // is what "optional for the user" has to mean in a panel that already
       // scrolls at the app's minimum window height.
       await open(tester, stepView());
       expect(find.text(l10n.stepSamePart), findsNothing);
@@ -796,7 +746,7 @@ void main() {
       // Typing a setup reveals it, because now there is something for it to
       // modify.
       await tester.enterText(
-        find.widgetWithText(TextField, l10n.stepSetup),
+        field(l10n.stepSetup),
         '45',
       );
       await tester.pump();
@@ -816,7 +766,7 @@ void main() {
 
       for (final typed in ['', '0', '0.0']) {
         await tester.enterText(
-          find.widgetWithText(TextField, '30').hitTestable(),
+          field(l10n.stepSetup),
           typed,
         );
         await tester.pumpAndSettle();
@@ -831,12 +781,12 @@ void main() {
           findsNothing,
           reason: '"$typed" is a number, or the absence of one',
         );
-        final save = tester.widget<FilledButton>(
-          find.widgetWithText(FilledButton, l10n.actionSave),
+        final save = tester.widget<OutlinedButton>(
+          find.widgetWithText(OutlinedButton, l10n.stepSave),
         );
         expect(save.onPressed, isNotNull, reason: 'blocked on "$typed"');
         await tester.enterText(
-          find.byType(TextField).at(2).hitTestable(),
+          field(l10n.stepSetup),
           '30',
         );
         await tester.pumpAndSettle();
@@ -867,6 +817,469 @@ void main() {
       expect(find.widgetWithText(TextField, '25'), findsOneWidget);
     });
   });
+
+  group('what the dialog had (§12.2)', () {
+    late AppLocalizations l10n;
+    setUpAll(
+      () async =>
+          l10n = await AppLocalizations.delegate.load(const Locale('en')),
+    );
+
+    /// HTR-01 with every field filled in.
+    FlowStepView full() =>
+        FlowStepView(
+          FlowNode(
+            id: 'node-1',
+            studyId: 'study-1',
+            position: 4,
+            kind: FlowNodeKind.step,
+            workcenterId: 'wc-1',
+            changeoverSeconds: 0,
+            setupValue: 13,
+            setupUnit: TaktUnit.hours,
+            teardownValue: 26.5,
+            teardownUnit: TaktUnit.minutes,
+            samePartPercent: 25,
+            equivalentValue: 3.5,
+            equivalentUnit: TaktUnit.days,
+            notes: 'Kept',
+            inventoryUsesWorkingTime: false,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          title: 'CLD-01',
+          typeName: 'Cladding',
+          poolMemberCount: null,
+          dataSource: FlowDataSource.flowEquivalent,
+          processTime: const Duration(hours: 61, minutes: 5, seconds: 12),
+          measuredProcessTime: const Duration(hours: 61, minutes: 5),
+          equivalentProcessTime: const Duration(hours: 60),
+          standing: BalanceStanding.balanced,
+          changeover: const Duration(hours: 39, minutes: 30),
+          openPerWorkingDay: const Duration(hours: 22, minutes: 40),
+          productivePerWorkingDay: const Duration(hours: 16, minutes: 46),
+          openInPeriod: const Duration(hours: 476),
+          capacityInPeriod: const Duration(hours: 352),
+          operatorsAllocated: 3,
+          operatorsPerShift: const [1, 1, 1],
+          availability: 0.77,
+          rework: 0,
+          problems: const [],
+        );
+
+    final fifo = queueRow('wc-1', rule: DispatchRule.fifo, capacity: 3);
+
+    /// Whether *Save step* can be pressed.
+    bool canSave(WidgetTester tester) =>
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, l10n.stepSave),
+            )
+            .onPressed !=
+        null;
+
+    testWidgets('every field, with its help', (tester) async {
+      for (final (mode, stock, help) in [
+        (
+          InventoryMode.quantity,
+          l10n.inventoryPieces,
+          l10n.inventoryPiecesHelp,
+        ),
+        (InventoryMode.duration, l10n.inventoryWait, l10n.inventoryWaitHelp),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await openPanel(
+          tester,
+          step: full(),
+          queues: [queueRow('wc-1', mode: mode, quantity: 5)],
+        );
+        for (final (label, explained) in [
+          (l10n.flowStepTarget, l10n.flowStepTargetHelp),
+          (l10n.stepEquivalentTime, l10n.stepEquivalentHelp),
+          (l10n.stepRebalance, l10n.stepRebalanceHelp),
+          (l10n.flowNodeNotes, null),
+          (l10n.stepSetup, l10n.stepSetupHelp),
+          (l10n.stepTeardown, l10n.stepTeardownHelp),
+          (l10n.stepSamePart, l10n.stepSamePartHelp),
+          (l10n.flowQueueType, l10n.flowQueueTypeHelp),
+          (l10n.laneCapacity, l10n.laneCapacityHelp),
+          (l10n.flowQueueStock, null),
+          (stock, help),
+        ]) {
+          expect(find.text(label), findsOneWidget, reason: label);
+          if (explained != null) {
+            expect(
+              find.descendant(
+                of: find
+                    .ancestor(of: find.text(label), matching: find.byType(Row))
+                    .first,
+                matching: find.byTooltip(explained),
+              ),
+              findsOneWidget,
+              reason: label,
+            );
+          }
+        }
+      }
+      // What a step with no time of its own says instead of one.
+      await tester.enterText(field(l10n.stepEquivalentTime), '');
+      await tester.pump();
+      expect(find.text(l10n.stepEquivalentFollowsTakt), findsOneWidget);
+    });
+
+    testWidgets('every field has its name for a screen reader', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await openPanel(tester, step: full(), queues: [fifo]);
+      void named(Finder control, String label) => expect(
+        tester.getSemantics(control).label,
+        contains(label),
+      );
+      for (final label in [
+        l10n.stepEquivalentTime,
+        l10n.flowNodeNotes,
+        l10n.stepSetup,
+        l10n.stepTeardown,
+        l10n.stepSamePart,
+        l10n.laneCapacity,
+        l10n.inventoryWait,
+      ]) {
+        named(
+          find.descendant(
+            of: field(label),
+            matching: find.byType(EditableText),
+          ),
+          label,
+        );
+      }
+      named(find.text('FIFO — by arrival'), l10n.flowQueueType);
+      named(
+        find.descendant(
+          of: find.byType(DropdownButtonFormField<String?>),
+          matching: find.text('CLD-01'),
+        ),
+        l10n.flowStepTarget,
+      );
+      named(find.byType(Checkbox), l10n.stepRebalance);
+      semantics.dispose();
+    });
+
+    testWidgets('what each field refuses, and what it says then', (
+      tester,
+    ) async {
+      final number = l10n.validationNumber;
+      for (final (label, mode, refused, message) in [
+        (l10n.stepEquivalentTime, null, ['soon', '-1'], number),
+        (l10n.stepSetup, null, ['soon', '-1'], number),
+        (l10n.stepTeardown, null, ['soon', '-1'], number),
+        (l10n.stepSamePart, null, ['soon', '-1', '101'], number),
+        (l10n.laneCapacity, null, ['soon', '0'], l10n.validationAboveZero),
+        (l10n.inventoryWait, null, ['soon', '-1'], number),
+        (
+          l10n.inventoryPieces,
+          InventoryMode.quantity,
+          ['soon', '-1'],
+          number,
+        ),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await openPanel(
+          tester,
+          step: full(),
+          queues: [
+            queueRow(
+              'wc-1',
+              mode: mode ?? InventoryMode.duration,
+              quantity: 5,
+            ),
+          ],
+        );
+        for (final typed in refused) {
+          await tester.enterText(field(label), typed);
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: find.ancestor(
+                of: find.text(label),
+                matching: find.byType(NamedField),
+              ),
+              matching: find.text(message),
+            ),
+            findsOneWidget,
+            reason: '$label, $typed',
+          );
+          expect(canSave(tester), isFalse, reason: '$label, $typed');
+        }
+        // Every one of them may be left empty.
+        await tester.enterText(field(label), '');
+        await tester.pumpAndSettle();
+        expect(find.text(message), findsNothing, reason: label);
+        expect(canSave(tester), isTrue, reason: label);
+      }
+    });
+
+    testWidgets('Save stores every field as it stands', (tester) async {
+      final steps = _RecordingSteps();
+      final queues = _RecordingQueues();
+      Future<void> open({FlowStepView? step}) async {
+        await tester.pumpWidget(const SizedBox());
+        steps.calls.clear();
+        queues.saved.clear();
+        await openPanel(
+          tester,
+          step: step,
+          queues: [fifo],
+          overrides: [
+            flowQueuesRepositoryProvider.overrideWithValue(queues),
+            studiesRepositoryProvider.overrideWithValue(steps),
+          ],
+        );
+      }
+
+      Future<void> save() async {
+        await tester.tap(find.text(l10n.stepSave));
+        await tester.pumpAndSettle();
+        expect(find.byType(StepPanel), findsNothing);
+      }
+
+      // Nothing touched, so what is stored is what was there.
+      await open(step: full());
+      await save();
+      expect(steps.calls.single, {
+        #call: #updateStep,
+        #id: 'node-1',
+        #workcenterId: 'wc-1',
+        #poolId: null,
+        #setupValue: 13.0,
+        #setupUnit: TaktUnit.hours,
+        #teardownValue: 26.5,
+        #teardownUnit: TaktUnit.minutes,
+        #samePartPercent: 25.0,
+        #balanceDisabled: null,
+        #equivalentValue: 3.5,
+        #equivalentUnit: TaktUnit.days,
+        #notes: 'Kept',
+      });
+      expect(queues.saved, isEmpty);
+
+      // Every one changed. A comma is a decimal point, and a note loses the
+      // space round it.
+      await open(step: full());
+      for (final (label, typed) in [
+        (l10n.stepSetup, '1,5'),
+        (l10n.stepTeardown, '2'),
+        (l10n.stepSamePart, '0'),
+        (l10n.stepEquivalentTime, '4'),
+        (l10n.flowNodeNotes, '  Moved  '),
+        (l10n.laneCapacity, '9'),
+      ]) {
+        await tester.enterText(field(label), typed);
+      }
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await save();
+      expect(steps.calls.single, {
+        #call: #updateStep,
+        #id: 'node-1',
+        #workcenterId: 'wc-1',
+        #poolId: null,
+        #setupValue: 1.5,
+        #setupUnit: TaktUnit.hours,
+        #teardownValue: 2.0,
+        #teardownUnit: TaktUnit.minutes,
+        #samePartPercent: 0.0,
+        #balanceDisabled: true,
+        #equivalentValue: 4.0,
+        #equivalentUnit: TaktUnit.days,
+        #notes: 'Moved',
+      });
+      expect(queues.saved.single, (
+        targetId: 'wc-1',
+        rule: DispatchRule.fifo,
+        capacity: 9,
+      ));
+
+      // Every one emptied: no unit without a number, and no percentage without
+      // a changeover for it to be of.
+      await open(step: full());
+      for (final label in [
+        l10n.stepSetup,
+        l10n.stepEquivalentTime,
+        l10n.flowNodeNotes,
+      ]) {
+        await tester.enterText(field(label), '');
+      }
+      await tester.enterText(field(l10n.stepTeardown), '0');
+      await tester.pumpAndSettle();
+      await save();
+      expect(steps.calls.single, {
+        #call: #updateStep,
+        #id: 'node-1',
+        #workcenterId: 'wc-1',
+        #poolId: null,
+        #setupValue: null,
+        #setupUnit: null,
+        #teardownValue: null,
+        #teardownUnit: null,
+        #samePartPercent: null,
+        #balanceDisabled: null,
+        #equivalentValue: null,
+        #equivalentUnit: null,
+        #notes: null,
+      });
+      expect(queues.saved, isEmpty);
+
+      // A new one, at the end of an empty flow.
+      await open();
+      await tester.enterText(field(l10n.stepSetup), '30');
+      await tester.pumpAndSettle();
+      await save();
+      expect(steps.calls.single, {
+        #call: #insertStep,
+        #studyId: 'study-1',
+        #atPosition: 0,
+        #workcenterId: null,
+        #poolId: null,
+        #setupValue: 30.0,
+        #setupUnit: TaktUnit.minutes,
+        #teardownValue: null,
+        #teardownUnit: null,
+        #samePartPercent: null,
+        #balanceDisabled: null,
+        #equivalentValue: null,
+        #equivalentUnit: null,
+        #notes: null,
+      });
+    });
+
+    testWidgets('a step that could not be stored is still there to be, and '
+        'says so', (tester) async {
+      final unsaved = UnsavedEdits();
+      final steps = _FailingSteps();
+      final said = find.text(l10n.stepSaveFailed);
+      await openPanel(
+        tester,
+        step: full(),
+        overrides: [
+          unsavedEditsProvider.overrideWithValue(unsaved),
+          flowQueuesRepositoryProvider.overrideWithValue(_RecordingQueues()),
+          studiesRepositoryProvider.overrideWithValue(steps),
+        ],
+      );
+      await tester.enterText(field(l10n.stepSetup), '7');
+      await tester.pump();
+      expect(said, findsNothing);
+      await tester.tap(find.text(l10n.stepSave));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '7'), findsOneWidget);
+      expect(said, findsOneWidget);
+
+      // Saved on the way somewhere else, which is then not gone to.
+      final may = Future.value(unsaved.mayLeave());
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, l10n.stepSave));
+      await tester.pumpAndSettle();
+      expect(await may, isFalse);
+      expect(find.widgetWithText(TextField, '7'), findsOneWidget);
+      expect(said, findsOneWidget);
+
+      // Once there is room, what it said before is not true any more.
+      steps.full = false;
+      await tester.tap(find.text(l10n.stepSave));
+      await tester.pumpAndSettle();
+      expect(find.byType(StepPanel), findsNothing);
+      expect(said, findsNothing);
+    });
+
+    testWidgets('a save under way is waited for, and is made once', (
+      tester,
+    ) async {
+      final unsaved = UnsavedEdits();
+      final steps = _HeldSteps();
+      await openPanel(
+        tester,
+        overrides: [
+          unsavedEditsProvider.overrideWithValue(unsaved),
+          studiesRepositoryProvider.overrideWithValue(steps),
+        ],
+      );
+      await tester.enterText(field(l10n.flowNodeNotes), 'New');
+      await tester.pump();
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.text(l10n.stepSave));
+        await tester.pump();
+      }
+      expect(steps.calls, 1);
+
+      // Nothing to ask of whoever would leave now: it is being saved.
+      bool? may;
+      unawaited(Future.value(unsaved.mayLeave()).then((v) => may = v));
+      await tester.pump();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(may, isNull);
+
+      steps.written.complete('node-2');
+      await tester.pumpAndSettle();
+      expect(may, isTrue);
+      expect(steps.calls, 1);
+      expect(find.byType(StepPanel), findsNothing);
+    });
+
+    testWidgets('a target no longer offered is still named', (tester) async {
+      // An archived workcenter is not in the list of what a step may run on.
+      final step = full();
+      await openPanel(
+        tester,
+        step: FlowStepView(
+          step.node.copyWith(workcenterId: const Value('wc-gone')),
+          title: 'CLD-09',
+          typeName: null,
+          poolMemberCount: null,
+          dataSource: step.dataSource,
+          processTime: null,
+          measuredProcessTime: null,
+          equivalentProcessTime: null,
+          changeover: Duration.zero,
+          openPerWorkingDay: Duration.zero,
+          productivePerWorkingDay: Duration.zero,
+          openInPeriod: Duration.zero,
+          capacityInPeriod: Duration.zero,
+          operatorsAllocated: 0,
+          operatorsPerShift: const [],
+          availability: 1,
+          rework: 0,
+          problems: const [StepProblem.archivedTarget],
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('CLD-09'), findsNWidgets(2));
+      expect(find.text(l10n.stepPanelQueue('CLD-09')), findsOneWidget);
+    });
+  });
+}
+
+/// Stands in for the steps where a test has no database, and so nothing to hold
+/// two writes together.
+abstract class _Steps implements StudiesRepository {
+  @override
+  Future<void> asOne(Future<void> Function() writes) => writes();
+}
+
+/// Keeps what each call was given, by name.
+class _RecordingSteps extends _Steps {
+  final List<Map<Symbol, Object?>> calls = [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    calls.add({
+      #call: invocation.memberName,
+      if (invocation.positionalArguments case [final id, ...]) #id: id,
+      ...invocation.namedArguments,
+    });
+    // `insertStep` answers with the id of the row it made.
+    return Future<String>.value('node-2');
+  }
 }
 
 /// Swallows the step write, so a test about the queue does not need a database.
@@ -874,26 +1287,48 @@ void main() {
 /// `noSuchMethod` rather than the twenty-odd members `implements` would demand:
 /// what is under test is what happens *after* the step is stored, and every one
 /// of those members would be a stub returning nothing.
-class _SilentSteps implements StudiesRepository {
+class _SilentSteps extends _Steps {
   @override
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
 /// Like [_SilentSteps], but the step write takes a turn of the event loop —
-/// long enough for the dialog's host to be torn down before the queue write
+/// long enough for the panel's host to be torn down before the queue write
 /// runs, which is the order the app actually does it in.
-class _SlowSteps implements StudiesRepository {
+class _SlowSteps extends _Steps {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       Future<void>.delayed(Duration.zero);
 }
 
-/// A stand-in that records what the step dialog asked to be written.
+/// A step write that ends when the test says so.
+class _HeldSteps extends _Steps {
+  final written = Completer<String>();
+  int calls = 0;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    calls++;
+    return written.future;
+  }
+}
+
+/// A database with no room left, until there is.
+class _FailingSteps extends _Steps {
+  bool full = true;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => full
+      ? Future<void>.error(StateError('no room on the disk'))
+      : Future<void>.value();
+}
+
+/// A stand-in that records what the step panel asked to be written.
 ///
 /// **No database.** Drift's query streams schedule real timers, which a
 /// `testWidgets` fake clock never fires — `pumpAndSettle` then spins until the
 /// test times out. What is under test here is whether `saveQueue` is called at
-/// all, and that is a question about the dialog rather than about SQLite.
+/// all, and that is a question about the panel rather than about SQLite.
 class _RecordingQueues implements FlowQueuesRepository {
   final List<({String targetId, DispatchRule? rule, int? capacity})> saved = [];
 

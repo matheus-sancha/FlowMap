@@ -1912,7 +1912,7 @@ void main() {
     });
 
     test('the map carries why a step is not sharing work', () {
-      // The caption the step dialog reads. Computed from the same walk as the
+      // The caption the step panel reads. Computed from the same walk as the
       // split, so it cannot disagree with the figure on the box.
       final view = threeAlike(measured: [60, 60, 60], lastType: 'Heat treat');
 

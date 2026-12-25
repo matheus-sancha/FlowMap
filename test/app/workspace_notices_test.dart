@@ -24,6 +24,16 @@ void main() {
   setUp(() async => app = await ShellApp.open());
   tearDown(() => app.close());
 
+  /// Opens a step under the map and closes it again.
+  Future<void> passPanel(WidgetTester tester, String under) async {
+    await app.openPanel(tester);
+    expect(tester.takeException(), isNull, reason: '$under, panel');
+    await app.closePanel(tester);
+    // The page scrolled to show it, and what stands above the view is up there.
+    Scrollable.of(tester.element(find.byType(FlowTab))).position.jumpTo(0);
+    await app.settle(tester);
+  }
+
   // **What stands above the view takes its room from it**, which is the strip of
   // what cannot run. At 150 % the smallest window has none to give. A run's notice
   // lies over the view and takes none (#119). A theme moves nothing, so one
@@ -53,6 +63,10 @@ void main() {
         await app.go(tester, at(place));
         if (place == app.everyView.first) await app.simulate(tester);
         expect(tester.takeException(), isNull, reason: 'run made, $place');
+        if (place.endsWith('/flow')) {
+          expect(find.byType(SnackBar), findsOneWidget);
+          await passPanel(tester, 'run made');
+        }
       }
 
       await app.removeOrders(app.studies.last);
@@ -61,6 +75,9 @@ void main() {
         await app.go(tester, at(place));
         expect(strip, findsOneWidget, reason: place);
         expect(tester.takeException(), isNull, reason: 'strip, $place');
+        if (place.endsWith('/flow')) {
+          await passPanel(tester, 'strip');
+        }
       }
     });
   }

@@ -611,8 +611,6 @@
   "@flowLadderWorking": {
     "description": "The lower level of the lead-time ladder"
   },
-  "flowInsertStep": "Process step",
-  "flowStep": "Process step",
   "flowStepTarget": "Workcenter or pool",
   "flowStepTargetHelp": "A step runs on exactly one. A pool sends each order to whichever member frees first.",
   "flowNodeNotes": "Notes",
@@ -1549,5 +1547,60 @@
       }
     }
   },
-  "plantMoveFailed": "The project could not be moved, and nothing was changed."
+  "plantMoveFailed": "The project could not be moved, and nothing was changed.",
+  "stepPanelStep": "Step",
+  "stepPanelNew": "New step",
+  "stepPanelPlace": "Step {number} of {total}",
+  "@stepPanelPlace": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "stepPanelBefore": "Before {step}",
+  "@stepPanelBefore": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepPanelPrevious": "Previous step",
+  "stepPanelNext": "Next step",
+  "stepPanelMore": "More for this step",
+  "stepPanelClose": "Close panel",
+  "stepPanelQueue": "Queue before {step}",
+  "@stepPanelQueue": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepPanelCalculated": "Calculated for {period}",
+  "@stepPanelCalculated": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "stepSave": "Save step",
+  "stepSaveFailed": "The step could not be saved, and nothing was changed. What you typed is still in the panel.",
+  "stepUnsavedTitle": "Save the changes to {step}?",
+  "@stepUnsavedTitle": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepUnsavedBody": "They are not saved yet.",
+  "stepUnsavedInvalid": "They are not saved yet, and cannot be until the fields marked in red are put right.",
+  "stepUnsavedDiscard": "Discard",
+  "stepUnsavedKeep": "Keep editing"
 }

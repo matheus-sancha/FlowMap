@@ -17,10 +17,14 @@ import 'package:flowmap/src/features/documents/application/documents_providers.d
 import 'package:flowmap/src/features/documents/application/templates_providers.dart';
 import 'package:flowmap/src/features/documents/data/document_store.dart';
 import 'package:flowmap/src/features/documents/data/flowmap_document.dart';
+import 'package:flowmap/src/features/flow/application/flow_providers.dart';
+import 'package:flowmap/src/features/flow/application/open_step.dart';
+import 'package:flowmap/src/features/flow/presentation/step_panel.dart';
 import 'package:flowmap/src/features/projects/presentation/workspace_tabs.dart';
 import 'package:flowmap/src/features/simulation/application/engine.dart';
 import 'package:flowmap/src/features/simulation/application/simulation_providers.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -220,6 +224,64 @@ class ShellApp {
 
   Future<void> go(WidgetTester tester, String location) async {
     router.go(location);
+    await settle(tester);
+  }
+
+  /// Opens the panel under the map on the second step of the first study, or on a
+  /// new one, and checks that all of its words are there in full.
+  Future<void> openPanel(WidgetTester tester, {bool onNew = false}) async {
+    final id = studies.first.id;
+    final open = container.read(openStepProvider(id).notifier);
+    final steps = container.read(flowViewProvider(id)).value!.nodes;
+    unawaited(onNew ? open.add() : open.edit(steps[1].id));
+    await settle(tester);
+    expect(find.byType(StepPanel), findsOneWidget);
+    expectWhole(tester, find.byType(StepPanel));
+  }
+
+  /// Checks that every word in [within] is there in full: no line of it left out,
+  /// and none cut off by the room it was given.
+  void expectWhole(WidgetTester tester, Finder within) {
+    for (final text in tester.renderObjectList<RenderParagraph>(
+      find.descendant(of: within, matching: find.byType(RichText)),
+    )) {
+      final said = text.text.toPlainText();
+      expect(text.didExceedMaxLines, isFalse, reason: said);
+      expect(
+        text.getMaxIntrinsicHeight(text.size.width),
+        lessThanOrEqualTo(text.size.height + 0.01),
+        reason: said,
+      );
+    }
+  }
+
+  /// Chooses the first of [field]'s list that [name] finds, and checks that the
+  /// list has it, and what is around it, in full.
+  Future<void> choose(WidgetTester tester, Finder field, Finder name) async {
+    await tester.ensureVisible(field);
+    await tap(tester, field);
+    final list = find.byType(ListView).last;
+    final choices = find.descendant(of: list, matching: name);
+    // From its start: it opens where what is chosen now is.
+    final position = tester
+        .state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)),
+        )
+        .position;
+    position.jumpTo(0);
+    await tester.pump();
+    while (choices.evaluate().isEmpty && position.extentAfter > 0) {
+      position.jumpTo(position.pixels + 60);
+      await tester.pump();
+    }
+    await tester.ensureVisible(choices.first);
+    await tester.pump();
+    expectWhole(tester, list);
+    await tap(tester, choices.first);
+  }
+
+  Future<void> closePanel(WidgetTester tester) async {
+    container.read(openStepProvider(studies.first.id).notifier).cancel();
     await settle(tester);
   }
 

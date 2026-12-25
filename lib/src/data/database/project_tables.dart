@@ -638,7 +638,7 @@ class DemandOrders extends Table {
 /// plant and a workcenter exists in it once however many studies point at it
 /// (§7.7) — so a study-scoped rule would let two studies demand different
 /// disciplines of one machine, with nothing able to choose between them. The
-/// step editor writes it from inside a study and says so.
+/// step panel writes it from inside a study and says so.
 ///
 /// **A missing row means "use the run's rule."** Storing the default instead
 /// would make a workcenter that was never touched indistinguishable from one

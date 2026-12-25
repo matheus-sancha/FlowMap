@@ -3,13 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/tokens.dart';
 import '../../../common/help_icon.dart';
+import '../../../common/unsaved_edits.dart';
 import '../../../data/database/database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../demand/application/demand_providers.dart';
 import '../application/flow_data_source.dart';
-import '../application/flow_layout.dart';
 import '../application/flow_providers.dart';
-import 'flow_node_editor.dart';
+import '../application/open_step.dart';
 import 'flow_pdf.dart';
 import 'period_label.dart';
 
@@ -55,15 +55,7 @@ class FlowToolbar extends ConsumerWidget {
               ? null
               // At the end, which is where a flow is written from. Anywhere else
               // is on the link itself.
-              : () => showInsertNodeMenu(
-                  context,
-                  ref,
-                  study: study,
-                  position: layoutFlow(view).insertionPoints.last.position,
-                  queues:
-                      ref.read(projectQueuesProvider(study.projectId)).value ??
-                      const {},
-                ),
+              : () => ref.read(openStepProvider(study.id).notifier).add(),
           icon: const Icon(Icons.add, size: 18),
           label: Text(l10n.flowAddStep),
         ),
@@ -71,13 +63,21 @@ class FlowToolbar extends ConsumerWidget {
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: Space.sm),
           ),
-          onPressed: view == null
-              ? null
-              : () => exportFlowPdf(context, ref, view: view),
+          onPressed: view == null ? null : () => _export(context, ref),
           child: Text(l10n.exportPdf),
         ),
       ],
     );
+  }
+
+  /// Prints the map, once a step with something typed in it is saved or put down:
+  /// the page would have the figures from before it (§12.2).
+  Future<void> _export(BuildContext context, WidgetRef ref) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!await container.read(unsavedEditsProvider).mayLeave()) return;
+    final view = await storedFlowView(container, study);
+    if (view == null || !context.mounted) return;
+    await exportFlowPdf(context, ref, view: view);
   }
 }
 

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/tokens.dart';
+import '../../../common/unsaved_edits.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../projects/application/projects_providers.dart';
 import '../application/documents_providers.dart';
@@ -117,6 +118,9 @@ class ProjectMenu extends ConsumerWidget {
       suggestedName: '${session.projectName}.flowmap',
     );
     if (location == null || !context.mounted) return;
+    // The copy is of what is saved, and this closes the one on screen.
+    final may = await ref.read(unsavedEditsProvider).mayLeave();
+    if (!may || !context.mounted) return;
 
     var path = location.path;
     if (!path.toLowerCase().endsWith('.flowmap')) path = '$path.flowmap';
@@ -171,9 +175,13 @@ class ProjectMenu extends ConsumerWidget {
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
+    // Before the question, which waits for a person: this menu may be gone by
+    // the time it is answered.
+    final document = ref.read(openDocumentProvider.notifier);
+    if (!await ref.read(unsavedEditsProvider).mayLeave()) return;
     // Closing flushes and releases the lock before it returns, so the next
     // person opens a file that is current rather than one edit behind.
-    final kept = await ref.read(openDocumentProvider.notifier).close();
+    final kept = await document.close();
     reportConflictCopy(messenger, l10n, kept);
     router.go('/projects');
   }

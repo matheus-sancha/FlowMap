@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../common/unsaved_edits.dart';
 import '../../../data/database/database.dart';
 import '../../../data/database/database_providers.dart';
 import '../../demand/application/demand_providers.dart';
@@ -165,12 +166,20 @@ class SimulationRunner extends _$SimulationRunner {
     return ref.read(simulationRunsRepositoryProvider).loadRun(newest);
   }
 
-  /// Assembles, runs and stores. Does nothing if the run is not ready (§11) —
-  /// the button is disabled for the same reason, and this is the guard behind
-  /// it rather than a second opinion.
-  Future<void> run() async {
-    final assembled = await ref.read(simRunInputProvider(projectId).future);
-    if (!assembled.canRun) return;
+  /// Assembles, runs and stores, and answers whether there was a run. There is
+  /// none if it is not ready (§11) — the button is disabled for the same reason,
+  /// and this is the guard behind it rather than a second opinion — nor if the
+  /// reader goes back to a step with something typed in it (§12.2). [onStart] is
+  /// called once it is sure that there is one.
+  Future<bool> run({void Function()? onStart}) async {
+    if (!await ref.read(unsavedEditsProvider).mayLeave() || !ref.mounted) {
+      return false;
+    }
+    // Assembled again and not taken as it stands: a step saved just now is in the
+    // database, and what is watched here has yet to hear of it.
+    final assembled = await ref.refresh(simRunInputProvider(projectId).future);
+    if (!assembled.canRun) return false;
+    onStart?.call();
 
     final runs = ref.read(simulationRunsRepositoryProvider);
 
@@ -212,6 +221,7 @@ class SimulationRunner extends _$SimulationRunner {
       );
       return _made;
     });
+    return true;
   }
 
   /// Shows an earlier run instead of the newest one.

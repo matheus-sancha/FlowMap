@@ -389,12 +389,12 @@ void main() {
     ('a box', () => within(box(0), 'CLD-01')),
     ('its queue', () => find.byTooltip(RegExp('FIFO · CLD-01'))),
   ]) {
-    testWidgets('the dialog of $from opens on the queue as it is now', (
+    testWidgets('the panel of $from opens on the queue as it is now', (
       tester,
     ) async {
       await pump(tester);
       final row = queues.value.values.single;
-      // A capacity the map does not draw, so nothing but the dialog can show it.
+      // A capacity the map does not draw, so nothing but the panel can show it.
       await redrawnBy(
         tester,
         () => queues.value = {

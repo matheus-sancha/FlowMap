@@ -5,6 +5,7 @@ import 'package:flowmap/src/features/flow/application/flow_data_source.dart';
 import 'package:flowmap/src/features/flow/application/flow_layout.dart';
 import 'package:flowmap/src/features/flow/application/flow_providers.dart';
 import 'package:flowmap/src/features/flow/application/flow_view.dart';
+import 'package:flowmap/src/features/flow/presentation/step_panel.dart';
 import 'package:flowmap/src/features/studies/application/studies_providers.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations_en.dart';
@@ -143,12 +144,9 @@ void main() {
   }
 
   group('opened at 1440 x 900', () {
-    testWidgets('the whole map is there, and every word on it can be read', (
-      tester,
-    ) async {
-      await open(tester);
+    /// Every box and both ends inside the canvas, at a size that can be read.
+    void expectWhole(WidgetTester tester) {
       expect(viewOf(0).nodes, hasLength(7));
-
       final view = tester.getRect(map);
       for (final end in [l10n.flowSupplier, l10n.flowCustomer]) {
         final rect = tester.getRect(onMap(find.text(end)));
@@ -160,7 +158,30 @@ void main() {
         final rect = tester.getRect(boxes.at(i));
         expect(view.expandToInclude(rect), view);
       }
+      // The ladder is the lowest thing on it.
+      for (final rung in part('_RungLabel').evaluate()) {
+        final rect = tester.getRect(find.byElementPredicate((e) => e == rung));
+        expect(view.expandToInclude(rect), view);
+      }
       expectReadable(tester);
+    }
+
+    testWidgets('the whole map is there, and every word on it can be read', (
+      tester,
+    ) async {
+      await open(tester);
+      expectWhole(tester);
+    });
+
+    testWidgets('and is there still with the panel of any step under it', (
+      tester,
+    ) async {
+      await open(tester);
+      for (var i = 0; i < 7; i++) {
+        await app.tap(tester, part('_StepBox').at(i));
+        expect(find.byType(StepPanel), findsOneWidget);
+        expectWhole(tester);
+      }
     });
 
     for (final locale in AppLocalizations.supportedLocales) {
@@ -310,13 +331,13 @@ void main() {
       return mouse;
     }
 
-    /// Fills in the dialog an add control opens, for a step on CLD-05.
+    /// Fills in the panel an add control opens, for a step on CLD-05.
     Future<void> addStep(WidgetTester tester) async {
       await tester.tap(find.text(l10n.valueNone).first);
       await app.settle(tester);
       await tester.tap(find.text('CLD-05').last);
       await app.settle(tester);
-      await app.tap(tester, find.text(l10n.actionSave));
+      await app.tap(tester, find.text(l10n.stepSave));
     }
 
     List<String> titles() => [for (final n in viewOf(0).nodes) n.title];

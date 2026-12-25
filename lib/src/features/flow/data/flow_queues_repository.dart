@@ -38,7 +38,7 @@ class FlowQueuesRepository {
   /// has never been configured.
   ///
   /// **Every field is passed on every call**, and null means "unset" rather
-  /// than "leave alone". The editor is a dialog over the whole queue — the
+  /// than "leave alone". The step's panel edits the whole queue — the
   /// discipline, the capacity and what is standing there — so a partial write
   /// would be a second way to reach one row, and §12.6 is the record of what two
   /// write paths into one row cost. (The name went in v27: a queue is an aspect
@@ -54,10 +54,10 @@ class FlowQueuesRepository {
     DurationUnit? stockUnit,
   }) {
     final now = DateTime.now();
-    // The other half of the same question: the dialog says it decided to
-    // write, this says whether the write landed. A throw here used to reach
-    // nobody — the write is awaited inside an async gap with no handler, so
-    // the dialog closes and the row does not move.
+    // The other half of the same question: the panel says it decided to
+    // write, this says whether it was asked for. A throw here used to reach
+    // nobody, and the editor closed on a row that had not moved. The panel
+    // logs it now and says so (§12.2).
     Diag.event('queue.write', 'target $targetId capacity $capacity');
     return _db
         .into(_db.projectQueues)

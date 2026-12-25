@@ -1118,12 +1118,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flowLadderWorking => 'Working';
 
   @override
-  String get flowInsertStep => 'Process step';
-
-  @override
-  String get flowStep => 'Process step';
-
-  @override
   String get flowStepTarget => 'Workcenter or pool';
 
   @override
@@ -2540,4 +2534,67 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get plantMoveFailed =>
       'The project could not be moved, and nothing was changed.';
+
+  @override
+  String get stepPanelStep => 'Step';
+
+  @override
+  String get stepPanelNew => 'New step';
+
+  @override
+  String stepPanelPlace(int number, int total) {
+    return 'Step $number of $total';
+  }
+
+  @override
+  String stepPanelBefore(String step) {
+    return 'Before $step';
+  }
+
+  @override
+  String get stepPanelPrevious => 'Previous step';
+
+  @override
+  String get stepPanelNext => 'Next step';
+
+  @override
+  String get stepPanelMore => 'More for this step';
+
+  @override
+  String get stepPanelClose => 'Close panel';
+
+  @override
+  String stepPanelQueue(String step) {
+    return 'Queue before $step';
+  }
+
+  @override
+  String stepPanelCalculated(String period) {
+    return 'Calculated for $period';
+  }
+
+  @override
+  String get stepSave => 'Save step';
+
+  @override
+  String get stepSaveFailed =>
+      'The step could not be saved, and nothing was changed. What you typed is still in the panel.';
+
+  @override
+  String stepUnsavedTitle(String step) {
+    return 'Save the changes to $step?';
+  }
+
+  @override
+  String get stepUnsavedBody => 'They are not saved yet.';
+
+  @override
+  String get stepUnsavedInvalid =>
+      'They are not saved yet, and cannot be until the fields marked in red are put right.';
+
+  @override
+  String get stepUnsavedDiscard => 'Discard';
+
+  @override
+  String get stepUnsavedKeep => 'Keep editing';
 }
