@@ -6,8 +6,9 @@ a zip a user unpacks anywhere and runs.
 
 **[docs/DESIGN.md](docs/DESIGN.md) is the source of truth for intended behaviour.** Read it before
 changing anything, and update it in the same commit that changes behaviour. Code cites it by
-section (`DESIGN.md §7.6`). What is next lives in [docs/TODO.md](docs/TODO.md), what happened in
-[docs/HISTORY.md](docs/HISTORY.md).
+section (`DESIGN.md §7.6`). What is next lives in
+[GitHub's open issues](https://github.com/matheus-sancha/FlowMap/issues), what happened in
+[docs/HISTORY.md](docs/HISTORY.md). [docs/TODO.md](docs/TODO.md) keeps the plans of 2.0 and 2.1.
 
 ## Download
 
@@ -197,8 +198,8 @@ every number in the app is computed by walking it.
 **A project is a `.flowmap` file** (#37): a zip carrying one project and the plant it runs on, kept
 wherever the user puts it — by default `Documents\FlowMap\`, often a OneDrive or network folder, and
 handed to a colleague like any other file. There is no Save button for the project: it is written
-through to its file a couple of seconds after each change. Only a step of the map has one, *Save step*,
-and what is typed there is no change until it is pressed.
+through to its file a couple of seconds after each change. What is typed in a step of the map is no
+change until *Save step* is pressed.
 
 - **One writer at a time.** An open project holds `<name>.flowmap.lock` beside its file, refreshed
   every minute and stale after five, so a crash frees it on its own.

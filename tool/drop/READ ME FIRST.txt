@@ -36,9 +36,9 @@ If your company blocks it anyway
 
 Where your work is
   A project is a .flowmap file. You choose where it goes: your PC, a shared
-  drive, OneDrive. It saves by itself; the project has no Save button. Only a
-  step of the map has one, Save step. Only one person can have a project open
-  at a time.
+  drive, OneDrive. It saves by itself; the project has no Save button. A step of
+  the map is kept with Save step. Only one person can have a project open at a
+  time.
 
   FlowMap's own files (settings, simulation results, the diagnostics log) are
   in %APPDATA%\Matheus Sancha\FlowMap. Paste that into the Explorer address bar,
@@ -89,8 +89,8 @@ Si tu empresa lo bloquea igual
 
 Dónde está tu trabajo
   Un proyecto es un archivo .flowmap. Tú eliges dónde va: tu PC, una unidad
-  compartida, OneDrive. Se guarda solo; el proyecto no tiene botón Guardar. Solo
-  un paso del mapa tiene uno, Guardar paso. Solo una persona puede tener un
+  compartida, OneDrive. Se guarda solo; el proyecto no tiene botón Guardar. Un
+  paso del mapa se guarda con Guardar paso. Solo una persona puede tener un
   proyecto abierto a la vez.
 
   Los archivos propios de FlowMap (ajustes, resultados de simulación, el
@@ -142,7 +142,7 @@ Se a sua empresa bloquear mesmo assim
 Onde fica o seu trabalho
   Um projeto é um arquivo .flowmap. Você escolhe onde fica: o seu PC, uma
   unidade compartilhada, o OneDrive. Ele se guarda sozinho; o projeto não tem
-  botão Guardar. Só uma etapa do mapa tem um, Salvar etapa. Só uma pessoa por
+  botão Salvar. Uma etapa do mapa é salva com Salvar etapa. Só uma pessoa por
   vez pode ter um projeto aberto.
 
   Os arquivos do próprio FlowMap (configurações, resultados de simulação, o
@@ -157,5 +157,5 @@ Instalar uma versão nova
 
 Se algo der errado
   No FlowMap, abra Configurações e depois Acerca de. Envie a versão mostrada
-  ali, e o arquivo log.txt, de Abrir pasta nos arquivos do próprio FlowMap, para
+  ali, e o arquivo log.txt, de Abrir pasta em Ficheiros do próprio FlowMap, para
   quem lhe deu o FlowMap.
