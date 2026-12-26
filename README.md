@@ -1,5 +1,88 @@
 # FlowMap
 
+FlowMap shows how work moves through a factory, and whether it gets out on time. You draw the steps
+an order goes through, say what has to be made and how many hours each workcenter has for it, and
+FlowMap works out what happens: which orders are on time, which are late, and which workcenter holds
+them up.
+
+It is for manufacturing engineers and planners who need to know if a line can take the load it is
+given, and what to change if it can't. It is a desktop app for Windows, and it comes with a sample
+plant to try it on.
+
+![The flow map of one line in FlowMap: seven workcenters between a supplier and a customer, each with its times and how full it is, and a line under them that adds up waiting and working days](docs/images/flow-map.png)
+
+*A value stream map: every step an order goes through, with the waiting in between. HBM-04 is asked
+for 123 % of the hours it has.*
+
+## What you can do with it
+
+- **Draw a value stream map.** Put the steps in order and choose how orders queue at each one: by
+  arrival, last in first out, earliest due date, or shortest work first.
+- **Say what has to be made.** Enter the parts, how long each step takes, and the orders with their
+  need dates. You can type them, paste them from Excel, or import a spreadsheet.
+- **Say what the plant can do.** Set the shifts, the operators, and how much of the time a machine is
+  really available. The *takt* is the pace of a line: how often it starts a new order.
+- **See what is too full** before you simulate anything, as hours needed against hours available.
+- **Simulate.** All lines run together in one plant, so an order of one line can delay an order of
+  another.
+- **Read the result.** See how much was on time, where the bottleneck is, what each workcenter was
+  doing and when, and the start and end of every order.
+- **Compare two versions of a line.** Copy it, change something, simulate again, and see what got
+  better and what got worse.
+- **Export.** The map and the results go to PDF, and the production plan to Excel.
+
+## What it looks like
+
+![A step open in the panel under the flow map, with its workcenter, its changeover, the queue in front of it, and the figures calculated from them](docs/images/step-panel.png)
+
+*Click a step to change it in the panel under the map. The column on the right is what FlowMap works
+out from it.*
+
+![The results page: 62 % of 250 orders delivered on time, a square for each order, and a sentence that names the bottleneck](docs/images/results.png)
+
+*The results open on how much was on time. The bottleneck is the workcenter where orders waited the
+longest.*
+
+![The occupation page: a bar for each month against the hours available, and under it a grid of workcenters by month, green, amber or red by how full they are](docs/images/occupation.png)
+
+*Load against capacity, month by month. Red is a workcenter that was asked for more hours than it
+had.*
+
+![The Gantt of one line in dark: a row for each workcenter, with a bar for each order in the colour of its part, and the orders that wait for it above](docs/images/gantt-dark.png)
+
+*The Gantt, in dark: what each workcenter was doing and when. A colour is a part, and the outlined
+bars are orders waiting.*
+
+## Good to know
+
+- **Windows only.** There is no installer and no account.
+- **A project is a file of your own.** Keep it on your PC, on a shared drive or in OneDrive, and share
+  it like any other file. It saves by itself. One person can work in it at a time.
+- **Three languages**, English, Spanish and Portuguese, in light or dark.
+
+## Download
+
+1. Open the **[latest release](https://github.com/matheus-sancha/FlowMap/releases/latest)** and
+   download the `FlowMap-<version>.zip`.
+2. **Unblock the zip before you unzip it** — right-click it, Properties, tick *Unblock*.
+3. Unzip it anywhere (or over the previous version).
+4. Run `flowmap.exe`. No installer and no admin rights.
+5. On the first screen click *Open the example*, then *Simulate*. It is the plant in the pictures
+   above, and it opens as your own copy.
+
+`READ ME FIRST.txt` and `manual.html`, the user guide, are inside the zip.
+
+Unzipping a new version over the old one is safe: projects, templates and settings never live in the
+program folder.
+
+**Why unblock it:** Windows marks everything it downloads and Explorer copies that mark onto every
+extracted file, and that mark is what raises *"Windows protected your PC"*. The drop carries no
+publisher signature yet, so if the prompt does appear, *More info → Run anyway* is the way past it.
+**[docs/SIGNING.md](docs/SIGNING.md) is why, what it costs to stop it for good, and how the packaging
+script signs a drop once there is a certificate.**
+
+## For people working on the code
+
 FlowMap is a Value Stream Mapping builder and simulator used by manufacturing engineers and
 planners during load vs. capacity studies. Local-first Flutter desktop app for Windows, shipped as
 a zip a user unpacks anywhere and runs.
@@ -10,23 +93,7 @@ section (`DESIGN.md §7.6`). What is next lives in
 [GitHub's open issues](https://github.com/matheus-sancha/FlowMap/issues), what happened in
 [docs/HISTORY.md](docs/HISTORY.md). [docs/TODO.md](docs/TODO.md) keeps the plans of 2.0 and 2.1.
 
-## Download
-
-**[Latest release](https://github.com/matheus-sancha/FlowMap/releases/latest)** — download the
-`FlowMap-<version>.zip`, unzip it anywhere (or over the previous version), and run `flowmap.exe`.
-No installer and no admin rights. `READ ME FIRST.txt` and `manual.html` are inside the zip.
-
-Unzipping a new version over the old one is safe: projects, templates and settings never live in the
-program folder.
-
-**Unblock the zip before you unzip it** — right-click it, Properties, tick *Unblock*. Windows marks
-everything it downloads and Explorer copies that mark onto every extracted file, and that mark is
-what raises *"Windows protected your PC"*. The drop carries no publisher signature yet, so if the
-prompt does appear, *More info → Run anyway* is the way past it. **[docs/SIGNING.md](docs/SIGNING.md)
-is why, what it costs to stop it for good, and how the packaging script signs a drop once there is a
-certificate.**
-
-## Status
+### Status
 
 | Milestone | Contents | |
 |---|---|---|
@@ -47,7 +114,7 @@ certificate.**
 | 2.1.1 | 2026-09-13 | Fixes two ways a project file could be emptied; plant name on New project; move a project to another plant; opening screen |
 | ~~2.1.0~~ | 2026-09-13 | **Withdrawn** — switching or creating projects could empty the file being left |
 
-## Working on it
+### Working on it
 
 ```bash
 flutter pub get
@@ -70,7 +137,7 @@ workflow below, so a change to how a path is read is not proved by a green pull 
 Every user-facing string lands in all three locales (`app_en.arb`, `app_es.arb`, `app_pt.arb`) in
 the same commit; `l10n_test.dart` fails the build if `lib/src/l10n/untranslated.json` is not empty.
 
-### Changing the schema
+#### Changing the schema
 
 A change to a Drift table is a new schema version:
 
@@ -89,7 +156,20 @@ A change to a Drift table is a new schema version:
 record of what that version was. `schema_dump_test.dart` fails if the tables changed and the dump for
 the current version did not.
 
-## Shipping a drop
+#### The pictures in this file
+
+They are the app itself on `tool/drop/example.flowmap`, drawn by a test. When a screen in them
+changes, write them again into `docs/images/`, look at each one, and commit them:
+
+```bash
+FLOWMAP_README_PICTURES=1 flutter test test/app/readme_pictures_test.dart
+```
+
+In PowerShell, put `$env:FLOWMAP_README_PICTURES = 1` on a line of its own before the command; it
+holds until that window is closed. Without it the test is skipped, so a plain `flutter test` writes
+nothing.
+
+### Shipping a drop
 
 From a clean tree, after `flutter analyze` and `flutter test`:
 
@@ -124,7 +204,7 @@ The link users get is
 `https://github.com/matheus-sancha/FlowMap/releases/download/<tag>/FlowMap-<label>.zip`.
 **The repository and its releases are public.**
 
-### Building it without a Windows machine
+#### Building it without a Windows machine
 
 `flutter build windows` is CMake and MSVC, so a zip can only be produced on Windows.
 `.github/workflows/windows-drop.yml` is that machine for anyone who has not got one: it builds on
@@ -153,7 +233,7 @@ it. To change it, open it in FlowMap and Save As over it; `shipped_example_test.
 if it stops opening or running. Nothing real goes into it — the repository and its releases are
 public.
 
-## Layout
+### Layout
 
 ```
 lib/src/
@@ -193,7 +273,7 @@ application layer's types and calculations, and `app/` and `common/` may import 
 The calendar engine (`features/calendar/application/`) is pure — no Drift, no widgets — because
 every number in the app is computed by walking it.
 
-## Where the data lives
+### Where the data lives
 
 **A project is a `.flowmap` file** (#37): a zip carrying one project and the plant it runs on, kept
 wherever the user puts it — by default `Documents\FlowMap\`, often a OneDrive or network folder, and
