@@ -7,7 +7,7 @@ them up.
 
 It is for manufacturing engineers and planners who need to know if a line can take the load it is
 given, and what to change if it can't. It is a desktop app for Windows, and it comes with a sample
-plant to try it on.
+plant to try it on. [How to download it](#download).
 
 ![The flow map of one line in FlowMap: seven workcenters between a supplier and a customer, each with its times and how full it is, and a line under them that adds up waiting and working days](docs/images/flow-map.png)
 
@@ -50,8 +50,8 @@ had.*
 
 ![The Gantt of one line in dark: a row for each workcenter, with a bar for each order in the colour of its part, and the orders that wait for it above](docs/images/gantt-dark.png)
 
-*The Gantt, in dark: what each workcenter was doing and when. A colour is a part, and the outlined
-bars are orders waiting.*
+*The Gantt, in dark: what each workcenter was doing and when. Bars are coloured by part, and the
+outlined ones are orders waiting.*
 
 ## Good to know
 
