@@ -27,8 +27,8 @@ for 123 % of the hours it has.*
   another.
 - **Read the result.** See how much was on time, where the bottleneck is, what each workcenter was
   doing and when, and the start and end of every order.
-- **Compare two versions of a line.** Copy it, change something, simulate again, and see what got
-  better and what got worse.
+- **Compare two versions of a line.** Copy it, change something, simulate the copy in its place, and
+  see what got better and what got worse.
 - **Export.** The map and the results go to PDF, and the production plan to Excel.
 
 ## What it looks like
@@ -40,8 +40,8 @@ out from it.*
 
 ![The results page: 62 % of 250 orders delivered on time, a square for each order, and a sentence that names the bottleneck](docs/images/results.png)
 
-*The results open on how much was on time. The bottleneck is the workcenter where orders waited the
-longest.*
+*The results open on how much was on time. The bottleneck is the workcenter where the waiting of all
+orders adds up to the most.*
 
 ![The occupation page: a bar for each month against the hours available, and under it a grid of workcenters by month, green, amber or red by how full they are](docs/images/occupation.png)
 
@@ -67,8 +67,8 @@ outlined ones are orders waiting.*
 2. **Unblock the zip before you unzip it** — right-click it, Properties, tick *Unblock*.
 3. Unzip it anywhere (or over the previous version).
 4. Run `flowmap.exe`. No installer and no admin rights.
-5. On the first screen click *Open the example*, then *Simulate*. It is the plant in the pictures
-   above, and it opens as your own copy.
+5. The first time you open it, click *Open the example*, then *Simulate*. It is the plant in the
+   pictures above, and it opens as your own copy.
 
 `READ ME FIRST.txt` and `manual.html`, the user guide, are inside the zip.
 
@@ -162,12 +162,17 @@ They are the app itself on `tool/drop/example.flowmap`, drawn by a test. When a 
 changes, write them again into `docs/images/`, look at each one, and commit them:
 
 ```bash
-FLOWMAP_README_PICTURES=1 flutter test test/app/readme_pictures_test.dart
+TZ=UTC FLOWMAP_README_PICTURES=1 flutter test test/app/readme_pictures_test.dart
 ```
 
-In PowerShell, put `$env:FLOWMAP_README_PICTURES = 1` on a line of its own before the command; it
-holds until that window is closed. Without it the test is skipped, so a plain `flutter test` writes
-nothing.
+In PowerShell, put `$env:FLOWMAP_README_PICTURES = 1` on a line of its own before
+`flutter test test/app/readme_pictures_test.dart`; it holds until that window is closed. Without it
+the test is skipped, so a plain `flutter test` writes none of them.
+
+Two things change a file when no screen has changed. `results.png`, `occupation.png` and
+`gantt-dark.png` show the date they were made. `occupation.png` and `gantt-dark.png` can also change a
+little with the computer's time zone: the committed ones are in UTC, which is what `TZ=UTC` is for on
+Linux. On Windows, small differences in those two are the time zone.
 
 ### Shipping a drop
 

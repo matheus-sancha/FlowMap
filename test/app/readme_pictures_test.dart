@@ -8,6 +8,11 @@ import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart' show getCrc32;
 import 'package:flowmap/src/features/flow/application/flow_providers.dart';
+import 'package:flowmap/src/features/flow/presentation/flow_tab.dart';
+import 'package:flowmap/src/features/flow/presentation/step_panel.dart';
+import 'package:flowmap/src/features/simulation/presentation/gantt_view.dart';
+import 'package:flowmap/src/features/simulation/presentation/occupation_chart.dart';
+import 'package:flowmap/src/features/simulation/presentation/order_squares.dart';
 import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,12 +26,15 @@ import 'shell_app.dart';
 /// a screen in them changes, as README.md says under *The pictures in this file*:
 ///
 /// ```
-/// FLOWMAP_README_PICTURES=1 flutter test test/app/readme_pictures_test.dart
+/// TZ=UTC FLOWMAP_README_PICTURES=1 flutter test test/app/readme_pictures_test.dart
 /// ```
 ///
 /// **Only the shipped example is in them**, which is a sample plant, and no path:
-/// [ShellSession] has a file name without a folder. The one thing that differs
-/// between two runs of this is the date of the run on the results pages.
+/// [ShellSession] has a file name without a folder.
+///
+/// Two things differ between two runs of this: the date of the run, on the three
+/// pictures of it, and the time zone, which can change the occupation and the
+/// Gantt a little. The committed ones are in UTC.
 void main() {
   testWidgets('writes the pictures of the README', (tester) async {
     if (Platform.environment['FLOWMAP_README_PICTURES'] == null) {
@@ -51,12 +59,26 @@ void main() {
       final flow = '$project/studies/$study/flow';
       await app.pump(tester, location: flow, window: const Size(1440, 700));
       await _showSeptember(tester, app, study);
-      await _write(tester, 'flow-map');
+      await _write(
+        tester,
+        'flow-map',
+        shows: [
+          find.text('Sep 2026'),
+          _in<FlowTab>(find.text('HBM-04')),
+          // Asked for more than it has, as the caption says. Without orders in
+          // the month every step is at 0 %.
+          _in<FlowTab>(find.textContaining(RegExp(r'^[1-9]\d\d%$'))),
+        ],
+      );
 
       await app.pump(tester, location: flow);
       await _showSeptember(tester, app, study);
       await app.openPanel(tester);
-      await _write(tester, 'step-panel');
+      await _write(
+        tester,
+        'step-panel',
+        shows: [_in<StepPanel>(find.text('Calculated for Sep 2026'))],
+      );
 
       // Each of the rest ends where the next thing on the page would be cut in
       // two: a table, a row, the legend.
@@ -65,18 +87,41 @@ void main() {
         location: '$project/simulation/occupation',
         window: const Size(1440, 797),
       );
-      await _write(tester, 'occupation');
+      await _write(
+        tester,
+        'occupation',
+        shows: [find.byType(OccupationChartPlot)],
+      );
 
       await app.pump(tester, location: '$project/simulation/overview');
-      await _write(tester, 'results', height: 552);
+      await _write(
+        tester,
+        'results',
+        height: 552,
+        shows: [
+          find.byKey(orderSquaresKey),
+          find.textContaining('The bottleneck is'),
+        ],
+      );
 
       // One study, so that every row of it fits.
+      final only = app.studies.last.id;
       await app.pump(
         tester,
-        location: '$project/simulation/gantt?study=${app.studies.last.id}',
+        location: '$project/simulation/gantt?study=$only',
         theme: ThemeMode.dark,
       );
-      await _write(tester, 'gantt-dark', height: 738);
+      final ofOnly = find.byWidgetPredicate(
+        (w) => w is GanttView && w.slice.filter.studyIds.singleOrNull == only,
+      );
+      await _write(
+        tester,
+        'gantt-dark',
+        height: 738,
+        shows: [
+          find.descendant(of: ofOnly, matching: find.byKey(ganttCanvasKey)),
+        ],
+      );
     } finally {
       debugDisableShadows = true;
     }
@@ -100,8 +145,24 @@ Future<void> _showSeptember(
   await app.settle(tester);
 }
 
+/// [what], where it stands in a [T].
+Finder _in<T extends Widget>(Finder what) =>
+    find.descendant(of: find.byType(T), matching: what);
+
 /// The window as it stands, from its top down to [height], at twice its size.
-Future<void> _write(WidgetTester tester, String name, {double? height}) async {
+///
+/// Only once each of [shows] is on it, which is what no other screen has, nor
+/// this one without its data: a wrong tab or a run that is not found draws a
+/// picture as well as the right one does.
+Future<void> _write(
+  WidgetTester tester,
+  String name, {
+  required List<Finder> shows,
+  double? height,
+}) async {
+  for (final one in shows) {
+    expect(one, findsOneWidget, reason: 'not the screen of $name.png');
+  }
   final window = tester.view.physicalSize;
   final layer = tester.binding.renderViews.single.debugLayer! as OffsetLayer;
   final file = File(p.join('docs', 'images', '$name.png'));
