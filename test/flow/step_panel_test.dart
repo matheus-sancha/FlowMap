@@ -183,6 +183,7 @@ void main() {
       required Duration equivalent,
       double rework = 0.037,
       FlowDataSource dataSource = FlowDataSource.singlePart,
+      int crewOnWork = 1,
     }) => FlowStepView(
       FlowNode(
         id: 'node-1',
@@ -204,6 +205,7 @@ void main() {
       measuredProcessTime: const Duration(hours: 1),
       equivalentProcessTime: equivalent,
       standing: standing,
+      crewOnWork: crewOnWork,
       changeover: Duration.zero,
       openPerWorkingDay: const Duration(hours: 22, minutes: 40),
       productivePerWorkingDay: const Duration(hours: 19, minutes: 2),
@@ -314,6 +316,28 @@ void main() {
               '3.7',
             ),
           ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('one whose crew shares the work is not told it took a takt', (
+        tester,
+      ) async {
+        // Filled with a takt of labour, which three people hold the bench for a
+        // third of a takt to do (#132).
+        await openPanel(
+          tester,
+          step: balancedStep(
+            standing: BalanceStanding.balanced,
+            processTime: const Duration(hours: 25, minutes: 24),
+            equivalent: const Duration(hours: 76, minutes: 12),
+            crewOnWork: 3,
+          ),
+        );
+
+        final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+        expect(
+          find.text(l10n.stepRebalanceOn('Machining - HBM')),
           findsOneWidget,
         );
       });

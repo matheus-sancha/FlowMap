@@ -106,14 +106,15 @@ class Mm3Bands {
   final double severe;
 }
 
-/// What one step contributes to the measure: the yardstick there, and the
-/// rework charged against a part's time there.
+/// What one step contributes to the measure: the yardstick there, the rework
+/// charged against a part's time there, and the crew that shares it.
 class Mm3Step {
   const Mm3Step({
     required this.nodeId,
     required this.targetId,
     required this.equivalentProcessTime,
     required this.rework,
+    this.crew = 1,
   });
 
   /// The flow node, and **what a process time is keyed by** (§9).
@@ -133,6 +134,10 @@ class Mm3Step {
   final Duration? equivalentProcessTime;
 
   final double rework;
+
+  /// How many people do the work at once where the operators set the pace, and 1
+  /// at every other step ([FlowStepView.crewOnWork], §7.5).
+  final int crew;
 }
 
 /// [flow]'s steps, reduced to what [partEquivalence] needs from each.
@@ -148,11 +153,14 @@ List<Mm3Step> mm3StepsOf(FlowView flow) => [
         targetId: targetId,
         equivalentProcessTime: step.equivalentProcessTime,
         rework: step.rework ?? 0,
+        crew: step.crewOnWork,
       ),
 ];
 
 /// `eq(part, scope) = Σ part_pt ÷ Σ FE_pt` over [steps], for **one piece** whose
-/// stored [times] are by node (DESIGN.md §6.2), rework charged.
+/// stored [times] are by node (DESIGN.md §6.2), rework charged and divided by the
+/// crew: `FE_pt` is a takt of the clock, and a time stored where the operators set
+/// the pace is one operator's work (§7.5).
 ///
 /// **The one definition**, for the sequence's smoothness here and for the
 /// Summary's demand takt (§8.2). They were two, and the Summary's left the
@@ -171,7 +179,7 @@ double? partEquivalence(Map<String, Duration>? times, Iterable<Mm3Step> steps) {
     final stored = times?[step.nodeId];
     if (stored == null) continue;
     visited = true;
-    work += stored.inSeconds * (1 + step.rework);
+    work += stored.inSeconds * (1 + step.rework) / step.crew;
   }
   return visited && yardstick > 0 ? work / yardstick : null;
 }
@@ -241,8 +249,8 @@ Mm3Series computeMm3({
   return Mm3Series(scope: scope, points: points);
 }
 
-/// The step carrying the most work across the whole sequence — what the scope
-/// selector opens on (DESIGN.md §6.3).
+/// The step the whole sequence holds for longest — what the scope selector opens
+/// on (DESIGN.md §6.3). A bench is held for its work ÷ its crew (§7.5).
 ///
 /// The busiest workcenter is where a lumpy sequence hurts first, so it is the one
 /// worth showing before the user has chosen anything.
@@ -260,7 +268,8 @@ String? busiestTargetId({
       final stored = table.times[order.partId]?[step.nodeId];
       if (stored == null) continue;
       work[step.targetId] =
-          (work[step.targetId] ?? 0) + stored.inSeconds * order.batchSize;
+          (work[step.targetId] ?? 0) +
+          stored.inSeconds * order.batchSize / step.crew;
     }
   }
   if (work.isEmpty) return null;

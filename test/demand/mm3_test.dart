@@ -271,6 +271,32 @@ void main() {
     );
   });
 
+  test('a crew shares the work at an operator-paced step (#132)', () {
+    // 72 h of one operator's work, shared by three, against a takt of 32 h; and
+    // the machine beside it, whose crew is not its speed.
+    const bench = Mm3Step(
+      nodeId: 'node-1',
+      targetId: 'wc-1',
+      equivalentProcessTime: Duration(hours: 32),
+      rework: 0,
+      crew: 3,
+    );
+    const machine = Mm3Step(
+      nodeId: 'node-2',
+      targetId: 'wc-2',
+      equivalentProcessTime: Duration(hours: 32),
+      rework: 0,
+    );
+    const times = {
+      'node-1': Duration(hours: 72),
+      'node-2': Duration(hours: 72),
+    };
+
+    expect(partEquivalence(times, const [bench]), closeTo(0.75, 1e-9));
+    expect(partEquivalence(times, const [machine]), closeTo(2.25, 1e-9));
+    expect(partEquivalence(times, const [bench, machine]), closeTo(1.5, 1e-9));
+  });
+
   test('the headline is the mean distance from 1.0', () {
     final series = computeMm3(
       scope: const Mm3Scope(targetId: 'wc-1', title: 'CLD-01'),
@@ -315,6 +341,41 @@ void main() {
           steps: const [
             Mm3Step(nodeId: 'node-1', targetId: 'wc-1', equivalentProcessTime: null, rework: 0),
             Mm3Step(nodeId: 'node-2', targetId: 'wc-2', equivalentProcessTime: null, rework: 0),
+          ],
+        ),
+        'wc-2',
+      );
+    });
+
+    test('is not a bench for the work its crew shares (#132)', () {
+      expect(
+        busiestTargetId(
+          orders: [order('o0', 0, 'p1')],
+          table: DemandTable(
+            parts: [part('p1', 'PN1')],
+            columns: const [],
+            times: {
+              'p1': {
+                // Three people hold the bench for 20 h of their 60.
+                'node-1': const Duration(hours: 60),
+                'node-2': const Duration(hours: 40),
+              },
+            },
+          ),
+          steps: const [
+            Mm3Step(
+              nodeId: 'node-1',
+              targetId: 'wc-1',
+              equivalentProcessTime: null,
+              rework: 0,
+              crew: 3,
+            ),
+            Mm3Step(
+              nodeId: 'node-2',
+              targetId: 'wc-2',
+              equivalentProcessTime: null,
+              rework: 0,
+            ),
           ],
         ),
         'wc-2',

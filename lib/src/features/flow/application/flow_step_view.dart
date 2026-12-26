@@ -276,6 +276,7 @@ class FlowStepView {
     required this.openInPeriod,
     required this.capacityInPeriod,
     this.labourPaced = false,
+    this.crewOnWork = 1,
     this.crewInPeriod = 1,
     required this.operatorsAllocated,
     required this.operatorsPerShift,
@@ -322,7 +323,8 @@ class FlowStepView {
   /// What the box shows, under the selected data source (DESIGN.md §5.4).
   ///
   /// [FlowDataSource.flowEquivalent] shows [equivalentProcessTime]; the other
-  /// two show a real part's own time with its rework applied (§6.2). The box,
+  /// two show a real part's own time with its rework applied (§6.2), and divided
+  /// by [crewOnWork], so it is how long the workcenter is held. The box,
   /// the lead-time ladder and the footer totals all read this one figure, so a
   /// step never reports two different times and PCE stays a ratio of like with
   /// like.
@@ -340,7 +342,9 @@ class FlowStepView {
   /// What was actually measured at this workcenter, before §7.4 rebalanced it.
   ///
   /// Equal to [processTime] everywhere except inside a balance group, where the
-  /// two differ by whatever the takt moved between workcenters. It is the figure
+  /// two differ by whatever the takt moved between workcenters, and where the
+  /// operators set the pace: this is their work, before [crewOnWork] shares it, and
+  /// [processTime] is how long that holds the workcenter. It is the figure
   /// the demand grid holds and edits, so a surface showing what someone typed
   /// shows this — and a surface showing what the flow costs shows the other.
   ///
@@ -351,8 +355,14 @@ class FlowStepView {
 
   /// Whether [processTime] is a derived share rather than the measurement
   /// (§7.4) — what a surface needs to know before it presents one as the other.
-  bool get isBalanced =>
-      measuredProcessTime != null && processTime != measuredProcessTime;
+  bool get isBalanced {
+    final measured = measuredProcessTime;
+    if (measured == null) return false;
+    return processTime !=
+        (dataSource.isDemandPart
+            ? sharedByCrew(measured, crewOnWork)
+            : measured);
+  }
 
   /// Why this step is or is not taking a derived share (§7.7.4).
   ///
@@ -477,6 +487,15 @@ class FlowStepView {
   /// is in operator-hours. True of a pool with any member paced that way.
   final bool labourPaced;
 
+  /// How many people do one order's work here at once: the crew at an
+  /// operator-paced step, and 1 at every other. What a process time, which is one
+  /// operator's work, is divided by to be how long the workcenter is held.
+  ///
+  /// **Whole, and not [crewInPeriod]**: a job keeps the crew it began under
+  /// (§7.5), and the map begins one as the working day opens. In a pool it is the
+  /// first member's, as every other figure of the box is.
+  final int crewOnWork;
+
   /// How many hours of [capacityInPeriod] one open hour is worth: the crew at an
   /// operator-paced step, averaged over the open time where the shifts differ,
   /// and 1 at every other. In a pool it is averaged over the members as well,
@@ -555,6 +574,7 @@ class FlowStepView {
     openInPeriod,
     capacityInPeriod,
     labourPaced,
+    crewOnWork,
     crewInPeriod,
     operatorsAllocated,
     availability,

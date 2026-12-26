@@ -198,6 +198,23 @@ class WorkingCalendar {
     return 1;
   }
 
+  /// The crew an ordinary working day opens with, under the staffing in force on
+  /// [onDate]: whoever is on the first staffed shift of the day.
+  ///
+  /// [operatorsAt] for the map, which costs an order and has no instant for its
+  /// work to start at (§5.4). So it is nominal, as [openTimePerWorkingDay] is: it
+  /// takes no notice of which weekday [onDate] is, nor of the night shift that
+  /// midnight falls in. One where nobody is staffed, for [operatorsAt]'s reason.
+  int crewAtOpening(DateTime onDate) {
+    final crew = staffing.operatorsOn(onDate);
+    ShiftWindow? first;
+    for (final shift in _staffedShifts(crew)) {
+      if (shift.netDuration <= Duration.zero) continue;
+      if (first == null || shift.startMinute < first.startMinute) first = shift;
+    }
+    return first == null ? 1 : crew[first.position];
+  }
+
   /// The staffed shifts that start on [day], in position order, each with the
   /// crew on it. Empty when the plant is shut.
   ///

@@ -925,6 +925,57 @@ void main() {
     });
   });
 
+  group('the crew a working day opens with (#132)', () {
+    int openingWith(List<int> crew, DateTime onDate) =>
+        WorkingCalendar(pattern: abc, operatorsPerShift: crew)
+            .crewAtOpening(onDate);
+
+    test('is the first shift\'s, whatever day it is asked on', () {
+      expect(openingWith(const [3, 2, 1], DateTime(2026, 8, 5)), 3);
+      // A Saturday, which nobody works.
+      expect(openingWith(const [3, 2, 1], DateTime(2026, 8, 8)), 3);
+    });
+
+    test('is the first shift\'s that anybody is on', () {
+      expect(openingWith(const [0, 2, 1], DateTime(2026, 8, 5)), 2);
+      expect(openingWith(const [0, 0, 4], DateTime(2026, 8, 5)), 4);
+    });
+
+    test('is the earliest shift\'s, in whatever order they are listed', () {
+      final nightFirst = ShiftPatternSpec(
+        name: 'Night first',
+        cycleType: ShiftCycleType.rotating,
+        workingWeekdays: 0,
+        shifts: const [
+          ShiftWindow(
+            label: 'Night',
+            position: 0,
+            startMinute: 22 * 60,
+            endMinute: 6 * 60,
+          ),
+          ShiftWindow(
+            label: 'Day',
+            position: 1,
+            startMinute: 6 * 60,
+            endMinute: 14 * 60,
+          ),
+        ],
+      );
+      expect(
+        WorkingCalendar(
+          pattern: nightFirst,
+          operatorsPerShift: const [1, 3],
+        ).crewAtOpening(DateTime(2026, 8, 5)),
+        3,
+      );
+    });
+
+    test('is one where there is nobody', () {
+      expect(openingWith(const [0, 0, 0], DateTime(2026, 8, 5)), 1);
+      expect(openingWith(const [], DateTime(2026, 8, 5)), 1);
+    });
+  });
+
   group('operator-hours (v30)', () {
     test('a crew of one is the open time itself', () {
       // Machine-paced is the old reading, so the two must not diverge where
