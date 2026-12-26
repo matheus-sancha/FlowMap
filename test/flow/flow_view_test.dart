@@ -1388,6 +1388,45 @@ void main() {
       expect(FlowDetail.brief.textSize * 0.5, FlowDetail.minTextOnScreen);
     });
 
+    test('the lowest zoom shows all of the map, readable or not', () {
+      const content = Size(1000, 400);
+      double whole(double width, double height) =>
+          wholeScale(viewport: Size(width, height), content: content);
+      expect(whole(800, 900), 0.8);
+      expect(whole(300, 900), 0.3);
+      expect(whole(900, 40), 0.1);
+      expect(whole(3000, 3000), 1);
+      // A canvas not given any height yet has a zoom all the same.
+      expect(whole(900, 0), greaterThan(0));
+    });
+
+    test('a map is moved no further past the canvas than it may be', () {
+      const viewport = Size(1000, 600);
+      const far = Offset(9000, 9000);
+      Offset kept(Offset at, Size size, double past) =>
+          keptNear(at, size: size, viewport: viewport, past: past);
+
+      // Smaller than the canvas: 200 to spare along, and 300 down.
+      const small = Size(800, 300);
+      expect(kept(far, small, 0), const Offset(200, 300));
+      expect(kept(-far, small, 0), Offset.zero);
+      expect(kept(far, small, 50), const Offset(250, 350));
+      expect(kept(-far, small, 50), const Offset(-50, -50));
+
+      // Larger: 500 of it past the canvas along, and 100 down.
+      const large = Size(1500, 700);
+      expect(kept(far, large, 0), Offset.zero);
+      expect(kept(-far, large, 0), const Offset(-500, -100));
+      expect(kept(far, large, 50), const Offset(50, 50));
+      expect(kept(-far, large, 50), const Offset(-550, -150));
+
+      // Lower than the canvas and longer, as a flow is.
+      expect(kept(far, const Size(1500, 300), 50), const Offset(50, 350));
+
+      // And left alone up to there.
+      expect(kept(const Offset(-549, 49), large, 50), const Offset(-549, 49));
+    });
+
     test('a box says all it has from the zoom that can be read at', () {
       expect(FlowDetail.at(0.2), FlowDetail.brief);
       expect(FlowDetail.at(0.87), FlowDetail.brief);
