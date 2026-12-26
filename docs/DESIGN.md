@@ -3683,10 +3683,6 @@ panned: whole and unreadable, it says nothing about itself. A map with room to s
 both ways, and no fit goes over 100 %. The fit is made with the first frame, not after it, so the map is
 not seen at one size and then another.
 
-**A zoom is written into all three axes of the transform.** The fit left the third at 1, and Flutter reads
-a transform's zoom as the largest of the three. So every map fitted under 100 % read as being at 100 %, and
-the first press of zoom in went from there.
-
 **The lowest zoom is the one that shows the whole map**, and no more than 100 % (#140): `wholeScale`. It is
 never above the zoom a map opens at, so zooming out always comes back to it. Where the map opened whole the
 two are the same. The example's cell 2D opens at 50 % and goes on out to 41 % in a 1440 × 900 window, too
@@ -3702,6 +3698,10 @@ small to read and the only way to see all of it. The wheel, a pinch and the butt
   and out over the other, it would otherwise come back with an end cut off.
 - **A map smaller than that stays as it is.** The canvas can grow round a view the reader zoomed out, and
   zooming out then does nothing. It never makes the map larger.
+
+**A zoom is written into all three axes of the transform.** The fit left the third at 1, and Flutter reads
+a transform's zoom as the largest of the three. So every map fitted under 100 % read as being at 100 %, and
+the first press of zoom in went from there.
 
 **The map refits itself when the space it has changes** — the sidebar collapsing or
 reopening, the window being resized or maximised, a step being added to the flow. It opened fitted
