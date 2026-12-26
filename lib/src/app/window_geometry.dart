@@ -448,7 +448,7 @@ class WindowGeometry {
 /// **Reads and writes are merged**, so this and [WindowGeometry.save] can both
 /// own the file without either dropping the other's key.
 ///
-/// Failure is always *not collapsed*: a missing, corrupt or unreadable file
+/// Failure is always *not collapsed*, and the width it comes with: a missing, corrupt or unreadable file
 /// opens the app with the whole sidebar showing, which is the state a reader can
 /// act on. Hiding its names because a json file could not be parsed would be the
 /// app losing them for a reason nobody can see.
@@ -456,6 +456,7 @@ abstract final class WindowChrome {
   /// **The key of the studies pane, which the sidebar replaced** (§12.1). Kept,
   /// so that a reader who had put that pane away finds the sidebar put away too.
   static const _sidebarKey = 'studiesPaneCollapsed';
+  static const _sidebarWidthKey = 'sidebarWidth';
   static const _scalesKey = 'scales';
 
   /// Where the single machine-wide scale lived before #56.
@@ -471,6 +472,22 @@ abstract final class WindowChrome {
           await WindowGeometry._writeMerged({_sidebarKey: collapsed});
         } catch (error, stack) {
           Diag.error('window.sidebar', error, stack);
+        }
+      });
+
+  /// The width the sidebar was dragged to, or null when none was (#138). One
+  /// that is not a number is treated as absent, as the geometry fields are.
+  static Future<double?> sidebarWidth() => WindowGeometry._inTurn(() async {
+    final width = (await WindowGeometry._readAll())[_sidebarWidthKey];
+    return width is num ? width.toDouble() : null;
+  });
+
+  static Future<void> setSidebarWidth(double width) =>
+      WindowGeometry._inTurn(() async {
+        try {
+          await WindowGeometry._writeMerged({_sidebarWidthKey: width});
+        } catch (error, stack) {
+          Diag.error('window.sidebar.width', error, stack);
         }
       });
 

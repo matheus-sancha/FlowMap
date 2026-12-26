@@ -145,6 +145,12 @@ abstract class AppLocalizations {
   /// **'Expand the sidebar'**
   String get sidebarExpand;
 
+  /// No description provided for @sidebarWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Sidebar width'**
+  String get sidebarWidth;
+
   /// No description provided for @navTemplates.
   ///
   /// In en, this message translates to:

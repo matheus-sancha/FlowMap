@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../common/cut_text.dart';
 import 'tokens.dart';
 
 /// One line of the sidebar: a place to go, filled when it is where the reader is
@@ -124,10 +125,9 @@ class _SidebarEntryState extends State<SidebarEntry> {
                               child: Row(
                                 children: [
                                   Expanded(
-                                    child: Text(
+                                    child: CutText(
                                       label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                      tooltip: tooltip,
                                       style:
                                           (selected
                                                   ? theme.textTheme.labelLarge

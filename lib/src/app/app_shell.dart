@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'sidebar.dart';
+import 'sidebar_edge.dart';
+import 'sidebar_width.dart';
 
 /// The sidebar beside whichever screen is open (DESIGN.md §12.1).
 ///
@@ -59,8 +61,31 @@ class _AppShellState extends State<AppShell> {
     return Scaffold(
       body: Row(
         children: [
-          Sidebar(location: widget.location, onOpen: _open),
-          const VerticalDivider(width: 1),
+          // **Two groups for the Tab key**, or the edge, which is as tall as the
+          // window, would put everything beside it on one line of the reading
+          // order: one keeps it from the sidebar, which comes first, and one
+          // keeps both from the screen.
+          FocusTraversalGroup(
+            child: Stack(
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FocusTraversalGroup(
+                      child: Sidebar(location: widget.location, onOpen: _open),
+                    ),
+                    const VerticalDivider(width: SidebarWidth.hairline),
+                  ],
+                ),
+                const Positioned(
+                  top: 0,
+                  bottom: 0,
+                  right: 0,
+                  child: SidebarEdge(),
+                ),
+              ],
+            ),
+          ),
           Expanded(child: widget.navigationShell),
         ],
       ),

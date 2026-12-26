@@ -29,6 +29,7 @@ void main() {
       window: WindowGeometry.minimumSizeAt(1.5),
       scale: 1.5,
       locale: const Locale('pt'),
+      widest: true,
     );
     expect(tester.takeException(), isNull);
   });
@@ -36,11 +37,12 @@ void main() {
   for (final theme in [ThemeMode.light, ThemeMode.dark]) {
     for (final scale in AppScale.steps) {
       testWidgets('overflows nowhere at $scale, ${theme.name}', (tester) async {
+        final window = WindowGeometry.minimumSizeAt(scale);
         await app.storeRun();
         await app.pump(
           tester,
           location: flowOf(0),
-          window: WindowGeometry.minimumSizeAt(scale),
+          window: window,
           scale: scale,
           theme: theme,
         );
@@ -54,9 +56,11 @@ void main() {
                 'compare',
                 'settings',
               ];
-        for (final collapsed in [false, true]) {
-          if (collapsed) {
+        for (final width in [...ShellApp.sidebarWidths(window, scale), null]) {
+          if (width == null) {
             await app.tap(tester, find.byTooltip(l10n.sidebarCollapse));
+          } else {
+            await app.widenSidebar(tester, width);
           }
           for (final place in places) {
             await app.go(tester, at(place));

@@ -35,6 +35,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sidebarExpand => 'Expand the sidebar';
 
   @override
+  String get sidebarWidth => 'Sidebar width';
+
+  @override
   String get navTemplates => 'Study templates';
 
   @override

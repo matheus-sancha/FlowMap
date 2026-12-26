@@ -409,9 +409,9 @@ class _CanvasState extends ConsumerState<_Canvas> {
         _lastOpen = openId;
         _seen = viewport;
 
-        // The sidebar is an `AnimatedSize` over 160 ms, so this runs at each
-        // width along the way and the map follows the pane rather than
-        // snapping after it.
+        // The sidebar collapses over 160 ms and is dragged a pixel at a time,
+        // so this runs at each width along the way and the map follows the edge
+        // rather than snapping after it.
         final own = _fitted == null || _controller.value == _fitted;
         if (turned && own ||
             shouldRefitCanvas(

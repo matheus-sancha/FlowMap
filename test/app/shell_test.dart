@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flowmap/src/app/sidebar.dart';
 import 'package:flowmap/src/app/sidebar_entry.dart';
+import 'package:flowmap/src/app/sidebar_width.dart';
 import 'package:flowmap/src/app/tokens.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
 import 'package:flowmap/src/features/about/presentation/about_screen.dart';
@@ -57,7 +58,7 @@ void main() {
       expect(find.byType(WorkspaceHeader), findsOneWidget);
       expect(tester.getTopLeft(find.byType(FlowTab)).dy, lessThanOrEqualTo(60));
       // Beside the sidebar and under the header, and nothing else.
-      expect(tester.getRect(find.byType(Sidebar)).width, Sidebar.width);
+      expect(tester.getRect(find.byType(Sidebar)).width, SidebarWidth.standard);
       expect(tester.getRect(find.byType(WorkspaceHeader)).height, 56);
     });
 
