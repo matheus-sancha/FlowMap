@@ -47,7 +47,8 @@ class RebalanceField extends StatelessWidget {
   /// 91.1 h takt is work moved here. [filled] is the box's own figure, rework in
   /// it, so the caption takes the rework out again to name the 87.9 (#69).
   ///
-  /// [rework] is null where the box shows the flow equivalent, which pays none.
+  /// [rework] is null where the box shows the flow equivalent, which pays none,
+  /// and where a crew shares the work, so that the fill is not a whole takt.
   final Duration? filled;
   final Duration? capacity;
   final double? rework;

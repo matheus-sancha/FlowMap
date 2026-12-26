@@ -266,6 +266,9 @@ FlowStepView _buildStep({
   // yardstick (DESIGN.md §4.4, §6.1).
   double? availability;
   double? rework;
+  // One operator's work is what a process time holds, so where the operators set
+  // the pace the crew divides it, as it does in a run (§7.5).
+  var crewOnWork = 1;
   var carriedForward = false;
 
   if (context != null) {
@@ -278,6 +281,9 @@ FlowStepView _buildStep({
       availability = lookup.period!.availability;
       rework = lookup.period!.rework;
       openPerDay = context.calendar.openTimePerWorkingDay(asOf);
+      if (context.labourPaced) {
+        crewOnWork = context.calendar.crewAtOpening(asOf);
+      }
       // Exclusive upper bound: the span's last date runs to the following
       // midnight, so a shift that starts on the 31st is counted whole.
       openInPeriod = context.calendar.openTimeBetween(
@@ -392,6 +398,13 @@ FlowStepView _buildStep({
   Duration charged(Duration work) =>
       dataSource.isDemandPart ? withRework(work, rework ?? 0) : work;
 
+  // **The crew is divided out, at an operator-paced workcenter** (§7.5). The rung
+  // the box is drawn on is the workcenter's clock, and there three people hold a
+  // bench for a third of the work they do. Not from the flow equivalent, which is
+  // a takt of that clock already (§6.1).
+  Duration held(Duration labour) =>
+      dataSource.isDemandPart ? sharedByCrew(labour, crewOnWork) : labour;
+
   var processTime = equivalentProcessTime;
   if (dataSource.isDemandPart && problems.isEmpty) {
     final perPiece = _timePerPiece(
@@ -415,6 +428,7 @@ FlowStepView _buildStep({
 
   final measuredProcessTime = processTime;
   if (balanced != null) processTime = charged(balanced);
+  if (processTime != null) processTime = held(processTime);
 
   return FlowStepView(
     node,
@@ -446,6 +460,7 @@ FlowStepView _buildStep({
     openInPeriod: openInPeriod,
     capacityInPeriod: capacityInPeriod,
     labourPaced: labourPaced,
+    crewOnWork: crewOnWork,
     crewInPeriod: clockInPeriod == Duration.zero
         ? 1
         : capacityInPeriod.inMicroseconds / clockInPeriod.inMicroseconds,
