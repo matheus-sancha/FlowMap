@@ -661,8 +661,8 @@ void main() {
     });
 
     test('the real run cannot be zoomed in by a relative clamp', () {
-      // 6.3e7 seconds in a 900 px pane. The canvas's own `clamp(0.2, 3.0)` was
-      // tried here and rejected on this arithmetic: at 3× the fit, a one-hour
+      // 6.3e7 seconds in a 900 px pane. The `clamp(0.2, 3.0)` the canvas had
+      // until #140 was tried here and rejected on this arithmetic: at 3× the fit, a one-hour
       // step is 0.15 px and no zoom reaches a state where a bar is real.
       const run = Duration(seconds: 63000000);
       final bounds = ganttScaleBounds(span: run, paneWidth: pane);

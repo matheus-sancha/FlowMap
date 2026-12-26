@@ -558,7 +558,8 @@ void main() {
     expect(zoom(), closeTo(fitted * 1.25, 0.001));
     await app.tap(tester, find.bySemanticsLabel(l10n.flowZoomOut));
     expect(zoom(), closeTo(fitted, 0.001));
-    await app.tap(tester, find.bySemanticsLabel(l10n.flowZoomOut));
+    await app.tap(tester, find.bySemanticsLabel(l10n.flowZoomIn));
+    expect(zoom(), closeTo(fitted * 1.25, 0.001));
     await app.tap(tester, find.bySemanticsLabel(l10n.flowFitToScreen));
     expect(zoom(), closeTo(fitted, 0.001));
   });

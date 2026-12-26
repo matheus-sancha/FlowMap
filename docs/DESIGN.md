@@ -2731,10 +2731,10 @@ layer and its tests out of a database.
 - **Zoom bounds are absolute, ×2 a press.** The floor is the whole run across the pane — there is
   nothing past it, so zoom-out disables there — and the ceiling is **one hour across the pane**,
   stated in time so it means the same on a two-week run and a two-year one. A relative
-  `clamp(0.2, 3.0)`, which is what the canvas uses, was tried against the real run and fails on the
-  arithmetic: 6.3e7 seconds in a 900 px pane is 1.4e-5 px/s, so even at 3× a one-hour step is 0.15 px
-  and no zoom reaches a state where a bar is real. ×1.25 a press would take thirty presses to cross
-  that range; ×2 takes ten.
+  `clamp(0.2, 3.0)`, which is what the canvas used until #140, was tried against the real run and
+  fails on the arithmetic: 6.3e7 seconds in a 900 px pane is 1.4e-5 px/s, so even at 3× a one-hour
+  step is 0.15 px and no zoom reaches a state where a bar is real. ×1.25 a press would take thirty
+  presses to cross that range; ×2 takes ten.
 - **One axis row, with labels that stand alone.** The finest unit whose ticks land ≥ 90 px apart,
   from hour / day / week / month / quarter / year, **aligned to the calendar** — month starts,
   Mondays, the top of the hour, never "every 30 days from wherever this run began" — so a date sits
@@ -3686,18 +3686,27 @@ not seen at one size and then another.
 **The lowest zoom is the one that shows the whole map**, and no more than 100 % (#140): `wholeScale`. It is
 never above the zoom a map opens at, so zooming out always comes back to it. Where the map opened whole the
 two are the same. The example's cell 2D opens at 50 % and goes on out to 41 % in a 1440 × 900 window, too
-small to read and the only way to see all of it. The wheel, a pinch and the buttons stop there alike, and
-*Zoom out* is greyed, as it is on the Gantt chart (§8): past it there is nothing more to see.
+small to read and the only way to see all of it. The wheel, a pinch and the buttons stop there alike,
+whatever the window or the step panel has done to the canvas since.
+
+**At the lowest zoom, zooming out brings the whole map back.** Part of it can be out of the canvas there:
+under the step panel, or dragged past the edge. A press on *Zoom out* then moves it back in, as the wheel does,
+and the button is greyed only when the zoom is the lowest and all of the map is in the canvas. The Gantt chart
+greys its own at the whole run (§8).
 
 - **It was the edges that stopped it.** `InteractiveViewer` was given 200 px round the map as the limit of a
   drag, and it will not zoom out past where that fills the canvas in *both* directions. A flow is wide and low:
-  cell 2B is 420 px high, so the wheel went no lower than 95 % on a map that had opened at 57 %, and its first
-  notch in jumped there. The viewer has no edges now, and the canvas keeps the 200 px itself.
+  cell 2B is 420 px high, so the wheel went no lower than 95 % on a map that had opened at 57 %, and its
+  smallest turn in jumped there. The viewer has no edges now, and the canvas keeps the 200 px itself.
+- **The 200 px are the map's own**, so on the screen they are as large as the zoom makes them. A map can be
+  dragged that far past the canvas each way, up and down as well as along. The viewer let a map less high than
+  the canvas move only along. Zoomed in far over the step panel, 200 px can be more than the canvas is high, and
+  the map can be dragged off it: *Fit* brings it back.
 - **A zoom keeps the point under the pointer, or the centre for a button, where it is**, up to that limit. At
   the lowest zoom the whole map is in the canvas wherever the pointer was: zoomed in over one end of a flow
   and out over the other, it would otherwise come back with an end cut off.
-- **A map smaller than that stays as it is.** The canvas can grow round a view the reader zoomed out, and
-  zooming out then does nothing. It never makes the map larger.
+- **A map smaller than that stays that small.** The canvas can grow round a view the reader zoomed out, and
+  zooming out then never makes the map larger. Once zoomed in past the lowest zoom, it stops there again.
 
 **A zoom is written into all three axes of the transform.** The fit left the third at 1, and Flutter reads
 a transform's zoom as the largest of the three. So every map fitted under 100 % read as being at 100 %, and

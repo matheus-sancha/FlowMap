@@ -603,12 +603,13 @@ double wholeScale({required Size viewport, required Size content}) => math
     // Never nothing, which a canvas with no height yet would make it.
     .clamp(0.01, 1.0);
 
-/// The place nearest [at] that keeps a map of [size] in sight, all of it in
+/// The place nearest [at] that a map of [size] may be moved to, all of it in
 /// screen pixels (DESIGN.md §12.2).
 ///
 /// A map smaller than [viewport] stays inside it and a larger one goes on filling
-/// it, each to within [past].
-Offset keptInSight(
+/// it, each to within [past]. So some of it is in sight while [past] is less than
+/// [viewport], and all of a map that fits is at a [past] of 0.
+Offset keptNear(
   Offset at, {
   required Size size,
   required Size viewport,

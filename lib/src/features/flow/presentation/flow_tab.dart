@@ -281,10 +281,34 @@ class _CanvasState extends ConsumerState<_Canvas> {
 
   double get _zoom => _controller.value.getMaxScaleOnAxis();
 
-  /// Whether there is nothing left to zoom out to, with a hair for what a zoom in
-  /// and back out costs in the last digit.
-  bool get _isWhole =>
-      _zoom <= wholeScale(viewport: _seen!, content: _content) + 1e-9;
+  double get _whole => wholeScale(viewport: _seen!, content: _content);
+
+  /// The zoom that zooming out stops at. Or where the view is, where the canvas
+  /// has grown around one the reader chose: zooming out must not make the map
+  /// larger.
+  double get _lowest => math.min(_whole, _zoom);
+
+  /// Whether the zoom is the lowest, with a hair for what a zoom in and back out
+  /// costs in the last digit.
+  bool get _isLowest => _zoom <= _whole + 1e-9;
+
+  /// Whether zooming out would do nothing: the zoom is the lowest, and none of the
+  /// map is past the canvas, to a hundredth of a pixel.
+  bool get _isWhole => _isLowest && (_kept(0) - _place).distance < 0.01;
+
+  /// Where the start of the map is on the canvas.
+  Offset get _place {
+    final translation = _controller.value.getTranslation();
+    return Offset(translation.x, translation.y);
+  }
+
+  /// Where the map would be, kept to within [past] of the canvas.
+  Offset _kept(double past) => keptNear(
+    _place,
+    size: _content * _zoom,
+    viewport: _seen!,
+    past: past,
+  );
 
   /// The canvas at [scale], moved by [dx] and [dy].
   ///
@@ -301,7 +325,7 @@ class _CanvasState extends ConsumerState<_Canvas> {
     _controller.addListener(_onMoved);
   }
 
-  /// Keeps the map in sight, and its boxes saying what can be read.
+  /// Keeps the map by the canvas, and its boxes saying what can be read.
   ///
   /// Here and not by the edges `InteractiveViewer` can be given: it will not zoom
   /// out past where they fill the canvas in *both* directions, and a flow is wide
@@ -309,17 +333,10 @@ class _CanvasState extends ConsumerState<_Canvas> {
   /// could be zoomed out no further than 95 % (#140).
   void _onMoved() {
     final scale = _zoom;
-    final translation = _controller.value.getTranslation();
-    final at = Offset(translation.x, translation.y);
-    final kept = keptInSight(
-      at,
-      size: _content * scale,
-      viewport: _seen!,
-      // Zoomed out all the way, all of it is there, wherever the pointer was.
-      past: _zooming && _isWhole ? 0.0 : _past * scale,
-    );
-    if (kept != at) {
-      // Which is heard here again, and is in sight then.
+    // Zoomed out all the way, all of it is there, wherever the pointer was.
+    final kept = _kept(_zooming && _isLowest ? 0 : _past * scale);
+    if (kept != _place) {
+      // Which is heard here again, and is where it should be then.
       _controller.value = _at(scale, kept.dx, kept.dy);
       return;
     }
@@ -402,21 +419,20 @@ class _CanvasState extends ConsumerState<_Canvas> {
   /// fixed — scaling alone moves everything away from the canvas origin.
   void _zoomBy(double factor, Size viewport) {
     final current = _zoom;
-    final whole = wholeScale(viewport: viewport, content: _content);
-    final lowest = math.min(whole, current);
-    final next = (current * factor).clamp(lowest, _maxScale);
-    if (next == current) return;
+    final next = (current * factor).clamp(_lowest, _maxScale);
 
-    final translation = _controller.value.getTranslation();
     final centre = Offset(viewport.width / 2, viewport.height / 2);
     // Where the viewport's centre falls in canvas coordinates now, and what the
     // translation has to be for it to fall there again at the new scale.
-    final focus = (centre - Offset(translation.x, translation.y)) / current;
+    final focus = (centre - _place) / current;
     final dx = centre.dx - focus.dx * next;
     final dy = centre.dy - focus.dy * next;
 
     _zooming = true;
     setState(() => _controller.value = _at(next, dx, dy));
+    // At the lowest zoom already, that can be the view there was, which nothing is
+    // told of, with part of the map out of the canvas.
+    _onMoved();
   }
 
   @override
@@ -537,25 +553,26 @@ class _CanvasState extends ConsumerState<_Canvas> {
     Study study,
   ) {
     final l10n = AppLocalizations.of(context);
-    return InteractiveViewer(
-      constrained: false,
-      transformationController: _controller,
-      // Or where the view is, where the canvas has grown around one the reader
-      // chose: zooming out must not make the map larger.
-      minScale: math.min(
-        wholeScale(viewport: _seen!, content: _content),
-        _zoom,
+    return ListenableBuilder(
+      listenable: _controller,
+      // Again as the view moves, because [_lowest] moves with it. The map in it is
+      // not built again.
+      builder: (context, map) => InteractiveViewer(
+        constrained: false,
+        transformationController: _controller,
+        minScale: _lowest,
+        maxScale: _maxScale,
+        // None, which is [_onMoved]'s to keep.
+        boundaryMargin: const EdgeInsets.all(double.infinity),
+        onInteractionStart: (_) => _zooming = false,
+        onInteractionUpdate: (details) {
+          if (details.scale == 1) return;
+          // A wheel says so after it has moved the map.
+          _zooming = true;
+          _onMoved();
+        },
+        child: map!,
       ),
-      maxScale: _maxScale,
-      // None, which is [_onMoved]'s to keep.
-      boundaryMargin: const EdgeInsets.all(double.infinity),
-      onInteractionStart: (_) => _zooming = false,
-      onInteractionUpdate: (details) {
-        if (details.scale == 1) return;
-        // A wheel says so after it has moved the map.
-        _zooming = true;
-        _onMoved();
-      },
       child: SizedBox(
         width: layout.size.width,
         height: layout.size.height,
@@ -834,7 +851,7 @@ class _ZoomControls extends StatelessWidget {
   final VoidCallback onFit;
   final VoidCallback onZoomIn;
 
-  /// Null where all of the map is in the canvas.
+  /// Null where the map is zoomed out all the way and all of it is in the canvas.
   final VoidCallback? onZoomOut;
 
   @override

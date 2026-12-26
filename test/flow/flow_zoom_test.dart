@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flowmap/src/app/window_geometry.dart';
+import 'package:flowmap/src/features/flow/application/flow_layout.dart';
 import 'package:flowmap/src/l10n/generated/app_localizations_en.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,6 +103,29 @@ void main() {
     await app.settle(tester);
   }
 
+  Finder zoomButton({required bool zoomIn}) =>
+      find.bySemanticsLabel(zoomIn ? l10n.flowZoomIn : l10n.flowZoomOut);
+
+  /// The ways there are to zoom in, or else out, over a place.
+  Map<String, Future<void> Function(Offset, bool)> waysOf(
+    WidgetTester tester,
+  ) => {
+    'wheel': (at, zoomIn) => wheel(tester, at, zoomIn ? -100 : 100),
+    'pinch': (at, zoomIn) => pinch(tester, at, zoomIn ? 1.6 : 1 / 1.6),
+    'button': (_, zoomIn) => app.tap(tester, zoomButton(zoomIn: zoomIn)),
+  };
+
+  bool canZoomOut(WidgetTester tester) =>
+      tester
+          .widget<IconButton>(
+            find.ancestor(
+              of: zoomButton(zoomIn: false),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .onPressed !=
+      null;
+
   // The panel takes most of the canvas's height, and the smaller window some of
   // both. Cell 2D is too long for either, and opens at its start.
   for (final (study, cell) in [(0, 'Cell 2B'), (2, 'Cell 2D')]) {
@@ -119,16 +143,9 @@ void main() {
           final fitted = viewOf(tester).value.clone();
           final scale = zoomOf(tester);
 
-          final button = {
-            true: find.bySemanticsLabel(l10n.flowZoomIn),
-            false: find.bySemanticsLabel(l10n.flowZoomOut),
-          };
-          final ways = <String, Future<void> Function(Offset, bool)>{
-            'wheel': (at, zoomIn) => wheel(tester, at, zoomIn ? -100 : 100),
-            'pinch': (at, zoomIn) => pinch(tester, at, zoomIn ? 1.6 : 1 / 1.6),
-            'button': (_, zoomIn) => app.tap(tester, button[zoomIn]!),
-          };
-          for (final MapEntry(key: way, value: zoom) in ways.entries) {
+          for (final MapEntry(key: way, value: zoom) in waysOf(
+            tester,
+          ).entries) {
             // As far out as it went in, over one place: as it was.
             for (final zoomIn in [true, true, false, false]) {
               await zoom(along(tester, 0.3), zoomIn);
@@ -149,18 +166,7 @@ void main() {
             }
             expect(zoomOf(tester), lessThan(scale + 0.001), reason: way);
             expectWhole(tester, way);
-            expect(
-              tester
-                  .widget<IconButton>(
-                    find.ancestor(
-                      of: button[false]!,
-                      matching: find.byType(IconButton),
-                    ),
-                  )
-                  .onPressed,
-              isNull,
-              reason: way,
-            );
+            expect(canZoomOut(tester), isFalse, reason: way);
             await app.tap(tester, find.bySemanticsLabel(l10n.flowFitToScreen));
           }
         });
@@ -217,19 +223,137 @@ void main() {
 
     await wheel(tester, along(tester, 0.5), 100);
     expect(zoomOf(tester), closeTo(chosen.getMaxScaleOnAxis(), 1e-9));
+    expect(canZoomOut(tester), isFalse);
+
+    // Nor does zooming in make it larger than a press does.
+    await app.tap(tester, zoomButton(zoomIn: true));
+    expect(zoomOf(tester), closeTo(chosen.getMaxScaleOnAxis() * 1.25, 1e-9));
   });
 
-  testWidgets('the map cannot be dragged out of sight', (tester) async {
+  testWidgets('every way out stops at the same zoom in a window made larger', (
+    tester,
+  ) async {
     await open(tester);
-    for (final by in const [Offset(5000, 3000), Offset(-5000, -3000)]) {
-      for (var i = 0; i < 3; i++) {
-        await tester.dragFrom(
-          tester.getRect(map).topLeft + const Offset(4, 4),
-          by,
-        );
-        await app.settle(tester);
+    final lowest = zoomOf(tester);
+    for (final MapEntry(key: way, value: zoom) in waysOf(tester).entries) {
+      tester.view.physicalSize = WindowGeometry.minimumSizeAt(1);
+      await app.settle(tester);
+      for (var i = 0; i < 6; i++) {
+        await zoom(along(tester, 0.5), false);
       }
-      expect(tester.getRect(map).overlaps(drawnOf(tester)), isTrue);
+      expect(zoomOf(tester), lessThan(lowest - 0.1), reason: way);
+      tester.view.physicalSize = const Size(1440, 900);
+      await app.settle(tester);
+      expect(zoomOf(tester), lessThan(lowest - 0.1), reason: way);
+
+      // No further in than past it, where the boxes still have four rows: having
+      // eight would build the map again, and the limit with it.
+      while (zoomOf(tester) < lowest) {
+        await zoom(along(tester, 0.5), true);
+      }
+      expect(zoomOf(tester), lessThan(FlowDetail.full.minScale), reason: way);
+      for (var i = 0; i < 4; i++) {
+        await zoom(along(tester, 0.5), false);
+      }
+      expect(zoomOf(tester), closeTo(lowest, 0.001), reason: way);
+      expectWhole(tester, way);
+      expect(canZoomOut(tester), isFalse, reason: way);
     }
   });
+
+  Offset corner(WidgetTester tester) =>
+      tester.getRect(map).topLeft + const Offset(4, 4);
+
+  Future<void> drag(WidgetTester tester, Offset by) async {
+    await tester.dragFrom(corner(tester), by);
+    await app.settle(tester);
+  }
+
+  for (final way in ['wheel', 'pinch', 'button']) {
+    testWidgets(
+      'zooming out at the lowest zoom brings back what the step panel '
+      'covers, by $way',
+      (tester) async {
+        await open(tester);
+        final lowest = zoomOf(tester);
+        for (final zoomIn in [true, true, false, false]) {
+          await app.tap(tester, zoomButton(zoomIn: zoomIn));
+        }
+        expect(canZoomOut(tester), isFalse);
+        await app.tap(tester, boxes.first);
+        expect(zoomOf(tester), closeTo(lowest, 0.001));
+        expect(
+          drawnOf(tester).bottom,
+          greaterThan(tester.getRect(map).bottom + 50),
+        );
+
+        expect(canZoomOut(tester), isTrue);
+        await waysOf(tester)[way]!(along(tester, 0.5), false);
+        expect(zoomOf(tester), closeTo(lowest, 0.001));
+        expectWhole(tester, way);
+        expect(canZoomOut(tester), isFalse);
+      },
+    );
+
+    testWidgets('zooming out at the lowest zoom brings back what was dragged '
+        'past the canvas, by $way', (tester) async {
+      await open(tester);
+      final lowest = zoomOf(tester);
+      final zoom = waysOf(tester)[way]!;
+      // Zoomed first, because the drag must not be taken for more of it.
+      await zoom(along(tester, 0.5), true);
+      for (var i = 0; i < 3; i++) {
+        await zoom(along(tester, 0.5), false);
+      }
+      expect(canZoomOut(tester), isFalse);
+      // More than one, because at some of them the zoom works the same view out
+      // again to the last digit, and the map is not told that it moved.
+      for (final by in [90.0, 55.0, 60.0, 85.0, 100.0]) {
+        await drag(tester, Offset(by, 0));
+        expect(
+          drawnOf(tester).right,
+          greaterThan(tester.getRect(map).right + 25),
+          reason: '$by',
+        );
+
+        expect(canZoomOut(tester), isTrue, reason: '$by');
+        await zoom(along(tester, 0.5), false);
+        expect(zoomOf(tester), closeTo(lowest, 0.001), reason: '$by');
+        expectWhole(tester, '$way, $by');
+        expect(canZoomOut(tester), isFalse, reason: '$by');
+      }
+    });
+  }
+
+  // Smaller than the canvas, as it opened, and then larger both ways.
+  for (final notches in [0, 3]) {
+    testWidgets('the map can be dragged 200 px of its own past the canvas each '
+        'way, zoomed in by $notches notches', (tester) async {
+      await open(tester);
+      for (var i = 0; i < notches; i++) {
+        // Over the corner the drag starts from, which stays clear of the boxes.
+        await wheel(tester, corner(tester), -100);
+      }
+      final canvas = tester.getRect(map);
+      final past = 200 * zoomOf(tester);
+      final fits = drawnOf(tester).height < canvas.height;
+      expect(fits, notches == 0);
+
+      await drag(tester, const Offset(9000, 9000));
+      final low = drawnOf(tester);
+      expect(low.left - canvas.left, closeTo(past, 0.01));
+      expect(
+        fits ? low.bottom - canvas.bottom : low.top - canvas.top,
+        closeTo(past, 0.01),
+      );
+
+      await drag(tester, const Offset(-9000, -9000));
+      final high = drawnOf(tester);
+      expect(canvas.right - high.right, closeTo(past, 0.01));
+      expect(
+        fits ? canvas.top - high.top : canvas.bottom - high.bottom,
+        closeTo(past, 0.01),
+      );
+    });
+  }
 }
