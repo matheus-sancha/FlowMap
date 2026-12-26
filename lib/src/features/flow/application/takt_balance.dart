@@ -176,6 +176,12 @@ Duration contentThatFitsInOneTakt(Duration capacity, double rework) =>
 Duration withRework(Duration work, double rework) =>
     Duration(seconds: (work.inSeconds * (1 + rework)).round());
 
+/// How long [crew] people hold a workcenter to do [labour] between them, to the
+/// second (§7.5). Its caller knows the crew, which is 1 wherever the operators do
+/// not set the pace.
+Duration sharedByCrew(Duration labour, int crew) =>
+    Duration(seconds: (labour.inSeconds / crew).round());
+
 /// Groups the flow's steps and splits each group's work against the takt.
 ///
 /// **Consecutive steps sharing a type are one group.** A run of adjacent

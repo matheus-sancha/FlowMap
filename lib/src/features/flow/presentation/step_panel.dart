@@ -758,8 +758,12 @@ class _StepPanelState extends ConsumerState<StepPanel> {
             typeName: step?.typeName,
             filled: step?.processTime,
             capacity: step?.equivalentProcessTime,
-            rework: step?.dataSource.isDemandPart ?? false
-                ? step?.rework
+            // Nor where a crew shares the work: the fill is a takt of labour,
+            // which holds the workcenter for less than one (§6.2.1).
+            rework: step != null &&
+                    step.dataSource.isDemandPart &&
+                    step.crewOnWork == 1
+                ? step.rework
                 : null,
             onChanged: (value) => setState(() => _rebalances = value),
           ),

@@ -668,8 +668,9 @@ Nothing on the box is typed except **Changeover**. Everything else is derived:
 **A box costs one order, not one piece** (§7.6). Process times are stored per piece, and the map
 multiplied by nothing — so an order of ten read a tenth of what the engine charged it, and the map's
 lead time could not be compared with any figure a run reports. It now shows
-`pt × batch × (1 + rework)`, and the **changeover is in the lead-time ladder** rather than being a
-figure on the box that fed no total. Reported from the field as *"I'm adding setup and breakdown
+`pt × batch × (1 + rework)`, divided by the crew where the operators set the pace (§6.1), and the
+**changeover is in the lead-time ladder** rather than being a figure on the box that fed no total.
+Reported from the field as *"I'm adding setup and breakdown
 time, but it's not changing the LT of the workcenter"*, which it did not.
 
 - **The batch comes from the demand, and is overridable.** A field on the toolbar beside the part
@@ -987,6 +988,37 @@ exactly `3.0 d` however bad a workcenter's uptime, while a real part at 57 h rea
 `3.40 d`. The box, the ladder and the footer totals all read the one figure, so
 PCE stays a ratio of like with like.
 
+**At an operator-paced workcenter a demand part's time is divided by the crew** (#132). A process time
+there is one operator's work (§7.5), and a takt, a rung and a run's step are all the workcenter's clock.
+So what a box shows for a part, and the ladder and the footer after it, is how long the workcenter is
+*held*:
+
+```
+labour × batch × (1 + rework) ÷ crew
+```
+
+On two shifts of eight hours, with nothing lost and a takt of 2 days, 72 h of labour and a crew of three
+hold it for **24 h**, which is 1.5 days of a 2-day takt. The box used to show the 72: the map read that
+step as over its takt while the run fitted it in, and its lead time came out longer than the run's own
+theoretical one (§7.9) with no queue to explain it. `FE_pt` is not divided, because no crew makes a takt
+shorter. Nor is a changeover, which holds the whole crew for as long as it takes (§7.5). Machine-paced
+steps read as they did.
+
+**The crew is the one the working day opens with**, on the first staffed shift of the schedule period
+being viewed. A run reads the crew where the work starts and holds it for the whole job (§7.5), and the
+map has no instant for a job to start at: it is one generic day (§7.9), and an order on it begins when
+that day does. Where every shift has the same crew, which shift is read makes no difference. Where they
+differ, the map and a run agree on a step that begins as the day opens, and part on one a run begins
+later, under another crew. In a pool it is the first member's, as the box's day is.
+
+_Rejected: the average crew over the period_, which the Summary charges a changeover at (§8.4). It is
+the right figure for a month of orders spread over the shifts, and that is what the Summary adds up. A
+box is one order, no run works one at 2.4 people, and it would miss the run's lead time wherever the
+shifts differ, on the first step too.
+_Rejected: the crew at the first instant of the period._ That is midnight, so on three shifts from Monday
+to Friday it would be the night shift's in a month that begins midweek and the early shift's in one that
+begins on a Sunday.
+
 ### 6.1.1 Process Specific Takt Time
 
 A flow step can carry its own takt — its **Process Specific Takt Time**, which
@@ -1037,7 +1069,12 @@ eq(part, flow) = Σ part_pt  ÷ Σ FE_pt           whole flow
 ```
 
 `part_pt(W)` is the **stored per-piece time with that workcenter's rework charged
-against it** — `55 h × 1.037 = 57.035 h` in §6.1's worked reference. Availability
+against it** — `55 h × 1.037 = 57.035 h` in §6.1's worked reference — **and divided by
+the crew where the operators set the pace** (#132). `FE_pt` is a takt of the
+workcenter's clock and the stored time is one operator's work, so without the crew the
+two sides are in different hours: the 72 h of §6.1's bench read 2.25 takts of a
+workcenter that does them in 0.75. It is the crew the box is divided by, so the boxes,
+the flow's equivalent, MM3 (§6.3) and the demand takt (§8.2) are one figure. Availability
 is not applied here a second time: it is already in `FE_pt`'s productive day, and
 the ladder divides by the same day, so it cancels exactly where it should.
 
@@ -1128,10 +1165,16 @@ a lot of ten really asks of the group, which is the thing worth seeing.
 
 **Rework is charged after the split, once, at each member's own rate.** A member fills to the work that
 fits in its takt with rework on top, `takt ÷ (1 + rework)`, and is then charged `× (1 + rework)`, so the
-first of the group reads exactly one takt. At 3.7 % the three above hold 38.57, 38.57 and 12.85 h of work
-and read 40, 40 and 13.33 h. The map used to charge it into the measured time *and* take it out of the
+first of the group reads exactly one takt, except at an operator-paced one, below. At 3.7 % the three
+above hold 38.57, 38.57 and 12.85 h of work and read 40, 40 and 13.33 h. The map used to charge it into the measured time *and* take it out of the
 cap, so its first machine read 38.57 h and the rework of the whole group sat on the last, while the run
 gave it 40.
+
+**What is split is labour, so a crew's fill reads less than a takt** (#132). The split does not look at
+the crew, on the map or in a run: a member is filled to one takt of one operator's work, and three people
+hold the workcenter for a third of a takt to do it. Each then divides by its crew, so they agree, and the
+box shows that third. Its caption leaves out the sentence that says the fill uses one whole takt, and its
+tooltip still names the labour that was measured there, as the demand table holds it.
 
 **The map, the Summary and the run ask one function.** `balancedOrderWork` in `takt_balance.dart` is given
 what one piece measures, what one takt of capacity is worth, the rework and the batch, and does every
@@ -1300,8 +1343,8 @@ next) ÷ 3`, blank at both ends. (Verified against the spec's worked example: 1.
 Closer to 1.0 = better balanced.
 
 Computed per selectable scope — whole flow, or one process type / workcenter, with the highest
-total-process-time workcenter preselected. Shown as a table column plus a line chart against the
-1.0 reference, with configurable warning bands (default ±10 % amber, ±20 % red) and a headline
+total-process-time workcenter preselected, a crew's work divided by the crew (§6.2). Shown as a table
+column plus a line chart against the 1.0 reference, with configurable warning bands (default ±10 % amber, ±20 % red) and a headline
 smoothness figure. The user reorders manually and watches it improve.
 
 _Rejected: automatic resequencing._ That is a scheduling optimiser with its own objective function
@@ -1921,6 +1964,10 @@ that visits every step. **A seventh follows from the steps a part skips**: the m
 and counts the changeover and the stock at each of its boxes, and the plan walks the part's own route.
 Converted to the same unit, with the ends taken off and on a part that skips nothing, the two should
 agree to within the calendar's weekends — which is a cross-check worth a test so they cannot silently drift again.
+**It has one since #132** (`operator_paced_test.dart`). Until then the map showed an operator-paced step's
+labour where the walk charged the time the workcenter is held. **An eighth is left from that**: where the
+shifts carry different crews, the map reads the one the day opens with (§6.1) and the walk the one on shift
+when each step begins.
 
 ### 7.9.1 The original statement
 
@@ -2178,6 +2225,10 @@ follows the same answer.
 **An equivalent includes the rework**, and it is §6.2's, by the same function MM3 calls (§6.3, #70). The
 Summary had a sum of its own that left the rework out, so it said the demand was worth fewer takts than
 the sequence chart did for the same orders, and the adjusted takt read too long.
+
+**And the crew divided out where the operators set the pace** (§6.2, #132). The available time above is on
+the clock, so the work it is divided by has to be as well. While it was labour, a crew of three made every
+order worth three times the takts it takes, and the adjusted takt read three times too short.
 
 ### 8.3 Capacity glossary — three distinct terms
 
