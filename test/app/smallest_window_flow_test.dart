@@ -37,18 +37,24 @@ void main() {
         ) async {
           final locale = Locale(language);
           final l10n = lookupAppLocalizations(locale);
+          final window = WindowGeometry.minimumSizeAt(scale);
           await app.pump(
             tester,
             location:
                 '/projects/${app.projectId}/studies/${app.studies.first.id}/flow',
-            window: WindowGeometry.minimumSizeAt(scale),
+            window: window,
             scale: scale,
             theme: theme,
             locale: locale,
           );
-          for (final collapsed in [false, true]) {
-            if (collapsed) {
+          for (final width in [
+            ...ShellApp.sidebarWidths(window, scale),
+            null,
+          ]) {
+            if (width == null) {
               await app.tap(tester, find.byTooltip(l10n.sidebarCollapse));
+            } else {
+              await app.widenSidebar(tester, width);
             }
             for (final source in FlowDataSource.values) {
               app.container
@@ -98,38 +104,42 @@ void main() {
         );
         final panel = find.byType(StepPanel);
         final steps = app.container.read(flowViewProvider(id)).value!.nodes;
-        for (final step in steps) {
-          unawaited(
-            app.container.read(openStepProvider(id).notifier).edit(step.id),
-          );
-          await app.settle(tester);
-          app.expectWhole(tester, panel);
-          expect(tester.takeException(), isNull, reason: step.title);
-        }
+        for (final width in ShellApp.sidebarWidths(window, scale)) {
+          await app.widenSidebar(tester, width);
+          for (final step in steps) {
+            unawaited(
+              app.container.read(openStepProvider(id).notifier).edit(step.id),
+            );
+            await app.settle(tester);
+            app.expectWhole(tester, panel);
+            expect(tester.takeException(), isNull, reason: step.title);
+          }
 
-        // A pool chosen from the list, as the first step's was.
-        await app.openPanel(tester, onNew: true);
-        Finder list<T>() => find.descendant(
-          of: panel,
-          matching: find.byType(DropdownButtonFormField<T>),
-        );
-        await app.choose(
-          tester,
-          list<String?>(),
-          find.textContaining(' (${l10n.workcenterPool})'),
-        );
-        app.expectWhole(tester, panel);
-        for (final rule in [
-          DispatchRule.earliestDueDate,
-          DispatchRule.shortestProcessing,
-        ]) {
+          // A pool chosen from the list, as the first step's was.
+          await app.openPanel(tester, onNew: true);
+          Finder list<T>() => find.descendant(
+            of: panel,
+            matching: find.byType(DropdownButtonFormField<T>),
+          );
           await app.choose(
             tester,
-            list<QueueTypeChoice>(),
-            find.text(dispatchRuleLabel(l10n, rule)),
+            list<String?>(),
+            find.textContaining(' (${l10n.workcenterPool})'),
           );
           app.expectWhole(tester, panel);
-          expect(tester.takeException(), isNull, reason: rule.name);
+          for (final rule in [
+            DispatchRule.earliestDueDate,
+            DispatchRule.shortestProcessing,
+          ]) {
+            await app.choose(
+              tester,
+              list<QueueTypeChoice>(),
+              find.text(dispatchRuleLabel(l10n, rule)),
+            );
+            app.expectWhole(tester, panel);
+            expect(tester.takeException(), isNull, reason: rule.name);
+          }
+          await app.closePanel(tester);
         }
       });
     }
@@ -146,6 +156,7 @@ void main() {
           '/projects/${app.projectId}/studies/${app.studies.first.id}/flow',
       window: window,
       scale: scale,
+      widest: true,
     );
     final map = find.byType(InteractiveViewer);
     final header = tester.getRect(find.byType(WorkspaceHeader)).bottom;
@@ -190,6 +201,7 @@ void main() {
             '/projects/${app.projectId}/studies/${app.studies.first.id}/flow',
         window: window,
         scale: scale,
+        widest: true,
         locale: locale,
       );
       final l10n = lookupAppLocalizations(locale);
@@ -226,6 +238,7 @@ void main() {
             '/projects/${app.projectId}/studies/${app.studies.first.id}/flow',
         window: window,
         scale: scale,
+        widest: true,
         locale: locale,
       );
       final l10n = lookupAppLocalizations(locale);
@@ -260,6 +273,7 @@ void main() {
             '/projects/${app.projectId}/studies/${app.studies.first.id}/flow',
         window: WindowGeometry.minimumSizeAt(scale),
         scale: scale,
+        widest: true,
         locale: locale,
       );
       final l10n = lookupAppLocalizations(locale);

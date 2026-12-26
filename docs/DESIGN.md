@@ -202,10 +202,10 @@ can still leave that lock: before it, while *New project* or *Save a copy* is wr
 about to open, and after it, while the document that was open lets go of its own lock.
 
 **And for `window.json`** (§12.9), for up to two seconds. The window's place is written as it closes,
-and the scale and the sidebar's collapse as they change, each by code that does not wait. Before this (#78)
+and the scale and the sidebar's collapse and width as they change, each by code that does not wait. Before this (#78)
 the window could go first: with nothing open there was no document to wait for, so a window moved and
 closed at once could forget its place, and an exit in the middle of the write could leave a file that
-does not parse, which forgets the scale and the collapse as well.
+does not parse, which forgets the scale, the collapse and the width as well.
 
 **An edit made during the last write is written too.** The document is still listened to during that
 write, and an edit heard meanwhile sends it round once more — into the same `(conflict …)` copy
@@ -351,8 +351,8 @@ other half of the same ticket. Study `Cell 2B` belongs to cell `Cell 2` and is s
 `Line 2B`: it takes the word from one and the suffix from the other and is neither. The app cannot
 rename a customer's data, so wherever a study is named beside a cell or a line it is written
 **`name (cell · line)`** — the run filter's Studies menu and the *Run covers* chips. A study's row in
-the sidebar is its name alone, because nothing beside it there is a cell or a line and 224 px does not
-hold all three (#116); its cell and line are the row's tooltip. This is not tidiness: the conflation produced a false drive finding on 2026-09-08 and had
+the sidebar is its name alone, because nothing beside it there is a cell or a line and the 224 px it
+opens at do not hold all three (#116); its cell and line are the row's tooltip. This is not tidiness: the conflation produced a false drive finding on 2026-09-08 and had
 already been written into the v2.0 map as one sentence merging a line's name with a study's
 workcenter count.
 
@@ -3246,7 +3246,7 @@ warning rather than as everything being past it.
 ### 12.1 Shell
 
 **One sidebar on every screen, and one header row over a project** (#116). Everything there is to go
-to is in the sidebar, 224 px wide, top to bottom:
+to is in the sidebar, 224 px wide until its edge is dragged (below), top to bottom:
 
 - the mark, the name and the control that collapses the sidebar;
 - the open project's name, which is a menu: *Project settings*, *Calendar exceptions*, *Save a copy…*,
@@ -3266,8 +3266,8 @@ where it governs what is on screen, and **Simulate, the one filled button**. A s
 Occupation · Delivery float**. When the three do not fit in one row the tabs take a second one; the
 path and Simulate never move. **The Flow view's own row gives way too**: it has the figures with the
 takt caption, then *Showing*, the batch, *Add step* and *Export PDF* (§12.2), and takes a second line, and
-a third, when the sidebar has left it too little, which is a small window at 150 % and sooner in Spanish
-or Portuguese. Resources uses a hierarchical tree (Plant → Cells → Lines → Workcenters,
+a third, when the sidebar has left it too little, which is a small window at 150 % or beside a sidebar made
+wide, and sooner in Spanish or Portuguese. Resources uses a hierarchical tree (Plant → Cells → Lines → Workcenters,
 plus Pools and Shift Patterns). All routes deep-linkable via go_router.
 
 **Why it replaced the rail, the studies pane, the switch and the strip of tabs.** They were four
@@ -3443,6 +3443,35 @@ guesses its icon until the user picks one by hand.
 behind one of them, and the save state and the scale stay in sight. A property of the window rather
 than of the project, so it is kept with the window (§12.9) and does not follow the user to another
 machine.
+
+**Its right edge is dragged to make it wider or narrower** (#138), from 176 to 420 px, and a double-click on
+the edge goes back to 224. The field asked for it: how much of a study's name has to be read is the reader's
+to say, and so is how much of the map they give up for it.
+
+- **It follows the pointer, and nothing is animated on the way.** Pulled past a limit it stops there, and
+  moves again when the pointer comes back to where it stopped.
+- **A double-click may be unsteady**: two presses within 300 ms of each other, neither going further than 6 px
+  from where it began. Each moves the edge by what the hand did, and the second puts it back to 224. A press
+  that went further was a drag, whatever came before it.
+- **8 px of the edge take the pointer**, the hairline and 7 px of the sidebar's own margin, so no row and no
+  scroll bar of the screen beside it loses any. Over them the cursor is the left-right resize cursor.
+- **The keyboard reaches it with Tab, after everything else in the sidebar**, and the left and right arrows
+  move it 16 px. A screen reader is told its name and its width. The sidebar is a group of its own in the tab
+  order for this: an edge as tall as the window is beside everything in it, and would have put it all on one
+  line.
+- **An arrow from a row of the sidebar goes past the edge to the screen.** The edge is the nearest thing to the
+  right of every row, so the arrow would have stopped on it and the next one resized the sidebar.
+- **A window with too little room draws it narrower, and does not change what was chosen.** The screen beside
+  it always keeps the 508 px that the smallest window at 150 % leaves beside 224 (§12.10). So any window
+  at 100 % allows the whole 420, and the smallest one allows 370 at 125 % and no more than 224 at 150 %. The
+  chosen width is back as soon as there is room for it. _Rejected: 420 in every window_, which left the
+  smallest one 313 px at 150 %, where the Flow view ran up to 174 px over, and at 125 % up to 27 px in
+  Spanish and Portuguese.
+- **A name with no room for it ends in an ellipsis and says all of itself in its tooltip**, above whatever the
+  tooltip already said. The app's own name at the top is one of them: at 176 px it is 10 px short. One that fits
+  has none of its own, or every row pointed at would repeat itself.
+- **Dragging it does not collapse it**, however far. Collapsed there is no edge to drag, and opened again the
+  sidebar has the width it had, and its edge is lit only if the pointer or the keyboard is on it then.
 
 **Simulate is in the project's header, not on a view of the run.** A run spans studies and belongs to
 the project (§7.7), so it should not require being on one of ten tabs to start.
@@ -3687,13 +3716,13 @@ not seen at one size and then another.
 a transform's zoom as the largest of the three. So every map fitted under 100 % read as being at 100 %, and
 the first press of zoom in went from there.
 
-**The map refits itself when the space it has changes** — the sidebar collapsing or
-reopening, the window being resized or maximised, a step being added to the flow. It opened fitted
+**The map refits itself when the space it has changes** — the sidebar collapsing,
+reopening or being dragged wider (§12.1), the window being resized or maximised, a step being added to the flow. It opened fitted
 already; it now stays fitted.
 
 - **Only while the view is still the canvas's own.** The transform installed by the last fit is
   kept and compared against what the controller holds. Once they differ the user has zoomed or
-  panned, the view is theirs, and a sidebar toggle must not discard a deliberate zoom onto the sixth
+  panned, the view is theirs, and moving the sidebar must not discard a deliberate zoom onto the sixth
   step of a flow — which is the same complaint `_zoomBy` was written to answer, arriving from the
   other direction. Pressing Fit installs a new transform and hands ownership back.
 - **Compared, rather than tracked through gesture callbacks.** `InteractiveViewer.onInteractionEnd`
@@ -3704,8 +3733,8 @@ already; it now stays fitted.
   frame, and it is worth asserting, because one of its clauses is a **loop guard**. Fitting calls
   `setState`, which rebuilds, which asks again; at an unchanged size the answer has to be no, or the
   canvas fits forever and the app hangs rather than merely misdraws.
-- The sidebar is an `AnimatedSize` over 160 ms, so the refit runs at each width along the way and
-  the map follows it rather than snapping after it.
+- The sidebar collapses over 160 ms, and is dragged a pixel at a time, so the refit runs at each width
+  along the way and the map follows it rather than snapping after it.
 
 **A step is edited in a panel docked under the map, and not in a dialog** (#118). A click on a box opens it,
 as do a click on the queue in front of one (§5.5), *Add step* and the `+` on a link (§5.3): it is the one
@@ -4238,6 +4267,12 @@ put back a file without the first. They queue now, and the sidebar's read waits 
 it never finds a file half written. The window's place and the scale are read once, in `main`
 before the app is drawn, and don't queue.
 
+**So does the width it was dragged to** (#138), as `sidebarWidth`, beside the collapse and apart from it, so
+that a sidebar put away and opened again is as wide as it was. One width for the app, not one for each project
+or display. It is written when the pointer lets go, not at every pixel on the way, or when the sidebar is
+collapsed in the middle of a drag, which is the last there is to hear of that one. A file from before it, or
+one where it is not a number, opens at 224 px, and a number past the limits is brought inside them.
+
 _Rejected: a session-scoped provider._ It fixes what was reported and nothing more; the `maximized`
 flag next door does not reset every morning and neither should this.
 _Rejected: `?pane=collapsed` in the location._ §12.1 reserves the URL for `?study=` — the one filter
@@ -4503,6 +4538,11 @@ scrolling. _Rejected: the view alone scrolling under a fixed strip_, which would
 than the strip had left. `workspace_notices_test.dart` opens every view under it, in the three
 languages.
 
+**A wide sidebar does not take that room either** (#138). What the smallest window at 150 % leaves beside a
+sidebar of 224 px, 508 px, is the least any screen is known to lay out in, so it is what the sidebar's width is held to
+(§12.1). The smallest-window tests run at the widest sidebar each window allows, as well as at 224 and
+collapsed.
+
 **`defaultSize` does not change.** 1600x1000 is how large a window to *open*, and `fitSize` already
 shrinks it to the work area; the floor was the thing that was wrong. On a 1280x672 work area the
 700 px minimum used to win, leaving a window 28 px taller than the screen — §12.9 accepted that
@@ -4635,12 +4675,14 @@ The token file's font list names Science Gothic first. The system's README gives
   instead: grid cells stand closer together than a ring would need. A `SegmentedButton`, such as Demand's
   *Parts | Sequence | MM3*, has no ring: its focused segment shows only Material's faint tint, and so does
   a tab. **A row of the sidebar wears its ring inside its edge**, with the menu on a study's row: the rows
-  touch, and the list would cut off a ring that stood clear.
+  touch, and the list would cut off a ring that stood clear. **The sidebar's own edge has a line and no
+  ring**: 2 px of `focus` over the hairline, with the keyboard on it, under the pointer and while it is dragged.
 - **Material's switch keeps its round track.** It has no shape to set, and one stands in the app.
 
 #### Motion
 
-The app's own durations are 120 to 200 ms, on a curve that does not overshoot. A page fades in and a menu
+The app's own durations are 120 to 200 ms, on a curve that does not overshoot. What is dragged, the sidebar's
+edge, is under the pointer and has none. A page fades in and a menu
 opens, each in 160 ms. The ink ripple is off, being over half a second of it; what is pressed still
 darkens.
 

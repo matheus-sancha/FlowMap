@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/tokens.dart';
+import '../../../common/cut_text.dart';
 import '../../../common/unsaved_edits.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../projects/application/projects_providers.dart';
@@ -67,7 +68,7 @@ class ProjectMenu extends ConsumerWidget {
             onPressed: toggle,
             child: Row(
               children: [
-                Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
+                Expanded(child: CutText(label, tooltip: l10n.projectMenu)),
                 const Icon(Icons.expand_more, size: 18),
               ],
             ),

@@ -1,7 +1,10 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/cut_text.dart';
 import '../data/database/database.dart';
 import '../features/documents/application/documents_providers.dart';
 import '../features/documents/presentation/project_menu.dart';
@@ -16,6 +19,7 @@ import 'app_scale_button.dart';
 import 'flowmap_mark.dart';
 import 'sidebar_collapsed.dart';
 import 'sidebar_entry.dart';
+import 'sidebar_width.dart';
 import 'tokens.dart';
 
 /// The app's one piece of navigation, beside every screen (DESIGN.md §12.1).
@@ -26,8 +30,6 @@ import 'tokens.dart';
 /// everything between them is about a project.
 class Sidebar extends ConsumerWidget {
   const Sidebar({super.key, required this.location, required this.onOpen});
-
-  static const width = 224.0;
 
   /// Room for one icon and what a row needs around it.
   static const collapsedWidth = 56.0;
@@ -46,41 +48,55 @@ class Sidebar extends ConsumerWidget {
         ? null
         : ref.watch(projectProvider(session.projectId)).value;
     final inset = collapsed ? Space.sm : Space.md;
+    final open = SidebarWidth.shownIn(
+      MediaQuery.sizeOf(context).width,
+      ref.watch(sidebarWidthProvider),
+    );
+    final width = collapsed ? collapsedWidth : open;
 
-    // **The size is animated and the content is not laid out again for it**: it
-    // takes its final width at once and the edge moves over it, so nothing
-    // wraps or overflows on the way.
-    return AnimatedSize(
+    // **The collapse is animated and the content is not laid out again for it**:
+    // it takes its final width at once and the edge moves over it, so nothing
+    // wraps or overflows on the way. A width that is dragged is not animated, or
+    // the edge would trail the pointer.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: collapsed ? 0 : 1),
       duration: Motion.base,
       curve: Motion.curve,
-      alignment: Alignment.topLeft,
-      child: SizedBox(
-        width: collapsed ? collapsedWidth : width,
-        child: Material(
-          color: Theme.of(context).colorScheme.surface,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, Space.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Brand(collapsed: collapsed),
-                // **Always here, and nothing while no project is open**: opening
-                // a copy closes the project it was made from, and the menu has
-                // to outlive that to say how it went (§16.25).
-                ProjectMenu(name: project?.name, collapsed: collapsed),
-                Expanded(
-                  child: project == null
-                      ? const SizedBox.shrink()
-                      : _ProjectPlaces(
-                          project: project,
-                          location: location,
-                          onOpen: onOpen,
-                          collapsed: collapsed,
-                        ),
-                ),
-                _Foot(location: location, collapsed: collapsed),
-              ],
-            ),
+      builder: (context, opened, child) => ClipRect(
+        child: SizedBox(
+          width: lerpDouble(collapsedWidth, open, opened),
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: width,
+            maxWidth: width,
+            child: child,
+          ),
+        ),
+      ),
+      child: Material(
+        color: Theme.of(context).colorScheme.surface,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(inset, 0, inset, Space.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Brand(collapsed: collapsed),
+              // **Always here, and nothing while no project is open**: opening
+              // a copy closes the project it was made from, and the menu has
+              // to outlive that to say how it went (§16.25).
+              ProjectMenu(name: project?.name, collapsed: collapsed),
+              Expanded(
+                child: project == null
+                    ? const SizedBox.shrink()
+                    : _ProjectPlaces(
+                        project: project,
+                        location: location,
+                        onOpen: onOpen,
+                        collapsed: collapsed,
+                      ),
+              ),
+              _Foot(location: location, collapsed: collapsed),
+            ],
           ),
         ),
       ),
@@ -124,9 +140,8 @@ class _Brand extends ConsumerWidget {
           const FlowmapMark(size: 24),
           const SizedBox(width: Space.sm),
           Expanded(
-            child: Text(
+            child: CutText(
               l10n.appTitle,
-              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),

@@ -54,6 +54,7 @@ void main() {
         location: flowOf(0),
         window: WindowGeometry.minimumSizeAt(scale),
         scale: scale,
+        widest: true,
         theme: theme,
         locale: locale,
       );
@@ -96,6 +97,7 @@ void main() {
       location: at('studies/${app.studies.first.id}/capacity'),
       window: WindowGeometry.minimumSizeAt(scale),
       scale: scale,
+      widest: true,
     );
     final view = find.byType(CapacityTab);
     final bare = tester.getRect(view);
@@ -124,6 +126,7 @@ void main() {
       location: flowOf(0),
       window: WindowGeometry.minimumSizeAt(scale),
       scale: scale,
+      widest: true,
     );
     await app.removeOrders(app.studies.last);
     await app.settle(tester);

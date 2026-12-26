@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flowmap/src/app/app_scale.dart';
 import 'package:flowmap/src/app/drop_files.dart';
 import 'package:flowmap/src/app/router.dart';
+import 'package:flowmap/src/app/sidebar_width.dart';
 import 'package:flowmap/src/app/theme.dart';
 import 'package:flowmap/src/app/tokens.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
@@ -145,7 +146,21 @@ class ShellApp {
     await settle(tester);
   }
 
-  /// The app at [location], in a window of [window] logical pixels.
+  /// The width the sidebar opens at and the widest it can be made in a window of
+  /// [window] at [scale], which leave a screen the most room and the least. One
+  /// width where those are the same (§12.1).
+  static Set<double> sidebarWidths(Size window, double scale) => {
+    SidebarWidth.standard,
+    SidebarWidth.maximumIn(window.width / scale),
+  };
+
+  Future<void> widenSidebar(WidgetTester tester, double width) async {
+    container.read(sidebarWidthProvider.notifier).choose(width);
+    await settle(tester);
+  }
+
+  /// The app at [location], in a window of [window] logical pixels, with the
+  /// sidebar as it opens or, when [widest], as wide as it can be made there.
   Future<void> pump(
     WidgetTester tester, {
     required String location,
@@ -154,6 +169,7 @@ class ShellApp {
     ThemeMode theme = ThemeMode.light,
     Locale locale = const Locale('en'),
     bool withProject = true,
+    bool widest = false,
   }) async {
     tester.view
       ..physicalSize = window
@@ -193,6 +209,7 @@ class ShellApp {
       ),
     );
     await settle(tester);
+    if (widest) await widenSidebar(tester, SidebarWidth.maximum);
 
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
@@ -208,6 +225,20 @@ class ShellApp {
   /// `window.json` is a real file, and first until what was asked of it is
   /// done: on a busy machine that takes longer than any fixed number of turns.
   Future<void> settle(WidgetTester tester) async {
+    await _written(tester);
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    // A sidebar that was only built meanwhile has asked the file for its collapse
+    // and its width, and is drawn again with what it says.
+    await _written(tester);
+    for (var i = 0; i < 2; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  Future<void> _written(WidgetTester tester) async {
     var written = false;
     unawaited(WindowGeometry.written.whenComplete(() => written = true));
     for (var i = 0; !written && i < 1000; i++) {
@@ -215,10 +246,6 @@ class ShellApp {
         () => Future<void>.delayed(const Duration(milliseconds: 1)),
       );
       await tester.pump();
-    }
-    for (var i = 0; i < 6; i++) {
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      await tester.pump(const Duration(milliseconds: 200));
     }
   }
 

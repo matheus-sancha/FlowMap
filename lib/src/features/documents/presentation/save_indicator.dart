@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../common/cut_text.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../application/document_session.dart';
 import '../application/documents_providers.dart';
@@ -124,9 +125,9 @@ class _Line extends StatelessWidget {
                 icon,
                 const SizedBox(width: 8),
                 Flexible(
-                  child: Text(
+                  child: CutText(
                     text,
-                    overflow: TextOverflow.ellipsis,
+                    tooltip: help,
                     style: Theme.of(
                       context,
                     ).textTheme.labelSmall?.copyWith(color: color),

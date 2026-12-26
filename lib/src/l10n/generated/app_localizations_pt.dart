@@ -35,6 +35,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sidebarExpand => 'Expandir a barra lateral';
 
   @override
+  String get sidebarWidth => 'Largura da barra lateral';
+
+  @override
   String get navTemplates => 'Modelos de estudo';
 
   @override

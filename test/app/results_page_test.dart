@@ -434,6 +434,7 @@ void main() {
           location: at('simulation/overview'),
           window: WindowGeometry.minimumSizeAt(scale),
           scale: scale,
+          widest: true,
           locale: locale,
         );
         await app.tap(tester, find.text(l10n.simFilter));

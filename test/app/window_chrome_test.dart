@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:flowmap/src/app/app_scale.dart';
 import 'package:flowmap/src/app/sidebar_collapsed.dart';
+import 'package:flowmap/src/app/sidebar_width.dart';
 import 'package:flowmap/src/app/window_geometry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -99,6 +100,70 @@ void main() {
     // And writing over it recovers, rather than failing forever.
     await WindowChrome.setSidebarCollapsed(true);
     expect(await WindowChrome.sidebarCollapsed(), isTrue);
+  });
+
+  /// The width the sidebar is dragged to (#138), which `sidebar_width_test.dart`
+  /// drags. Here it is only what the file and the provider make of it.
+  group('the width of the sidebar', () {
+    Future<double> opensAt(Object? stored) async {
+      file().writeAsStringSync(jsonEncode({'sidebarWidth': stored}));
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(sidebarWidthProvider);
+      await WindowGeometry.written;
+      await pumpEventQueue();
+      return container.read(sidebarWidthProvider);
+    }
+
+    test('goes in beside the other keys, and comes back', () async {
+      expect(await WindowChrome.sidebarWidth(), isNull);
+      WindowChrome.launchDisplayId = 'panel';
+      final asked = [
+        geometry.save(),
+        WindowChrome.setSidebarCollapsed(true),
+        WindowChrome.setSidebarWidth(300),
+        WindowChrome.setScale(0.9),
+      ];
+      await Future.wait(asked);
+
+      expect(await WindowChrome.sidebarWidth(), 300);
+      final json = onDisk();
+      expect(json['studiesPaneCollapsed'], isTrue);
+      expect(json['scales'], {'panel': 0.9});
+      expect(json['width'], geometry.bounds.width);
+    });
+
+    test('is brought inside its limits, whatever the file says', () async {
+      expect(await opensAt(300), 300);
+      expect(await opensAt(20), 176);
+      expect(await opensAt(4000), 420);
+      expect(await opensAt('wide please'), 224);
+      expect(await opensAt(null), 224);
+    });
+
+    test('stays as chosen when the file answers late', () async {
+      file().writeAsStringSync('{"sidebarWidth": 300}');
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(sidebarWidthProvider);
+      container.read(sidebarWidthProvider.notifier).choose(400);
+      await WindowGeometry.written;
+      await pumpEventQueue();
+
+      expect(container.read(sidebarWidthProvider), 400);
+      expect(onDisk()['sidebarWidth'], 400);
+    });
+
+    test('is 508 px short of a small window, and never under 224', () {
+      // The smallest window at 100, 125 and 150 %, and one smaller still.
+      expect(SidebarWidth.maximumIn(1100), 420);
+      expect(
+        SidebarWidth.maximumIn(880),
+        moreOrLessEquals(370.67, epsilon: .01),
+      );
+      expect(SidebarWidth.maximumIn(1100 / 1.5), moreOrLessEquals(224));
+      expect(SidebarWidth.maximumIn(600), 224);
+    });
   });
 
   /// None of the callers waits for its change, so two can be asked for at once
