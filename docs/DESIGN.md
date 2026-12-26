@@ -3687,6 +3687,22 @@ not seen at one size and then another.
 a transform's zoom as the largest of the three. So every map fitted under 100 % read as being at 100 %, and
 the first press of zoom in went from there.
 
+**The lowest zoom is the one that shows the whole map**, and no more than 100 % (#140): `wholeScale`. It is
+never above the zoom a map opens at, so zooming out always comes back to it. Where the map opened whole the
+two are the same. The example's cell 2D opens at 50 % and goes on out to 41 % in a 1440 × 900 window, too
+small to read and the only way to see all of it. The wheel, a pinch and the buttons stop there alike, and
+*Zoom out* is greyed, as it is on the Gantt chart (§8): past it there is nothing more to see.
+
+- **It was the edges that stopped it.** `InteractiveViewer` was given 200 px round the map as the limit of a
+  drag, and it will not zoom out past where that fills the canvas in *both* directions. A flow is wide and low:
+  cell 2B is 420 px high, so the wheel went no lower than 95 % on a map that had opened at 57 %, and its first
+  notch in jumped there. The viewer has no edges now, and the canvas keeps the 200 px itself.
+- **A zoom keeps the point under the pointer, or the centre for a button, where it is**, up to that limit. At
+  the lowest zoom the whole map is in the canvas wherever the pointer was: zoomed in over one end of a flow
+  and out over the other, it would otherwise come back with an end cut off.
+- **A map smaller than that stays as it is.** The canvas can grow round a view the reader zoomed out, and
+  zooming out then does nothing. It never makes the map larger.
+
 **The map refits itself when the space it has changes** — the sidebar collapsing or
 reopening, the window being resized or maximised, a step being added to the flow. It opened fitted
 already; it now stays fitted.

@@ -588,9 +588,40 @@ PlacedEndStock? _placeEndStock(FlowEndStockView? view, Rect endpoint) =>
 ///
 /// No more than 100 %, because a six-step flow blown up to fill a wide screen
 /// shows nothing more than it did.
-double fitScale({required Size viewport, required Size content}) => math
+double fitScale({required Size viewport, required Size content}) => math.max(
+  wholeScale(viewport: viewport, content: content),
+  FlowDetail.brief.minScale,
+);
+
+/// The zoom all of the map is in [viewport] at, and no more than 100 %: the
+/// lowest there is (DESIGN.md §12.2).
+///
+/// [fitScale] is never under it, so what a map opens at can always be zoomed
+/// back out to.
+double wholeScale({required Size viewport, required Size content}) => math
     .min(viewport.width / content.width, viewport.height / content.height)
-    .clamp(FlowDetail.brief.minScale, 1.0);
+    // Never nothing, which a canvas with no height yet would make it.
+    .clamp(0.01, 1.0);
+
+/// The place nearest [at] that keeps a map of [size] in sight, all of it in
+/// screen pixels (DESIGN.md §12.2).
+///
+/// A map smaller than [viewport] stays inside it and a larger one goes on filling
+/// it, each to within [past].
+Offset keptInSight(
+  Offset at, {
+  required Size size,
+  required Size viewport,
+  required double past,
+}) {
+  double along(double at, double spare) =>
+      at.clamp(math.min(0, spare) - past, math.max(0, spare) + past);
+
+  return Offset(
+    along(at.dx, viewport.width - size.width),
+    along(at.dy, viewport.height - size.height),
+  );
+}
 
 /// Whether the canvas should refit itself to [viewport] (DESIGN.md §12.2).
 ///
