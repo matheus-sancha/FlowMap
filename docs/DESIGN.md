@@ -3450,12 +3450,17 @@ to say, and so is how much of the map they give up for it.
 
 - **It follows the pointer, and nothing is animated on the way.** Pulled past a limit it stops there, and
   moves again when the pointer comes back to where it stopped.
+- **A double-click may be unsteady**: two presses within 300 ms of each other, neither going further than 6 px
+  from where it began. Each moves the edge by what the hand did, and the second puts it back to 224. A press
+  that went further was a drag, whatever came before it.
 - **8 px of the edge take the pointer**, the hairline and 7 px of the sidebar's own margin, so no row and no
   scroll bar of the screen beside it loses any. Over them the cursor is the left-right resize cursor.
 - **The keyboard reaches it with Tab, after everything else in the sidebar**, and the left and right arrows
   move it 16 px. A screen reader is told its name and its width. The sidebar is a group of its own in the tab
   order for this: an edge as tall as the window is beside everything in it, and would have put it all on one
   line.
+- **An arrow from a row of the sidebar goes past the edge to the screen.** The edge is the nearest thing to the
+  right of every row, so the arrow would have stopped on it and the next one resized the sidebar.
 - **A window with too little room draws it narrower, and does not change what was chosen.** The screen beside
   it always keeps the 508 px that the smallest window at 150 % leaves beside 224 (§12.10). So any window
   at 100 % allows the whole 420, and the smallest one allows 370 at 125 % and no more than 224 at 150 %. The
@@ -3463,9 +3468,10 @@ to say, and so is how much of the map they give up for it.
   smallest one 313 px at 150 %, where the Flow view ran up to 174 px over, and at 125 % up to 27 px in
   Spanish and Portuguese.
 - **A name with no room for it ends in an ellipsis and says all of itself in its tooltip**, above whatever the
-  tooltip already said. One that fits has none of its own, or every row pointed at would repeat itself.
+  tooltip already said. The app's own name at the top is one of them: at 176 px it is 10 px short. One that fits
+  has none of its own, or every row pointed at would repeat itself.
 - **Dragging it does not collapse it**, however far. Collapsed there is no edge to drag, and opened again the
-  sidebar has the width it had.
+  sidebar has the width it had, and its edge is lit only if the pointer or the keyboard is on it then.
 
 **Simulate is in the project's header, not on a view of the run.** A run spans studies and belongs to
 the project (§7.7), so it should not require being on one of ten tabs to start.
@@ -4263,7 +4269,8 @@ before the app is drawn, and don't queue.
 
 **So does the width it was dragged to** (#138), as `sidebarWidth`, beside the collapse and apart from it, so
 that a sidebar put away and opened again is as wide as it was. One width for the app, not one for each project
-or display. It is written when the pointer lets go, not at every pixel on the way. A file from before it, or
+or display. It is written when the pointer lets go, not at every pixel on the way, or when the sidebar is
+collapsed in the middle of a drag, which is the last there is to hear of that one. A file from before it, or
 one where it is not a number, opens at 224 px, and a number past the limits is brought inside them.
 
 _Rejected: a session-scoped provider._ It fixes what was reported and nothing more; the `maximized`

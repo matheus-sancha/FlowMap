@@ -35,6 +35,15 @@ class _AppShellState extends State<AppShell> {
   /// Where the reader last was in it.
   String? _lastPlace;
 
+  final _edge = FocusNode(debugLabel: 'SidebarEdge');
+  late final _sidebarOrder = SidebarTraversal(_edge);
+
+  @override
+  void dispose() {
+    _edge.dispose();
+    super.dispose();
+  }
+
   /// Opens [location], or goes back to the view inside it the reader left.
   ///
   /// **Coming back from Resources to the study you were on returns to its
@@ -72,16 +81,17 @@ class _AppShellState extends State<AppShell> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     FocusTraversalGroup(
+                      policy: _sidebarOrder,
                       child: Sidebar(location: widget.location, onOpen: _open),
                     ),
                     const VerticalDivider(width: SidebarWidth.hairline),
                   ],
                 ),
-                const Positioned(
+                Positioned(
                   top: 0,
                   bottom: 0,
                   right: 0,
-                  child: SidebarEdge(),
+                  child: SidebarEdge(focusNode: _edge),
                 ),
               ],
             ),

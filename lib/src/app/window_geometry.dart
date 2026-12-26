@@ -448,10 +448,10 @@ class WindowGeometry {
 /// **Reads and writes are merged**, so this and [WindowGeometry.save] can both
 /// own the file without either dropping the other's key.
 ///
-/// Failure is always *not collapsed*, and the width it comes with: a missing, corrupt or unreadable file
-/// opens the app with the whole sidebar showing, which is the state a reader can
-/// act on. Hiding its names because a json file could not be parsed would be the
-/// app losing them for a reason nobody can see.
+/// Failure is always *not collapsed*, and the width it comes with: a missing,
+/// corrupt or unreadable file opens the app with the whole sidebar showing, which
+/// is the state a reader can act on. Hiding its names because a json file could
+/// not be parsed would be the app losing them for a reason nobody can see.
 abstract final class WindowChrome {
   /// **The key of the studies pane, which the sidebar replaced** (§12.1). Kept,
   /// so that a reader who had put that pane away finds the sidebar put away too.

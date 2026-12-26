@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/cut_text.dart';
 import '../data/database/database.dart';
 import '../features/documents/application/documents_providers.dart';
 import '../features/documents/presentation/project_menu.dart';
@@ -139,9 +140,8 @@ class _Brand extends ConsumerWidget {
           const FlowmapMark(size: 24),
           const SizedBox(width: Space.sm),
           Expanded(
-            child: Text(
+            child: CutText(
               l10n.appTitle,
-              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
