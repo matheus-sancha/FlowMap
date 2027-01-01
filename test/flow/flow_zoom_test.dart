@@ -325,6 +325,30 @@ void main() {
     });
   }
 
+  testWidgets('zooming out is possible with only a little of the map out of '
+      'the canvas', (tester) async {
+    await open(tester);
+    expect(canZoomOut(tester), isFalse);
+    final out = drawnOf(tester).right - tester.getRect(map).right;
+    expect(out, closeTo(0, 0.01));
+
+    await tester.dragFrom(
+      corner(tester),
+      const Offset(5, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await app.settle(tester);
+    expect(
+      drawnOf(tester).right - tester.getRect(map).right,
+      inExclusiveRange(1, 6),
+    );
+    expect(canZoomOut(tester), isTrue);
+
+    await app.tap(tester, zoomButton(zoomIn: false));
+    expectWhole(tester, 'a little out');
+    expect(canZoomOut(tester), isFalse);
+  });
+
   // Smaller than the canvas, as it opened, and then larger both ways.
   for (final notches in [0, 3]) {
     testWidgets('the map can be dragged 200 px of its own past the canvas each '

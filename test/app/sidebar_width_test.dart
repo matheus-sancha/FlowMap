@@ -68,15 +68,19 @@ void main() {
   setUp(() async => app = await ShellApp.open());
   tearDown(() => app.close());
 
-  Future<TestGesture> press(WidgetTester tester) => tester.startGesture(
-    tester.getCenter(edge),
-    kind: PointerDeviceKind.mouse,
-  );
+  Future<TestGesture> press(
+    WidgetTester tester, {
+    PointerDeviceKind kind = PointerDeviceKind.mouse,
+  }) => tester.startGesture(tester.getCenter(edge), kind: kind);
 
-  Future<void> drag(WidgetTester tester, double by) async {
-    final mouse = await press(tester);
-    await mouse.moveBy(Offset(by, 0));
-    await mouse.up();
+  Future<void> drag(
+    WidgetTester tester,
+    double by, {
+    PointerDeviceKind kind = PointerDeviceKind.mouse,
+  }) async {
+    final pointer = await press(tester, kind: kind);
+    await pointer.moveBy(Offset(by, 0));
+    await pointer.up();
     await app.settle(tester);
   }
 
@@ -116,6 +120,39 @@ void main() {
       await mouse.up();
       await app.settle(tester);
       expect(widthOf(tester), 200);
+    });
+
+    for (final kind in const [
+      PointerDeviceKind.mouse,
+      PointerDeviceKind.touch,
+      PointerDeviceKind.stylus,
+    ]) {
+      testWidgets('works by ${kind.name}', (tester) async {
+        await app.pump(tester, location: flow());
+        await drag(tester, 40, kind: kind);
+        expect(widthOf(tester), 264);
+        expect(stored()['sidebarWidth'], 264);
+      });
+    }
+
+    testWidgets('is not what a two-finger scroll over it does', (tester) async {
+      await app.pump(tester, location: flow());
+      store({});
+      final at = tester.getCenter(edge);
+      final fingers = await tester.createGesture(
+        kind: PointerDeviceKind.trackpad,
+      );
+      await fingers.panZoomStart(at);
+      // Down, and a little to the side, as a hand does.
+      for (var i = 1; i <= 10; i++) {
+        await fingers.panZoomUpdate(at, pan: Offset(i * 1.0, i * 15.0));
+        await tester.pump();
+        expect(widthOf(tester), 224);
+      }
+      await fingers.panZoomEnd();
+      await app.settle(tester);
+      expect(widthOf(tester), 224);
+      expect(stored(), isEmpty);
     });
 
     testWidgets('stops at the limits, and starts again where it stopped', (
@@ -242,6 +279,7 @@ void main() {
       (Offset(2, 0), Offset.zero),
       (Offset.zero, Offset(-3, 0)),
       (Offset(4, 1), Offset(3, -2)),
+      (Offset(6, 0), Offset(6, 0)),
     ]) {
       testWidgets('puts the width back with a hand moving $first and $second', (
         tester,
@@ -258,6 +296,33 @@ void main() {
         expect(stored()['sidebarWidth'], 224);
       });
     }
+
+    testWidgets('is not one with a press that went further than 6 px', (
+      tester,
+    ) async {
+      await app.pump(tester, location: flow());
+      await drag(tester, 90);
+
+      await click(tester, const Offset(7, 0));
+      await click(tester, Offset.zero);
+      await app.settle(tester);
+      expect(widthOf(tester), 321);
+
+      await click(tester, Offset.zero);
+      await click(tester, const Offset(7, 0));
+      await app.settle(tester);
+      expect(widthOf(tester), 328);
+      expect(stored()['sidebarWidth'], 328);
+    });
+
+    testWidgets('is two clicks, and one alone writes nothing', (tester) async {
+      await app.pump(tester, location: flow());
+      store({});
+      await click(tester, Offset.zero);
+      await app.settle(tester);
+      expect(widthOf(tester), 224);
+      expect(stored(), isEmpty);
+    });
 
     testWidgets('is not two clicks apart, nor a click beside a drag', (
       tester,
@@ -345,6 +410,23 @@ void main() {
       tester.view.physicalSize = const Size(2160, 1350);
       await app.settle(tester);
       expect(widthOf(tester), 420);
+    });
+
+    testWidgets('is dragged from where a small window draws it', (
+      tester,
+    ) async {
+      store({'sidebarWidth': 420});
+      await app.pump(
+        tester,
+        location: flow(),
+        window: WindowGeometry.minimumSize,
+        scale: 1.5,
+      );
+      expect(widthOf(tester), moreOrLessEquals(224));
+      // 30 px of the app's own, at 150 %.
+      await drag(tester, -45);
+      expect(widthOf(tester), moreOrLessEquals(194));
+      expect(stored()['sidebarWidth'], moreOrLessEquals(194));
     });
   });
 

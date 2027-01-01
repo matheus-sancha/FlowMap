@@ -3501,9 +3501,14 @@ to say, and so is how much of the map they give up for it.
 
 - **It follows the pointer, and nothing is animated on the way.** Pulled past a limit it stops there, and
   moves again when the pointer comes back to where it stopped.
-- **A double-click may be unsteady**: two presses within 300 ms of each other, neither going further than 6 px
-  from where it began. Each moves the edge by what the hand did, and the second puts it back to 224. A press
-  that went further was a drag, whatever came before it.
+- **A scroll over it moves nothing** (#143). A touchpad's two fingers drag as a pressed button does, and a
+  scroll down the screen drifts sideways: 10 px of drift made the sidebar 10 px wider, and was written. So the
+  edge takes a mouse, a touch and a stylus, and a touchpad only with its button pressed.
+- **A double-click may be unsteady**: two presses, with no more than 300 ms from letting go of the first to the
+  second, and neither going further than 6 px from where it began. Each moves the edge by what the hand did, and
+  the second puts it back to 224. A press that went further was a drag, whatever came before it. It costs
+  something: two deliberate nudges of up to 6 px within 300 ms also put the width back to 224 px. One longer
+  drag, or a pause between the two, does not.
 - **8 px of the edge take the pointer**, the hairline and 7 px of the sidebar's own margin, so no row and no
   scroll bar of the screen beside it loses any. Over them the cursor is the left-right resize cursor.
 - **The keyboard reaches it with Tab, after everything else in the sidebar**, and the left and right arrows
@@ -3780,13 +3785,15 @@ greys its own at the whole run (§8).
   smallest turn in jumped there. The viewer has no edges now, and the canvas keeps the 200 px itself.
 - **The 200 px are the map's own**, so on the screen they are as large as the zoom makes them. A map can be
   dragged that far past the canvas each way, up and down as well as along. The viewer let a map less high than
-  the canvas move only along. Zoomed in far over the step panel, 200 px can be more than the canvas is high, and
-  the map can be dragged off it: *Fit* brings it back.
+  the canvas move only along while the map and its 200 px were lower than the canvas. Zoomed in far over the
+  step panel, 200 px can be more than the canvas is high, and the map can be dragged off it: *Fit* brings it
+  back.
 - **A zoom keeps the point under the pointer, or the centre for a button, where it is**, up to that limit. At
   the lowest zoom the whole map is in the canvas wherever the pointer was: zoomed in over one end of a flow
   and out over the other, it would otherwise come back with an end cut off.
 - **A map smaller than that stays that small.** The canvas can grow round a view the reader zoomed out, and
-  zooming out then never makes the map larger. Once zoomed in past the lowest zoom, it stops there again.
+  zooming out then never makes the map larger. Nor does it undo a small zoom in there: until the map is past the
+  lowest zoom, zooming out leaves it the size it is. Once zoomed in past the lowest zoom, it stops there again.
 
 **A zoom is written into all three axes of the transform.** The fit left the third at 1, and Flutter reads
 a transform's zoom as the largest of the three. So every map fitted under 100 % read as being at 100 %, and

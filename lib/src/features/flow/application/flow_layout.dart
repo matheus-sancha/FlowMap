@@ -608,7 +608,7 @@ double wholeScale({required Size viewport, required Size content}) => math
 ///
 /// A map smaller than [viewport] stays inside it and a larger one goes on filling
 /// it, each to within [past]. So some of it is in sight while [past] is less than
-/// [viewport], and all of a map that fits is at a [past] of 0.
+/// both [viewport] and [size], and all of a map that fits is at a [past] of 0.
 Offset keptNear(
   Offset at, {
   required Size size,
