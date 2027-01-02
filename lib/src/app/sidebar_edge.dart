@@ -29,6 +29,11 @@ class SidebarEdge extends ConsumerWidget {
   /// How far a press may wander and still be one click of a double-click.
   static const wobble = 6.0;
 
+  /// What can drag it: all there is to press with. A touchpad's two-finger scroll
+  /// comes as a drag too, and one down the screen always goes a little sideways.
+  static final _devices = PointerDeviceKind.values.toSet()
+    ..remove(PointerDeviceKind.trackpad);
+
   /// The shell's, which has [SidebarTraversal] go past it.
   final FocusNode focusNode;
 
@@ -205,6 +210,7 @@ class _EdgeState extends ConsumerState<_Edge> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
+            supportedDevices: SidebarEdge._devices,
             // From where it was pressed, so the edge stays under the pointer.
             dragStartBehavior: DragStartBehavior.down,
             onHorizontalDragStart: _press,
