@@ -159,10 +159,8 @@ void main() {
       await choose(tester, 'Cell 2C', l10n.templatesSaveStudy);
       await app.tap(tester, find.widgetWithText(FilledButton, l10n.actionSave));
 
-      // The file is written in real time, however long that takes.
-      for (var i = 0; i < 20 && find.byType(SnackBar).evaluate().isEmpty; i++) {
-        await app.settle(tester);
-      }
+      // Said once the file is written, which a slow disk takes its time over.
+      await app.waitForSnackBar(tester);
       expect(find.text(l10n.templatesSaved), findsOneWidget);
       expect(
         app.folder
