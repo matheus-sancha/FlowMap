@@ -132,7 +132,16 @@ class ShellApp {
   /// Presses *Simulate*, the header's or [press], and waits for what it says.
   Future<void> simulate(WidgetTester tester, {Finder? press}) async {
     await tester.tap(press ?? find.byIcon(Icons.play_arrow));
-    // The engine is on an isolate of its own, which takes real time.
+    await waitForSnackBar(tester);
+    await settle(tester);
+  }
+
+  /// Waits, for 20 s at least, until the app says how something went: a run,
+  /// whose engine is on an isolate of its own, or a file written.
+  ///
+  /// Both clocks go on: the isolate and the disk take real time, and the app's
+  /// own pauses, such as before it tries a file in use again, the test's.
+  Future<void> waitForSnackBar(WidgetTester tester) async {
     for (
       var i = 0;
       i < 2000 && find.byType(SnackBar).evaluate().isEmpty;
@@ -141,9 +150,8 @@ class ShellApp {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 10));
     }
-    await settle(tester);
   }
 
   /// The width the sidebar opens at and the widest it can be made in a window of
